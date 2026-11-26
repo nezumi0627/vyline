@@ -974,5 +974,6 @@
   "AI機能は設定で無効になっています": "AI機能は設定で無効になっています",
   "ログインが必要です": "ログインが必要です",
   "画面の読み込みに失敗しました。ページを再読み込みしてください。": "Layar gagal dimuat. Muat ulang halaman ini.",
-  "既読を送信": "Kirim tanda dibaca"
+  "既読を送信": "Kirim tanda dibaca",
+  "デモでは変更できません": "Tidak dapat diubah dalam mode demo."
 }
