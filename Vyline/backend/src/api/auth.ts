@@ -16,7 +16,7 @@
  */
 
 import { randomInt, randomUUID } from "node:crypto";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { childLogger } from "../logger.js";
 import {
   loginWithEmail,
@@ -39,6 +39,7 @@ import {
   saveRefreshToken,
   saveToken,
 } from "../storage/tokenStore.js";
+import { getSubdeviceSession } from "../storage/subdeviceStore.js";
 import {
   describeWindowsLineTokenInventory,
   inspectWindowsLineTokens,
@@ -434,16 +435,39 @@ authRouter.post("/switch/:id", async (c) => {
 });
 
 // GET /auth/accounts
+// LANモードでサブデバイスセッションから一覧を取得する場合は、そのデバイスに
+// 割り当てられたアカウント分だけに絞る (#432)。undefined は絞り込み不要
+// （ローカルリクエスト / LAN無効）、null は対応するデバイスが無い（空で返す）。
+async function subdeviceListScope(c: Context): Promise<string | null | undefined> {
+  if (process.env.VYLINE_LAN_ACCESS !== "true") return undefined;
+  if (c.req.header("x-vyline-local-request") === "1") return undefined;
+  const auth = c.req.header("authorization") ?? "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!bearer) return null;
+  const device = await getSubdeviceSession(bearer, c.req.header("x-vyline-installation-id"));
+  return device?.accountId ?? null;
+}
+
 authRouter.get("/accounts", async (c) => {
   await waitForSessionRestore();
   const active = listAccounts();
   const saved = await loadTokens();
   const sessions = await listSavedSessions();
+  const scope = await subdeviceListScope(c);
+  if (scope === undefined) {
+    return c.json({
+      ok: true,
+      active,
+      saved: Object.keys(saved),
+      sessions,
+    });
+  }
+  const own = (id: string) => scope !== null && id === scope;
   return c.json({
     ok: true,
-    active,
-    saved: Object.keys(saved),
-    sessions,
+    active: active.filter(own),
+    saved: Object.keys(saved).filter(own),
+    sessions: sessions.filter((s) => own(s.accountId)),
   });
 });
 
@@ -463,10 +487,13 @@ authRouter.get("/token/:id", async (c) => {
 // GET /auth/sessions — 保存済みセッション詳細
 authRouter.get("/sessions", async (c) => {
   const active = new Set(listAccounts());
-  const sessions = (await listSavedSessions()).map((s) => ({
-    ...s,
-    active: active.has(s.accountId),
-  }));
+  const scope = await subdeviceListScope(c);
+  const sessions = (await listSavedSessions())
+    .filter((s) => scope === undefined || (scope !== null && s.accountId === scope))
+    .map((s) => ({
+      ...s,
+      active: active.has(s.accountId),
+    }));
   return c.json({ ok: true, sessions });
 });
 
