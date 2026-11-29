@@ -87,8 +87,11 @@ function isPublicPairingRequest(path: string, method: string) {
   return method === "POST" && /^\/(?:api\/)?auth\/subdevices\/pairing\/[^/]+\/complete$/.test(path);
 }
 
-function isSubdeviceAuthRequest(path: string) {
-  return /^\/(?:api\/)?auth\/subdevices(?:\/|$)/.test(path);
+function isSubdeviceAuthRequest(path: string, method: string) {
+  if (/^\/(?:api\/)?auth\/subdevices(?:\/|$)/.test(path)) return true;
+  // #432: ペアリング直後の画面初期化で必要な一覧だけはサブデバイスにも開く。
+  // 返す中身は auth ルーター側でそのデバイスのアカウント分に絞る。
+  return method === "GET" && /^\/(?:api\/)?auth\/(?:accounts|sessions)$/.test(path);
 }
 
 type AccountScope = { kind: "accountId" | "mid"; value: string };
@@ -173,7 +176,7 @@ app.use("/api/*", async (c, next) => {
   if (isPublicPairingRequest(c.req.path, c.req.method)) return next();
   if (/^\/api\/debug(?:\/|$)/.test(c.req.path)) return requireLocalOnLan(c, next);
   if (/^\/api\/auth(?:\/|$)/.test(c.req.path)) {
-    if (!isSubdeviceAuthRequest(c.req.path)) return requireLocalOnLan(c, next);
+    if (!isSubdeviceAuthRequest(c.req.path, c.req.method)) return requireLocalOnLan(c, next);
     return requireLanSubdevice(c, next);
   }
   return requireLanSubdevice(c, next);
@@ -181,7 +184,7 @@ app.use("/api/*", async (c, next) => {
 app.use("/auth/*", async (c, next) => {
   if (!LAN_ACCESS || c.req.header("x-vyline-local-request") === "1") return next();
   if (isPublicPairingRequest(c.req.path, c.req.method)) return next();
-  if (!isSubdeviceAuthRequest(c.req.path)) return requireLocalOnLan(c, next);
+  if (!isSubdeviceAuthRequest(c.req.path, c.req.method)) return requireLocalOnLan(c, next);
   return requireLanSubdevice(c, next);
 });
 
