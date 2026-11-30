@@ -40,6 +40,8 @@ export function PrDemoPage() {
         },
       ],
     });
+    const restoreAuth = () => useAuthStore.setState(previousAuth);
+    window.addEventListener("beforeunload", restoreAuth);
     const previous = {
       demoMode: useStore.getState().demoMode,
       accountId: useStore.getState().accountId,
@@ -73,7 +75,8 @@ export function PrDemoPage() {
     });
     return () => {
       line.squareStatus = originalStatus;
-      useAuthStore.setState(previousAuth);
+      window.removeEventListener("beforeunload", restoreAuth);
+      restoreAuth();
       useStore.setState(previous);
       void changeUiLanguage(previous.settings.uiLanguage);
     };
