@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { changeUiLanguage } from "@/i18n";
 import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
+import { useAuthStore } from "@/stores/authStore";
 import { ChatShell } from "@/components/chat-shell";
 import { SettingsSections } from "@/components/settings-sections";
 import { FloatNotice } from "@/components/float-notice";
@@ -207,6 +208,27 @@ export function SquareDemoPage() {
       squareThreadJoin: async () => ({ ok: true }),
       squareThreadSendMessage: async () => ({ ok: true }),
     });
+    const previousAuth = {
+      initialized: useAuthStore.getState().initialized,
+      accounts: useAuthStore.getState().accounts,
+      activeAccountId: useAuthStore.getState().activeAccountId,
+      sessions: useAuthStore.getState().sessions,
+    };
+    useAuthStore.setState({
+      initialized: true,
+      accounts: ["demo"],
+      activeAccountId: "demo",
+      sessions: [
+        {
+          accountId: "demo",
+          savedAt: new Date().toISOString(),
+          hasToken: true,
+          active: true,
+          mid: "u00000000000000000000000000000001",
+          displayName: "デモユーザー",
+        },
+      ],
+    });
     const previous = {
       demoMode: useStore.getState().demoMode,
       accountId: useStore.getState().accountId,
@@ -248,6 +270,7 @@ export function SquareDemoPage() {
     });
     return () => {
       Object.assign(line, original);
+      useAuthStore.setState(previousAuth);
       useStore.setState(previous);
       void changeUiLanguage(previous.settings.uiLanguage);
     };
