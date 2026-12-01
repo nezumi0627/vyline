@@ -3,6 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// 同一プロセスで他テストファイルと env を共有するため、終了時に元の値へ戻す
+const prevDataDir = process.env.VYLINE_DATA_DIR;
+const prevConcurrency = process.env.VYLINE_CONTACT_BATCH_CONCURRENCY;
 const dataDir = mkdtempSync(join(tmpdir(), "vyline-contacts-batch-"));
 process.env.VYLINE_DATA_DIR = dataDir;
 process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = "8";
@@ -55,6 +58,10 @@ afterAll(async () => {
   const { closeSqlite } = await import("../storage/sqlite.js");
   closeSqlite();
   rmSync(dataDir, { recursive: true, force: true });
+  if (prevDataDir === undefined) delete process.env.VYLINE_DATA_DIR;
+  else process.env.VYLINE_DATA_DIR = prevDataDir;
+  if (prevConcurrency === undefined) delete process.env.VYLINE_CONTACT_BATCH_CONCURRENCY;
+  else process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = prevConcurrency;
 });
 
 // 実行ごとにユニークな mid を使い、テストは自分の mid に相関する RPC だけを検証する
@@ -87,8 +94,8 @@ test("fetchContactsBatch resolves chunk RPCs concurrently instead of serially", 
   for (const mid of mids) {
     expect(out.get(mid)?.displayName).toBe(`name-${mid.slice(-4)}`);
   }
-  // 12 mids / chunk 4 = 3 本のチャンク RPC
-  const chunks = myCalls(mids);
+  // 12 mids / chunk 4 = 3 本のチャンク RPC（偶然 uf 始まりの mid で落ちたチャンクの個別フォールバックは size 1 なので除外）
+  const chunks = myCalls(mids).filter((c) => c.mids.length > 1);
   expect(chunks.length).toBe(3);
   expectConcurrentStarts(chunks);
 });
