@@ -3,8 +3,8 @@
  * perf-bench.ts — Vyline ホットパスのマイクロベンチマーク
  *
  * 実 LINE サーバー不要。全てローカルで再現できる処理コストを測る。
- * 使い方: `bun scripts/perf-bench.ts` (全件) / `bun scripts/perf-bench.ts sqlite thrift`
- *   で指定セクションのみ実行。
+ * 使い方: `bun Vyline/scripts/perf-bench.ts` (全件) /
+ *   `bun Vyline/scripts/perf-bench.ts sqlite thrift` で指定セクションのみ実行。
  *
  * 注意: chatStore 系は VYLINE_DATA_DIR を一時ディレクトリに向けてから import する
  * (import 順が効くので dynamic import を使う)。
@@ -24,11 +24,16 @@ async function bench(
   fn: () => unknown | Promise<unknown>,
   note?: string,
 ): Promise<void> {
+  const run = async () => {
+    const r = fn();
+    // 同期コールバックは await しない (マイクロタスクコストを混入させない)
+    if (r instanceof Promise) await r;
+  };
   // warmup 5%
   const warm = Math.max(1, Math.floor(iterations * 0.05));
-  for (let i = 0; i < warm; i++) await fn();
+  for (let i = 0; i < warm; i++) await run();
   const start = performance.now();
-  for (let i = 0; i < iterations; i++) await fn();
+  for (let i = 0; i < iterations; i++) await run();
   const msTotal = performance.now() - start;
   results.push({ name, ops: iterations, msTotal, nsPerOp: (msTotal * 1e6) / iterations, note });
 }
@@ -57,37 +62,44 @@ const wants = (name: string) => only.length === 0 || only.includes(name);
 async function benchSqlite(): Promise<void> {
   const dataDir = await mkdtemp(join(tmpdir(), "vyline-bench-"));
   process.env.VYLINE_DATA_DIR = dataDir;
+  let direct: import("bun:sqlite").Database | undefined;
+  let closeShared: (() => void) | undefined;
   try {
     const { Database } = await import("bun:sqlite");
-    const direct = new Database(join(dataDir, "direct.sqlite"));
+    direct = new Database(join(dataDir, "direct.sqlite"));
     direct.exec("CREATE TABLE t (k TEXT PRIMARY KEY, v TEXT)");
     direct.query("INSERT INTO t VALUES (?, ?)").run("a", "b");
     const directSel = direct.query("SELECT v FROM t WHERE k = ?");
 
-    const { sqlite } = await import("../Vyline/backend/src/storage/sqlite.js");
+    const sqliteMod = await import("../backend/src/storage/sqlite.js");
+    const { sqlite } = sqliteMod;
+    closeShared = sqliteMod.closeSqlite;
     // 同内容テーブルを共有 DB 側にも用意
     sqlite.exec("CREATE TABLE IF NOT EXISTS t (k TEXT PRIMARY KEY, v TEXT)");
     sqlite.query("INSERT OR REPLACE INTO t VALUES (?, ?)").run("a", "b");
+    const proxySel = sqlite.query("SELECT v FROM t WHERE k = ?");
 
     const N = 50_000;
-    await bench("sqlite.direct.select", N, () => directSel.get("a"));
+    // prepared statement を両側で再利用 → Proxy 経由のプロパティアクセス差だけを測る
+    await bench("sqlite.direct.select", N, () => directSel.get("a"), "prepared statement 再利用");
+    await bench("sqlite.proxy.select", N, () => proxySel.get("a"), "prepared statement 再利用");
     await bench(
-      "sqlite.proxy.select",
+      "sqlite.proxy.select-fresh-query",
       N,
       () => sqlite.query("SELECT v FROM t WHERE k = ?").get("a"),
-      "proxy + fresh query() ごとの prepare",
+      "実使用パターン: query() を毎回呼ぶ",
     );
 
     // chatStore upsert スループット
-    const chatStore = await import("../Vyline/backend/src/storage/chatStore.js");
+    const chatStore = await import("../backend/src/storage/chatStore.js");
     const accountId = "bench-account";
-    const chatMid = "c" + "0".repeat(32);
+    const chatMid = `c${"0".repeat(32)}`;
     const mkMessages = (base: number, count: number) =>
       Array.from({ length: count }, (_, i) => ({
         id: String(base + i),
         chatMid,
-        from: "u" + "1".repeat(32),
-        to: "u" + "2".repeat(32),
+        from: `u${"1".repeat(32)}`,
+        to: `u${"2".repeat(32)}`,
         text: `message ${base + i} — 日本語テキストを含む典型的なトーク本文`,
         contentType: "TEXT",
         createdTime: base + i,
@@ -107,14 +119,14 @@ async function benchSqlite(): Promise<void> {
       "500 messages/upsert call",
     );
 
-    // dedupe パス: 同一メッセージ再 upsert
+    // 同一メッセージ再投入: dedupe 比較は効かず rewrite 相当のコストになる (実測で確認済み)
     await bench(
-      "chatstore.upsert-500-dup",
+      "chatstore.upsert-500-resubmit-identical",
       6,
       async () => {
         await chatStore.upsertMessages(accountId, chatMid, firstBatch);
       },
-      "isDeepStrictEqual dedupe path",
+      "同一データ再投入 — dedupe hit せず full rewrite 相当",
     );
 
     await bench(
@@ -126,7 +138,18 @@ async function benchSqlite(): Promise<void> {
       "latest page read",
     );
   } finally {
-    await rm(dataDir, { recursive: true, force: true });
+    // Windows は open 中の SQLite ファイルを削除できないため、先に閉じる
+    try {
+      direct?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      closeShared?.();
+    } catch {
+      /* ignore */
+    }
+    await rm(dataDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -134,25 +157,21 @@ async function benchSqlite(): Promise<void> {
 /* thrift: struct シリアライズ往復                                      */
 /* ------------------------------------------------------------------ */
 async function benchThrift(): Promise<void> {
-  const structMod = await import(
-    "../Vyline/packages/protocol/stack/base/thrift/readwrite/struct.ts"
-  );
-  const writeMod = await import("../Vyline/packages/protocol/stack/base/thrift/readwrite/write.ts");
-  const readMod = await import("../Vyline/packages/protocol/stack/base/thrift/readwrite/read.ts");
-  const declares = await import(
-    "../Vyline/packages/protocol/stack/base/thrift/readwrite/declares.ts"
-  );
+  const structMod = await import("../packages/protocol/stack/base/thrift/readwrite/struct.ts");
+  const writeMod = await import("../packages/protocol/stack/base/thrift/readwrite/write.ts");
+  const readMod = await import("../packages/protocol/stack/base/thrift/readwrite/read.ts");
+  const declares = await import("../packages/protocol/stack/base/thrift/readwrite/declares.ts");
   const Protocol = declares.Protocols[4]; // TCompactProtocol
 
   const message = structMod.Message({
-    from: "u" + "a".repeat(32),
-    to: "c" + "b".repeat(32),
+    from: `u${"a".repeat(32)}`,
+    to: `c${"b".repeat(32)}`,
     id: "12345678901234567890",
     createdTime: 1733000000000,
     deliveredTime: 0,
     text: "これは典型的なトークメッセージです。https://example.com/path?q=1 を含みます 😀",
     contentType: "NONE" as never,
-    contentMetadata: { EMOTICON_STICKER_ID: "123", mid: "u" + "c".repeat(32) },
+    contentMetadata: { EMOTICON_STICKER_ID: "123", mid: `u${"c".repeat(32)}` },
     hasContent: false,
     readCount: 3,
   });
@@ -165,35 +184,33 @@ async function benchThrift(): Promise<void> {
   );
   await bench("thrift.readThrift(message)", 20_000, () => readMod.readThrift(bytes, Protocol));
 
-  // isBinary パスを直接測る: fatal TextDecoder は全文字列フィールドで走る
+  // 対照値: fatal TextDecoder 単体のコスト。read.ts 本体の isBinary を呼ぶのではなく、
+  // 本体を変更してもこの値は追従しないことに注意 (decoder 自体の下限コストの把握用)
   const bin = Buffer.from("これは典型的なトークメッセージです 😀", "utf8");
-  const benchDecode = async () => {
-    await bench(
-      "thrift.isBinary-fatal-decode",
-      50_000,
-      () => {
-        try {
-          new TextDecoder("utf-8", { fatal: true }).decode(bin);
-        } catch {
-          /* binary */
-        }
-      },
-      "read.ts の文字列判定コスト (1 フィールドあたり)",
-    );
-  };
-  await benchDecode();
+  await bench(
+    "thrift.fatal-decode-control",
+    50_000,
+    () => {
+      try {
+        new TextDecoder("utf-8", { fatal: true }).decode(bin);
+      } catch {
+        /* binary */
+      }
+    },
+    "対照値: TextDecoder 単体 (read.ts の isBinary 本体ではない)",
+  );
 }
 
 /* ------------------------------------------------------------------ */
-/* frontend: mappers / store merge / sort                               */
+/* frontend: mappers / store sort                                       */
 /* ------------------------------------------------------------------ */
 async function benchFrontend(): Promise<void> {
-  const mappers = await import("../Vyline/apps/desktop/src/lib/mappers.js");
+  const mappers = await import("../apps/desktop/src/lib/mappers.js");
   const N = 2_000;
   const lineMessages = Array.from({ length: N }, (_, i) => ({
     id: String(100 + i),
-    from: "u" + "a".repeat(32),
-    to: "c" + "b".repeat(32),
+    from: `u${"a".repeat(32)}`,
+    to: `c${"b".repeat(32)}`,
     text: `message ${i} 日本語テキスト`,
     contentType: "TEXT",
     createdTime: 1000 + i,
@@ -201,19 +218,19 @@ async function benchFrontend(): Promise<void> {
     contentMetadata: {},
   }));
   await bench("mapper.mapMessage", N, () => {
-    mappers.mapMessage(lineMessages[0] as never, "c" + "b".repeat(32), "acct");
+    mappers.mapMessage(lineMessages[0] as never, `c${"b".repeat(32)}`, "acct");
   });
   await bench(
     "mapper.mapMessage x1000-batch",
     50,
     () => {
       for (const m of lineMessages.slice(0, 1000))
-        mappers.mapMessage(m as never, "c" + "b".repeat(32), "acct");
+        mappers.mapMessage(m as never, `c${"b".repeat(32)}`, "acct");
     },
     "1 iter = 1000 messages",
   );
 
-  const storeMod = await import("../Vyline/apps/desktop/src/lib/store.js");
+  const storeMod = await import("../apps/desktop/src/lib/store.js");
   const chats = Array.from({ length: 300 }, (_, i) => ({
     id: `c${String(i).padStart(32, "0")}`,
     name: `chat ${i}`,
@@ -234,11 +251,12 @@ async function benchFrontend(): Promise<void> {
     status: "sent",
     messageState: "normal",
   }));
+  // "unread" は messages を全走査する側 (高い方) を測る
   await bench(
-    "store.sortChats-300chats",
+    "store.sortChats-300chats-unread",
     500,
-    () => storeMod.sortChats(chats as never, "recent", messages as never, []),
-    "sidebar re-sort",
+    () => storeMod.sortChats(chats as never, "unread", messages as never, []),
+    "sidebar re-sort (messages 全走査するモード)",
   );
 }
 
