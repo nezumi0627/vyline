@@ -1,10 +1,10 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { VylineApp } from "./pages/VylineApp.js";
 import { useTranslation } from "react-i18next";
 
-const VylineApp = lazy(() =>
-  import("./pages/VylineApp.js").then((module) => ({ default: module.VylineApp })),
-);
+// VylineApp は起動時に必ずマウントされるルート (/*) なので lazy 化しない。
+// lazy にすると描画直前に chunk 取得・評価の直列フェーズが増え、計測で起動が悪化した。
 const LoginPage = lazy(() =>
   import("./pages/LoginPage.js").then((module) => ({ default: module.LoginPage })),
 );
