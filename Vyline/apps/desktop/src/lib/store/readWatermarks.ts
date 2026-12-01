@@ -205,19 +205,32 @@ export function applyReadWatermarkLocal(
       const readBy = readersAtMessageV4(index, messageId).filter((mid) =>
         chatId.startsWith("u") ? mid === chatId : mid !== selfMid,
       );
-      const read = readBy.length > 0;
+      // 既読は後から巻き戻らない: exact intervals はサーバが保持する窓に限られるため、
+      // 範囲に読者が居ないメッセージの既存既読状態を弱めないよう単調にマージする。
+      if (chatId.startsWith("u")) {
+        if (readBy.length > 0 && (!message.read || message.status !== "read")) {
+          patches.set(message.id, { read: true, status: "read" });
+          changed = true;
+        }
+        continue;
+      }
+      const mergedReadBy = [...new Set([...(message.readBy ?? []), ...readBy])];
+      const readCount = Math.max(message.readCount ?? 0, mergedReadBy.length);
+      const read = message.read || mergedReadBy.length > 0;
       const sameReaders =
-        (message.readBy?.length ?? 0) === readBy.length &&
-        readBy.every((mid) => message.readBy?.includes(mid));
+        (message.readBy?.length ?? 0) === mergedReadBy.length &&
+        mergedReadBy.every((mid) => message.readBy?.includes(mid));
       if (
         message.read !== read ||
         message.status !== (read ? "read" : "sent") ||
-        (!chatId.startsWith("u") && ((message.readCount ?? 0) !== readBy.length || !sameReaders))
+        (message.readCount ?? 0) !== readCount ||
+        !sameReaders
       ) {
         patches.set(message.id, {
           read,
           status: read ? "read" : "sent",
-          ...(!chatId.startsWith("u") ? { readBy, readCount: readBy.length } : {}),
+          readBy: mergedReadBy,
+          readCount,
         });
         changed = true;
       }
