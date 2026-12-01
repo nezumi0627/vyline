@@ -506,5 +506,3 @@ export async function getReadReceiptsForChat(
   }
   return { receipts, ...watermarks };
 }
-
-
