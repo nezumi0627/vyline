@@ -34,6 +34,10 @@ export const MAX_CACHED_READ_CHATS = 96;
 export const eventPollCursor = new Map<string, number>();
 /** accountId → 進行中の poll */
 export const pollIncomingInflight = new Map<string, Promise<void>>();
+/** chat:update / membership イベント連発時の一覧再取得をまとめる trailing タイマー */
+export const chatListRefreshTimer: { current: ReturnType<typeof setTimeout> | null } = {
+  current: null,
+};
 /** showNotice の自動消去タイマー */
 export const noticeTimer: { current: ReturnType<typeof setTimeout> | null } = { current: null };
 /** chatId → refresh 遅延タイマー（連続送信時の refreshMessages 抑制） */
@@ -100,6 +104,8 @@ export function clearAccountRuntimeState(): void {
   backfillInflight.clear();
   eventPollCursor.clear();
   pollIncomingInflight.clear();
+  if (chatListRefreshTimer.current) clearTimeout(chatListRefreshTimer.current);
+  chatListRefreshTimer.current = null;
   messageReactionCache.clear();
   recentlyReadAt.clear();
   deferredPeerMessagesByChat.clear();

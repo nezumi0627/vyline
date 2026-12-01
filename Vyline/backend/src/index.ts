@@ -73,13 +73,24 @@ function allowedCorsOrigin(origin: string | undefined) {
   return resolveCorsOrigin(origin, CORS_ORIGINS, CORS_ORIGIN);
 }
 
+// EventSource (events/stream) はブラウザからカスタムヘッダを送れないため、
+// そのパスに限って query param の認証も受け付ける。他ルートは従来どおりヘッダのみ。
+function isEventsStreamRequest(path: string) {
+  return /^\/(?:api\/)?line\/[^/]+\/events\/stream$/.test(path);
+}
+
 function subdeviceInstallationId(c: Context) {
-  return c.req.header("x-vyline-installation-id");
+  const header = c.req.header("x-vyline-installation-id");
+  if (header) return header;
+  if (isEventsStreamRequest(c.req.path)) return c.req.query("installation_id");
+  return undefined;
 }
 
 function subdeviceBearer(c: Context) {
   const auth = c.req.header("authorization") ?? "";
-  return auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (auth.startsWith("Bearer ")) return auth.slice(7).trim();
+  if (isEventsStreamRequest(c.req.path)) return c.req.query("access_token") ?? "";
+  return "";
 }
 
 function isPublicPairingRequest(path: string, method: string) {

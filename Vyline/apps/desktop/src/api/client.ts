@@ -102,6 +102,20 @@ function authHeaders(): Record<string, string> {
   return headers;
 }
 
+/**
+ * EventSource などブラウザからカスタムヘッダを送れない接続向けの query param 認証。
+ * backend は events/stream パスに限ってこれらの query param をヘッダ相当として受け付ける。
+ */
+export function subdeviceAuthParams(): URLSearchParams {
+  const params = new URLSearchParams();
+  const sessionToken =
+    typeof localStorage !== "undefined" ? localStorage.getItem("vyline:subdevice-session") : null;
+  const installationId = getSubdeviceInstallationId();
+  if (sessionToken) params.set("access_token", sessionToken);
+  if (installationId) params.set("installation_id", installationId);
+  return params;
+}
+
 async function request<T>(
   method: string,
   path: string,

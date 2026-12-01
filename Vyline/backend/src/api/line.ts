@@ -23,6 +23,8 @@
 
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import { subscribeTalkEventSeqs, talkEventBufferSeq } from "../line/talkEventBuffer.js";
 import { recordingRouter } from "./recordings.js";
 import {
   getSquareFeatureStatus,
@@ -1475,6 +1477,47 @@ lineRouter.get("/:accountId/fetchOperations", async (c) => {
   } catch (err) {
     return handleError(err, c);
   }
+});
+
+// ─── GET /line/:accountId/events/stream ───────
+// Talk Push バッファの新着を SSE で即時通知し、フロントの定期 events poll を置き換える。
+// payload は流さず seq だけを通知する。本文は従来どおり fetchOperations で取得するため、
+// ローカル削除フィルタ等の既存意味論を push 経路へ複製しないで済む。
+// vite proxy の socket timeout (60s) 対策として heartbeat を 20s 間隔で送る。
+
+const EVENTS_STREAM_HEARTBEAT_MS = 20_000;
+
+lineRouter.get("/:accountId/events/stream", (c) => {
+  const accountId = c.req.param("accountId");
+  return streamSSE(c, async (stream) => {
+    let closed = false;
+    stream.onAbort(() => {
+      closed = true;
+    });
+    // writeSSE はクライアントが読むまで解決しない（TransformStream backpressure）ため、
+    // hello より先に購読を開始して通知漏れの race を潰す。writer.write は呼び出し順に
+    // 直列化されるので frame 順序は hello → events に保たれる。
+    const unsubscribe = subscribeTalkEventSeqs(accountId, (seq) => {
+      if (closed) return;
+      void stream.writeSSE({ event: "events", data: JSON.stringify({ seq }) });
+    });
+    await stream.writeSSE({
+      event: "hello",
+      data: JSON.stringify({ seq: talkEventBufferSeq(accountId) }),
+    });
+    try {
+      while (!closed && !stream.aborted) {
+        await stream.sleep(EVENTS_STREAM_HEARTBEAT_MS);
+        if (closed || stream.aborted) break;
+        await stream.writeSSE({
+          event: "heartbeat",
+          data: JSON.stringify({ seq: talkEventBufferSeq(accountId) }),
+        });
+      }
+    } finally {
+      unsubscribe();
+    }
+  });
 });
 
 // ─── GET /line/:accountId/messages/:chatMid/delta ───

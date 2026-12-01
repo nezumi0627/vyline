@@ -198,6 +198,18 @@ const routes: Array<[string, Method, OpSpec]> = [
       responses: { "200": jsonRes("イベント配列") },
     },
   ],
+  [
+    "/line/{accountId}/events/stream",
+    "get",
+    {
+      op: "eventsStream",
+      summary: "イベント新着の SSE push 通知（seq のみ。本文は fetchOperations で取得）",
+      description: "Vyline 拡張。イベントの定期ポーリングを置き換える text/event-stream",
+      tags: ["session"],
+      params: [acc],
+      responses: { "200": jsonRes("SSE ストリーム") },
+    },
+  ],
 
   // ── chats ───────────────────────────────────────────────
   [
