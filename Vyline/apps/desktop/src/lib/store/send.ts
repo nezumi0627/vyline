@@ -1,0 +1,932 @@
+/**
+ * 送信・編集・取り消し・再送 のスライス。
+ */
+
+import type { State, StoreGet, StoreSet } from "./state.js";
+import { api } from "../../api/client.js";
+import { compressImageFile } from "../../utils/compressImage.js";
+import { lineStickerUrl } from "../../utils/lineMedia.js";
+import { parseMentions } from "../../utils/mention.js";
+import { mapMessage } from "../mappers.js";
+import type { Message, MessageState } from "../store-types.js";
+import {
+  buildContactCache,
+  combinationPlacementsFromItems,
+  createPendingMessageId,
+  messagePreview,
+  persistCombinationStickerPreview,
+  scheduleMessageRefresh,
+  sendFailureStatus,
+  snapshotFromMessage,
+} from "./messageUtils.js";
+import { accountDraftKey } from "./runtime.js";
+import { canUnsendMessage, type Message as LineMessage } from "@vyline/types";
+
+export function createSendSlice(
+  set: StoreSet,
+  get: StoreGet,
+): Pick<
+  State,
+  | "sendMessage"
+  | "sendSticker"
+  | "sendCombinationSticker"
+  | "sendLineEmoji"
+  | "sendImageFile"
+  | "sendAudio"
+  | "revokeMessage"
+  | "editMessage"
+  | "toggleShowOriginal"
+  | "retryMessage"
+> {
+  return {
+    sendMessage: async (chatId, text, opts) => {
+      const { accountId, demoMode, replyToId, blockedMids } = get();
+      if (demoMode) {
+        const trimmed = text;
+        if (!trimmed.trim() && !trimmed.includes("\uFFFC")) return;
+        const message: Message = {
+          id: `demo_${Date.now()}`,
+          chatId,
+          authorId: "me",
+          kind: "text",
+          text: trimmed,
+          createdAt: Date.now(),
+          status: "read",
+          read: true,
+          messageState: "normal",
+          replyToId: replyToId ?? undefined,
+        };
+        set((st) => ({
+          messages: [...st.messages, message],
+          drafts: { ...st.drafts, [accountDraftKey(st.accountId, chatId)]: "" },
+          replyToId: null,
+        }));
+        get().showNotice("デモ送信（外部通信なし）");
+        return;
+      }
+      if (!accountId || (!text.trim() && !text.includes("\uFFFC"))) return;
+      // ブロック中の友だちには送信しない（DM の chatId は相手 MID）
+      if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+      const trimmed = text; // 文中 sticon の前後空白を落とさない
+      const relatedMessageId = replyToId ?? undefined;
+      const tempId = createPendingMessageId();
+      let optimisticSticons: import("../../utils/lineSticon.js").SticonResource[] | undefined;
+      let optimisticMentions: import("../../utils/mention.js").MentionInfo[] | undefined;
+      try {
+        const replace = opts?.contentMetadata?.REPLACE;
+        if (replace) {
+          const parsed = JSON.parse(replace) as {
+            sticon?: { resources?: import("../../utils/lineSticon.js").SticonResource[] };
+          };
+          optimisticSticons = parsed.sticon?.resources;
+        }
+        optimisticMentions = parseMentions(opts?.contentMetadata as Record<string, string> | null);
+      } catch {
+        /* ignore */
+      }
+      const optimistic: Message = {
+        id: tempId,
+        chatId,
+        authorId: "me",
+        kind: "text",
+        text: trimmed,
+        createdAt: Date.now(),
+        status: "sending",
+        read: false,
+        messageState: "normal",
+        replyToId: relatedMessageId,
+        retry: {
+          kind: "text",
+          text: trimmed,
+          relatedMessageId,
+          contentMetadata: opts?.contentMetadata,
+        },
+        ...(optimisticSticons?.length ? { sticons: optimisticSticons } : {}),
+        ...(optimisticMentions?.length ? { mentions: optimisticMentions } : {}),
+      };
+      set((st) => ({
+        messages: [...st.messages, optimistic],
+        drafts: { ...st.drafts, [accountDraftKey(st.accountId, chatId)]: "" },
+        replyToId: null,
+      }));
+
+      void (async () => {
+        let res: Awaited<ReturnType<typeof api.line.sendMessage>>;
+        try {
+          res = await api.line.sendMessage(accountId!, chatId, trimmed, {
+            relatedMessageId,
+            contentMetadata: opts?.contentMetadata,
+            mute: opts?.mute,
+          });
+          if (get().accountId !== accountId) return;
+        } catch {
+          if (get().accountId !== accountId) return;
+          set((st) => ({
+            messages: st.messages.map((m) =>
+              m.id === tempId
+                ? {
+                    ...m,
+                    status: "uncertain",
+                    deliveryError: "送信結果を確認できません。トーク履歴を確認してください。",
+                  }
+                : m,
+            ),
+          }));
+          return;
+        }
+        if (get().accountId !== accountId) return;
+        if (!res.ok) {
+          set((st) => ({
+            messages: st.messages.map((m) =>
+              m.id === tempId
+                ? {
+                    ...m,
+                    status: sendFailureStatus(res),
+                    deliveryError: res.error || "送信に失敗しました。通信状態を確認してください。",
+                  }
+                : m,
+            ),
+          }));
+          return;
+        }
+        if (res.message) {
+          const contactCache = buildContactCache(get().chats);
+          const mapped = mapMessage(
+            res.message,
+            chatId,
+            accountId!,
+            contactCache,
+            get().settings.mediaAutoSave ?? true,
+          );
+          set((st) => ({
+            messages: st.messages.map((m) => (m.id === tempId ? mapped : m)),
+            chats: st.chats.map((c) =>
+              c.id === chatId
+                ? {
+                    ...c,
+                    lastMessagePreview: messagePreview(mapped),
+                    lastMessageTime: Math.max(c.lastMessageTime ?? 0, mapped.createdAt),
+                  }
+                : c,
+            ),
+          }));
+        } else {
+          set((st) => ({
+            messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+          }));
+        }
+        scheduleMessageRefresh(
+          accountId,
+          chatId,
+          () => get().accountId === accountId,
+          () => {
+            void get().refreshMessages(chatId, { force: true });
+          },
+        );
+      })();
+    },
+
+    sendSticker: async (chatId, packageId, stickerId, isPremium?: boolean) => {
+      const { accountId, demoMode, blockedMids } = get();
+      if (demoMode) {
+        if (!packageId || !stickerId) return;
+        set((st) => ({
+          messages: [
+            ...st.messages,
+            {
+              id: `demo_sticker_${Date.now()}`,
+              chatId,
+              authorId: "me",
+              kind: "sticker",
+              sticker: `/demo/sticker-${stickerId}.svg`,
+              altText: "デモスタンプ",
+              createdAt: Date.now(),
+              status: "read",
+              read: true,
+              messageState: "normal",
+              retry: { kind: "sticker", packageId, stickerId, isPremium },
+            },
+          ],
+        }));
+        get().showNotice("デモスタンプ送信（外部通信なし）");
+        return;
+      }
+      if (!accountId || !packageId || !stickerId) return;
+      if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+      const tempId = createPendingMessageId("sticker");
+      const optimistic: Message = {
+        id: tempId,
+        chatId,
+        authorId: "me",
+        kind: "sticker",
+        sticker: lineStickerUrl(stickerId),
+        createdAt: Date.now(),
+        status: "sending",
+        read: false,
+        messageState: "normal",
+        retry: { kind: "sticker", packageId, stickerId, isPremium },
+      };
+      set((st) => ({ messages: [...st.messages, optimistic] }));
+
+      void (async () => {
+        try {
+          const res = await api.line.sendSticker(accountId!, chatId, {
+            packageId,
+            stickerId,
+            ...(isPremium ? { isPremium: true } : {}),
+          });
+          if (get().accountId !== accountId) return;
+          if (!res.ok) {
+            set((st) => ({
+              messages: st.messages.map((m) =>
+                m.id === tempId ? { ...m, status: sendFailureStatus(res) } : m,
+              ),
+            }));
+            return;
+          }
+          if (res.message) {
+            const contactCache = buildContactCache(get().chats);
+            const mapped = mapMessage(
+              res.message,
+              chatId,
+              accountId!,
+              contactCache,
+              get().settings.mediaAutoSave ?? true,
+            );
+            const finalMsg: Message = {
+              ...mapped,
+              kind: "sticker",
+              sticker:
+                mapped.sticker?.startsWith("http") || mapped.sticker?.startsWith("/api/")
+                  ? mapped.sticker
+                  : lineStickerUrl(stickerId),
+            };
+            set((st) => ({
+              messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),
+              chats: st.chats.map((c) =>
+                c.id === chatId
+                  ? {
+                      ...c,
+                      lastMessagePreview: "スタンプ",
+                      lastMessageTime: Math.max(c.lastMessageTime ?? 0, finalMsg.createdAt),
+                    }
+                  : c,
+              ),
+            }));
+          } else {
+            set((st) => ({
+              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+            }));
+          }
+          scheduleMessageRefresh(
+            accountId,
+            chatId,
+            () => get().accountId === accountId,
+            () => {
+              void get().refreshMessages(chatId, { force: true });
+            },
+          );
+        } catch {
+          if (get().accountId !== accountId) return;
+          set((st) => ({
+            messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m)),
+          }));
+        }
+      })();
+    },
+
+    sendCombinationSticker: async (chatId, items) => {
+      const { accountId, demoMode, blockedMids } = get();
+      if (demoMode) {
+        if (!items.length) return;
+        set((st) => ({
+          messages: [
+            ...st.messages,
+            {
+              id: `demo_combo_${Date.now()}`,
+              chatId,
+              authorId: "me",
+              kind: "sticker",
+              sticker: "/demo/sticker-ok.svg",
+              altText: "組み合わせスタンプ",
+              createdAt: Date.now(),
+              status: "read",
+              read: true,
+              messageState: "normal",
+            },
+          ],
+        }));
+        get().showNotice("組み合わせスタンプをデモ送信しました");
+        return;
+      }
+      if (!accountId || !items.length) return;
+      if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+      const placements = combinationPlacementsFromItems(items);
+      const tempId = createPendingMessageId("combo");
+      const optimistic: Message = {
+        id: tempId,
+        chatId,
+        authorId: "me",
+        kind: "sticker",
+        sticker: lineStickerUrl(items[0]!.stickerId),
+        createdAt: Date.now(),
+        status: "sending",
+        read: false,
+        messageState: "normal",
+        retry: { kind: "combinationSticker", items: items.map((item) => ({ ...item })) },
+      };
+      set((st) => ({ messages: [...st.messages, optimistic] }));
+
+      void (async () => {
+        try {
+          const res = await api.line.sendCombinationSticker(accountId!, chatId, items);
+          if (get().accountId !== accountId) return;
+          if (!res.ok) {
+            set((st) => ({
+              messages: st.messages.map((m) =>
+                m.id === tempId ? { ...m, status: sendFailureStatus(res) } : m,
+              ),
+            }));
+            return;
+          }
+          if (res.message) {
+            // 送信レスポンスの実証用ログ（ID・キー名のみ。トークン等は出さない）
+            try {
+              const meta = (res.message.contentMetadata ?? null) as Record<string, unknown> | null;
+              console.debug("[vyline] combination sticker sent", {
+                messageId: res.message.id,
+                metaKeys: meta ? Object.keys(meta) : null,
+                csstkId: typeof meta?.CSSTKID === "string" ? meta.CSSTKID : null,
+              });
+            } catch {
+              /* ignore */
+            }
+            const contactCache = buildContactCache(get().chats);
+            const mapped = mapMessage(
+              res.message,
+              chatId,
+              accountId!,
+              contactCache,
+              get().settings.mediaAutoSave ?? true,
+            );
+            // 履歴表示は CSSTKID / メッセージID のどちらでもプレビューを引けるよう両方保存
+            const preview = await persistCombinationStickerPreview(
+              accountId!,
+              res.message,
+              placements,
+            );
+            if (get().accountId !== accountId) return;
+            const finalMsg: Message = {
+              ...mapped,
+              kind: "sticker",
+              sticker: preview || mapped.sticker || "🧩",
+            };
+            set((st) => ({
+              messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),
+              chats: st.chats.map((c) =>
+                c.id === chatId
+                  ? {
+                      ...c,
+                      lastMessagePreview: "スタンプ",
+                      lastMessageTime: Math.max(c.lastMessageTime ?? 0, finalMsg.createdAt),
+                    }
+                  : c,
+              ),
+            }));
+          } else {
+            set((st) => ({
+              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+            }));
+          }
+          scheduleMessageRefresh(
+            accountId,
+            chatId,
+            () => get().accountId === accountId,
+            () => {
+              void get().refreshMessages(chatId, { force: true });
+            },
+          );
+        } catch {
+          if (get().accountId !== accountId) return;
+          set((st) => ({
+            messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m)),
+          }));
+        }
+      })();
+    },
+
+    sendLineEmoji: async (chatId, packageId, sticonId) => {
+      const { accountId, demoMode, blockedMids } = get();
+      if (demoMode) {
+        if (!packageId || !sticonId) return;
+        set((st) => ({
+          messages: [
+            ...st.messages,
+            {
+              id: `demo_emoji_${Date.now()}`,
+              chatId,
+              authorId: "me",
+              kind: "emoji",
+              text: sticonId === "smile" ? "😊" : "✨",
+              createdAt: Date.now(),
+              status: "read",
+              read: true,
+              messageState: "normal",
+            },
+          ],
+        }));
+        get().showNotice("LINE絵文字をデモ送信しました");
+        return;
+      }
+      if (!accountId || !packageId || !sticonId) return;
+      if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+
+      const tempId = createPendingMessageId("emoji");
+      const optimistic: Message = {
+        id: tempId,
+        chatId,
+        authorId: "me",
+        kind: "text",
+        text: "\uFFFC",
+        sticons: [
+          {
+            productId: packageId,
+            sticonId,
+            S: 0,
+            E: 1,
+            alt: "emoji",
+          },
+        ],
+        createdAt: Date.now(),
+        status: "sending",
+        read: false,
+        messageState: "normal",
+        retry: { kind: "emoji", packageId, sticonId },
+      };
+      set((st) => ({ messages: [...st.messages, optimistic] }));
+
+      void (async () => {
+        try {
+          const res = await api.line.sendEmoji(accountId!, chatId, {
+            packageId,
+            sticonId,
+          });
+          if (get().accountId !== accountId) return;
+          if (res.ok) {
+            set((st) => ({
+              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+            }));
+            scheduleMessageRefresh(
+              accountId,
+              chatId,
+              () => get().accountId === accountId,
+              () => {
+                void get().refreshMessages(chatId, { force: true });
+              },
+            );
+          } else {
+            set((st) => ({
+              messages: st.messages.map((m) =>
+                m.id === tempId ? { ...m, status: sendFailureStatus(res) } : m,
+              ),
+            }));
+          }
+        } catch {
+          if (get().accountId !== accountId) return;
+          set((st) => ({
+            messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m)),
+          }));
+        }
+      })();
+    },
+
+    sendImageFile: async (chatId, file) => {
+      const { accountId, demoMode, blockedMids } = get();
+      if (demoMode) {
+        const isVideo = file.type.startsWith("video/");
+        const localUrl = URL.createObjectURL(file);
+        set((st) => ({
+          messages: [
+            ...st.messages,
+            {
+              id: `demo_media_${Date.now()}`,
+              chatId,
+              authorId: "me",
+              kind: isVideo ? "video" : "image",
+              imageSrc: localUrl,
+              createdAt: Date.now(),
+              status: "read",
+              read: true,
+              messageState: "normal",
+            },
+          ],
+        }));
+        get().showNotice(`${isVideo ? "動画" : "画像"}をデモ送信しました`);
+        return;
+      }
+      if (!accountId) return;
+      if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+      const isVideo = file.type.startsWith("video/");
+      const tempId = createPendingMessageId(isVideo ? "video" : "image");
+      const localUrl = URL.createObjectURL(file);
+      const optimistic: Message = {
+        id: tempId,
+        chatId,
+        authorId: "me",
+        kind: isVideo ? "video" : "image",
+        imageSrc: localUrl,
+        createdAt: Date.now(),
+        status: "sending",
+        read: false,
+        messageState: "normal",
+      };
+      set((st) => ({ messages: [...st.messages, optimistic] }));
+      let uploadStarted = false;
+      try {
+        const highQuality = get().settings.highQualityImages;
+        const { blob, mime } = highQuality
+          ? { blob: file, mime: file.type || "application/octet-stream" }
+          : await compressImageFile(file);
+        if (blob.size > 11_000_000) {
+          window.alert(
+            blob === file
+              ? "ファイルが大きすぎます（11MB まで）"
+              : "画像が大きすぎます（圧縮後も 11MB 超）",
+          );
+          set((st) => ({ messages: st.messages.filter((m) => m.id !== tempId) }));
+          return;
+        }
+        const buf = await blob.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        const dataBase64 = btoa(binary);
+        uploadStarted = true;
+        const filename =
+          !isVideo && mime === "image/jpeg" && blob !== file
+            ? `${(file.name || "image").replace(/\.[^.]+$/, "")}.jpg`
+            : file.name || (isVideo ? "video.mp4" : "image.jpg");
+        const res = await api.line.sendMedia(accountId!, chatId, dataBase64, {
+          mimeType: mime,
+          filename,
+          mediaType: isVideo ? "video" : "image",
+        });
+        if (get().accountId !== accountId) return;
+        if (res.ok) {
+          scheduleMessageRefresh(
+            accountId,
+            chatId,
+            () => get().accountId === accountId,
+            () => {
+              void get().refreshMessages(chatId, { force: true });
+            },
+          );
+        } else {
+          set((st) => ({
+            messages:
+              res.deliveryStatus === "unknown"
+                ? st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m))
+                : st.messages.filter((m) => m.id !== tempId),
+          }));
+        }
+      } catch {
+        if (get().accountId !== accountId) return;
+        set((st) => ({
+          messages: uploadStarted
+            ? st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m))
+            : st.messages.filter((m) => m.id !== tempId),
+        }));
+      } finally {
+        // 送信完了後にローカルURLを解放（60s 後でも安全な間隔）
+        setTimeout(() => URL.revokeObjectURL(localUrl), 60_000);
+      }
+    },
+
+    sendAudio: async (chatId, seconds, blob) => {
+      const { accountId, demoMode, blockedMids } = get();
+      if (demoMode) {
+        const localUrl = URL.createObjectURL(blob);
+        set((st) => ({
+          messages: [
+            ...st.messages,
+            {
+              id: `demo_audio_${Date.now()}`,
+              chatId,
+              authorId: "me",
+              kind: "audio",
+              audioSrc: localUrl,
+              audioSeconds: Math.max(1, seconds),
+              createdAt: Date.now(),
+              status: "read",
+              read: true,
+              messageState: "normal",
+            },
+          ],
+        }));
+        get().showNotice("音声メッセージをデモ送信しました");
+        return;
+      }
+      if (!accountId || !blob || blob.size === 0) return;
+      if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+      void (async () => {
+        let requestStarted = false;
+        try {
+          const buf = await blob.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = "";
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+          }
+          const dataBase64 = btoa(binary);
+          const mime = blob.type || "audio/webm";
+          const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
+          requestStarted = true;
+          const res = await api.line.sendMedia(accountId!, chatId, dataBase64, {
+            mimeType: mime,
+            filename: `voice-${seconds}s.${ext}`,
+            mediaType: "audio",
+          });
+          if (get().accountId !== accountId) return;
+          if (!res.ok) {
+            window.alert(
+              res.deliveryStatus === "unknown"
+                ? "音声メッセージの送信結果を確認できません。トーク履歴を更新して確認してください。"
+                : (res.error ?? "音声メッセージの送信に失敗しました"),
+            );
+            return;
+          }
+          scheduleMessageRefresh(
+            accountId,
+            chatId,
+            () => get().accountId === accountId,
+            () => {
+              void get().refreshMessages(chatId, { force: true });
+            },
+          );
+        } catch {
+          if (get().accountId !== accountId) return;
+          window.alert(
+            requestStarted
+              ? "音声メッセージの送信結果を確認できません。トーク履歴を更新して確認してください。"
+              : "音声メッセージを送信する前の準備に失敗しました。",
+          );
+        }
+      })();
+    },
+
+    revokeMessage: async (id) => {
+      const { accountId, activeChatId, demoMode } = get();
+      if (!accountId && !demoMode) return;
+      const msg = get().messages.find((m) => m.id === id);
+      // 未送信・失敗・送信中のメッセージはサーバ側に取消対象がない。
+      if (!msg || (msg.status !== "sent" && msg.status !== "read") || id.startsWith("pending_")) {
+        get().showNotice(
+          msg?.status === "failed"
+            ? "送信失敗のメッセージは取り消せません。再送してください"
+            : "送信が完了してから取り消しできます",
+        );
+        return;
+      }
+      if (msg.messageState.startsWith("revoked") || msg.revokedSnapshot) {
+        get().showNotice("一度取り消したメッセージは再度取り消せません");
+        return;
+      }
+      const isPremium = Boolean(get().self.premium?.active);
+      if (!demoMode && !canUnsendMessage(msg.createdAt, isPremium)) {
+        get().showNotice(
+          isPremium
+            ? "送信取り消しできません（LYPプレミアムは送信後7日以内です）"
+            : "送信取り消しできません（通常は送信後1時間以内です）",
+        );
+        return;
+      }
+      const prevState = msg.messageState ?? "normal";
+      const historyEntry = {
+        state: prevState,
+        text: msg.text ?? null,
+        contentType: msg.kind,
+        updatedTime: Date.now(),
+      };
+      set((st) => ({
+        messages: st.messages.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                history: [...(m.history ?? []), historyEntry],
+                revokedSnapshot: m.revokedSnapshot ?? snapshotFromMessage(m),
+                messageState: "revoked-by-self" as MessageState,
+                text: undefined,
+              }
+            : m,
+        ),
+      }));
+      if (demoMode) {
+        get().showNotice("メッセージをデモ取り消ししました");
+        return;
+      }
+      let errText = "";
+      try {
+        const res = await api.line.unsendMessage(accountId!, id);
+        if (get().accountId !== accountId) return;
+        if (!res.ok) throw new Error(res.error || "取り消しに失敗しました");
+      } catch (err) {
+        if (get().accountId !== accountId) return;
+        set((st) => ({
+          messages: st.messages.map((m) =>
+            m.id === id && m.messageState === "revoked-by-self" ? msg : m,
+          ),
+        }));
+        errText = err instanceof Error ? err.message : String(err);
+        if (
+          errText.includes("MESSAGE_NOT_DESTRUCTIBLE") ||
+          errText.includes("message too old") ||
+          errText.includes("too old")
+        ) {
+          get().showNotice("送信取り消しできません（送信取り消し可能な時間を過ぎています）");
+        } else {
+          get().showNotice(errText || "取り消しに失敗しました");
+        }
+        return;
+      }
+      if (get().accountId !== accountId) return;
+      const currentChatId = get().activeChatId ?? activeChatId;
+      if (currentChatId) await get().refreshMessages(currentChatId, { force: true });
+    },
+
+    editMessage: async (id, newText) => {
+      const { accountId, activeChatId, demoMode } = get();
+      if (!accountId && !demoMode) return;
+      // 送信中の楽観メッセージは編集できない
+      const msg = get().messages.find((m) => m.id === id);
+      if (!msg || msg.status === "sending" || id.startsWith("pending_")) {
+        window.alert("送信が完了してから編集できます");
+        return;
+      }
+      const prevText = msg.text ?? "";
+      if (prevText === newText.trim()) return;
+
+      // 楽観的にローカルメッセージを更新
+      set((st) => ({
+        messages: st.messages.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                text: newText,
+                edited: true,
+                editedAt: Date.now(),
+                originalText: m.originalText ?? prevText,
+                showOriginal: false,
+              }
+            : m,
+        ),
+      }));
+
+      if (demoMode) {
+        get().showNotice("メッセージをデモ編集しました");
+        return;
+      }
+
+      try {
+        const res = await api.line.editMessage(accountId!, msg.chatId, id, newText);
+        if (get().accountId !== accountId) return;
+        if (res.ok) {
+          get().showNotice("メッセージを編集しました");
+          const currentChatId = get().activeChatId ?? activeChatId;
+          if (currentChatId) await get().refreshMessages(currentChatId, { force: true });
+        } else {
+          // 失敗時はロールバック
+          set((st) => ({
+            messages: st.messages.map((m) =>
+              m.id === id ? { ...m, text: prevText, edited: msg.edited } : m,
+            ),
+          }));
+          window.alert(res.error ?? "メッセージの編集に失敗しました");
+        }
+      } catch (err) {
+        if (get().accountId !== accountId) return;
+        // 失敗時はロールバック
+        set((st) => ({
+          messages: st.messages.map((m) =>
+            m.id === id ? { ...m, text: prevText, edited: msg.edited } : m,
+          ),
+        }));
+        window.alert(`メッセージの編集に失敗しました: ${String(err)}`);
+      }
+    },
+
+    toggleShowOriginal: (id) =>
+      set((st) => ({
+        messages: st.messages.map((m) =>
+          m.id === id ? { ...m, showOriginal: !m.showOriginal } : m,
+        ),
+      })),
+
+    retryMessage: async (id) => {
+      const accountId = get().accountId;
+      const msg = get().messages.find((m) => m.id === id);
+      if (
+        !accountId ||
+        !msg ||
+        (msg.status !== "failed" && msg.status !== "uncertain") ||
+        msg.messageState.startsWith("revoked") ||
+        !msg.retry
+      )
+        return;
+      const chatId = msg.chatId;
+      const intent = msg.retry;
+      set((st) => ({
+        messages: st.messages.map((m) => (m.id === id ? { ...m, status: "sending" } : m)),
+      }));
+      const markFailed = (status: Message["status"] = "failed") => {
+        if (get().accountId !== accountId) return;
+        set((st) => ({
+          messages: st.messages.map((m) => (m.id === id ? { ...m, status } : m)),
+        }));
+      };
+      try {
+        let ok = false;
+        let failureStatus: Message["status"] = "failed";
+        let confirmed: LineMessage | null = null;
+        if (intent.kind === "text") {
+          const res = await api.line.sendMessage(accountId, chatId, intent.text, {
+            relatedMessageId: intent.relatedMessageId,
+            contentMetadata: intent.contentMetadata,
+          });
+          ok = res.ok;
+          if (!res.ok) failureStatus = sendFailureStatus(res);
+          confirmed = res.ok ? (res.message ?? null) : null;
+        } else if (intent.kind === "sticker") {
+          const res = await api.line.sendSticker(accountId, chatId, {
+            packageId: intent.packageId,
+            stickerId: intent.stickerId,
+            isPremium: intent.isPremium,
+          });
+          ok = res.ok;
+          if (!res.ok) failureStatus = sendFailureStatus(res);
+          confirmed = res.ok ? (res.message ?? null) : null;
+        } else if (intent.kind === "emoji") {
+          const res = await api.line.sendEmoji(accountId, chatId, {
+            packageId: intent.packageId,
+            sticonId: intent.sticonId,
+          });
+          ok = res.ok;
+          if (!res.ok) failureStatus = sendFailureStatus(res);
+        } else if (intent.kind === "combinationSticker") {
+          const res = await api.line.sendCombinationSticker(accountId, chatId, intent.items);
+          ok = res.ok;
+          if (!res.ok) failureStatus = sendFailureStatus(res);
+          confirmed = res.ok ? (res.message ?? null) : null;
+        }
+        if (get().accountId !== accountId) return;
+        if (ok && confirmed && intent.kind === "combinationSticker") {
+          // 再送でも送信時と同じくローカルプレビューを保存（mapMessage が CSSTKID/メッセージIDで引ける）
+          await persistCombinationStickerPreview(
+            accountId,
+            confirmed,
+            combinationPlacementsFromItems(intent.items),
+          );
+          if (get().accountId !== accountId) return;
+        }
+        if (!ok) {
+          markFailed(failureStatus);
+          return;
+        }
+        if (confirmed) {
+          const contactCache = buildContactCache(get().chats);
+          const mapped = mapMessage(
+            confirmed,
+            chatId,
+            accountId,
+            contactCache,
+            get().settings.mediaAutoSave ?? true,
+          );
+          // 重い refreshMessages(force) は同期を止め得るため、確認済みメッセージで直接反映
+          set((st) => ({
+            messages: st.messages.map((m) =>
+              m.id === id ? { ...m, ...mapped, id: mapped.id } : m,
+            ),
+            chats: st.chats.map((c) =>
+              c.id === chatId
+                ? {
+                    ...c,
+                    lastMessagePreview: messagePreview(mapped),
+                    lastMessageTime: Math.max(c.lastMessageTime ?? 0, mapped.createdAt),
+                  }
+                : c,
+            ),
+          }));
+        } else {
+          set((st) => ({
+            messages: st.messages.map((m) => (m.id === id ? { ...m, status: "sent" } : m)),
+          }));
+        }
+      } catch {
+        markFailed("uncertain");
+      }
+    },
+  };
+}

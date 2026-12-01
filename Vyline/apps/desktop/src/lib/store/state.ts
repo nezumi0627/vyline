@@ -1,0 +1,209 @@
+/**
+ * useStore の State 型とスライシング用の set/get 型。
+ */
+
+import type { Announcement } from "../../api/client.js";
+import type { MentionDraft } from "../../utils/mention.js";
+import type { ContactInfo } from "../mappers.js";
+import type { Chat, Message, Screen, SelfProfile, Settings, VyTheme } from "../store-types.js";
+import type { Chat as LineChat, Message as LineMessage } from "@vyline/types";
+
+export type State = {
+  screen: Screen;
+  /** PRデモ用。true の間は実アカウント・外部APIを使用しない。 */
+  demoMode: boolean;
+  accountId: string | null;
+  activeChatId: string | null;
+  theme: VyTheme;
+  settings: Settings;
+  chats: Chat[];
+  messages: Message[];
+  announcements: Record<string, Announcement[]>;
+  drafts: Record<string, string>;
+  draftSticons: Record<string, import("../../utils/lineSticon.js").SticonResource[]>;
+  draftMentions: Record<string, MentionDraft[]>;
+  replyToId: string | null;
+  highlightMessageId: string | null;
+  /** チャットを開くときの初期位置。未読の先頭、なければ末尾。 */
+  initialChatScrollMessageId: string | null;
+  /** 未読件数はチャットを開くと即時0になるため、初期位置確定まで保持する。 */
+  initialChatScrollUnreadCount: number;
+  /** 初回履歴が届くまで初期スクロールを確定しない。 */
+  initialChatScrollPending: boolean;
+  initialChatScrollMode: "unread" | "bottom" | null;
+  showUpdateNote: boolean;
+  showManualWhatsNew: boolean;
+  seenUpdateVersion: string;
+  profileDrawerOpen: boolean;
+  self: SelfProfile;
+  sidebarWidth: number;
+  sidebarCollapsed: boolean;
+  customOrder: string[];
+  memberProfile: { chatId: string; memberId: string } | null;
+  loadingChats: boolean;
+  loadingMessages: boolean;
+  indexing: { active: boolean; label: string } | null;
+  /** 個別チャットの「既読を無効化」設定（mid → 無効化） */
+  readDisabledMids: Record<string, boolean>;
+  /** ブロック中のユーザー MID 一覧（送信抑止・UI 表示に使用） */
+  blockedMids: string[];
+  /** 誤操作防止のため操作を禁止するチャット MID 一覧 */
+  lockedChatMids: string[];
+
+  /** chatId → 既読ウォーターマーク（DB永続化） */
+  readWatermarks: Record<
+    string,
+    {
+      peerReadUpTo?: string;
+      memberWatermarks?: Array<{ mid: string; upTo: string }>;
+      readSnapshotV4?: {
+        version: number;
+        observedAt: string;
+        stale: boolean;
+        intervals: Array<{
+          readerMid: string;
+          startMessageId: string;
+          endMessageId: string;
+          startTime?: string;
+          endTime?: string;
+        }>;
+      };
+      at: number;
+    }
+  >;
+
+  setScreen: (s: Screen) => void;
+  setAccountId: (id: string | null) => void;
+  toggleChatReadDisabled: (id: string) => void;
+  /** ブロック中一覧をサーバから再取得して反映（アカウント切替時・UI からの呼び出し） */
+  syncBlockedMids: () => Promise<void>;
+  /** ローカルにブロック状態を反映（block/unblock 直後に呼ぶ） */
+  setBlockedMids: (mids: string[]) => void;
+  /** ブロック中なら true（送信抑止用） */
+  isBlockedMid: (mid: string) => boolean;
+  syncChatLocks: () => Promise<void>;
+  setChatLocked: (chatMid: string, locked: boolean) => Promise<boolean>;
+  openChat: (id: string) => void;
+  _activateChat: (id: string, opts?: { history?: boolean }) => void;
+  closeChat: () => void;
+  dismissUpdateNote: () => void;
+  openManualWhatsNew: () => void;
+  closeManualWhatsNew: (openChat?: boolean) => void;
+  setProfileDrawer: (open: boolean) => void;
+  setIndexing: (v: { active: boolean; label: string } | null) => void;
+  /** 一時的な上部ステータス通知（自動消去） */
+  showNotice: (msg: string, ms?: number) => void;
+  notice: string | null;
+
+  hydrateLineData: (payload: {
+    profile: {
+      mid?: string;
+      displayName: string;
+      statusMessage: string;
+      thumbnailUrl?: string;
+      phoneticName?: string;
+      pictureStatus?: string;
+      musicProfile?: string;
+      birthday?: { display?: string } | null;
+      backgroundUrl?: string;
+      profileId?: string;
+      premium?: {
+        active: boolean;
+        planType?: string | number;
+        validUntil?: number;
+        onFreeTrial?: boolean;
+        willExpire?: boolean;
+      } | null;
+    } | null;
+    chats: LineChat[];
+    messages: LineMessage[];
+    readyChatId: string | null;
+    hiddenMids: Set<string>;
+    contactCache: Map<string, ContactInfo>;
+  }) => void;
+
+  resetAccountData: () => void;
+
+  sendMessage: (
+    chatId: string,
+    text: string,
+    opts?: { contentMetadata?: Record<string, string>; mute?: boolean },
+  ) => Promise<void>;
+  sendSticker: (
+    chatId: string,
+    packageId: string,
+    stickerId: string,
+    isPremium?: boolean,
+  ) => Promise<void>;
+  sendCombinationSticker: (
+    chatId: string,
+    items: Array<{ packageId: string; stickerId: string; x?: number; y?: number; size?: number }>,
+  ) => Promise<void>;
+  sendLineEmoji: (chatId: string, packageId: string, sticonId: string) => Promise<void>;
+  sendImageFile: (chatId: string, file: File) => Promise<void>;
+  sendAudio: (chatId: string, seconds: number, blob: Blob) => Promise<void>;
+  revokeMessage: (id: string) => Promise<void>;
+  editMessage: (id: string, newText: string) => Promise<void>;
+  toggleShowOriginal: (id: string) => void;
+  retryMessage: (id: string) => Promise<void>;
+  markRead: (id: string) => Promise<void>;
+  markChatRead: (id: string, target?: string | { force?: boolean }) => Promise<boolean>;
+  markAllChatsRead: () => Promise<void>;
+  setDraft: (chatId: string, text: string) => void;
+  setDraftSticons: (
+    chatId: string,
+    sticons: import("../../utils/lineSticon.js").SticonResource[],
+  ) => void;
+  setDraftMentions: (chatId: string, mentions: MentionDraft[]) => void;
+  setReplyTo: (messageId: string | null) => void;
+  scrollToMessage: (messageId: string) => void;
+  openDirectChatWith: (memberMid: string) => void;
+
+  togglePin: (id: string) => void;
+  toggleHide: (id: string) => void;
+  setHidden: (id: string, hidden: boolean) => void;
+  toggleMute: (id: string) => void;
+  setCustomOrder: (ids: string[]) => void;
+  reorderChat: (dragId: string, targetId: string) => void;
+  moveChat: (id: string, dir: -1 | 1) => void;
+
+  setSidebarWidth: (w: number) => void;
+  toggleSidebar: () => void;
+  setSidebarCollapsed: (v: boolean) => void;
+
+  openMemberProfile: (chatId: string, memberId: string) => void;
+  closeMemberProfile: () => void;
+
+  setTheme: (t: VyTheme) => void;
+  updateThemeField: (field: keyof VyTheme, value: string | number) => void;
+  updateSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
+  /** テーマ・設定・表示状態を初期値へ戻す（ログイン状態・チャット・メッセージは保持） */
+  resetSettings: () => void;
+  setLocalName: (chatId: string, name: string) => void;
+  updateSelf: (patch: Partial<SelfProfile>) => void;
+
+  refreshChats: () => Promise<void>;
+  refreshChatsSilently: () => Promise<void>;
+  refreshMessages: (chatId: string, opts?: { force?: boolean }) => Promise<void>;
+  refreshReadReceipts: (chatId: string, opts?: { force?: boolean }) => Promise<void>;
+  mergeIncomingMessages: (
+    chatId: string,
+    incoming: LineMessage[],
+    opts?: { silent?: boolean },
+  ) => void;
+  applyRevoked: (chatId: string, messageId: string) => void;
+  /** 取消し済みメッセージを履歴から復元 */
+  restoreRevokedMessage: (chatId: string, messageId: string) => Promise<void>;
+  /** 楽観リアクション更新（UNDO は自分の全リアクション除去） */
+  setMessageReaction: (messageId: string, reaction: "UNDO" | string, myMid: string) => void;
+  fetchMessageHistory: (chatId: string, messageId: string) => Promise<Message["history"]>;
+  backfillChat: (chatId: string) => Promise<void>;
+  pollMessagesDelta: (chatId: string) => Promise<void>;
+  pollIncoming: () => Promise<void>;
+  loadAnnouncements: (chatId: string) => Promise<void>;
+  addAnnouncement: (chatId: string, a: Announcement) => void;
+  removeAnnouncement: (chatId: string, seq: string) => void;
+};
+
+export type StoreSet = import("zustand").StoreApi<State>["setState"];
+export type StoreGet = import("zustand").StoreApi<State>["getState"];
