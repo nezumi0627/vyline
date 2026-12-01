@@ -6,7 +6,6 @@ import { App } from "./App.js";
 import { useStore } from "./lib/store.js";
 import { useAuthStore } from "./stores/authStore.js";
 import { useDraftStore } from "./stores/draftStore.js";
-import { useSettingsStore } from "./stores/settingsStore.js";
 import { useThemeStore } from "./stores/themeStore.js";
 import { hydrateDismissedChatState } from "./utils/dismissedChats.js";
 import { hydrateHiddenChats } from "./hooks/useHiddenChats.js";
@@ -66,7 +65,7 @@ appRoot.render(
   </div>,
 );
 
-const stores = [useAuthStore, useSettingsStore, useDraftStore, useThemeStore, useStore];
+const stores = [useAuthStore, useDraftStore, useThemeStore, useStore];
 let startupInitializationFailed = false;
 import.meta.hot?.dispose(() => {
   disposed = true;

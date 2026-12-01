@@ -190,11 +190,21 @@ export function useVylineSync(enabled = true) {
       // tick() は追跡の期限（グループは 15 分）で止まるので、最初の一回は直接取りに行く。
       void refreshReadReceipts(activeChatId);
     });
+    // zustand は messages をインプレースで変更しないので、参照が同じならスキャン結果は変わらない。
+    // それ以外の state 更新（キー入力の下書き等）で全件スキャンが走るのを避ける。
+    let primedScanRef: ReturnType<typeof useStore.getState>["messages"] | null = null;
+    let primedScanResult = false;
+    const hasOwnMessage = (state: ReturnType<typeof useStore.getState>) => {
+      if (state.messages !== primedScanRef) {
+        primedScanResult = state.messages.some(
+          (m) => m.chatId === activeChatId && m.authorId === "me",
+        );
+        primedScanRef = state.messages;
+      }
+      return primedScanResult;
+    };
     const primeIfVisible = (state: ReturnType<typeof useStore.getState>) =>
-      prime(
-        state.messages.some((m) => m.chatId === activeChatId && m.authorId === "me"),
-        document.visibilityState !== "hidden",
-      );
+      prime(hasOwnMessage(state), document.visibilityState !== "hidden");
     const unsubscribe = useStore.subscribe(primeIfVisible);
     const retryPrimeOnVisibility = () => {
       if (document.visibilityState === "visible") primeIfVisible(useStore.getState());
@@ -217,8 +227,20 @@ export function useVylineSync(enabled = true) {
       () => document.visibilityState !== "hidden",
       () => useStore.getState().markChatRead(activeChatId),
     );
+    // 上の prime と同じく、messages の参照が変わらない限り再スキャンしない。
+    let peerScanRef: ReturnType<typeof useStore.getState>["messages"] | null = null;
+    let peerScanResult = false;
+    const hasPeerMessage = (state: ReturnType<typeof useStore.getState>) => {
+      if (state.messages !== peerScanRef) {
+        peerScanResult = state.messages.some(
+          (m) => m.chatId === activeChatId && m.authorId !== "me",
+        );
+        peerScanRef = state.messages;
+      }
+      return peerScanResult;
+    };
     const send = (state: ReturnType<typeof useStore.getState>) => {
-      if (!state.messages.some((m) => m.chatId === activeChatId && m.authorId !== "me")) return;
+      if (!hasPeerMessage(state)) return;
       void retryMarkRead();
     };
     send(useStore.getState());
