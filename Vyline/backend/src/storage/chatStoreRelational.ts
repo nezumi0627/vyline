@@ -177,7 +177,7 @@ export function ensureRelationalChatSchema(): void {
       at TEXT NOT NULL, PRIMARY KEY(account_id, chat_mid)
     );
   `);
-  // 廃止した chat_read_cursors_v1 の self 既読位置を chat_local_read_v2 へ単調に折り畳み、旧テーブルを削除する。
+  // 廃止した chat_read_cursors_v1 の self 既読位置を chat_local_read_v2 へ単調に折り畳む。旧テーブルは保持し、追加的でロールバック可能な移行に留める。
   migrateOnce("chat-read-cursors-v1-fold", () => {
     const table = sqlite
       .query("SELECT name FROM sqlite_master WHERE type='table' AND name='chat_read_cursors_v1'")
