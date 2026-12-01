@@ -392,6 +392,7 @@ function writeVariant(
   chatMid: string,
   message: StoredMessage | MessageSnapshot,
   owner: Owner,
+  batch: MessageBatch,
 ): void {
   const snapshot = owner === "snapshot";
   const table = snapshot ? "chat_message_snapshots_v2" : "chat_messages_v2";
@@ -446,10 +447,9 @@ function writeVariant(
   const nextMetadata = Object.entries(message.contentMetadata ?? {})
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .sort(([a], [b]) => a.localeCompare(b));
-  const currentMetadata = sqlite
-    .query(`SELECT key,value FROM chat_message_metadata_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY key`)
-    .all(...relationKey) as Array<{ key: string; value: string }>;
+  const currentMetadata = (batch.metadata.get(batchKey(message.id, owner)) ?? []).map(
+    ([key, value]) => ({ key, value }),
+  );
   if (
     !isDeepStrictEqual(
       currentMetadata,
@@ -467,11 +467,7 @@ function writeVariant(
   }
 
   const nextReaders = message.readBy ?? [];
-  const currentReaders = sqlite
-    .query(`SELECT reader_mid FROM chat_message_readers_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`)
-    .all(...relationKey)
-    .map((row) => (row as { reader_mid: string }).reader_mid);
+  const currentReaders = batch.readers.get(batchKey(message.id, owner)) ?? [];
   if (!isDeepStrictEqual(currentReaders, nextReaders)) {
     sqlite
       .query(`DELETE FROM chat_message_readers_v2
@@ -485,11 +481,7 @@ function writeVariant(
   }
 
   const nextReactions = message.reactions ?? [];
-  const currentReactions = sqlite
-    .query(`SELECT from_mid AS fromMid,at_millis AS atMillis,
-      reaction_type AS type FROM chat_message_reactions_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`)
-    .all(...relationKey) as MessageReaction[];
+  const currentReactions = batch.reactions.get(batchKey(message.id, owner)) ?? [];
   if (!isDeepStrictEqual(currentReactions, nextReactions)) {
     sqlite
       .query(`DELETE FROM chat_message_reactions_v2
@@ -514,11 +506,7 @@ function writeVariant(
 
   if (!snapshot) {
     const nextHistory = (message as StoredMessage).history ?? [];
-    const currentHistory = sqlite
-      .query(`SELECT state,text,content_type AS contentType,
-        updated_time AS updatedTime FROM chat_message_history_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? ORDER BY position`)
-      .all(accountId, chatMid, message.id);
+    const currentHistory = batch.history.get(message.id) ?? [];
     if (!isDeepStrictEqual(currentHistory, nextHistory)) {
       sqlite
         .query(`DELETE FROM chat_message_history_v2
@@ -543,21 +531,22 @@ function writeVariant(
   }
 }
 
-export function writeStoredMessage(
+/** Batch writer: relation state is preloaded once per batch instead of per message. */
+export function writeStoredMessages(
   accountId: string,
   chatMid: string,
-  message: StoredMessage,
+  messages: StoredMessage[],
 ): void {
-  if (isStoredMessageDeleted(accountId, chatMid, message.id)) return;
-  writeVariant(accountId, chatMid, message, "main");
-  if (message.revokedSnapshot)
-    writeVariant(accountId, chatMid, message.revokedSnapshot, "snapshot");
-  else {
-    const snapshot = sqlite
-      .query(`SELECT 1 FROM chat_message_snapshots_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=?`)
-      .get(accountId, chatMid, message.id);
-    if (snapshot) {
+  if (!messages.length) return;
+  const ids = messages.map((message) => message.id);
+  const tombstoned = getDeletedMessageIds(accountId, chatMid, ids);
+  const batch = loadMessageBatch(accountId, chatMid, ids);
+  for (const message of messages) {
+    if (tombstoned.has(message.id)) continue;
+    writeVariant(accountId, chatMid, message, "main", batch);
+    if (message.revokedSnapshot)
+      writeVariant(accountId, chatMid, message.revokedSnapshot, "snapshot", batch);
+    else if (batch.snapshots.has(message.id)) {
       sqlite
         .query(
           "DELETE FROM chat_message_snapshots_v2 WHERE account_id=? AND chat_mid=? AND message_id=?",
@@ -576,6 +565,14 @@ export function writeStoredMessage(
       }
     }
   }
+}
+
+export function writeStoredMessage(
+  accountId: string,
+  chatMid: string,
+  message: StoredMessage,
+): void {
+  writeStoredMessages(accountId, chatMid, [message]);
 }
 
 export function isStoredMessageDeleted(
