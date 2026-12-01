@@ -8,11 +8,13 @@ import { LINEStruct } from "@vyline/protocol/stack/thrift";
 import type { getClient } from "../../line/clientManager.js";
 import { VylineStorage } from "../../storage/vylineStorage.js";
 import { warmAccountCache, saveBoxOrder } from "../../storage/chatStore.js";
-import { deleteAccountPrefixed, log, setBoundedCacheEntry, withTimeout } from "./runtime.js";
+import { TtlCache } from "./cache.js";
+import { log, withTimeout } from "./runtime.js";
 
-type ChatsCacheEntry = { at: number; chats: Chat[] };
+export const CHATS_CACHE_MS = Number(process.env.VYLINE_CHATS_CACHE_MS ?? 60_000);
 
-export const chatsCache = new Map<string, ChatsCacheEntry>();
+/** チャット一覧メモリキャッシュ（disk freshness が正本。RPC 失敗時の stale fallback 用に残す） */
+export const chatsCache = new TtlCache<Chat[]>({ ttlMs: CHATS_CACHE_MS, maxSize: 32 });
 
 // Keep membership outside chat rows: history imports/upserts must not resurrect exited groups.
 export const chatMembershipStorage = new VylineStorage<Record<string, boolean>>(
@@ -31,29 +33,26 @@ export async function rememberExitedChat(accountId: string, chatMid: string): Pr
   });
 }
 
-export const CHATS_CACHE_MS = Number(process.env.VYLINE_CHATS_CACHE_MS ?? 60_000);
-
-type MessageBoxesCacheEntry = {
-  at: number;
-  boxes: any[];
-};
-
-const messageBoxesCache = new Map<string, MessageBoxesCacheEntry>();
+/** MessageBox 一覧。TTL はキー種別ごとに set 時に上書きする（forChats=full は長め） */
+const messageBoxesCache = new TtlCache<any[]>({ ttlMs: null, maxSize: 64 });
 
 const MESSAGE_BOXES_CACHE_MS = Number(process.env.VYLINE_MESSAGE_BOXES_CACHE_MS ?? 20_000);
 
-export const incomingWatermarkCache = new Map<
-  string,
-  {
-    head: string;
-    headCursor: any;
-    id: string | null;
-    cursor: any;
-    catchupTarget?: any;
-    resumeCursor?: any;
-    complete: boolean;
-  }
->();
+export type IncomingWatermarkState = {
+  head: string;
+  headCursor: any;
+  id: string | null;
+  cursor: any;
+  catchupTarget?: any;
+  resumeCursor?: any;
+  complete: boolean;
+};
+
+/** 受信 watermark のページングカーソル状態。TTL なし（head 不一致で明示 invalidate） */
+export const incomingWatermarkCache = new TtlCache<IncomingWatermarkState>({
+  ttlMs: null,
+  maxSize: 2_048,
+});
 
 /** getMessageBoxes がハング/遅延してもメッセージ表示をブロックしないよう打ち切る */
 export const MESSAGE_BOXES_TIMEOUT_MS = Number(
@@ -68,19 +67,16 @@ const MESSAGE_BOXES_FULL_CACHE_MS = Number(
 
 /** チャットごとの MessageBox lastDeliveredMessageId キャッシュ
  *  — getMessageBoxes 全体取得を回避し、個別チャットのメッセージ取得を高速化 */
-type BoxCursorCacheEntry = {
-  at: number;
-  endMessageId: any;
-};
-
-export const boxCursorCache = new Map<string, BoxCursorCacheEntry>();
-
-export const BOX_CURSOR_CACHE_MS = Number(process.env.VYLINE_BOX_CURSOR_CACHE_MS ?? 30_000);
+export const boxCursorCache = new TtlCache<{ endMessageId: any }>({
+  ttlMs: Number(process.env.VYLINE_BOX_CURSOR_CACHE_MS ?? 30_000),
+  maxSize: 2_048,
+});
 
 /** チャットの boxId 解決失敗を短時間スキップ（getMessageBoxes のハングを繰り返さない） */
-export const boxCursorMiss = new Map<string, number>();
-
-export const BOX_CURSOR_MISS_MS = Number(process.env.VYLINE_BOX_CURSOR_MISS_MS ?? 15_000);
+export const boxCursorMiss = new TtlCache<true>({
+  ttlMs: Number(process.env.VYLINE_BOX_CURSOR_MISS_MS ?? 15_000),
+  maxSize: 2_048,
+});
 
 export const DELTA_RPC_TIMEOUT_MS = Number(process.env.VYLINE_DELTA_RPC_TIMEOUT_MS ?? 12_000);
 
@@ -262,16 +258,15 @@ export async function fetchMessageBoxesCached(
 ): Promise<any[]> {
   const forChats = opts?.forChats ?? false;
   const key = messageBoxesCacheKey(accountId, forChats);
-  const now = Date.now();
-  const cached = messageBoxesCache.get(key);
   const ttl = forChats ? MESSAGE_BOXES_FULL_CACHE_MS : MESSAGE_BOXES_CACHE_MS;
-  if (!opts?.force && cached && now - cached.at < ttl) {
-    return cached.boxes;
+  if (!opts?.force) {
+    const cached = messageBoxesCache.get(key);
+    if (cached) return cached;
   }
   const boxes = forChats
     ? await fetchAllMessageBoxes(client)
     : (await client.base.talk.getMessageBoxes({ messageBoxListRequest: {} })).messageBoxes;
-  setBoundedCacheEntry(messageBoxesCache, key, { at: now, boxes }, 64);
+  messageBoxesCache.set(key, boxes, { ttlMs: ttl });
 
   if (forChats && boxes.length > 0) {
     void saveBoxOrder(
@@ -294,12 +289,8 @@ export function invalidateBoxCursorCache(accountId: string, chatMid?: string): v
     boxCursorMiss.delete(`${accountId}:${chatMid}`);
   } else {
     // アカウント全体のボックスキャッシュをクリア
-    for (const key of boxCursorCache.keys()) {
-      if (key.startsWith(`${accountId}:`)) boxCursorCache.delete(key);
-    }
-    for (const key of boxCursorMiss.keys()) {
-      if (key.startsWith(`${accountId}:`)) boxCursorMiss.delete(key);
-    }
+    boxCursorCache.clearAccount(accountId);
+    boxCursorMiss.clearAccount(accountId);
   }
 }
 
@@ -307,14 +298,4 @@ export async function warmLineCache(accountId: string): Promise<void> {
   // セッション/プロフィール等の軽量キャッシュだけを温める。
   // メッセージ履歴の一括インデックスは暗黙実行しない。
   await warmAccountCache(accountId);
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearChatCachesForAccount(accountId: string): void {
-  chatsCache.delete(accountId);
-  messageBoxesCache.delete(messageBoxesCacheKey(accountId, true));
-  messageBoxesCache.delete(messageBoxesCacheKey(accountId, false));
-  deleteAccountPrefixed(boxCursorCache, accountId);
-  deleteAccountPrefixed(boxCursorMiss, accountId);
-  deleteAccountPrefixed(incomingWatermarkCache, accountId);
 }

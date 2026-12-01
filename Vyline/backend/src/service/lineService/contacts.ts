@@ -26,13 +26,13 @@ import {
   NotLoggedInError,
   READ_MEMBERS_TIMEOUT_MS,
   assertChatUnlocked,
-  deleteAccountPrefixed,
   log,
+  mapWithConcurrency,
   myMidCache,
   requireClient,
-  setBoundedCacheEntry,
   withTimeout,
 } from "./runtime.js";
+import { InflightCache, KeyedSet, TtlCache } from "./cache.js";
 import { chatsCache, invalidateMessageBoxesCache } from "./chatCache.js";
 
 /**
@@ -117,9 +117,13 @@ function extractBackgroundUrl(value: unknown, depth = 0): string | null {
   return null;
 }
 
-const homeBackgroundCache = new Map<string, { at: number; url: string }>();
-
 const HOME_BACKGROUND_CACHE_MS = 30 * 60 * 1000; // 30 分
+
+/** カバー画像 URL（空文字は「未設定」の negative cache） */
+const homeBackgroundCache = new TtlCache<string>({
+  ttlMs: HOME_BACKGROUND_CACHE_MS,
+  maxSize: 512,
+});
 
 const HOME_BACKGROUND_RPC_TIMEOUT_MS = 6_000;
 
@@ -144,8 +148,8 @@ async function fetchHomeProfileBackgroundUrl(
   if (!targetMid.startsWith("u")) return null;
   const key = `${accountId}:${targetMid}`;
   const cached = homeBackgroundCache.get(key);
-  if (cached && Date.now() - cached.at < HOME_BACKGROUND_CACHE_MS) {
-    return cached.url || null;
+  if (cached !== undefined) {
+    return cached || null;
   }
   try {
     const client = requireClient(accountId);
@@ -169,14 +173,14 @@ async function fetchHomeProfileBackgroundUrl(
     if (info?.objectId && result?.isDefaultCover !== true) {
       const ns = info.obsNamespace || "c";
       const url = `https://obs.line-apps.com/r/myhome/${ns}/${info.objectId}`;
-      setBoundedCacheEntry(homeBackgroundCache, key, { at: Date.now(), url }, 512);
+      homeBackgroundCache.set(key, url);
       return url;
     }
-    setBoundedCacheEntry(homeBackgroundCache, key, { at: Date.now(), url: "" }, 512);
+    homeBackgroundCache.set(key, "");
     return null;
   } catch (err) {
     log.debug({ accountId, targetMid, err }, "home cover background fetch failed");
-    setBoundedCacheEntry(homeBackgroundCache, key, { at: Date.now(), url: "" }, 512);
+    homeBackgroundCache.set(key, "");
     return null;
   }
 }
@@ -219,6 +223,9 @@ const CONTACT_RPC_TIMEOUT_MS = Number(process.env.VYLINE_CONTACT_RPC_TIMEOUT_MS 
 
 const CONTACT_BATCH_CHUNK = Number(process.env.VYLINE_CONTACT_BATCH_CHUNK ?? 4);
 
+/** チャンク/個別/フォールバック RPC の並列度。逐次だとキャッシュが冷えた初回ブートストラップで数十秒待つ */
+const CONTACT_BATCH_CONCURRENCY = Number(process.env.VYLINE_CONTACT_BATCH_CONCURRENCY ?? 4);
+
 const CONTACT_INDIVIDUAL_TIMEOUT_MS = Number(
   process.env.VYLINE_CONTACT_INDIVIDUAL_TIMEOUT_MS ?? 2_500,
 );
@@ -227,20 +234,28 @@ const MY_PROFILE_CACHE_MS = Number(process.env.VYLINE_MY_PROFILE_CACHE_MS ?? 120
 
 const MY_PROFILE_RPC_TIMEOUT_MS = Number(process.env.VYLINE_MY_PROFILE_RPC_TIMEOUT_MS ?? 10_000);
 
-/** getChat が失敗したグループ（退出済み等）— セッション中は再試行しない */
-export const groupProfileMiss = new Set<string>();
-
-const contactProfileCache = new Map<string, { at: number; profile: LineProfile }>();
-
-/** 同一 MID への並行 contact RPC を 1 本にまとめる（フロント複数経路が同時に叩いても RPC チェーンは 1 回） */
-const contactProfileInflight = new Map<string, Promise<LineProfile | null>>();
-
 /** 解決失敗 MID を短時間スキップ（公式アカウント等で毎回 getContactsV3→V2→getTargetProfiles の遅い連鎖を繰り返さない） */
 const CONTACT_PROFILE_MISS_MS = Number(process.env.VYLINE_CONTACT_MISS_CACHE_MS ?? 60_000);
 
-const contactProfileMiss = new Map<string, number>();
+const PREMIUM_STATUS_CACHE_MS = Number(process.env.VYLINE_PREMIUM_STATUS_CACHE_MS ?? 10 * 60_000);
 
-const myProfileCache = new Map<string, { at: number; profile: LineProfile }>();
+/** getChat が失敗したグループ（退出済み等）— セッション中は再試行しない */
+export const groupProfileMiss = new KeyedSet();
+
+const contactProfileCache = new TtlCache<LineProfile>({
+  ttlMs: CONTACT_PROFILE_CACHE_MS,
+  maxSize: 1_024,
+});
+
+/** 同一 MID への並行 contact RPC を 1 本にまとめる（フロント複数経路が同時に叩いても RPC チェーンは 1 回） */
+const contactProfileInflight = new InflightCache<LineProfile | null>();
+
+const contactProfileMiss = new TtlCache<true>({
+  ttlMs: CONTACT_PROFILE_MISS_MS,
+  maxSize: 1_024,
+});
+
+const myProfileCache = new TtlCache<LineProfile>({ ttlMs: MY_PROFILE_CACHE_MS, maxSize: 32 });
 
 type PremiumStatus = {
   active: boolean;
@@ -250,9 +265,10 @@ type PremiumStatus = {
   willExpire?: boolean;
 };
 
-const premiumStatusCache = new Map<string, { at: number; premium: PremiumStatus }>();
-
-const PREMIUM_STATUS_CACHE_MS = Number(process.env.VYLINE_PREMIUM_STATUS_CACHE_MS ?? 10 * 60_000);
+const premiumStatusCache = new TtlCache<PremiumStatus>({
+  ttlMs: PREMIUM_STATUS_CACHE_MS,
+  maxSize: 32,
+});
 
 class ProtectedContactDeleteError extends Error {
   readonly code = "PROTECTED_CONTACT_DELETE";
@@ -264,10 +280,9 @@ class ProtectedContactDeleteError extends Error {
 }
 
 export async function fetchPremiumStatus(accountId: string): Promise<PremiumStatus> {
-  const now = Date.now();
   const cached = premiumStatusCache.get(accountId);
-  if (cached && now - cached.at < PREMIUM_STATUS_CACHE_MS) {
-    return cached.premium;
+  if (cached) {
+    return cached;
   }
 
   const client = requireClient(accountId);
@@ -300,7 +315,7 @@ export async function fetchPremiumStatus(accountId: string): Promise<PremiumStat
     );
   }
 
-  setBoundedCacheEntry(premiumStatusCache, accountId, { at: Date.now(), premium }, 32);
+  premiumStatusCache.set(accountId, premium);
   void updateSessionMeta(accountId, { premium });
   return premium;
 }
@@ -311,13 +326,12 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
   await AuthService.tryRefreshToken(accountId);
 
   const now = Date.now();
-  const mem = myProfileCache.get(accountId);
+  const mem = myProfileCache.entry(accountId);
   if (mem && now - mem.at < MY_PROFILE_CACHE_MS) {
-    if (mem.profile.premium) return mem.profile;
-    const premium =
-      premiumStatusCache.get(accountId)?.premium ?? (await fetchPremiumStatus(accountId));
-    const next = { ...mem.profile, premium };
-    setBoundedCacheEntry(myProfileCache, accountId, { at: mem.at, profile: next }, 32);
+    if (mem.value.premium) return mem.value;
+    const premium = premiumStatusCache.get(accountId) ?? (await fetchPremiumStatus(accountId));
+    const next = { ...mem.value, premium };
+    myProfileCache.set(accountId, next, { at: mem.at });
     return next;
   }
 
@@ -383,8 +397,8 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
 
   const persistAndReturn = (out: LineProfile): LineProfile => {
     if (out.mid) {
-      setBoundedCacheEntry(myMidCache, accountId, out.mid, 32);
-      setBoundedCacheEntry(myProfileCache, accountId, { at: Date.now(), profile: out }, 32);
+      myMidCache.set(accountId, out.mid);
+      myProfileCache.set(accountId, out);
       const put: {
         mid: string;
         displayName: string;
@@ -414,7 +428,7 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
   // 前回の背景を返せるよう、手元（メモリ → ディスク）の背景を引き継ぐ
   const withKnownBackground = async (profile: LineProfile): Promise<LineProfile> => {
     if (profile.backgroundUrl || !profile.mid) return profile;
-    let bg = mem?.profile.backgroundUrl;
+    let bg = mem?.value.backgroundUrl;
     if (!bg) {
       bg = (await vylineGetProfile(accountId, profile.mid).catch(() => null))?.backgroundUrl;
     }
@@ -433,7 +447,7 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
           "getProfile.bg",
         );
         const premium = await fetchPremiumStatus(accountId);
-        let birthday: LineBirthday | null = mem?.profile.birthday ?? null;
+        let birthday: LineBirthday | null = mem?.value.birthday ?? null;
         try {
           const ext = await withTimeout(
             client.base.talk.getExtendedProfile({ syncReason: "INTERNAL" }),
@@ -466,12 +480,12 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
 
   if (mem && now - mem.at < MY_PROFILE_CACHE_MS * 3) {
     refreshInBg();
-    return mem.profile;
+    return mem.value;
   }
 
   if (baseProf?.mid && baseProf.displayName) {
     const quick = await withKnownBackground(
-      mapRaw(baseProf, mem?.profile.birthday ?? null, mem?.profile.premium ?? null),
+      mapRaw(baseProf, mem?.value.birthday ?? null, mem?.value.premium ?? null),
     );
     persistAndReturn(quick);
     refreshInBg();
@@ -484,9 +498,8 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
     const profile = await vylineGetProfile(accountId, String(knownMid));
     if (profile?.displayName) {
       const mapped = lineProfileFromVyline(profile);
-      mapped.premium =
-        premiumStatusCache.get(accountId)?.premium ?? (await fetchPremiumStatus(accountId));
-      setBoundedCacheEntry(myProfileCache, accountId, { at: now, profile: mapped }, 32);
+      mapped.premium = premiumStatusCache.get(accountId) ?? (await fetchPremiumStatus(accountId));
+      myProfileCache.set(accountId, mapped, { at: now });
       refreshInBg();
       return mapped;
     }
@@ -526,7 +539,7 @@ export async function fetchProfile(accountId: string): Promise<LineProfile> {
     return out;
   } catch (err) {
     log.debug({ accountId, err }, "fetchProfile timed out — fallback");
-    if (mem) return mem.profile;
+    if (mem) return mem.value;
     if (baseProf?.mid) {
       const premium = await fetchPremiumStatus(accountId).catch(() => null);
       return persistAndReturn(await withKnownBackground(mapRaw(baseProf, null, premium)));
@@ -668,6 +681,7 @@ export async function fetchContactsBatch(
 
   const client = requireClient(accountId);
   const CHUNK = Math.max(4, Math.min(CONTACT_BATCH_CHUNK, 20));
+  const CONCURRENCY = Math.max(1, Math.min(CONTACT_BATCH_CONCURRENCY, 8));
   const toPut: Array<{
     mid: string;
     displayName: string;
@@ -675,8 +689,26 @@ export async function fetchContactsBatch(
     statusMessage?: string;
   }> = [];
 
-  for (let i = 0; i < needRpc.length; i += CHUNK) {
-    const chunk = needRpc.slice(i, i + CHUNK);
+  const recordMapped = (mapped: LineProfile): void => {
+    if (!mapped.mid) return;
+    out.set(mapped.mid, mapped);
+    const put: {
+      mid: string;
+      displayName: string;
+      thumbnailUrl?: string;
+      statusMessage?: string;
+    } = { mid: mapped.mid, displayName: mapped.displayName };
+    if (mapped.thumbnailUrl) put.thumbnailUrl = mapped.thumbnailUrl;
+    if (mapped.statusMessage) put.statusMessage = mapped.statusMessage;
+    toPut.push(put);
+    contactProfileCache.set(`${accountId}:${mapped.mid}`, mapped);
+  };
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < needRpc.length; i += CHUNK) chunks.push(needRpc.slice(i, i + CHUNK));
+
+  // チャンク RPC は互いに独立なので並列に投げる（逐次だとキャッシュが冷えた初回ブートストラップで数十秒待つ）
+  await mapWithConcurrency(chunks, CONCURRENCY, async (chunk) => {
     let chunkOk = false;
     try {
       const res = await withTimeout(
@@ -690,26 +722,8 @@ export async function fetchContactsBatch(
           String((raw as ContactV3Like).targetUserMid ?? ""),
         );
         if (!mapped.mid) continue;
-        out.set(mapped.mid, mapped);
         chunkOk = true;
-        const put: {
-          mid: string;
-          displayName: string;
-          thumbnailUrl?: string;
-          statusMessage?: string;
-        } = { mid: mapped.mid, displayName: mapped.displayName };
-        if (mapped.thumbnailUrl) put.thumbnailUrl = mapped.thumbnailUrl;
-        if (mapped.statusMessage) put.statusMessage = mapped.statusMessage;
-        toPut.push(put);
-        setBoundedCacheEntry(
-          contactProfileCache,
-          `${accountId}:${mapped.mid}`,
-          {
-            at: Date.now(),
-            profile: mapped,
-          },
-          1_024,
-        );
+        recordMapped(mapped);
       }
     } catch (err) {
       log.debug(
@@ -722,48 +736,30 @@ export async function fetchContactsBatch(
       );
     }
 
-    // チャンク失敗時は個人取得でフォールバック
+    // チャンク失敗時は個人取得でフォールバック（これも並列）
     if (!chunkOk) {
-      for (const mid of chunk) {
-        // キャッシュから既に取得済みならスキップ
-        if (out.has(mid)) continue;
-        try {
-          const raw = await withTimeout(
-            client.base.relation.getContactsV3({ mids: [mid] }),
-            CONTACT_INDIVIDUAL_TIMEOUT_MS,
-            "getContactsV3.individual",
-          );
-          const first = raw.responses?.[0] as ContactV3Like | undefined;
-          if (first?.targetUserMid) {
-            const mapped = mapContactV3Like(first, String(first.targetUserMid));
-            if (mapped.mid) {
-              out.set(mapped.mid, mapped);
-              const put: {
-                mid: string;
-                displayName: string;
-                thumbnailUrl?: string;
-                statusMessage?: string;
-              } = { mid: mapped.mid, displayName: mapped.displayName };
-              if (mapped.thumbnailUrl) put.thumbnailUrl = mapped.thumbnailUrl;
-              if (mapped.statusMessage) put.statusMessage = mapped.statusMessage;
-              toPut.push(put);
-              setBoundedCacheEntry(
-                contactProfileCache,
-                `${accountId}:${mapped.mid}`,
-                {
-                  at: Date.now(),
-                  profile: mapped,
-                },
-                1_024,
-              );
+      await Promise.all(
+        chunk.map(async (mid) => {
+          // キャッシュから既に取得済みならスキップ
+          if (out.has(mid)) return;
+          try {
+            const raw = await withTimeout(
+              client.base.relation.getContactsV3({ mids: [mid] }),
+              CONTACT_INDIVIDUAL_TIMEOUT_MS,
+              "getContactsV3.individual",
+            );
+            const first = raw.responses?.[0] as ContactV3Like | undefined;
+            if (first?.targetUserMid) {
+              const mapped = mapContactV3Like(first, String(first.targetUserMid));
+              if (mapped.mid) recordMapped(mapped);
             }
+          } catch {
+            /* individual also failed — leave as MID */
           }
-        } catch {
-          /* individual also failed — leave as MID */
-        }
-      }
+        }),
+      );
     }
-  }
+  });
 
   // getContactsV3 は有効メンバーでも 0 応答で落とすことがある（Desktop 差分）
   // → getContactsV2 / getTargetProfiles / getContact の連鎖で解決する
@@ -771,39 +767,21 @@ export async function fetchContactsBatch(
     const p = out.get(mid);
     return !p || !p.displayName || /^[ucr][0-9a-f]{32}$/i.test(p.displayName);
   });
-  for (const mid of stillMissing) {
+  await mapWithConcurrency(stillMissing, CONCURRENCY, async (mid) => {
     try {
       const raw = await withTimeout(
         resolveUserContactV3Like(client, mid, { skipV3: true }),
         CONTACT_INDIVIDUAL_TIMEOUT_MS,
         "contactsFallback",
       );
-      if (!raw?.targetUserMid) continue;
+      if (!raw?.targetUserMid) return;
       const mapped = mapContactV3Like(raw, mid);
-      if (!mapped.mid || !mapped.displayName) continue;
-      out.set(mapped.mid, mapped);
-      const put: {
-        mid: string;
-        displayName: string;
-        thumbnailUrl?: string;
-        statusMessage?: string;
-      } = { mid: mapped.mid, displayName: mapped.displayName };
-      if (mapped.thumbnailUrl) put.thumbnailUrl = mapped.thumbnailUrl;
-      if (mapped.statusMessage) put.statusMessage = mapped.statusMessage;
-      toPut.push(put);
-      setBoundedCacheEntry(
-        contactProfileCache,
-        `${accountId}:${mapped.mid}`,
-        {
-          at: Date.now(),
-          profile: mapped,
-        },
-        1_024,
-      );
+      if (!mapped.mid || !mapped.displayName) return;
+      recordMapped(mapped);
     } catch {
       /* fallback also failed — leave as MID */
     }
-  }
+  });
 
   if (toPut.length) void vylinePutProfiles(accountId, toPut);
   return out;
@@ -1087,42 +1065,33 @@ export async function fetchContactProfile(
   targetMid: string,
 ): Promise<LineProfile | null> {
   const cacheKey = `${accountId}:${targetMid}`;
-  const now = Date.now();
 
-  const cached = contactProfileCache.get(cacheKey);
-  if (cached && now - cached.at < CONTACT_PROFILE_CACHE_MS) {
-    if (targetMid.startsWith("u") && !cached.profile.backgroundUrl) {
-      const next = { ...cached.profile };
+  const stale = contactProfileCache.peek(cacheKey);
+  const fresh = contactProfileCache.get(cacheKey);
+  if (fresh) {
+    if (targetMid.startsWith("u") && !fresh.backgroundUrl) {
+      const next = { ...fresh };
       try {
         const bg = await fetchHomeProfileBackgroundUrl(accountId, targetMid);
         if (bg) {
           next.backgroundUrl = bg;
-          setBoundedCacheEntry(
-            contactProfileCache,
-            cacheKey,
-            { at: Date.now(), profile: next },
-            1_024,
-          );
+          contactProfileCache.set(cacheKey, next);
           return next;
         }
       } catch {
         /* optional */
       }
     }
-    return cached.profile;
+    return fresh;
   }
 
   // 直近で解決失敗した相手は短時間スキップ（同じ遅い RPC チェーンを繰り返さない）
-  const missAt = contactProfileMiss.get(cacheKey);
-  if (missAt != null && now - missAt < CONTACT_PROFILE_MISS_MS) {
-    return cached?.profile ?? null;
+  if (contactProfileMiss.has(cacheKey)) {
+    return stale ?? null;
   }
 
   // 同一 MID への並行呼び出しは 1 本の in-flight にまとめる（フロントの複数経路が同時に叩いても 1 回の RPC）
-  const inflight = contactProfileInflight.get(cacheKey);
-  if (inflight) return inflight;
-
-  const task = (async (): Promise<LineProfile | null> => {
+  return contactProfileInflight.dedup(cacheKey, async (): Promise<LineProfile | null> => {
     // Vyline ディスクキャッシュ（起動直後の mid 生出し回避）
     const vylineHit = await vylineGetProfile(accountId, targetMid);
     if (vylineHit && !vylineProfileNeedsRefresh(vylineHit)) {
@@ -1135,7 +1104,7 @@ export async function fetchContactProfile(
           /* optional */
         }
       }
-      setBoundedCacheEntry(contactProfileCache, cacheKey, { at: Date.now(), profile }, 1_024);
+      contactProfileCache.set(cacheKey, profile);
       return profile;
     }
 
@@ -1147,7 +1116,7 @@ export async function fetchContactProfile(
         "fetchContactProfile",
       );
       if (profile) {
-        setBoundedCacheEntry(contactProfileCache, cacheKey, { at: Date.now(), profile }, 1_024);
+        contactProfileCache.set(cacheKey, profile);
         contactProfileMiss.delete(cacheKey);
         const put: {
           mid: string;
@@ -1171,27 +1140,20 @@ export async function fetchContactProfile(
         void vylinePutProfile(accountId, put);
         return profile;
       }
-      setBoundedCacheEntry(contactProfileMiss, cacheKey, Date.now(), 1_024);
-      return cached?.profile ?? null;
+      contactProfileMiss.set(cacheKey, true);
+      return stale ?? null;
     } catch (err) {
       log.debug(
         { accountId, targetMid, err: err instanceof Error ? err.message : String(err) },
         "fetchContactProfile timed out — using cache if any",
       );
-      setBoundedCacheEntry(contactProfileMiss, cacheKey, Date.now(), 1_024);
+      contactProfileMiss.set(cacheKey, true);
       if (vylineHit) {
         return lineProfileFromVyline(vylineHit);
       }
-      return cached?.profile ?? null;
+      return stale ?? null;
     }
-  })();
-
-  contactProfileInflight.set(cacheKey, task);
-  const cleanup = () => {
-    contactProfileInflight.delete(cacheKey);
-  };
-  task.then(cleanup, cleanup);
-  return task;
+  });
 }
 
 async function fetchContactProfileInner(
@@ -1426,11 +1388,11 @@ export async function updateMyProfileBackground(
   // プロフィールキャッシュにも反映（起動直後に取れるように）
   const mid = client.base.profile?.mid;
   if (mid) {
-    const mem = myProfileCache.get(accountId);
-    const profile = mem?.profile;
+    const mem = myProfileCache.entry(accountId);
+    const profile = mem?.value;
     if (profile) {
       const next = { ...profile, backgroundUrl };
-      setBoundedCacheEntry(myProfileCache, accountId, { at: Date.now(), profile: next }, 32);
+      myProfileCache.set(accountId, next);
       void vylinePutProfile(accountId, {
         mid,
         displayName: profile.displayName,
@@ -1467,15 +1429,4 @@ export async function deleteContactMid(accountId: string, mid: string): Promise<
   invalidateMessageBoxesCache(accountId);
   chatsCache.delete(accountId);
   log.info({ accountId, mid }, "contact deleted from friend list");
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearContactCachesForAccount(accountId: string): void {
-  deleteAccountPrefixed(homeBackgroundCache, accountId);
-  deleteAccountPrefixed(contactProfileCache, accountId);
-  deleteAccountPrefixed(contactProfileInflight, accountId);
-  deleteAccountPrefixed(contactProfileMiss, accountId);
-  deleteAccountPrefixed(groupProfileMiss, accountId);
-  myProfileCache.delete(accountId);
-  premiumStatusCache.delete(accountId);
 }

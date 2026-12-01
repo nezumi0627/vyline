@@ -1,0 +1,108 @@
+import { afterAll, expect, mock, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dataDir = mkdtempSync(join(tmpdir(), "vyline-contacts-batch-"));
+process.env.VYLINE_DATA_DIR = dataDir;
+process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = "8";
+
+/** 各 RPC に人工遅延を載せて逐次/並列の差を測れるようにする */
+const RPC_DELAY_MS = 40;
+
+type Call = { mids: string[]; startedAt: number };
+const v3Calls: Call[] = [];
+
+// スイート内でのファイル再実行/並走に耐えるよう、失敗可否は共有フラグではなく入力 mid で決める:
+// `uf...` で始まる mid を含む複数件バッチは必ず失敗し、個別フォールバックを強制する
+const isFailingBatch = (mids: string[]): boolean =>
+  mids.length > 1 && mids.some((mid) => mid.startsWith("uf"));
+
+const fakeResponse = (mid: string) => ({
+  targetUserMid: mid,
+  targetProfileDetail: {
+    profileName: `name-${mid.slice(-4)}`,
+    pictureStatus: "",
+    profileId: "p",
+  },
+  friendDetail: undefined,
+  type: "USER",
+});
+
+const client = {
+  fetchUsers: async () => [],
+  base: {
+    auth: { tryRefreshToken: async () => {} },
+    profile: { mid: `u${"0".repeat(32)}` },
+    relation: {
+      getContactsV3: async (args: { mids: string[] }) => {
+        v3Calls.push({ mids: [...args.mids], startedAt: Date.now() });
+        await new Promise((resolve) => setTimeout(resolve, RPC_DELAY_MS));
+        if (isFailingBatch(args.mids)) throw new Error("batch outage");
+        return { responses: args.mids.map(fakeResponse) };
+      },
+    },
+    talk: {},
+  },
+};
+
+const manager = await import("../line/clientManager.js");
+mock.module("../line/clientManager.js", () => ({ ...manager, getClient: () => client }));
+const { fetchContactsBatch } = await import("./lineService/contacts.js");
+
+afterAll(async () => {
+  mock.restore();
+  const { closeSqlite } = await import("../storage/sqlite.js");
+  closeSqlite();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+// 実行ごとにユニークな mid を使い、テストは自分の mid に相関する RPC だけを検証する
+// （ディスクキャッシュの温まりや並走する別実行の記録に左右されない）
+function randomMids(count: number, prefix: "u" | "uf"): string[] {
+  const rest = 32 - (prefix.length - 1);
+  return Array.from({ length: count }, () => {
+    const rand = Array.from(crypto.getRandomValues(new Uint8Array(rest)), (b) =>
+      (b % 16).toString(16),
+    ).join("");
+    return `${prefix}${rand.slice(0, rest)}`;
+  });
+}
+
+function myCalls(mids: string[]): Call[] {
+  return v3Calls.filter((c) => c.mids.every((mid) => mids.includes(mid)));
+}
+
+/** 並列なら全 RPC が 1 本分の遅延内に開始する（逐次なら始まりが RPC_DELAY_MS ずつずれる） */
+function expectConcurrentStarts(calls: Call[]): void {
+  const starts = calls.map((c) => c.startedAt);
+  expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(RPC_DELAY_MS);
+}
+
+test("fetchContactsBatch resolves chunk RPCs concurrently instead of serially", async () => {
+  const mids = randomMids(12, "u");
+  const out = await fetchContactsBatch("acct-parallel", mids);
+
+  expect(out.size).toBe(12);
+  for (const mid of mids) {
+    expect(out.get(mid)?.displayName).toBe(`name-${mid.slice(-4)}`);
+  }
+  // 12 mids / chunk 4 = 3 本のチャンク RPC
+  const chunks = myCalls(mids);
+  expect(chunks.length).toBe(3);
+  expectConcurrentStarts(chunks);
+});
+
+test("chunk failure falls back to individual resolution in parallel", async () => {
+  const mids = randomMids(8, "uf");
+  const out = await fetchContactsBatch("acct-fallback", mids);
+
+  expect(out.size).toBe(8);
+  for (const mid of mids) {
+    expect(out.get(mid)?.displayName).toBe(`name-${mid.slice(-4)}`);
+  }
+  const mine = myCalls(mids);
+  const individual = mine.filter((c) => c.mids.length === 1);
+  expect(individual.length).toBe(8);
+  expectConcurrentStarts(individual);
+});

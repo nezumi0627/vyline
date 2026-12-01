@@ -11,14 +11,8 @@ import {
   downloadObsMessageBytes as vylineDownloadObs,
 } from "@vyline/protocol";
 import { getMessages } from "../../storage/chatStore.js";
-import {
-  MAX_EPHEMERAL_CACHE_ENTRIES,
-  deleteAccountPrefixed,
-  log,
-  requireClient,
-  setBoundedCacheEntry,
-  withTimeout,
-} from "./runtime.js";
+import { MAX_EPHEMERAL_CACHE_ENTRIES, log, requireClient, withTimeout } from "./runtime.js";
+import { TtlCache } from "./cache.js";
 import {
   decryptE2EEMessageSafe,
   e2eeChatCacheKey,
@@ -30,10 +24,13 @@ import { fetchMessageBoxesCached } from "./chatCache.js";
 
 const MEDIA_TYPES = new Set(["IMAGE", "VIDEO", "AUDIO", "FILE", "1", "2", "3", "14"]);
 
-/** 一時的な OBS / 復号失敗の連打を抑える短期バックオフ（期限切れにはしない） */
-const mediaFailedAt = new Map<string, number>();
-
 const MEDIA_FAILURE_BACKOFF_MS = 30_000;
+
+/** 一時的な OBS / 復号失敗の連打を抑える短期バックオフ（期限切れにはしない） */
+const mediaFailedAt = new TtlCache<true>({
+  ttlMs: MEDIA_FAILURE_BACKOFF_MS,
+  maxSize: MAX_EPHEMERAL_CACHE_ENTRIES,
+});
 
 /** OBS ダウンロードがハングしないよう打ち切る（30s 固まり防止） */
 const MEDIA_OBS_TIMEOUT_MS = Number(process.env.VYLINE_MEDIA_OBS_TIMEOUT_MS ?? 15_000);
@@ -188,12 +185,8 @@ export async function fetchMessageMedia(
 
   // 失敗直後だけ短期バックオフし、恒久的な再取得不能にはしない。
   const failureKey = `${accountId}:${messageId}`;
-  const failedAt = mediaFailedAt.get(failureKey);
-  if (failedAt != null) {
-    if (Date.now() - failedAt < MEDIA_FAILURE_BACKOFF_MS) {
-      throw new Error(`media temporarily unavailable (retry later): ${messageId}`);
-    }
-    mediaFailedAt.delete(failureKey);
+  if (mediaFailedAt.has(failureKey)) {
+    throw new Error(`media temporarily unavailable (retry later): ${messageId}`);
   }
 
   // まずローカル履歴の contentMetadata（OID/SID）で OBS を試す — Push を切らない
@@ -315,7 +308,7 @@ export async function fetchMessageMedia(
         const msg = err instanceof Error ? err.message : String(err);
         // 404 は期限切れ/削除 — 500 連打しない
         if (msg.includes("404")) {
-          setBoundedCacheEntry(mediaFailedAt, failureKey, Date.now(), MAX_EPHEMERAL_CACHE_ENTRIES);
+          mediaFailedAt.set(failureKey, true);
           throw new Error(`media expired or unavailable (OBS 404): ${messageId}`);
         }
         throw new Error(`message not found in history and OBS fallback failed: ${msg}`);
@@ -406,7 +399,7 @@ export async function fetchMessageMedia(
         await ensureGroupKeyById(client, chatMid, gk);
         return await tryDownload();
       }
-      setBoundedCacheEntry(mediaFailedAt, failureKey, Date.now(), MAX_EPHEMERAL_CACHE_ENTRIES);
+      mediaFailedAt.set(failureKey, true);
       throw err;
     }
   });
@@ -429,6 +422,3 @@ function guessMediaMime(contentType: string): string {
 }
 
 /** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearMediaCachesForAccount(accountId: string): void {
-  deleteAccountPrefixed(mediaFailedAt, accountId);
-}

@@ -37,8 +37,6 @@ import {
   mapDecodedRawToMessage,
 } from "./messages.js";
 
-const backgroundMessageSyncs = new Set<string>();
-
 /** fetchOps で取得した Operation を全て処理してバッファへ流す */
 export async function processFetchedOperations(
   accountId: string,

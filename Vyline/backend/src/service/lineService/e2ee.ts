@@ -14,26 +14,34 @@ import {
   invalidatePeerPubCache,
   LETTER_SEALING_CONTENT_TYPE,
 } from "@vyline/protocol";
-import { deleteAccountPrefixed, log } from "./runtime.js";
+import { log } from "./runtime.js";
+import { InflightCache, KeyedSet, TtlCache } from "./cache.js";
+import {
+  MAX_PREVIEW_DECRYPT_FAILURES,
+  PREVIEW_DECRYPT_RETRY_DELAY_MS,
+} from "../previewDecryptBackoff.js";
 
 // ─── E2EE: グループ鍵（Desktop/Android 準拠 by-id）──────────
 
-export const groupKeyWarm = new Set<string>();
+export const groupKeyWarm = new KeyedSet();
 
 /** 一覧のプレビュー復号を走らせているアカウント（定期の再取得で重ねない） */
-export const previewEnrichInflight = new Set<string>();
+export const previewEnrichInflight = new KeyedSet();
 
 /** プレビュー復号失敗は短時間だけ抑止し、記録数も上限を設ける */
-export const previewDecryptFailed = new Map<string, number>();
+export const previewDecryptFailed = new TtlCache<true>({
+  ttlMs: PREVIEW_DECRYPT_RETRY_DELAY_MS,
+  maxSize: MAX_PREVIEW_DECRYPT_FAILURES,
+});
 
 /** warm 失敗済み（秘密鍵欠落など）。毎回 API 連打しない */
-export const groupKeyWarmFailed = new Set<string>();
+export const groupKeyWarmFailed = new KeyedSet();
 
 /** warm 進行中。同時呼び出しの重複を防ぐ */
-const groupKeyWarmInflight = new Map<string, Promise<void>>();
+const groupKeyWarmInflight = new InflightCache<void>();
 
 /** DM 公開鍵キャッシュ掃除を msg ごとに繰り返さない */
-const dmPubKeyCleared = new Set<string>();
+const dmPubKeyCleared = new KeyedSet();
 
 export function e2eeChatCacheKey(accountId: string, chatMid: string): string {
   return `${accountId}:${chatMid}`;
@@ -50,10 +58,7 @@ export async function ensureGroupE2EEKey(
   if (groupKeyWarm.has(cacheKey) || groupKeyWarmFailed.has(cacheKey)) return;
 
   // 同時呼び出しの重複抑制
-  const inflight = groupKeyWarmInflight.get(cacheKey);
-  if (inflight) return inflight;
-
-  const task: Promise<void> = (async () => {
+  return groupKeyWarmInflight.dedup(cacheKey, async () => {
     try {
       // 最新鍵だけ先に温める（履歴は prepareGroupKeysForMessages が by-id で補完）
       const last = await client.base.talk.getLastE2EEGroupSharedKey({
@@ -82,13 +87,8 @@ export async function ensureGroupE2EEKey(
           "ensureGroupE2EEKey warm failed (will not retry until key cache cleared)",
         );
       }
-    } finally {
-      groupKeyWarmInflight.delete(cacheKey);
     }
-  })();
-
-  groupKeyWarmInflight.set(cacheKey, task);
-  return task;
+  });
 }
 
 // ─── E2EE decrypt ─────────────────────────────
@@ -333,23 +333,21 @@ export async function decryptE2EEMessageSafe(
   }
 }
 
-/** Desktop: 起動時に鍵検証済み — 毎リクエスト getE2EEPublicKeys を避ける */
-const e2eeIdentityEnsuredAt = new Map<string, number>();
-
 const E2EE_ENSURE_TTL_MS = Number(process.env.VYLINE_E2EE_ENSURE_TTL_MS ?? 300_000);
+
+/** Desktop: 起動時に鍵検証済み — 毎リクエスト getE2EEPublicKeys を避ける */
+const e2eeIdentityEnsuredAt = new TtlCache<true>({ ttlMs: E2EE_ENSURE_TTL_MS, maxSize: 32 });
 
 export async function ensureE2EEIdentityCached(
   client: NonNullable<ReturnType<typeof getClient>>,
   accountId: string,
   opts?: { forceNewSenderKey?: boolean; allowRegisterNewKey?: boolean; force?: boolean },
 ): Promise<void> {
-  const now = Date.now();
-  const last = e2eeIdentityEnsuredAt.get(accountId) ?? 0;
-  if (!opts?.force && !opts?.forceNewSenderKey && now - last < E2EE_ENSURE_TTL_MS) {
+  if (!opts?.force && !opts?.forceNewSenderKey && e2eeIdentityEnsuredAt.has(accountId)) {
     return;
   }
   await ensureValidE2EEIdentity(client, opts);
-  e2eeIdentityEnsuredAt.set(accountId, now);
+  e2eeIdentityEnsuredAt.set(accountId, true);
 }
 
 function protocolErrorText(error: unknown): string {
@@ -448,7 +446,7 @@ export function isE2EESendError(error: unknown): boolean {
   );
 }
 
-export const noE2eePeers = new Set<string>();
+export const noE2eePeers = new KeyedSet();
 
 export function markNoE2eePeer(accountId: string, chatMid: string, error: unknown): void {
   const errMsg = protocolErrorText(error);
@@ -459,14 +457,4 @@ export function markNoE2eePeer(accountId: string, chatMid: string, error: unknow
   ) {
     noE2eePeers.add(e2eeChatCacheKey(accountId, chatMid));
   }
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearE2eeCachesForAccount(accountId: string): void {
-  deleteAccountPrefixed(groupKeyWarmInflight, accountId);
-  deleteAccountPrefixed(groupKeyWarm, accountId);
-  deleteAccountPrefixed(groupKeyWarmFailed, accountId);
-  deleteAccountPrefixed(dmPubKeyCleared, accountId);
-  deleteAccountPrefixed(noE2eePeers, accountId);
-  e2eeIdentityEnsuredAt.delete(accountId);
 }

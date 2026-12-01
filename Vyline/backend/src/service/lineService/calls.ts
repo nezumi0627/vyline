@@ -4,13 +4,14 @@
  */
 
 import type { CallRoute } from "@vyline/types";
-import { pruneTimedCache } from "../pruneTimedCache.js";
+
 import {
   CallNotAllowedError,
   callAllowlistHint,
   isAllowedCallTarget,
 } from "../../call/allowlist.js";
 import { assertChatUnlocked, log, requireClient, withTimeout } from "./runtime.js";
+import { TtlCache } from "./cache.js";
 
 async function isBotMid(accountId: string, mid: string): Promise<boolean> {
   try {
@@ -131,11 +132,15 @@ type GroupCallStatus = {
   started?: number;
 };
 
-const groupCallStatusCache = new Map<string, { at: number; status: GroupCallStatus }>();
-
 const GROUP_CALL_STATUS_CACHE_MS = 20_000;
 
 const GROUP_CALL_STATUS_CACHE_MAX_SIZE = 512;
+
+/** online=false（未通話/失敗）も negative cache する */
+const groupCallStatusCache = new TtlCache<GroupCallStatus>({
+  ttlMs: GROUP_CALL_STATUS_CACHE_MS,
+  maxSize: GROUP_CALL_STATUS_CACHE_MAX_SIZE,
+});
 
 const GROUP_CALL_RPC_TIMEOUT_MS = 10_000;
 
@@ -149,10 +154,9 @@ export async function getGroupCallStatus(
 ): Promise<GroupCallStatus> {
   const key = `${accountId}:${chatMid}`;
   const cached = groupCallStatusCache.get(key);
-  if (cached && Date.now() - cached.at < GROUP_CALL_STATUS_CACHE_MS) {
-    return cached.status;
+  if (cached) {
+    return cached;
   }
-  if (cached) groupCallStatusCache.delete(key);
   const client = requireClient(accountId);
   const fallback: GroupCallStatus = {
     online: false,
@@ -182,32 +186,11 @@ export async function getGroupCallStatus(
     if (gc.mediaType != null) status.mediaType = String(gc.mediaType);
     const started = gc.started != null ? Number(gc.started) : Number.NaN;
     if (Number.isFinite(started)) status.started = started;
-    const at = Date.now();
-    pruneTimedCache(
-      groupCallStatusCache,
-      (entry) => entry.at + GROUP_CALL_STATUS_CACHE_MS,
-      at,
-      GROUP_CALL_STATUS_CACHE_MAX_SIZE,
-    );
-    groupCallStatusCache.set(key, { at, status });
+    groupCallStatusCache.set(key, status);
     return status;
   } catch (err) {
     log.debug({ accountId, chatMid, err }, "getGroupCall failed — offline");
-    const at = Date.now();
-    pruneTimedCache(
-      groupCallStatusCache,
-      (entry) => entry.at + GROUP_CALL_STATUS_CACHE_MS,
-      at,
-      GROUP_CALL_STATUS_CACHE_MAX_SIZE,
-    );
-    groupCallStatusCache.set(key, { at, status: fallback });
+    groupCallStatusCache.set(key, fallback);
     return fallback;
-  }
-}
-
-/** セッションログアウト時などに通話状態キャッシュを破棄 */
-export function clearGroupCallStatus(accountId: string): void {
-  for (const key of groupCallStatusCache.keys()) {
-    if (key.startsWith(`${accountId}:`)) groupCallStatusCache.delete(key);
   }
 }
