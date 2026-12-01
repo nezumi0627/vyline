@@ -392,6 +392,7 @@ function writeVariant(
   chatMid: string,
   message: StoredMessage | MessageSnapshot,
   owner: Owner,
+  batch: MessageBatch,
 ): void {
   const snapshot = owner === "snapshot";
   const table = snapshot ? "chat_message_snapshots_v2" : "chat_messages_v2";
@@ -446,10 +447,9 @@ function writeVariant(
   const nextMetadata = Object.entries(message.contentMetadata ?? {})
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .sort(([a], [b]) => a.localeCompare(b));
-  const currentMetadata = sqlite
-    .query(`SELECT key,value FROM chat_message_metadata_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY key`)
-    .all(...relationKey) as Array<{ key: string; value: string }>;
+  const currentMetadata = (batch.metadata.get(batchKey(message.id, owner)) ?? []).map(
+    ([key, value]) => ({ key, value }),
+  );
   if (
     !isDeepStrictEqual(
       currentMetadata,
@@ -467,11 +467,7 @@ function writeVariant(
   }
 
   const nextReaders = message.readBy ?? [];
-  const currentReaders = sqlite
-    .query(`SELECT reader_mid FROM chat_message_readers_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`)
-    .all(...relationKey)
-    .map((row) => (row as { reader_mid: string }).reader_mid);
+  const currentReaders = batch.readers.get(batchKey(message.id, owner)) ?? [];
   if (!isDeepStrictEqual(currentReaders, nextReaders)) {
     sqlite
       .query(`DELETE FROM chat_message_readers_v2
@@ -485,11 +481,7 @@ function writeVariant(
   }
 
   const nextReactions = message.reactions ?? [];
-  const currentReactions = sqlite
-    .query(`SELECT from_mid AS fromMid,at_millis AS atMillis,
-      reaction_type AS type FROM chat_message_reactions_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`)
-    .all(...relationKey) as MessageReaction[];
+  const currentReactions = batch.reactions.get(batchKey(message.id, owner)) ?? [];
   if (!isDeepStrictEqual(currentReactions, nextReactions)) {
     sqlite
       .query(`DELETE FROM chat_message_reactions_v2
@@ -514,11 +506,7 @@ function writeVariant(
 
   if (!snapshot) {
     const nextHistory = (message as StoredMessage).history ?? [];
-    const currentHistory = sqlite
-      .query(`SELECT state,text,content_type AS contentType,
-        updated_time AS updatedTime FROM chat_message_history_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? ORDER BY position`)
-      .all(accountId, chatMid, message.id);
+    const currentHistory = batch.history.get(message.id) ?? [];
     if (!isDeepStrictEqual(currentHistory, nextHistory)) {
       sqlite
         .query(`DELETE FROM chat_message_history_v2
@@ -543,39 +531,56 @@ function writeVariant(
   }
 }
 
+/** Batch writer: relation state is preloaded once per batch instead of per message. */
+export function writeStoredMessages(
+  accountId: string,
+  chatMid: string,
+  messages: StoredMessage[],
+): void {
+  if (!messages.length) return;
+  // 同一 id が複数回現れたときは最後の内容が勝つ。preload との比較で 2 回目以降が
+  // 「変更なし」と誤判定されるのを防ぐため、先に一意化する。
+  const uniqueById = new Map<string, StoredMessage>();
+  for (const message of messages) uniqueById.set(message.id, message);
+  const deduped = [...uniqueById.values()];
+  for (let i = 0; i < deduped.length; i += SQLITE_IN_CHUNK) {
+    const part = deduped.slice(i, i + SQLITE_IN_CHUNK);
+    const ids = part.map((message) => message.id);
+    const tombstoned = getDeletedMessageIds(accountId, chatMid, ids);
+    const batch = loadMessageBatch(accountId, chatMid, ids);
+    for (const message of part) {
+      if (tombstoned.has(message.id)) continue;
+      writeVariant(accountId, chatMid, message, "main", batch);
+      if (message.revokedSnapshot)
+        writeVariant(accountId, chatMid, message.revokedSnapshot, "snapshot", batch);
+      else if (batch.snapshots.has(message.id)) {
+        sqlite
+          .query(
+            "DELETE FROM chat_message_snapshots_v2 WHERE account_id=? AND chat_mid=? AND message_id=?",
+          )
+          .run(accountId, chatMid, message.id);
+        for (const relation of [
+          "chat_message_metadata_v2",
+          "chat_message_readers_v2",
+          "chat_message_reactions_v2",
+        ] as const) {
+          sqlite
+            .query(
+              `DELETE FROM ${relation} WHERE account_id=? AND chat_mid=? AND message_id=? AND owner='snapshot'`,
+            )
+            .run(accountId, chatMid, message.id);
+        }
+      }
+    }
+  }
+}
+
 export function writeStoredMessage(
   accountId: string,
   chatMid: string,
   message: StoredMessage,
 ): void {
-  if (isStoredMessageDeleted(accountId, chatMid, message.id)) return;
-  writeVariant(accountId, chatMid, message, "main");
-  if (message.revokedSnapshot)
-    writeVariant(accountId, chatMid, message.revokedSnapshot, "snapshot");
-  else {
-    const snapshot = sqlite
-      .query(`SELECT 1 FROM chat_message_snapshots_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=?`)
-      .get(accountId, chatMid, message.id);
-    if (snapshot) {
-      sqlite
-        .query(
-          "DELETE FROM chat_message_snapshots_v2 WHERE account_id=? AND chat_mid=? AND message_id=?",
-        )
-        .run(accountId, chatMid, message.id);
-      for (const relation of [
-        "chat_message_metadata_v2",
-        "chat_message_readers_v2",
-        "chat_message_reactions_v2",
-      ] as const) {
-        sqlite
-          .query(
-            `DELETE FROM ${relation} WHERE account_id=? AND chat_mid=? AND message_id=? AND owner='snapshot'`,
-          )
-          .run(accountId, chatMid, message.id);
-      }
-    }
-  }
+  writeStoredMessages(accountId, chatMid, [message]);
 }
 
 export function isStoredMessageDeleted(
@@ -591,6 +596,16 @@ export function isStoredMessageDeleted(
   );
 }
 
+/** SQLite の変数上限に耐えるよう IN クエリを分割する。 */
+const SQLITE_IN_CHUNK = 2_000;
+
+function chunkStrings(items: string[]): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < items.length; i += SQLITE_IN_CHUNK)
+    chunks.push(items.slice(i, i + SQLITE_IN_CHUNK));
+  return chunks;
+}
+
 export function getDeletedMessageIds(
   accountId: string,
   chatMid: string,
@@ -598,12 +613,16 @@ export function getDeletedMessageIds(
 ): Set<string> {
   if (messageIds.length === 0) return new Set();
   const uniqueIds = [...new Set(messageIds)];
-  const placeholders = uniqueIds.map(() => "?").join(",");
-  const rows = sqlite
-    .query(`SELECT message_id FROM chat_message_tombstones_v2
+  const deleted = new Set<string>();
+  for (const ids of chunkStrings(uniqueIds)) {
+    const placeholders = ids.map(() => "?").join(",");
+    const rows = sqlite
+      .query(`SELECT message_id FROM chat_message_tombstones_v2
     WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`)
-    .all(accountId, chatMid, ...uniqueIds) as Array<{ message_id: string }>;
-  return new Set(rows.map((row) => row.message_id));
+      .all(accountId, chatMid, ...ids) as Array<{ message_id: string }>;
+    for (const row of rows) deleted.add(row.message_id);
+  }
+  return deleted;
 }
 
 /** Caller holds the transaction covering validation, tombstone and message removal. */
@@ -646,70 +665,73 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
     snapshots: new Map(),
   };
   if (!messageIds.length) return batch;
-  const placeholders = messageIds.map(() => "?").join(",");
-  const params = [accountId, chatMid, ...messageIds];
-  const metadata = sqlite
-    .query(`SELECT message_id,owner,key,value FROM chat_message_metadata_v2
+  // 呼び出し元が重複 ID を渡してもリレーション配列が倍加しないよう SQL 側は一意化する。
+  for (const ids of chunkStrings([...new Set(messageIds)])) {
+    const placeholders = ids.map(() => "?").join(",");
+    const params = [accountId, chatMid, ...ids];
+    const metadata = sqlite
+      .query(`SELECT message_id,owner,key,value FROM chat_message_metadata_v2
     WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY key`)
-    .all(...params) as Array<{ message_id: string; owner: Owner; key: string; value: string }>;
-  for (const row of metadata) {
-    const key = batchKey(row.message_id, row.owner);
-    const entries = batch.metadata.get(key) ?? [];
-    entries.push([row.key, row.value]);
-    batch.metadata.set(key, entries);
-  }
-  const readers = sqlite
-    .query(`SELECT message_id,owner,position,reader_mid FROM chat_message_readers_v2
+      .all(...params) as Array<{ message_id: string; owner: Owner; key: string; value: string }>;
+    for (const row of metadata) {
+      const key = batchKey(row.message_id, row.owner);
+      const entries = batch.metadata.get(key) ?? [];
+      entries.push([row.key, row.value]);
+      batch.metadata.set(key, entries);
+    }
+    const readers = sqlite
+      .query(`SELECT message_id,owner,position,reader_mid FROM chat_message_readers_v2
     WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`)
-    .all(...params) as Array<{ message_id: string; owner: Owner; reader_mid: string }>;
-  for (const row of readers) {
-    const key = batchKey(row.message_id, row.owner);
-    const values = batch.readers.get(key) ?? [];
-    values.push(row.reader_mid);
-    batch.readers.set(key, values);
-  }
-  const reactions = sqlite
-    .query(`SELECT message_id,owner,from_mid AS fromMid,at_millis AS atMillis,
+      .all(...params) as Array<{ message_id: string; owner: Owner; reader_mid: string }>;
+    for (const row of readers) {
+      const key = batchKey(row.message_id, row.owner);
+      const values = batch.readers.get(key) ?? [];
+      values.push(row.reader_mid);
+      batch.readers.set(key, values);
+    }
+    const reactions = sqlite
+      .query(`SELECT message_id,owner,from_mid AS fromMid,at_millis AS atMillis,
     reaction_type AS type FROM chat_message_reactions_v2
     WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`)
-    .all(...params) as Array<{
-    message_id: string;
-    owner: Owner;
-    fromMid: string;
-    atMillis: number;
-    type: number;
-  }>;
-  for (const row of reactions) {
-    const key = batchKey(row.message_id, row.owner);
-    const values = batch.reactions.get(key) ?? [];
-    values.push({ fromMid: row.fromMid, atMillis: row.atMillis, type: row.type });
-    batch.reactions.set(key, values);
-  }
-  const history = sqlite
-    .query(`SELECT message_id,state,text,content_type AS contentType,updated_time AS updatedTime
+      .all(...params) as Array<{
+      message_id: string;
+      owner: Owner;
+      fromMid: string;
+      atMillis: number;
+      type: number;
+    }>;
+    for (const row of reactions) {
+      const key = batchKey(row.message_id, row.owner);
+      const values = batch.reactions.get(key) ?? [];
+      values.push({ fromMid: row.fromMid, atMillis: row.atMillis, type: row.type });
+      batch.reactions.set(key, values);
+    }
+    const history = sqlite
+      .query(`SELECT message_id,state,text,content_type AS contentType,updated_time AS updatedTime
     FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`)
-    .all(...params) as Array<{
-    message_id: string;
-    state: NonNullable<StoredMessage["history"]>[number]["state"];
-    text: string | null;
-    contentType: string;
-    updatedTime: number;
-  }>;
-  for (const row of history) {
-    const values = batch.history.get(row.message_id) ?? [];
-    values.push({
-      state: row.state,
-      text: row.text,
-      contentType: row.contentType,
-      updatedTime: row.updatedTime,
-    });
-    batch.history.set(row.message_id, values);
-  }
-  const snapshots = sqlite
-    .query(`SELECT * FROM chat_message_snapshots_v2
+      .all(...params) as Array<{
+      message_id: string;
+      state: NonNullable<StoredMessage["history"]>[number]["state"];
+      text: string | null;
+      contentType: string;
+      updatedTime: number;
+    }>;
+    for (const row of history) {
+      const values = batch.history.get(row.message_id) ?? [];
+      values.push({
+        state: row.state,
+        text: row.text,
+        contentType: row.contentType,
+        updatedTime: row.updatedTime,
+      });
+      batch.history.set(row.message_id, values);
+    }
+    const snapshots = sqlite
+      .query(`SELECT * FROM chat_message_snapshots_v2
     WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`)
-    .all(...params) as MessageRow[];
-  for (const row of snapshots) batch.snapshots.set(row.message_id, row);
+      .all(...params) as MessageRow[];
+    for (const row of snapshots) batch.snapshots.set(row.message_id, row);
+  }
   return batch;
 }
 
@@ -886,13 +908,16 @@ export function readStoredMessagesByIds(
   messageIds: string[],
 ): StoredMessage[] {
   if (!messageIds.length) return [];
-  const placeholders = messageIds.map(() => "?").join(",");
-  const rows = sqlite
-    .query(
-      `SELECT * FROM chat_messages_v2 WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`,
-    )
-    .all(accountId, chatMid, ...messageIds) as MessageRow[];
-  const byId = new Map(rows.map((row) => [row.message_id, row]));
+  const byId = new Map<string, MessageRow>();
+  for (const ids of chunkStrings(messageIds)) {
+    const placeholders = ids.map(() => "?").join(",");
+    const rows = sqlite
+      .query(
+        `SELECT * FROM chat_messages_v2 WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`,
+      )
+      .all(accountId, chatMid, ...ids) as MessageRow[];
+    for (const row of rows) byId.set(row.message_id, row);
+  }
   const batch = loadMessageBatch(accountId, chatMid, messageIds);
   return messageIds.flatMap((id) => {
     const row = byId.get(id);
