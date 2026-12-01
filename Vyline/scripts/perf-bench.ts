@@ -67,6 +67,8 @@ async function benchSqlite(): Promise<void> {
   try {
     const { Database } = await import("bun:sqlite");
     direct = new Database(join(dataDir, "direct.sqlite"));
+    // proxy 側の共有 DB は WAL 強制なので、ジャーナル方式を揃えておく
+    direct.exec("PRAGMA journal_mode = WAL");
     direct.exec("CREATE TABLE t (k TEXT PRIMARY KEY, v TEXT)");
     direct.query("INSERT INTO t VALUES (?, ?)").run("a", "b");
     const directSel = direct.query("SELECT v FROM t WHERE k = ?");
