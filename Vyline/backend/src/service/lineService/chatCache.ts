@@ -263,10 +263,12 @@ export async function fetchMessageBoxesCached(
     const cached = messageBoxesCache.get(key);
     if (cached) return cached;
   }
+  // TTL の起点は取得開始時（従来の意味論）— 全件取得は複数ページを順に読むため完了時起点だと実質延長される
+  const startedAt = Date.now();
   const boxes = forChats
     ? await fetchAllMessageBoxes(client)
     : (await client.base.talk.getMessageBoxes({ messageBoxListRequest: {} })).messageBoxes;
-  messageBoxesCache.set(key, boxes, { ttlMs: ttl });
+  messageBoxesCache.set(key, boxes, { at: startedAt, ttlMs: ttl });
 
   if (forChats && boxes.length > 0) {
     void saveBoxOrder(
