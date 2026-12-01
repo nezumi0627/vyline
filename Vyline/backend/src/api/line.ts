@@ -2070,6 +2070,7 @@ type ReadReceiptPayload = {
   receipts: Awaited<ReturnType<typeof getReadReceiptsForChat>>["receipts"];
   peerReadUpTo?: string;
   memberReadWatermarks?: Array<{ mid: string; upTo: string }>;
+  readSnapshotV4?: Awaited<ReturnType<typeof getReadReceiptsForChat>>["readSnapshotV4"];
   memberMids?: string[];
 };
 
@@ -2106,6 +2107,7 @@ lineRouter.get("/:accountId/getMessageReadRange/:chatMid", async (c) => {
             ...(result.memberReadWatermarks
               ? { memberReadWatermarks: result.memberReadWatermarks }
               : {}),
+            ...(result.readSnapshotV4 ? { readSnapshotV4: result.readSnapshotV4 } : {}),
           };
           if (chatMid.startsWith("c") || chatMid.startsWith("r")) {
             try {
@@ -2126,8 +2128,16 @@ lineRouter.get("/:accountId/getMessageReadRange/:chatMid", async (c) => {
           .catch(() => undefined);
         return p;
       })();
-    const { receipts, peerReadUpTo, memberReadWatermarks, memberMids } = await task;
-    return c.json({ ok: true, receipts, peerReadUpTo, memberReadWatermarks, memberMids });
+    const { receipts, peerReadUpTo, memberReadWatermarks, readSnapshotV4, memberMids } =
+      await task;
+    return c.json({
+      ok: true,
+      receipts,
+      peerReadUpTo,
+      memberReadWatermarks,
+      readSnapshotV4,
+      memberMids,
+    });
   } catch (err) {
     return handleError(err, c);
   }

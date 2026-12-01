@@ -114,7 +114,6 @@ import { registerSessionServiceHooks } from "../line/clientManager.js";
 import { vylineReleaseCache } from "../storage/vylineCache.js";
 import { clearRegisteredAccountCaches } from "./lineService/cache.js";
 import { warmLineCache } from "./lineService/chatCache.js";
-import { releaseReadReceiptStorage } from "./lineService/readReceipts.js";
 import { detachFetchOps, processFetchedOperations } from "./lineService/sync.js";
 
 /**
@@ -124,7 +123,7 @@ import { detachFetchOps, processFetchedOperations } from "./lineService/sync.js"
  */
 async function clearAccountRuntimeCaches(accountId: string): Promise<void> {
   clearRegisteredAccountCaches(accountId);
-  await Promise.all([releaseReadReceiptStorage(accountId), vylineReleaseCache(accountId)]);
+  await vylineReleaseCache(accountId);
 }
 
 registerSessionServiceHooks({
