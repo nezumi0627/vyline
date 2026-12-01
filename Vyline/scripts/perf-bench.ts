@@ -70,6 +70,7 @@ async function benchSqlite(): Promise<void> {
     direct.exec("CREATE TABLE t (k TEXT PRIMARY KEY, v TEXT)");
     direct.query("INSERT INTO t VALUES (?, ?)").run("a", "b");
     const directSel = direct.query("SELECT v FROM t WHERE k = ?");
+    const directDb = direct;
 
     const sqliteMod = await import("../backend/src/storage/sqlite.js");
     const { sqlite } = sqliteMod;
@@ -83,11 +84,18 @@ async function benchSqlite(): Promise<void> {
     // prepared statement を両側で再利用 → Proxy 経由のプロパティアクセス差だけを測る
     await bench("sqlite.direct.select", N, () => directSel.get("a"), "prepared statement 再利用");
     await bench("sqlite.proxy.select", N, () => proxySel.get("a"), "prepared statement 再利用");
+    // fresh-query 同士の差が Proxy の get トラップコスト
+    await bench(
+      "sqlite.direct.select-fresh-query",
+      N,
+      () => directDb.query("SELECT v FROM t WHERE k = ?").get("a"),
+      "対照: query() を毎回呼ぶ (proxy なし)",
+    );
     await bench(
       "sqlite.proxy.select-fresh-query",
       N,
       () => sqlite.query("SELECT v FROM t WHERE k = ?").get("a"),
-      "実使用パターン: query() を毎回呼ぶ",
+      "実使用パターン: query() を毎回呼ぶ — direct 版との差が proxy コスト",
     );
 
     // chatStore upsert スループット
