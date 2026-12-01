@@ -974,5 +974,6 @@
   "指示を入力して実行してください": "Enter an instruction and select Run.",
   "回答を返しませんでした": "The AI did not return a response.",
   "AI機能は設定で無効になっています": "AI is turned off in Settings.",
-  "ログインが必要です": "Sign-in required"
+  "ログインが必要です": "Sign-in required",
+  "画面の読み込みに失敗しました。ネットワークを確認してもう一度お試しください。": "This screen could not be loaded. Check your network connection and try again."
 }
