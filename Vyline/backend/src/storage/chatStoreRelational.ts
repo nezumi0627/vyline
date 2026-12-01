@@ -665,7 +665,8 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
     snapshots: new Map(),
   };
   if (!messageIds.length) return batch;
-  for (const ids of chunkStrings(messageIds)) {
+  // 呼び出し元が重複 ID を渡してもリレーション配列が倍加しないよう SQL 側は一意化する。
+  for (const ids of chunkStrings([...new Set(messageIds)])) {
     const placeholders = ids.map(() => "?").join(",");
     const params = [accountId, chatMid, ...ids];
     const metadata = sqlite
