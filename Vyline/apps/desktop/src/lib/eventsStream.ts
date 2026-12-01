@@ -10,7 +10,7 @@
  * heartbeat が止まる半開き状態は watchdog で検出して張り直す。
  */
 
-import { subdeviceAuthParams } from "../api/client.js";
+import { ensureSubdeviceAuthCookies } from "../api/client.js";
 
 /** server heartbeat (20s) の 3 倍。これを超えて無言なら半開きとみなす。 */
 export const EVENTS_STREAM_HEARTBEAT_TIMEOUT_MS = 60_000;
@@ -33,8 +33,8 @@ export function eventsPollIntervalMs(
 }
 
 export function eventsStreamUrl(accountId: string): string {
-  const query = subdeviceAuthParams().toString();
-  return `/api/line/${encodeURIComponent(accountId)}/events/stream${query ? `?${query}` : ""}`;
+  // 認証は cookie 経由（query param はアクセスログに残るため使わない）
+  return `/api/line/${encodeURIComponent(accountId)}/events/stream`;
 }
 
 type EventSourceLike = {
@@ -54,6 +54,8 @@ export interface EventsStreamDeps {
     url: string,
   ) => EventSourceLike;
   now?: () => number;
+  /** push の生き死にが変わった時に呼ぶ（poll 間隔の即時切替用） */
+  onLivenessChange?: (live: boolean) => void;
   /** テスト用の待ち時間調整 */
   reconnectBaseDelayMs?: number;
   heartbeatTimeoutMs?: number;
@@ -119,22 +121,30 @@ export function createEventsStream(deps: EventsStreamDeps): EventsStreamControll
     if (seq === undefined || seq !== deps.getCursor()) requestSync();
   };
 
+  const setLive = (next: boolean) => {
+    if (live === next) return;
+    live = next;
+    deps.onLivenessChange?.(next);
+  };
+
   const connect = () => {
     if (closed || !Impl) return;
     es?.close();
+    // EventSource はカスタムヘッダを送れないため、認証情報を専用 cookie に写してから開く
+    ensureSubdeviceAuthCookies();
     const source = new Impl(eventsStreamUrl(deps.accountId));
     es = source;
     source.addEventListener("open", () => {
       reconnectAttempts = 0;
       lastFrameAt = now();
-      live = true;
+      setLive(true);
       requestSync(); // 接続・再接続時に一度追いつく
     });
     for (const type of ["hello", "events", "heartbeat"]) {
       source.addEventListener(type, (ev) => handleSeqFrame(ev.data));
     }
     source.addEventListener("error", () => {
-      live = false;
+      setLive(false);
       if (source.readyState === EVENTSOURCE_CLOSED) {
         // HTTP エラー応答では自動再接続されないので backoff で張り直す
         if (!reconnectTimer && !closed) {
@@ -160,7 +170,7 @@ export function createEventsStream(deps: EventsStreamDeps): EventsStreamControll
       if (closed || !live || lastFrameAt <= 0) return;
       if (now() - lastFrameAt > heartbeatTimeoutMs) {
         // heartbeat が止まった半開き接続は張り直す
-        live = false;
+        setLive(false);
         connect();
       }
     },
@@ -172,7 +182,7 @@ export function createEventsStream(deps: EventsStreamDeps): EventsStreamControll
   return {
     close: () => {
       closed = true;
-      live = false;
+      setLive(false);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       clearInterval(watchdog);
       es?.close();

@@ -26,6 +26,11 @@ import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
+import {
+  LAN_ACCESS,
+  subdeviceBearer,
+  subdeviceInstallationId,
+} from "./api/lanSubdeviceAuth.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
 import { diagnosticsRouter } from "./api/diagnostics.js";
@@ -55,7 +60,6 @@ const MAX_REQUEST_BODY_BYTES = Number(
     process.env.VYLINE_ANDROID_BACKUP_MAX_BYTES ??
     2 * 1024 * 1024 * 1024,
 );
-const LAN_ACCESS = process.env.VYLINE_LAN_ACCESS === "true";
 const HOST = LAN_ACCESS ? "0.0.0.0" : (process.env.VYLINE_HOST ?? "127.0.0.1");
 const CORS_ORIGIN = process.env.VYLINE_CORS_ORIGIN ?? "http://localhost:5173";
 const CORS_ORIGINS = new Set(
@@ -71,26 +75,6 @@ const app = new Hono();
 
 function allowedCorsOrigin(origin: string | undefined) {
   return resolveCorsOrigin(origin, CORS_ORIGINS, CORS_ORIGIN);
-}
-
-// EventSource (events/stream) はブラウザからカスタムヘッダを送れないため、
-// そのパスに限って query param の認証も受け付ける。他ルートは従来どおりヘッダのみ。
-function isEventsStreamRequest(path: string) {
-  return /^\/(?:api\/)?line\/[^/]+\/events\/stream$/.test(path);
-}
-
-function subdeviceInstallationId(c: Context) {
-  const header = c.req.header("x-vyline-installation-id");
-  if (header) return header;
-  if (isEventsStreamRequest(c.req.path)) return c.req.query("installation_id");
-  return undefined;
-}
-
-function subdeviceBearer(c: Context) {
-  const auth = c.req.header("authorization") ?? "";
-  if (auth.startsWith("Bearer ")) return auth.slice(7).trim();
-  if (isEventsStreamRequest(c.req.path)) return c.req.query("access_token") ?? "";
-  return "";
 }
 
 function isPublicPairingRequest(path: string, method: string) {

@@ -24,7 +24,12 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
-import { subscribeTalkEventSeqs, talkEventBufferSeq } from "../line/talkEventBuffer.js";
+import { getSubdeviceSession } from "../storage/subdeviceStore.js";
+import {
+  isLanRemoteRequest,
+  subdeviceBearer,
+  subdeviceInstallationId,
+} from "./lanSubdeviceAuth.js";
 import { recordingRouter } from "./recordings.js";
 import {
   getSquareFeatureStatus,
@@ -125,6 +130,8 @@ import {
   fetchMessages,
   fetchMessagesSince,
   pollTalkEvents,
+  subscribeTalkEventSeqs,
+  talkEventBufferSeq,
   fetchMessageMedia,
   sendMessage,
   sendMedia,
@@ -1489,6 +1496,13 @@ const EVENTS_STREAM_HEARTBEAT_MS = 20_000;
 
 lineRouter.get("/:accountId/events/stream", (c) => {
   const accountId = c.req.param("accountId");
+  // nginx 等のプロキシ配下で SSE がバッファされないようにする標準ヘッダ。
+  c.header("X-Accel-Buffering", "no");
+  // LAN のサブデバイス接続は middleware が接続時にしか認証しないため、
+  // ブロック/削除された端末へ通知し続けないよう heartbeat ごとに再検証する。
+  const lanRemote = isLanRemoteRequest(c);
+  const lanBearer = lanRemote ? subdeviceBearer(c) : "";
+  const lanInstallationId = lanRemote ? subdeviceInstallationId(c) : undefined;
   return streamSSE(c, async (stream) => {
     let closed = false;
     stream.onAbort(() => {
@@ -1509,6 +1523,7 @@ lineRouter.get("/:accountId/events/stream", (c) => {
       while (!closed && !stream.aborted) {
         await stream.sleep(EVENTS_STREAM_HEARTBEAT_MS);
         if (closed || stream.aborted) break;
+        if (lanRemote && !(await getSubdeviceSession(lanBearer, lanInstallationId))) break;
         await stream.writeSSE({
           event: "heartbeat",
           data: JSON.stringify({ seq: talkEventBufferSeq(accountId) }),

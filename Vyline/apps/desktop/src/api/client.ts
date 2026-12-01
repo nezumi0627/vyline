@@ -103,17 +103,22 @@ function authHeaders(): Record<string, string> {
 }
 
 /**
- * EventSource などブラウザからカスタムヘッダを送れない接続向けの query param 認証。
- * backend は events/stream パスに限ってこれらの query param をヘッダ相当として受け付ける。
+ * EventSource はブラウザからカスタムヘッダを送れないため、events/stream 接続向けに
+ * サブデバイス認証を専用 cookie へ写す。query param はプロキシのアクセスログに残るため使わない。
+ * backend は events/stream パスに限ってこの cookie をヘッダ相当として受け付ける。
  */
-export function subdeviceAuthParams(): URLSearchParams {
-  const params = new URLSearchParams();
+export function ensureSubdeviceAuthCookies(): void {
+  if (typeof document === "undefined") return;
   const sessionToken =
     typeof localStorage !== "undefined" ? localStorage.getItem("vyline:subdevice-session") : null;
   const installationId = getSubdeviceInstallationId();
-  if (sessionToken) params.set("access_token", sessionToken);
-  if (installationId) params.set("installation_id", installationId);
-  return params;
+  const write = (name: string, value: string | null) => {
+    document.cookie = value
+      ? `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`
+      : `${name}=; path=/; Max-Age=0`;
+  };
+  write("vyline-sd-token", sessionToken);
+  write("vyline-sd-installation", installationId);
 }
 
 async function request<T>(
