@@ -6,14 +6,20 @@ import { join } from "node:path";
 // 同一プロセスで他テストファイルと env を共有するため、終了時に元の値へ戻す
 const prevDataDir = process.env.VYLINE_DATA_DIR;
 const prevConcurrency = process.env.VYLINE_CONTACT_BATCH_CONCURRENCY;
+const prevChunk = process.env.VYLINE_CONTACT_BATCH_CHUNK;
 const dataDir = mkdtempSync(join(tmpdir(), "vyline-contacts-batch-"));
 process.env.VYLINE_DATA_DIR = dataDir;
 process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = "8";
+process.env.VYLINE_CONTACT_BATCH_CHUNK = "4";
 
 /** 各 RPC に人工遅延を載せて逐次/並列の差を測れるようにする */
 const RPC_DELAY_MS = 40;
 
-type Call = { mids: string[]; startedAt: number; finishedAt: number };
+// 時計のミリ秒分解能に依存しないよう、イベントの発生順を連番で記録する
+let seqCounter = 0;
+const nextSeq = (): number => seqCounter++;
+
+type Call = { mids: string[]; startedAt: number; startSeq: number; endSeq: number };
 const v3Calls: Call[] = [];
 
 // スイート内でのファイル再実行/並走に耐えるよう、失敗可否は共有フラグではなく入力 mid で決める:
@@ -41,11 +47,16 @@ const client = {
     profile: { mid: `u${"0".repeat(32)}` },
     relation: {
       getContactsV3: async (args: { mids: string[] }) => {
-        const call: Call = { mids: [...args.mids], startedAt: Date.now(), finishedAt: 0 };
+        const call: Call = {
+          mids: [...args.mids],
+          startedAt: Date.now(),
+          startSeq: nextSeq(),
+          endSeq: 0,
+        };
         v3Calls.push(call);
         const slow = args.mids.some((mid) => mid.endsWith(SLOW_SUFFIX));
         await new Promise((resolve) => setTimeout(resolve, slow ? RPC_DELAY_MS * 4 : RPC_DELAY_MS));
-        call.finishedAt = Date.now();
+        call.endSeq = nextSeq();
         if (isFailingBatch(args.mids)) throw new Error("batch outage");
         return { responses: args.mids.map(fakeResponse) };
       },
@@ -69,6 +80,9 @@ afterAll(async () => {
   // biome-ignore lint/performance/noDelete: 同上
   if (prevConcurrency === undefined) delete process.env.VYLINE_CONTACT_BATCH_CONCURRENCY;
   else process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = prevConcurrency;
+  // biome-ignore lint/performance/noDelete: 同上
+  if (prevChunk === undefined) delete process.env.VYLINE_CONTACT_BATCH_CHUNK;
+  else process.env.VYLINE_CONTACT_BATCH_CHUNK = prevChunk;
 });
 
 // 実行ごとにユニークな mid を使い、テストは自分の mid に相関する RPC だけを検証する
@@ -124,21 +138,19 @@ test("chunk failure falls back to individual resolution in parallel", async () =
 });
 
 test("individual fallback starts without waiting for a slower chunk to settle", async () => {
-  // chunk1 = 先頭 4 件（`aaaa` 終端: 速い）、chunk2 = `dddd` 終端の 1 件 + 3 件（4 倍遅い）
-  const fastMids = randomMids(4, "uf").map((mid) => `${mid.slice(0, -4)}aaaa`);
-  const slowMid = `${randomMids(1, "uf")[0]!.slice(0, -4)}${SLOW_SUFFIX}`;
-  const mids = [...fastMids, slowMid, ...randomMids(3, "uf")];
+  // `dddd` 終端の 1 件を含むチャンクだけ 4 倍遅い。チャンク分割の仕方に依存しないよう、
+  // 「個別取得のどれかが最後に終わるバッチ RPC より先に始まる」ことを連番で検証する
+  // （旧実装は個別取得を全チャンク完了まで一切始めなかった）
+  const mids = randomMids(8, "uf");
+  mids[4] = `${mids[4]!.slice(0, -4)}${SLOW_SUFFIX}`;
   const out = await fetchContactsBatch("acct-early-fallback", mids);
 
   expect(out.size).toBe(8);
   const mine = myCalls(mids);
+  const batches = mine.filter((c) => c.mids.length > 1);
+  expect(batches.length).toBeGreaterThan(1);
   const individual = mine.filter((c) => c.mids.length === 1);
   expect(individual.length).toBe(8);
-
-  const slowChunk = mine.find((c) => c.mids.length > 1 && c.mids.includes(slowMid));
-  expect(slowChunk).toBeDefined();
-  // 速いチャンク分の個別取得は、遅いチャンクが終わる前に始まる（旧実装は全チャンク完了を待った）
-  const fastSingles = individual.filter((c) => fastMids.includes(c.mids[0]!));
-  expect(fastSingles.length).toBe(4);
-  expect(Math.min(...fastSingles.map((c) => c.startedAt))).toBeLessThan(slowChunk!.finishedAt);
+  const slowestBatchEnd = Math.max(...batches.map((c) => c.endSeq));
+  expect(Math.min(...individual.map((c) => c.startSeq))).toBeLessThan(slowestBatchEnd);
 });
