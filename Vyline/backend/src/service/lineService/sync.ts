@@ -25,6 +25,13 @@ import {
   markMessageRevoked,
 } from "../../storage/chatStore.js";
 import { dispatchPluginMessage } from "../../line/pluginRuntime.js";
+import {
+  isOpQuarantined,
+  noteOpFailure,
+  noteOpSuccess,
+  opKeyOf,
+  OPS_POISON_THRESHOLD,
+} from "./opQuarantine.js";
 import { log, requireClient, resolveMyMid } from "./runtime.js";
 import { decryptE2EEMessageSafe } from "./e2ee.js";
 import { invalidateBoxCursorCache } from "./chatCache.js";
@@ -57,11 +64,39 @@ export async function processFetchedOperations(
   await processOperationBatch(
     ops,
     async (op) => {
+      const opKey = opKeyOf(op);
+      // 退避済みの poison op は処理せず捨てる。カーソルが進めば再送されないので、
+      // ここに来るのは commit 前の再試行バッチ内だけ。
+      if (isOpQuarantined(accountId, opKey)) {
+        log.debug(
+          { accountId, opType: op.type, revision: op.revision },
+          "skipping quarantined poison operation",
+        );
+        return;
+      }
       try {
         await processSingleOperation(accountId, op, (event) => stagedEvents.push(event));
+        noteOpSuccess(accountId, opKey);
       } catch (err) {
+        const { attempts, quarantined } = await noteOpFailure(accountId, opKey, op, err);
+        if (quarantined) {
+          // 恒久的に失敗する op を隔離し、バッチ続行とカーソル前進を許可する。
+          // 捨てた op は ops-quarantine.jsonl に記録済み。
+          log.error(
+            { accountId, err, opType: op.type, revision: op.revision, attempts },
+            "poison operation quarantined after repeated failures; sync cursor will advance past it",
+          );
+          return;
+        }
         log.warn(
-          { accountId, err, opType: op.type },
+          {
+            accountId,
+            err,
+            opType: op.type,
+            revision: op.revision,
+            attempts,
+            threshold: OPS_POISON_THRESHOLD,
+          },
           "operation processing failed; sync cursor will not advance",
         );
         throw err;
