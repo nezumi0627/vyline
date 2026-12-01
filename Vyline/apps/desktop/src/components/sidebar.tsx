@@ -1,5 +1,5 @@
 import { tr as uiText } from "@/i18n";
-import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
+import { lazy, memo, Suspense, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useStore,
@@ -17,6 +17,7 @@ import { Avatar } from "@/components/vy-ui";
 import { OfficialBadge } from "@/components/official-badge";
 import { PremiumBadge } from "@/components/premium-badge";
 import { MessageContextMenu, type MenuItem } from "@/components/message-context-menu";
+import { LazyBoundary } from "@/components/lazy-boundary";
 import { api } from "@/api/client";
 import { betaFeatureIdForSetting, hasBetaFeatureConsent } from "@/lib/betaConsent";
 import { useAuthStore } from "@/stores/authStore";
@@ -39,8 +40,7 @@ import {
   IconChevron,
   IconUpdate,
 } from "@/components/icons";
-import { CreateGroupDialog } from "@/components/create-group-dialog";
-import { MidSearchProfileDrawer, type MidSearchProfile } from "@/components/mid-search-profile";
+import type { MidSearchProfile } from "@/components/mid-search-profile";
 import {
   checkForUpdates,
   getUpdateChannel,
@@ -48,6 +48,17 @@ import {
   type UpdateInfo,
 } from "@/lib/updater";
 import { requestSettingsSection } from "@/lib/settingsSection";
+
+const CreateGroupDialog = lazy(() =>
+  import("@/components/create-group-dialog").then((module) => ({
+    default: module.CreateGroupDialog,
+  })),
+);
+const MidSearchProfileDrawer = lazy(() =>
+  import("@/components/mid-search-profile").then((module) => ({
+    default: module.MidSearchProfileDrawer,
+  })),
+);
 
 type Tab = "all" | "friend" | "group" | "hidden" | "official" | "openchat";
 
@@ -1075,35 +1086,47 @@ function SidebarBase() {
       {menu && menuItems.length > 0 && (
         <MessageContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={closeMenu} />
       )}
-      {createGroupOpen && <CreateGroupDialog onClose={() => setCreateGroupOpen(false)} />}
+      {createGroupOpen && (
+        <LazyBoundary onClose={() => setCreateGroupOpen(false)}>
+          <Suspense fallback={null}>
+            <CreateGroupDialog onClose={() => setCreateGroupOpen(false)} />
+          </Suspense>
+        </LazyBoundary>
+      )}
       {midProfileOpen && midProfile && (
-        <MidSearchProfileDrawer
-          profile={midProfile}
-          isFriend={chats.some((chat) => chat.id === midProfile.mid)}
-          busy={midAddBusy}
-          notice={midNotice}
-          onClose={() => setMidProfileOpen(false)}
-          onTalk={() => {
-            openChat(midProfile.mid);
-            setMidProfileOpen(false);
-          }}
-          onAddFriend={() => {
-            if (!accountId || midAddBusy) return;
-            setMidAddBusy(true);
-            setMidNotice("");
-            void api.line
-              .addFriendByMid(accountId, midProfile.mid)
-              .then(async (response) => {
-                if (!response.ok) throw new Error(response.error ?? "追加できませんでした");
-                setMidNotice("友だち追加を依頼しました");
-                await refreshChats();
-              })
-              .catch((error) =>
-                setMidNotice(error instanceof Error ? error.message : "友だち追加に失敗しました"),
-              )
-              .finally(() => setMidAddBusy(false));
-          }}
-        />
+        <LazyBoundary onClose={() => setMidProfileOpen(false)}>
+          <Suspense fallback={null}>
+            <MidSearchProfileDrawer
+              profile={midProfile}
+              isFriend={chats.some((chat) => chat.id === midProfile.mid)}
+              busy={midAddBusy}
+              notice={midNotice}
+              onClose={() => setMidProfileOpen(false)}
+              onTalk={() => {
+                openChat(midProfile.mid);
+                setMidProfileOpen(false);
+              }}
+              onAddFriend={() => {
+                if (!accountId || midAddBusy) return;
+                setMidAddBusy(true);
+                setMidNotice("");
+                void api.line
+                  .addFriendByMid(accountId, midProfile.mid)
+                  .then(async (response) => {
+                    if (!response.ok) throw new Error(response.error ?? "追加できませんでした");
+                    setMidNotice("友だち追加を依頼しました");
+                    await refreshChats();
+                  })
+                  .catch((error) =>
+                    setMidNotice(
+                      error instanceof Error ? error.message : "友だち追加に失敗しました",
+                    ),
+                  )
+                  .finally(() => setMidAddBusy(false));
+              }}
+            />
+          </Suspense>
+        </LazyBoundary>
       )}
 
       {/* account switcher: mobile is intentionally list-first and distraction-free */}

@@ -3,8 +3,10 @@ import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "
 import { useStore } from "@/lib/store";
 import { Sidebar } from "@/components/sidebar";
 import { cn } from "@/lib/utils";
-import { UpdaterPage } from "@/components/updater-page";
 
+const UpdaterPage = lazy(() =>
+  import("@/components/updater-page").then((module) => ({ default: module.UpdaterPage })),
+);
 const ChatArea = lazy(() =>
   import("@/components/chat-area").then((module) => ({ default: module.ChatArea })),
 );
@@ -122,7 +124,9 @@ function ChatShellBase() {
         )}
       >
         {screen === "updater" ? (
-          <UpdaterPage />
+          <Suspense fallback={null}>
+            <UpdaterPage />
+          </Suspense>
         ) : squareRoom ? (
           <Suspense fallback={null}>
             <SquareChatPane
