@@ -140,6 +140,28 @@ test("reconnects with backoff when the server closes the stream permanently", as
   controller.close();
 });
 
+test("reports liveness transitions so the poll cadence can switch immediately", async () => {
+  FakeEventSource.reset();
+  const transitions: boolean[] = [];
+  const controller = createEventsStream({
+    accountId: "acct",
+    getCursor: () => 0,
+    triggerSync: () => {},
+    eventSourceImpl: FakeEventSource as never,
+    reconnectBaseDelayMs: 1,
+    heartbeatTimeoutMs: 20,
+    onLivenessChange: (live) => transitions.push(live),
+  });
+  const es = FakeEventSource.instances[0]!;
+  es.emit("open");
+  es.readyState = 2;
+  es.emit("error");
+  es.emit("error"); // 重複 transition は通知しない
+  expect(transitions).toEqual([true, false]);
+  controller.close();
+  expect(transitions).toEqual([true, false]); // close は既に false なので通知なし
+});
+
 test("closes the socket and stops reconnecting on close()", async () => {
   const { controller, es } = setup();
   es().emit("open");

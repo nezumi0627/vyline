@@ -84,6 +84,13 @@ export function useVylineSync(enabled = true) {
       accountId,
       getCursor: () => eventPollCursor.get(accountId) ?? 0,
       triggerSync: () => pollIncoming(),
+      // push の生き死にが変わったら予約済みタイマーを張り直す。
+      // 切断時に従来間隔へ即座に戻し、最大 300s の無同期窓を塞ぐ。
+      onLivenessChange: () => {
+        if (cancelled) return;
+        if (eventsTimer) clearTimeout(eventsTimer);
+        scheduleEventsPoll();
+      },
     });
 
     const scheduleEventsPoll = () => {
