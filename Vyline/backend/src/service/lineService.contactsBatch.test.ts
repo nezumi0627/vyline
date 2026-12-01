@@ -58,8 +58,10 @@ afterAll(async () => {
   const { closeSqlite } = await import("../storage/sqlite.js");
   closeSqlite();
   rmSync(dataDir, { recursive: true, force: true });
+  // biome-ignore lint/performance/noDelete: process.env の未設定への復元は代入では表現できない
   if (prevDataDir === undefined) delete process.env.VYLINE_DATA_DIR;
   else process.env.VYLINE_DATA_DIR = prevDataDir;
+  // biome-ignore lint/performance/noDelete: 同上
   if (prevConcurrency === undefined) delete process.env.VYLINE_CONTACT_BATCH_CONCURRENCY;
   else process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = prevConcurrency;
 });
