@@ -18,10 +18,17 @@ import { KeyedSet, TtlCache } from "./cache.js";
 
 const log = childLogger("service:line");
 
+/** 閾値の設定値をパースする。非数値・NaN は既定の 5、1 未満は 1 へクランプする */
+export function parseOpsPoisonThreshold(raw: string | undefined): number {
+  const trimmed = raw?.trim();
+  if (!trimmed) return 5;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? Math.max(1, Math.trunc(parsed)) : 5;
+}
+
 /** 同一 op の連続失敗がこの回数に達したら退避する */
-export const OPS_POISON_THRESHOLD = Math.max(
-  1,
-  Number(process.env.VYLINE_OPS_POISON_THRESHOLD ?? 5),
+export const OPS_POISON_THRESHOLD = parseOpsPoisonThreshold(
+  process.env.VYLINE_OPS_POISON_THRESHOLD,
 );
 
 export type TrackedOperation = {
@@ -129,6 +136,8 @@ async function writeQuarantineRecord(
       "utf8",
     );
   } catch (writeErr) {
-    log.debug({ accountId, err: writeErr }, "ops quarantine record write failed");
+    // 記録の書き込みに失敗しても退避自体は維持する（停滞回避が優先）。
+    // その分 loud にして、ops-quarantine.jsonl が無くてもログから追跡できるようにする。
+    log.warn({ accountId, err: writeErr }, "ops quarantine record write failed");
   }
 }

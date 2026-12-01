@@ -1,0 +1,27 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testRoot = await mkdtemp(join(tmpdir(), "vyline-op-quarantine-threshold-"));
+process.env.VYLINE_DATA_DIR = join(testRoot, "data");
+process.env.VYLINE_OPS_POISON_THRESHOLD = "3";
+
+const { parseOpsPoisonThreshold } = await import("./opQuarantine.js");
+
+describe("parseOpsPoisonThreshold", () => {
+  test("parses env override values defensively", async () => {
+    // 非数値・NaN は既定の 5 へフォールバック（NaN だと attempts < threshold が
+    // 常に false になり、初回失敗で即退避される）
+    expect(parseOpsPoisonThreshold("not-a-number")).toBe(5);
+    expect(parseOpsPoisonThreshold(undefined)).toBe(5);
+    expect(parseOpsPoisonThreshold("")).toBe(5);
+    expect(parseOpsPoisonThreshold("3")).toBe(3);
+    // 小数は切り捨て、1 未満は 1 へクランプ
+    expect(parseOpsPoisonThreshold("2.7")).toBe(2);
+    expect(parseOpsPoisonThreshold("0")).toBe(1);
+    expect(parseOpsPoisonThreshold("-4")).toBe(1);
+
+    await rm(testRoot, { recursive: true, force: true });
+  });
+});
