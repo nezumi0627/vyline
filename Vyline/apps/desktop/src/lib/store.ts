@@ -8,9 +8,11 @@
  * - readWatermarks.ts 既読ウォーターマーク計算と遅延着信の未読解決
  * - messageUtils.ts メッセージ整形・プレビュー等の純粋ヘルパー
  * - display.ts      表示・ソートの純粋ユーティリティ
- * - updateNotes.ts  UPDATE_NOTES
  * - <slice>.ts      actions (account/chatActivation/prefs/hydrate/send/
  *                   readReceipts/refresh/incoming/polling)
+ *
+ * UPDATE_NOTES は scripts/bump-version.ts / check-version-consistency.ts が
+ * このファイルの本文を正規表現で読むため、ここにインラインで残す。
  */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -30,8 +32,8 @@ import { createReadReceiptsSlice } from "./store/readReceipts.js";
 import { createRefreshSlice } from "./store/refresh.js";
 import { createIncomingSlice } from "./store/incoming.js";
 import { createPollingSlice } from "./store/polling.js";
-import { UPDATE_NOTES } from "./store/updateNotes.js";
 import { sessionOpenedChats } from "./store/runtime.js";
+import { PRODUCT_VERSION } from "./productVersion.js";
 
 export type {
   Chat,
@@ -40,6 +42,17 @@ export type {
   Member,
   VyTheme,
 } from "./store-types.js";
+
+export const UPDATE_NOTES = {
+  version: PRODUCT_VERSION,
+  title: `Vyline ${PRODUCT_VERSION} — エラー表示と復旧案内を改善`,
+  items: [
+    "Desktop履歴取り込みの失敗段階を安全なコードで表示し、再現時の診断を改善",
+    "起動・ログイン・送信・バックアップなどの失敗を画面内に表示",
+    "通信・応答解析エラーから内部情報が表示されないよう改善",
+    "macOS配布版の署名を修復し、arm64・x64でZIP展開後の検証を追加",
+  ],
+};
 
 export const useStore = create<State>()(
   persist(
@@ -189,7 +202,6 @@ if (typeof window !== "undefined") {
 // 公開 API の再エクスポート (既存 importer は lib/store.js のまま)
 export { accountDraftKey } from "./store/runtime.js";
 export { resolveDeferredPeerMessages } from "./store/readWatermarks.js";
-export { UPDATE_NOTES } from "./store/updateNotes.js";
 export {
   resolveChatToOpen,
   commonGroupsWith,

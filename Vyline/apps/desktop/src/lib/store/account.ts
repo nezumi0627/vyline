@@ -11,7 +11,7 @@ import {
   resetRestoredChatPrefs,
   sessionOpenedChats,
 } from "./runtime.js";
-import { UPDATE_NOTES } from "./updateNotes.js";
+import { PRODUCT_VERSION } from "../productVersion.js";
 
 export function createAccountSlice(
   set: StoreSet,
@@ -184,7 +184,7 @@ export function createAccountSlice(
     dismissUpdateNote: () =>
       set({
         showUpdateNote: false,
-        seenUpdateVersion: UPDATE_NOTES.version,
+        seenUpdateVersion: PRODUCT_VERSION,
         screen: "chat",
       }),
 
