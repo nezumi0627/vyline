@@ -39,7 +39,6 @@ const commandSet = new Set([
   "register",
   "unregister",
   "snapshot",
-  "plugin",
 ]);
 
 type Check = {
@@ -92,8 +91,6 @@ async function dispatch(commandName: string, commandArgs: string[]) {
     await unregister();
   } else if (commandName === "snapshot") {
     await snapshot(commandArgs);
-  } else if (commandName === "plugin") {
-    await plugin(commandArgs);
   }
 }
 
@@ -109,7 +106,6 @@ Usage:
   vyl fix [--build]                Repair common setup issues
   vyl dev                          Start backend + frontend
   vyl start                        Start backend server
-  vyl plugin create <name>          Create a plugin template
   vyl snapshot create [name]        Create a snapshot archive
   vyl snapshot list                 List snapshots
   vyl snapshot restore <archive>    Restore a snapshot
@@ -123,7 +119,6 @@ async function init() {
     "Start development server",
     "Run doctor",
     "Repair setup",
-    "Create plugin",
     "Create snapshot",
     "Install Vyline with submodules",
   ]);
@@ -134,8 +129,6 @@ async function init() {
     await doctor(true);
   } else if (choice === "Repair setup") {
     await fix([]);
-  } else if (choice === "Create plugin") {
-    await plugin(["create", await prompt("Plugin name", "my-vyline-plugin")]);
   } else if (choice === "Create snapshot") {
     await snapshot(["create", await prompt("Snapshot name", "manual")]);
   } else {
@@ -535,23 +528,6 @@ function registerWindowsSnapshotTask(interval: string, command: string) {
     console.log("Saved schedule config, but Windows task registration failed.");
     console.log(result.stderr.trim());
   }
-}
-
-async function plugin(pluginArgs: string[]) {
-  if ((pluginArgs[0] ?? "help") !== "create") {
-    console.log("Usage: vyl plugin create <name>");
-    return;
-  }
-
-  const name = pluginArgs[1] ?? (await prompt("Plugin name", "my-vyline-plugin"));
-  const root = await findRepoRoot();
-  const target = resolve(root ?? process.cwd(), "plugins", sanitize(name));
-  runChecked(
-    "bun",
-    ["Vyline/packages/create-plugin/src/index.ts", target],
-    root ?? process.cwd(),
-    true,
-  );
 }
 
 async function findRepoRoot() {

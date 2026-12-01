@@ -38,7 +38,6 @@ import { closeSquareStore } from "../storage/squareStore.js";
 import { loadAccountSettings } from "../service/accountSettingsService.js";
 import { appendDiagnostic } from "../service/diagnosticsService.js";
 import { resetAgentISession } from "../service/agentIService.js";
-import { deactivatePluginsForAccount } from "./pluginManager.js";
 import { endManagedCallsForAccount } from "../call/callManager.js";
 import { resetIncomingCalls } from "../call/incomingCallRegistry.js";
 
@@ -1098,9 +1097,6 @@ export async function removeClient(accountId: string): Promise<void> {
   resetAgentISession(accountId);
   await sessionHooks?.clearRuntimeCaches(accountId).catch((err) => {
     log.warn({ accountId, err }, "account runtime caches could not be released");
-  });
-  await deactivatePluginsForAccount(accountId).catch((err) => {
-    log.warn({ accountId, err }, "account plugins could not be deactivated");
   });
   await releaseAccountChatCache(accountId).catch((err) => {
     log.warn({ accountId, err }, "chat cache release failed after client removal");
