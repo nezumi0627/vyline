@@ -538,8 +538,13 @@ export function writeStoredMessages(
   messages: StoredMessage[],
 ): void {
   if (!messages.length) return;
-  for (let i = 0; i < messages.length; i += SQLITE_IN_CHUNK) {
-    const part = messages.slice(i, i + SQLITE_IN_CHUNK);
+  // 同一 id が複数回現れたときは最後の内容が勝つ。preload との比較で 2 回目以降が
+  // 「変更なし」と誤判定されるのを防ぐため、先に一意化する。
+  const uniqueById = new Map<string, StoredMessage>();
+  for (const message of messages) uniqueById.set(message.id, message);
+  const deduped = [...uniqueById.values()];
+  for (let i = 0; i < deduped.length; i += SQLITE_IN_CHUNK) {
+    const part = deduped.slice(i, i + SQLITE_IN_CHUNK);
     const ids = part.map((message) => message.id);
     const tombstoned = getDeletedMessageIds(accountId, chatMid, ids);
     const batch = loadMessageBatch(accountId, chatMid, ids);
