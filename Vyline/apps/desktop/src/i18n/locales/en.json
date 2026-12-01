@@ -1011,5 +1011,6 @@
   "通知を有効にしました": "Notifications enabled",
   "通知を有効にしました（デモ）": "Notifications enabled (demo)",
   "通知を無効にしました": "Notifications disabled",
-  "通知を無効にしました（デモ）": "Notifications disabled (demo)"
+  "通知を無効にしました（デモ）": "Notifications disabled (demo)",
+  "Web通知を有効にできませんでした": "Could not enable web notifications"
 }

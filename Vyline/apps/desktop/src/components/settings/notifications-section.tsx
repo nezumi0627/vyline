@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
+import { disableWebPush, enableWebPush } from "@/lib/pushClient";
 
 export function NotificationsSection() {
   const settings = useStore((s) => s.settings);
@@ -67,7 +68,17 @@ export function NotificationsSection() {
           >
             <Toggle
               checked={settings.webNotificationsEnabled ?? false}
-              onChange={(v) => updateSetting("webNotificationsEnabled", v)}
+              onChange={(v) => {
+                updateSetting("webNotificationsEnabled", v);
+                if (!accountId) return;
+                if (v) {
+                  void enableWebPush(accountId).then((result) => {
+                    if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
+                  });
+                } else {
+                  void disableWebPush(accountId);
+                }
+              }}
               label={uiText("Web通知")}
             />
           </Row>

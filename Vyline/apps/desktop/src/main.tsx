@@ -12,6 +12,9 @@ import { hydrateHiddenChats } from "./hooks/useHiddenChats.js";
 import { hydrateTosConsent } from "./lib/tosConsent.js";
 import { hydrateBetaConsent } from "./lib/betaConsent.js";
 import { initializeI18n } from "./i18n/index.js";
+import { registerServiceWorker } from "./lib/pushClient.js";
+
+registerServiceWorker();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("no #root element");
