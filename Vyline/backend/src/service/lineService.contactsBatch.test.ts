@@ -138,10 +138,10 @@ test("chunk failure falls back to individual resolution in parallel", async () =
 });
 
 test("individual fallback starts without waiting for a slower chunk to settle", async () => {
-  // `dddd` 終端の 1 件を含むチャンクだけ 4 倍遅い。チャンク分割の仕方に依存しないよう、
-  // 「個別取得のどれかが最後に終わるバッチ RPC より先に始まる」ことを連番で検証する
-  // （旧実装は個別取得を全チャンク完了まで一切始めなかった）
-  const mids = randomMids(8, "uf");
+  // `dddd` 終端の 1 件を含むチャンクだけ 4 倍遅い。偶然の `dddd` 終端を避けるため全件の末尾を固定する。
+  // チャンク分割の仕方に依存しないよう、「個別取得のどれかが最後に終わるバッチ RPC より先に始まる」ことを
+  // 連番で検証する（旧実装は個別取得を全チャンク完了まで一切始めなかった）
+  const mids = randomMids(8, "uf").map((mid, i) => `${mid.slice(0, -4)}aaaa`);
   mids[4] = `${mids[4]!.slice(0, -4)}${SLOW_SUFFIX}`;
   const out = await fetchContactsBatch("acct-early-fallback", mids);
 
