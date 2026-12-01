@@ -973,5 +973,5 @@
   "回答を返しませんでした": "回答を返しませんでした",
   "AI機能は設定で無効になっています": "AI機能は設定で無効になっています",
   "ログインが必要です": "ログインが必要です",
-  "画面の読み込みに失敗しました。ネットワークを確認してもう一度お試しください。": "Der Bildschirm konnte nicht geladen werden. Überprüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut."
+  "画面の読み込みに失敗しました。ページを再読み込みしてください。": "Der Bildschirm konnte nicht geladen werden. Laden Sie die Seite neu."
 }

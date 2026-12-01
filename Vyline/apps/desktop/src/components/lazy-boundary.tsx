@@ -27,7 +27,7 @@ export class LazyBoundary extends Component<LazyBoundaryProps, { failed: boolean
       >
         <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-[var(--vy-border)] bg-[var(--vy-surface)] p-5 text-center shadow-xl">
           <p className="text-sm text-[var(--vy-text)]">
-            {uiText("画面の読み込みに失敗しました。ネットワークを確認してもう一度お試しください。")}
+            {uiText("画面の読み込みに失敗しました。ページを再読み込みしてください。")}
           </p>
           <button
             type="button"
