@@ -809,12 +809,14 @@ function prepareActiveReadChat(id: string) {
   sessionOpenedChats.add(id);
   // 新着メッセージの sender プロフィール取得 (network) を抑止する
   contactFetched.add(accountChatKey(`acct-${id}`, "u-peer"));
+  const originalMarkChatRead = useStore.getState().markChatRead;
+  const originalSettings = useStore.getState().settings;
   let markReadCalls = 0;
   useStore.setState({
     accountId: `acct-${id}`,
     activeChatId: id,
     messages: [],
-    settings: { ...useStore.getState().settings, readReceipts: true },
+    settings: { ...originalSettings, readReceipts: true },
     markChatRead: (async () => {
       markReadCalls += 1;
       return true;
@@ -834,7 +836,10 @@ function prepareActiveReadChat(id: string) {
   });
   return {
     calls: () => markReadCalls,
-    cleanup: () => sessionOpenedChats.delete(id),
+    cleanup: () => {
+      sessionOpenedChats.delete(id);
+      useStore.setState({ markChatRead: originalMarkChatRead, settings: originalSettings });
+    },
   };
 }
 
