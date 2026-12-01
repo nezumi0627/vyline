@@ -3,6 +3,8 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+const previousDataDir = process.env.VYLINE_DATA_DIR;
+const previousBackupDir = process.env.VYLINE_BACKUP_DIR;
 const testRoot = await mkdtemp(join(tmpdir(), "vyline-backup-security-"));
 process.env.VYLINE_DATA_DIR = join(testRoot, "data");
 process.env.VYLINE_BACKUP_DIR = join(testRoot, "backups");
@@ -20,6 +22,14 @@ afterAll(async () => {
   // Flush debounced saves now so no timer fires after the data dir is gone.
   for (const id of getChatCacheStats().cachedAccountIds) await releaseAccountChatCache(id);
   closeSqlite();
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
+  if (previousBackupDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the backup-dir bug as a literal path.
+    delete process.env.VYLINE_BACKUP_DIR;
+  } else process.env.VYLINE_BACKUP_DIR = previousBackupDir;
   await rm(testRoot, { recursive: true, force: true });
 });
 
