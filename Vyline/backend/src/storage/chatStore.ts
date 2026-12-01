@@ -63,7 +63,8 @@ import {
 import { getDataDir } from "./dataDir.js";
 
 const log = childLogger("chatStore");
-const DATA_DIR = getDataDir();
+// Resolve per call: tests re-point VYLINE_DATA_DIR after module evaluation.
+const dataDir = () => getDataDir();
 
 const SAVE_DEBOUNCE_MS = Number(process.env.VYLINE_CHATDB_SAVE_MS ?? 400);
 const BOOTSTRAP_TOP_CHATS = Number(process.env.VYLINE_BOOTSTRAP_TOP_CHATS ?? 12);
@@ -370,7 +371,7 @@ let cacheAccessSequence = 0;
 function dbPath(accountId: string): string {
   return accountFile(accountId, "chatdb.sqlite");
 }
-const legacyDbPath = (accountId: string) => join(DATA_DIR, `chatdb-${accountId}.json`);
+const legacyDbPath = (accountId: string) => join(dataDir(), `chatdb-${accountId}.json`);
 
 function emptyDb(): ChatDb {
   return { meta: {}, chats: {}, messages: {} };
@@ -495,8 +496,9 @@ function writeChatMetaState(accountId: string, meta: ChatDbMeta): void {
 }
 
 async function ensureDataDir(): Promise<void> {
-  if (!existsSync(DATA_DIR)) {
-    await mkdir(DATA_DIR, { recursive: true });
+  const dir = dataDir();
+  if (!existsSync(dir)) {
+    await mkdir(dir, { recursive: true });
   }
 }
 

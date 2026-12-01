@@ -18,7 +18,8 @@ import { getDataDir } from "../storage/dataDir.js";
 const MAX_ARCHIVE_BYTES = 5 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES = 5 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES = 16;
-const DATA_DIR = getDataDir();
+// Resolve per call: tests re-point VYLINE_DATA_DIR after module evaluation.
+const dataDir = () => getDataDir();
 
 function sha256(data: Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
@@ -147,7 +148,7 @@ export async function importHandoff(
     const dir = accountDir(mid);
     await mkdir(dir, { recursive: true });
     const backup = join(
-      DATA_DIR,
+      dataDir(),
       "accounts",
       `${safePathComponent(mid)}.handoff-backup-${Date.now()}`,
     );

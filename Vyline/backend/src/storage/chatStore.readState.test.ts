@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   applyLocalReadWatermark,
   mergeStoredReadState,
@@ -12,6 +14,24 @@ import {
 } from "./chatStore.js";
 import type { StoredMessage } from "./chatStoreTypes.js";
 import { accountDir } from "./accountDirs.js";
+import { closeSqlite } from "./sqlite.js";
+
+const previousDataDir = process.env.VYLINE_DATA_DIR;
+let dataDir: string;
+
+beforeAll(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "vyline-readstate-"));
+  process.env.VYLINE_DATA_DIR = dataDir;
+});
+
+afterAll(async () => {
+  closeSqlite();
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
+  await rm(dataDir, { recursive: true, force: true });
+});
 
 describe("mergeStoredReadState", () => {
   test("does not turn an unknown group message into read", () => {

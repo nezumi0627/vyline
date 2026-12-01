@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
 const accountId = "blocked-diff-account";
+const previousDataDir = process.env.VYLINE_DATA_DIR;
 let dataDir: string;
 let store: typeof import("./blockedContactStore.js");
 let closeSqlite: typeof import("./sqlite.js")["closeSqlite"];
@@ -20,6 +21,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   closeSqlite?.();
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(dataDir, { recursive: true, force: true });
 });
 

@@ -1,8 +1,17 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
+
+const previousDataDir = process.env.VYLINE_DATA_DIR;
+
+afterAll(() => {
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
+});
 
 describe("handoff archive", () => {
   test("exports a verifiable zip and rejects tampering", async () => {
