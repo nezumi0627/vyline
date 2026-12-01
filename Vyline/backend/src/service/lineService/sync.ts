@@ -1,0 +1,357 @@
+/**
+ * lineService/sync.ts — fetchOps 同期ループ。
+ * 受信 operation の処理、pollTalkEvents、アカウント索引。
+ */
+
+import { processOperationBatch } from "../../line/operationBatch.js";
+import type { TalkPollEventPayload, TalkPollEvent } from "../../line/talkEventBuffer.js";
+import {
+  drainTalkEvents,
+  pushTalkEvent,
+  pushTalkEventAtSequence,
+  restoreTalkEventBuffer,
+  clearTalkEvents,
+} from "../../line/talkEventBuffer.js";
+import { isReadOperationType, isReceiveMessageOperationType } from "../talkOperationTypes.js";
+import {
+  normalizeIncomingCall,
+  rememberIncomingCall,
+  finishIncomingCall,
+} from "../../call/incomingCallRegistry.js";
+import {
+  getTalkEventOutbox,
+  filterLocallyDeletedMessages,
+  upsertMessages,
+  markMessageRevoked,
+} from "../../storage/chatStore.js";
+import { dispatchPluginMessage } from "../../line/pluginRuntime.js";
+import { log, requireClient, resolveMyMid } from "./runtime.js";
+import { decryptE2EEMessageSafe } from "./e2ee.js";
+import { invalidateBoxCursorCache } from "./chatCache.js";
+import { fetchContactsBatch } from "./contacts.js";
+import { fetchChats } from "./chats.js";
+import {
+  chatMidFromRaw,
+  fetchMessages,
+  logMessageAsync,
+  mapDecodedRawToMessage,
+} from "./messages.js";
+
+const backgroundMessageSyncs = new Set<string>();
+
+/** fetchOps で取得した Operation を全て処理してバッファへ流す */
+export async function processFetchedOperations(
+  accountId: string,
+  ops: Array<{
+    type?: string | number;
+    param1?: string;
+    param2?: string;
+    param3?: string;
+    message?: unknown;
+    revision?: number | bigint;
+  }>,
+  afterProcessed: (
+    events: readonly TalkPollEventPayload[],
+  ) => Promise<number[] | undefined> = async () => undefined,
+): Promise<void> {
+  const stagedEvents: TalkPollEventPayload[] = [];
+  let committedSequences: number[] | undefined;
+  await processOperationBatch(
+    ops,
+    async (op) => {
+      try {
+        await processSingleOperation(accountId, op, (event) => stagedEvents.push(event));
+      } catch (err) {
+        log.warn(
+          { accountId, err, opType: op.type },
+          "operation processing failed; sync cursor will not advance",
+        );
+        throw err;
+      }
+    },
+    async () => {
+      committedSequences = await afterProcessed(stagedEvents);
+    },
+    async () => {
+      for (const [index, event] of stagedEvents.entries()) {
+        const seq = committedSequences?.[index];
+        if (seq === undefined) pushTalkEvent(accountId, event);
+        else pushTalkEventAtSequence(accountId, event, seq);
+      }
+    },
+  );
+}
+
+async function processSingleOperation(
+  accountId: string,
+  op: {
+    type?: string | number;
+    param1?: string;
+    param2?: string;
+    param3?: string;
+    message?: unknown;
+    revision?: number | bigint;
+  },
+  emitEvent: (event: TalkPollEventPayload) => void,
+): Promise<void> {
+  const client = requireClient(accountId);
+  const myMid = await resolveMyMid(client, accountId);
+  const type = String(op.type ?? "");
+
+  // メッセージ系 — op.message があれば直接処理
+  if (isReceiveMessageOperationType(type)) {
+    if (op.message) {
+      const raw = op.message as Record<string, unknown>;
+      const chatMid = chatMidFromRaw(raw, myMid);
+      let message = mapDecodedRawToMessage(raw, myMid);
+      try {
+        // e2eeVersion が省略された暗号化Operationも復号関数内の既定値で処理する。
+        // chunks があるのにversionだけを理由に飛ばすと E2EE_UNAVAILABLE が永続化される。
+        if (Array.isArray(raw.chunks) && raw.chunks.length > 0) {
+          const decrypted = await decryptE2EEMessageSafe(client, accountId, chatMid, raw);
+          if (decrypted) message = decrypted;
+        }
+      } catch {
+        /* 復号失敗は平文のまま */
+      }
+      invalidateBoxCursorCache(accountId, chatMid);
+      await upsertMessages(accountId, chatMid, [
+        { ...message, chatMid, savedAt: new Date().toISOString() },
+      ]);
+      emitEvent({ kind: "message", chatMid, message });
+      logMessageAsync(accountId, chatMid, message);
+      dispatchPluginMessage(accountId, {
+        id: String(message.id),
+        chatId: chatMid,
+        authorId: String(message.from),
+        text: typeof message.text === "string" ? message.text : null,
+        contentType: String(message.contentType),
+        createdAt: Number(message.createdTime),
+      });
+    }
+    return;
+  }
+
+  // メッセージ取消
+  if (
+    type === "DESTROY_MESSAGE" ||
+    type === "7" ||
+    type === "NOTIFIED_DESTROY_MESSAGE" ||
+    type === "8"
+  ) {
+    const messageId = String(op.param1 ?? "");
+    const chatMid = String(op.param2 ?? "");
+    if (messageId && /^[ucr]/.test(chatMid)) {
+      await markMessageRevoked(accountId, chatMid, messageId);
+      emitEvent({ kind: "revoke", chatMid, messageId });
+    }
+    return;
+  }
+
+  // 既読通知
+  if (isReadOperationType(type)) {
+    const chatMid = String(op.param1 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      emitEvent({ kind: "read", chatMid });
+    }
+    return;
+  }
+
+  // リアクション
+  if (
+    type === "SEND_REACTION" ||
+    type === "139" ||
+    type === "NOTIFIED_SEND_REACTION" ||
+    type === "140" ||
+    type === "NOTIFIED_GCS_REACTION" ||
+    type === "154"
+  ) {
+    const messageId = String(op.param1 ?? "");
+    const chatMid = String(op.param2 ?? "");
+    if (messageId && /^[ucr]/.test(chatMid)) {
+      emitEvent({ kind: "reaction", chatMid, messageId });
+    }
+    return;
+  }
+
+  // 着信通話
+  if (type === "NOTIFIED_RECEIVED_CALL" || type === "3") {
+    const incoming = normalizeIncomingCall(op);
+    if (
+      incoming &&
+      incoming.callerMid !== myMid &&
+      rememberIncomingCall(accountId, incoming, op.revision)
+    ) {
+      pushTalkEvent(accountId, {
+        kind: "call:incoming",
+        callMid: incoming.callMid,
+        chatMid: incoming.chatMid,
+        callerMid: incoming.callerMid,
+        callType: incoming.callType,
+        receivedAt: incoming.receivedAt,
+      });
+      log.info(
+        {
+          accountId,
+          callMid: incoming.callMid,
+          chatMid: incoming.chatMid,
+          callerMid: incoming.callerMid,
+        },
+        "incoming call",
+      );
+    }
+    return;
+  }
+
+  // 通話キャンセル
+  if (type === "NOTIFIED_CANCEL_CALL" || type === "NOTIFIED_MISSED_CALL" || type === "4") {
+    const callMid = String(op.param1 ?? "");
+    const callerMid = String(op.param2 ?? "");
+    const pending = finishIncomingCall(
+      accountId,
+      callMid,
+      callerMid.startsWith("u") ? callerMid : undefined,
+    );
+    const chatMid = pending?.chatMid ?? (callerMid.startsWith("u") ? callerMid : callMid);
+    if (/^[ucr]/.test(chatMid)) {
+      pushTalkEvent(accountId, { kind: "call:cancel", callMid, chatMid, callerMid });
+    }
+    return;
+  }
+
+  // 通話終了
+  if (type === "NOTIFIED_CALL_STATUS" || type === "5") {
+    const chatMid = String(op.param1 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      pushTalkEvent(accountId, { kind: "call:end", chatMid });
+    }
+    return;
+  }
+
+  // チャットメンバー変更（招待、参加、退出、キック）
+  if (type === "NOTIFIED_INVITE_INTO_CHAT" || type === "33") {
+    const chatMid = String(op.param1 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      emitEvent({ kind: "membership", chatMid, event: "invited" });
+    }
+    return;
+  }
+  if (
+    type === "NOTIFIED_ACCEPT_CHAT_INVITATION" ||
+    type === "NOTIFIED_JOIN_CHAT" ||
+    type === "35"
+  ) {
+    const chatMid = String(op.param1 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      emitEvent({ kind: "membership", chatMid, event: "joined" });
+    }
+    return;
+  }
+  if (
+    type === "NOTIFIED_LEAVE_CHAT" ||
+    type === "32" ||
+    type === "NOTIFIED_KICKOUT_FROM_CHAT" ||
+    type === "34"
+  ) {
+    const chatMid = String(op.param1 ?? "");
+    const targetMid = String(op.param2 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      const event = type === "NOTIFIED_KICKOUT_FROM_CHAT" || type === "34" ? "kicked" : "left";
+      emitEvent({ kind: "membership", chatMid, event, targetMid });
+    }
+    return;
+  }
+
+  // チャット情報更新（グループ名変更等）
+  if (type === "NOTIFIED_UPDATE_CHAT" || type === "13") {
+    const chatMid = String(op.param1 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      emitEvent({ kind: "chat:update", chatMid });
+    }
+    return;
+  }
+
+  // アナウンス（CHATEVENT）
+  if (type === "CHATEVENT_NOTIFIED_ANNOUNCE" || type === "NOTIFIED_UPDATE_CHAT_ROOM_ANNOUNCEMENT") {
+    const chatMid = String(op.param1 ?? "");
+    const text = String(op.param3 ?? op.param2 ?? "");
+    if (/^[ucr]/.test(chatMid)) {
+      emitEvent({ kind: "announce", chatMid, text });
+    }
+    return;
+  }
+}
+
+export function detachFetchOps(accountId: string): void {
+  clearTalkEvents(accountId);
+}
+
+export async function pollTalkEvents(
+  accountId: string,
+  cursor: number,
+): Promise<{ cursor: number; events: TalkPollEvent[]; reset: boolean; seq: number }> {
+  requireClient(accountId);
+  const durable = await getTalkEventOutbox<TalkPollEventPayload>(accountId);
+  restoreTalkEventBuffer(
+    accountId,
+    durable.events.map(({ seq, event }) => ({ ...event, seq }) as TalkPollEvent),
+    durable.seq,
+  );
+  const batch = drainTalkEvents(accountId, cursor);
+  const messageIdsByChat = new Map<string, Set<string>>();
+  for (const event of batch.events) {
+    if (event.kind !== "message" && event.kind !== "revoke" && event.kind !== "reaction") {
+      continue;
+    }
+    const messageId = event.kind === "message" ? event.message.id : event.messageId;
+    const ids = messageIdsByChat.get(event.chatMid) ?? new Set<string>();
+    ids.add(messageId);
+    messageIdsByChat.set(event.chatMid, ids);
+  }
+  const visibleIdsByChat = new Map<string, Set<string>>();
+  await Promise.all(
+    [...messageIdsByChat].map(async ([chatMid, ids]) => {
+      const visible = await filterLocallyDeletedMessages(
+        accountId,
+        chatMid,
+        [...ids].map((id) => ({ id })),
+      );
+      visibleIdsByChat.set(chatMid, new Set(visible.map((message) => message.id)));
+    }),
+  );
+  const events = batch.events.filter((event) => {
+    if (event.kind !== "message" && event.kind !== "revoke" && event.kind !== "reaction")
+      return true;
+    const messageId = event.kind === "message" ? event.message.id : event.messageId;
+    return visibleIdsByChat.get(event.chatMid)?.has(messageId) ?? false;
+  });
+  return { ...batch, events };
+}
+
+/** 初回インデックス: 上位チャットの履歴を chatdb に先読み */
+export async function runAccountIndex(
+  accountId: string,
+  opts?: { topChats?: number; messagesPerChat?: number },
+): Promise<{ chats: number; messages: number }> {
+  const top = opts?.topChats ?? 20;
+  const per = opts?.messagesPerChat ?? 40;
+  const chats = await fetchChats(accountId, { light: true, refresh: true });
+  let msgCount = 0;
+  const targets = chats.slice(0, top);
+  for (const c of targets) {
+    try {
+      const msgs = await fetchMessages(accountId, c.mid, per, { force: true, lite: true });
+      msgCount += msgs.length;
+    } catch (err) {
+      log.debug({ accountId, chatMid: c.mid, err }, "index chat failed");
+    }
+  }
+  // プロフィールも温める
+  const mids = targets
+    .map((c) => c.mid)
+    .filter((m) => m.startsWith("u"))
+    .slice(0, 80);
+  if (mids.length) await fetchContactsBatch(accountId, mids);
+  log.info({ accountId, chats: targets.length, messages: msgCount }, "account index done");
+  return { chats: targets.length, messages: msgCount };
+}
