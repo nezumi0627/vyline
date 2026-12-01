@@ -103,15 +103,17 @@ test("fetchContactsBatch resolves chunk RPCs concurrently instead of serially", 
 });
 
 test("chunk failure falls back to individual resolution in parallel", async () => {
-  const mids = randomMids(8, "uf");
+  // 並列度の定数はモジュール読み込み時に確定するため、他ファイルの読み込み順で 4 固定になり得る。
+  // 既定値 4 の 1 波に収まる 4 件で検証する（読み込み順に依存しない）
+  const mids = randomMids(4, "uf");
   const out = await fetchContactsBatch("acct-fallback", mids);
 
-  expect(out.size).toBe(8);
+  expect(out.size).toBe(4);
   for (const mid of mids) {
     expect(out.get(mid)?.displayName).toBe(`name-${mid.slice(-4)}`);
   }
   const mine = myCalls(mids);
   const individual = mine.filter((c) => c.mids.length === 1);
-  expect(individual.length).toBe(8);
+  expect(individual.length).toBe(4);
   expectConcurrentStarts(individual);
 });

@@ -711,10 +711,15 @@ export async function fetchContactsBatch(
   const chunks: string[][] = [];
   for (let i = 0; i < needRpc.length; i += CHUNK) chunks.push(needRpc.slice(i, i + CHUNK));
 
-  const needIndividual: string[] = [];
+  // チャンク RPC は互いに独立なので並列に投げる（逐次だとキャッシュが冷えた初回ブートストラップで数十秒待つ）。
+  // 失敗したチャンクの個別フォールバックは同じタスク列の末尾へ積む: 空いたレーンが他チャンクの終了を
+  // 待たず即拾い（全部のチャンク完了を待つと 8s タイムアウト分だけ表示が遅れる）、かつ同時実行数は
+  // レーン数に制限されたまま（ワーカー内で即実行すると chunk 倍に膨らむ）。push はレーンのループ内で
+  // 起きるので、そのレーン自身が続けて拾い、積まれたタスクが取り残されることはない。
+  type RpcTask = { kind: "chunk"; mids: string[] } | { kind: "single"; mid: string };
+  const tasks: RpcTask[] = chunks.map((mids) => ({ kind: "chunk", mids }));
 
-  // チャンク RPC は互いに独立なので並列に投げる（逐次だとキャッシュが冷えた初回ブートストラップで数十秒待つ）
-  await mapWithConcurrency(chunks, CONCURRENCY, async (chunk) => {
+  const runChunk = async (chunk: string[]): Promise<void> => {
     let chunkOk = false;
     try {
       const res = await withTimeout(
@@ -742,16 +747,14 @@ export async function fetchContactsBatch(
       );
     }
 
-    // チャンク失敗分は後で個別取得する（ここで即実行すると同時実行数が chunk 倍に膨らむ）
     if (!chunkOk) {
       for (const mid of chunk) {
-        if (!out.has(mid)) needIndividual.push(mid);
+        if (!out.has(mid)) tasks.push({ kind: "single", mid });
       }
     }
-  });
+  };
 
-  // チャンク失敗時は個人取得でフォールバック（チャンクと同じ並列上限で並列）
-  await mapWithConcurrency(needIndividual, CONCURRENCY, async (mid) => {
+  const runIndividual = async (mid: string): Promise<void> => {
     // キャッシュから既に取得済みならスキップ
     if (out.has(mid)) return;
     try {
@@ -768,7 +771,38 @@ export async function fetchContactsBatch(
     } catch {
       /* individual also failed — leave as MID */
     }
-  });
+  };
+
+  // 空きレーンは即終了せず、実行中のチャンクがフォールバックを積む可能性がある間は待機する
+  // （チャンク数よりレーンが多い/早く終わる場合に個別取得の並列度を落とさないため）
+  let nextTask = 0;
+  let chunksInFlight = 0;
+  const wakeups: Array<() => void> = [];
+  const broadcast = (): void => {
+    const pending = wakeups.splice(0);
+    for (const wake of pending) wake();
+  };
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      for (;;) {
+        if (nextTask < tasks.length) {
+          const task = tasks[nextTask++]!;
+          if (task.kind === "chunk") {
+            chunksInFlight++;
+            await runChunk(task.mids);
+            chunksInFlight--;
+            broadcast();
+          } else {
+            await runIndividual(task.mid);
+          }
+        } else if (chunksInFlight > 0) {
+          await new Promise<void>((resolve) => wakeups.push(resolve));
+        } else {
+          return;
+        }
+      }
+    }),
+  );
 
   // getContactsV3 は有効メンバーでも 0 応答で落とすことがある（Desktop 差分）
   // → getContactsV2 / getTargetProfiles / getContact の連鎖で解決する
