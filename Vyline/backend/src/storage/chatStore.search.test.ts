@@ -8,6 +8,7 @@ let chatMid: string;
 let dataDir: string;
 let store: typeof import("./chatStore.js");
 let closeSqlite: typeof import("./sqlite.js")["closeSqlite"];
+const previousDataDir = process.env.VYLINE_DATA_DIR;
 
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "vyline-message-search-"));
@@ -45,6 +46,10 @@ beforeAll(async () => {
 afterAll(async () => {
   await store?.releaseAccountChatCache(accountId);
   closeSqlite?.();
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(dataDir, { recursive: true, force: true });
 });
 

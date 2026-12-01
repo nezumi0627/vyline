@@ -17,9 +17,10 @@ import { dirname, join, resolve } from "node:path";
 import { writeJsonAtomic } from "./safeFile.js";
 import { getDataDir } from "./dataDir.js";
 
-const DATA_DIR = getDataDir();
-const ACCOUNTS_ROOT = join(DATA_DIR, "accounts");
-const REGISTRY_PATH = join(DATA_DIR, "accounts.json");
+// Resolve per call: tests re-point VYLINE_DATA_DIR after module evaluation.
+const dataDir = () => getDataDir();
+const accountsRoot = () => join(dataDir(), "accounts");
+const registryPath = () => join(dataDir(), "accounts.json");
 
 interface AccountRegistryEntry {
   accountId: string;
@@ -47,7 +48,7 @@ function hash(input: string): string {
 
 /** アカウントのデータディレクトリ（存在しない場合は作成しない。書き込み側で mkdir する） */
 export function accountDir(accountId: string): string {
-  return join(ACCOUNTS_ROOT, safeId(accountId));
+  return join(accountsRoot(), safeId(accountId));
 }
 
 /** 新レイアウトのファイルパス */
@@ -57,11 +58,14 @@ export function accountFile(accountId: string, filename: string): string {
 
 /** レジストリにアカウントを記録（冪等・軽量） */
 export function ensureAccount(accountId: string): void {
+  // Capture the path now: the write is async and must not follow later
+  // VYLINE_DATA_DIR changes (tests re-point it between files).
+  const path = registryPath();
   registryWrite = registryWrite
     .then(async () => {
       let reg: { accounts?: AccountRegistryEntry[] } = {};
-      if (existsSync(REGISTRY_PATH)) {
-        reg = JSON.parse(readFileSync(REGISTRY_PATH, "utf8"));
+      if (existsSync(path)) {
+        reg = JSON.parse(readFileSync(path, "utf8"));
       }
       reg.accounts = reg.accounts ?? [];
       if (!reg.accounts.some((a) => a.accountId === accountId)) {
@@ -70,7 +74,7 @@ export function ensureAccount(accountId: string): void {
           dirName: safeId(accountId),
           registeredAt: new Date().toISOString(),
         });
-        await writeJsonAtomic(REGISTRY_PATH, reg);
+        await writeJsonAtomic(path, reg);
       }
     })
     .catch(() => {
@@ -93,8 +97,8 @@ export async function readAccountJson<T>(
   await registryWrite;
   const newPath = accountFile(accountId, filename);
   let accounts: AccountRegistryEntry[] = [];
-  if (existsSync(REGISTRY_PATH)) {
-    const registry = JSON.parse(await readFile(REGISTRY_PATH, "utf8")) as {
+  if (existsSync(registryPath())) {
+    const registry = JSON.parse(await readFile(registryPath(), "utf8")) as {
       accounts?: AccountRegistryEntry[];
     };
     accounts = registry.accounts ?? [];
@@ -113,7 +117,7 @@ export async function readAccountJson<T>(
     }
   }
   const oldDirName = legacySafeId(accountId);
-  const oldAccountPath = join(ACCOUNTS_ROOT, oldDirName, filename);
+  const oldAccountPath = join(accountsRoot(), oldDirName, filename);
   if (oldDirName !== safeId(accountId) && existsSync(oldAccountPath)) {
     const oldOwners = owners(oldDirName);
     if (oldOwners.length !== 1 || oldOwners[0]?.accountId !== accountId) throw ambiguous();
@@ -126,7 +130,7 @@ export async function readAccountJson<T>(
   // this fallback into a read from another account directory.
   if (
     !/[\\/]/.test(accountId) &&
-    dirname(resolve(legacyPath)) === resolve(DATA_DIR) &&
+    dirname(resolve(legacyPath)) === resolve(dataDir()) &&
     existsSync(legacyPath)
   ) {
     try {

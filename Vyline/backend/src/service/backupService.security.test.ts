@@ -14,8 +14,11 @@ const { exportChatDb, upsertChats, upsertMessages, markStoredMessagesReadThrough
   "../storage/chatStore.js"
 );
 const { closeSqlite } = await import("../storage/sqlite.js");
+const { getChatCacheStats, releaseAccountChatCache } = await import("../storage/chatStore.js");
 
 afterAll(async () => {
+  // Flush debounced saves now so no timer fires after the data dir is gone.
+  for (const id of getChatCacheStats().cachedAccountIds) await releaseAccountChatCache(id);
   closeSqlite();
   await rm(testRoot, { recursive: true, force: true });
 });
