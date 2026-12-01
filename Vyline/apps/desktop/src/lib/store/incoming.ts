@@ -18,7 +18,7 @@ import {
   deferPeerMessages,
   isAfterChatMessageWatermark,
 } from "./readWatermarks.js";
-import { accountChatKey, contactFetched, sessionOpenedChats } from "./runtime.js";
+import { accountChatKey, contactFetched, sessionOpenedChats, windowInView } from "./runtime.js";
 
 export function createIncomingSlice(
   set: StoreSet,
@@ -37,13 +37,9 @@ export function createIncomingSlice(
       if (!accountId || incoming.length === 0) return;
 
       const silent = opts?.silent === true;
-      // 非表示/非フォーカスのまま既読を送ると、利用者が読む前に相手側で既読になる。
       // Desktop 準拠: 実際に見ているときだけ既読し、見ていない間は未読を進める。
       // 復帰時は lib/store.ts の resendReadOnFocus が既読を再送し未読をリセットする。
-      const chatInView =
-        activeChatId === chatId &&
-        (typeof document === "undefined" ||
-          (document.visibilityState === "visible" && document.hasFocus()));
+      const chatInView = activeChatId === chatId && windowInView();
       const contactCache = buildContactCache(chats);
       const mapped = incoming.map((m) =>
         mapMessage(m, chatId, accountId, contactCache, get().settings.mediaAutoSave ?? true),

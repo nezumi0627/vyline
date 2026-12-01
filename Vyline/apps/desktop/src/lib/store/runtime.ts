@@ -50,6 +50,17 @@ export const backfillInflight = new Map<string, Promise<void>>();
 export const contactFetched = new Set<string>();
 /** このセッションでユーザーが明示的に開いた chatId（自動既読ガード） */
 export const sessionOpenedChats = new Set<string>();
+/**
+ * window を実際に見ているか（自動既読・未読ゼロ化のゲート）。
+ * 非表示/非フォーカス中に既読を送ると、利用者が読む前に相手側で既読になる。
+ * DOM の無いテスト環境では従来どおり見ている扱いにする。
+ */
+export function windowInView(): boolean {
+  return (
+    typeof document === "undefined" ||
+    (document.visibilityState === "visible" && document.hasFocus())
+  );
+}
 export const deferredPeerMessagesByChat = new Map<
   string,
   {
