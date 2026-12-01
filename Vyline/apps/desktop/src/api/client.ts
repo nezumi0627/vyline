@@ -112,10 +112,13 @@ export function ensureSubdeviceAuthCookies(): void {
   const sessionToken =
     typeof localStorage !== "undefined" ? localStorage.getItem("vyline:subdevice-session") : null;
   const installationId = getSubdeviceInstallationId();
+  // Path はイベントストリームが実際に使う API 面に絞る。cookie はポートをまたぐため、
+  // 同一ホストの他サービスへ漏れる面を最小化する。LAN は平文 HTTP のため Secure は付けられない
+  // （付けるとブラウザが cookie を拒否する）。
   const write = (name: string, value: string | null) => {
     document.cookie = value
-      ? `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`
-      : `${name}=; path=/; Max-Age=0`;
+      ? `${name}=${encodeURIComponent(value)}; path=/api/line/; SameSite=Lax`
+      : `${name}=; path=/api/line/; Max-Age=0`;
   };
   write("vyline-sd-token", sessionToken);
   write("vyline-sd-installation", installationId);
