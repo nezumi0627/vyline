@@ -207,7 +207,12 @@ const routes: Array<[string, Method, OpSpec]> = [
       description: "Vyline 拡張。イベントの定期ポーリングを置き換える text/event-stream",
       tags: ["session"],
       params: [acc],
-      responses: { "200": jsonRes("SSE ストリーム") },
+      responses: {
+        "200": {
+          description: "SSE ストリーム（hello / events / heartbeat frame。data は { seq }）",
+          content: { "text/event-stream": { schema: { type: "string" } } },
+        },
+      },
     },
   ],
 
