@@ -797,10 +797,11 @@ test("recounts deferred incoming messages when the peer watermark becomes availa
 function stubDocumentVisibility(visibilityState: "visible" | "hidden", focused: boolean) {
   Object.defineProperty(globalThis, "document", {
     configurable: true,
+    writable: true,
     value: { visibilityState, hasFocus: () => focused },
   });
   return () => {
-    delete (globalThis as Record<string, unknown>).document;
+    (globalThis as Record<string, unknown>).document = undefined;
   };
 }
 
