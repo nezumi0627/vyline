@@ -190,8 +190,9 @@ export function useVylineSync(enabled = true) {
       // tick() は追跡の期限（グループは 15 分）で止まるので、最初の一回は直接取りに行く。
       void refreshReadReceipts(activeChatId);
     });
-    // zustand は messages をインプレースで変更しないので、参照が同じならスキャン結果は変わらない。
-    // それ以外の state 更新（キー入力の下書き等）で全件スキャンが走るのを避ける。
+    // store の更新規約: messages は要素の書き換え（所属トークや送信者の変更を含む）では
+    // なく必ず新しい配列への置き換えで更新する。そのため参照が同じならスキャン結果は不変で、
+    // それ以外の state 更新（キー入力の下書き等）で全件スキャンが走るのを避けられる。
     let primedScanRef: ReturnType<typeof useStore.getState>["messages"] | null = null;
     let primedScanResult = false;
     const hasOwnMessage = (state: ReturnType<typeof useStore.getState>) => {
@@ -227,7 +228,8 @@ export function useVylineSync(enabled = true) {
       () => document.visibilityState !== "hidden",
       () => useStore.getState().markChatRead(activeChatId),
     );
-    // 上の prime と同じく、messages の参照が変わらない限り再スキャンしない。
+    // 上の prime と同じく、messages は必ず新しい配列で置き換わるという更新規約に依存し、
+    // 参照が変わらない限り再スキャンしない。
     let peerScanRef: ReturnType<typeof useStore.getState>["messages"] | null = null;
     let peerScanResult = false;
     const hasPeerMessage = (state: ReturnType<typeof useStore.getState>) => {
