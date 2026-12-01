@@ -145,11 +145,6 @@ async function applyVylineCacheToChats(accountId: string, chats: Chat[]): Promis
   return resolved;
 }
 
-/**
- * チャット一覧取得。
- * グループ/ルーム: client.fetchJoinedChats()
- * 友達 (direct): client.fetchUsers()
- */
 function previewFromBoxMessage(msg: any | undefined): string {
   if (!msg) return "";
   const meta = (msg.contentMetadata ?? null) as Record<string, unknown> | null;
@@ -340,6 +335,11 @@ export async function fetchBootstrap(accountId: string): Promise<BootstrapPayloa
   return payload;
 }
 
+/**
+ * チャット一覧取得。
+ * グループ/ルーム: client.fetchJoinedChats()
+ * 友達 (direct): client.fetchUsers()
+ */
 export async function fetchChats(
   accountId: string,
   opts?: { light?: boolean; force?: boolean; refresh?: boolean },

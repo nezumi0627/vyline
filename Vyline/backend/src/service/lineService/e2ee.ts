@@ -352,14 +352,6 @@ export async function ensureE2EEIdentityCached(
   e2eeIdentityEnsuredAt.set(accountId, now);
 }
 
-/**
- * メッセージ送信 (Letter Sealing E2EE 対応)。
- *
- * @vyline/protocol の encryptLetterSealingMessage で自前に暗号化した chunks を
- * 直接 sendMessage に渡す (プロトコルスタック標準の「e2ee:true を渡して内部で再帰的に
- * encrypt-then-resend する」実装には依存しない)。失敗した場合は sender key
- * ローテート → プレーンテキストの順にフォールバックする。
- */
 function protocolErrorText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (!error || typeof error !== "object") return message;
