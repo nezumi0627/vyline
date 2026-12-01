@@ -13,11 +13,13 @@ process.env.VYLINE_CONTACT_BATCH_CONCURRENCY = "8";
 /** 各 RPC に人工遅延を載せて逐次/並列の差を測れるようにする */
 const RPC_DELAY_MS = 40;
 
-type Call = { mids: string[]; startedAt: number };
+type Call = { mids: string[]; startedAt: number; finishedAt: number };
 const v3Calls: Call[] = [];
 
 // スイート内でのファイル再実行/並走に耐えるよう、失敗可否は共有フラグではなく入力 mid で決める:
 // `uf...` で始まる mid を含む複数件バッチは必ず失敗し、個別フォールバックを強制する
+// `dddd` 終端の mid を含むバッチは追加遅延させ、「遅いチャンク」を作れるようにする
+const SLOW_SUFFIX = "dddd";
 const isFailingBatch = (mids: string[]): boolean =>
   mids.length > 1 && mids.some((mid) => mid.startsWith("uf"));
 
@@ -39,8 +41,11 @@ const client = {
     profile: { mid: `u${"0".repeat(32)}` },
     relation: {
       getContactsV3: async (args: { mids: string[] }) => {
-        v3Calls.push({ mids: [...args.mids], startedAt: Date.now() });
-        await new Promise((resolve) => setTimeout(resolve, RPC_DELAY_MS));
+        const call: Call = { mids: [...args.mids], startedAt: Date.now(), finishedAt: 0 };
+        v3Calls.push(call);
+        const slow = args.mids.some((mid) => mid.endsWith(SLOW_SUFFIX));
+        await new Promise((resolve) => setTimeout(resolve, slow ? RPC_DELAY_MS * 4 : RPC_DELAY_MS));
+        call.finishedAt = Date.now();
         if (isFailingBatch(args.mids)) throw new Error("batch outage");
         return { responses: args.mids.map(fakeResponse) };
       },
@@ -116,4 +121,24 @@ test("chunk failure falls back to individual resolution in parallel", async () =
   const individual = mine.filter((c) => c.mids.length === 1);
   expect(individual.length).toBe(4);
   expectConcurrentStarts(individual);
+});
+
+test("individual fallback starts without waiting for a slower chunk to settle", async () => {
+  // chunk1 = 先頭 4 件（`aaaa` 終端: 速い）、chunk2 = `dddd` 終端の 1 件 + 3 件（4 倍遅い）
+  const fastMids = randomMids(4, "uf").map((mid) => `${mid.slice(0, -4)}aaaa`);
+  const slowMid = `${randomMids(1, "uf")[0]!.slice(0, -4)}${SLOW_SUFFIX}`;
+  const mids = [...fastMids, slowMid, ...randomMids(3, "uf")];
+  const out = await fetchContactsBatch("acct-early-fallback", mids);
+
+  expect(out.size).toBe(8);
+  const mine = myCalls(mids);
+  const individual = mine.filter((c) => c.mids.length === 1);
+  expect(individual.length).toBe(8);
+
+  const slowChunk = mine.find((c) => c.mids.length > 1 && c.mids.includes(slowMid));
+  expect(slowChunk).toBeDefined();
+  // 速いチャンク分の個別取得は、遅いチャンクが終わる前に始まる（旧実装は全チャンク完了を待った）
+  const fastSingles = individual.filter((c) => fastMids.includes(c.mids[0]!));
+  expect(fastSingles.length).toBe(4);
+  expect(Math.min(...fastSingles.map((c) => c.startedAt))).toBeLessThan(slowChunk!.finishedAt);
 });
