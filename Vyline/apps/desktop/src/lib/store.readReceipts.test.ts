@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { useStore } from "./store.js";
+import { applyReadWatermarkLocal } from "./store/readWatermarks.js";
+import type { Message } from "./store-types.js";
 
 const originalFetch = globalThis.fetch;
 
@@ -716,4 +718,50 @@ test("shares mark-read requests when the chat has no loaded message ID", async (
   expect(await duplicate).toBe(true);
   expect(await useStore.getState().markChatRead("c-no-loaded-message")).toBe(true);
   expect(requests).toBe(1);
+});
+
+test("v4 exact intervals merge monotonically with existing read state", () => {
+  const snapshot = {
+    version: 1,
+    observedAt: new Date().toISOString(),
+    stale: false,
+    intervals: [{ readerMid: "u-b", startMessageId: "100", endMessageId: "200" }],
+  };
+  const base = {
+    chatId: "c-group",
+    authorId: "me",
+    messageState: "sent",
+    createdAt: 1,
+  } as const;
+  const make = (over: Record<string, unknown>): Message =>
+    ({ ...base, id: "150", ...over }) as unknown as Message;
+
+  // 既存の既読者を保持しつつ、新しい区間の既読者を追加する
+  const merged = applyReadWatermarkLocal(
+    [make({ status: "read", read: true, readBy: ["u-a"], readCount: 1 })],
+    "u-self",
+    { readSnapshotV4: snapshot },
+    false,
+  );
+  const patch = merged?.get("150");
+  expect(patch?.readBy?.slice().sort()).toEqual(["u-a", "u-b"]);
+  expect(patch?.readCount).toBe(2);
+
+  // 区間に読者が居なくても既存の既読状態を巻き戻さない
+  const kept = applyReadWatermarkLocal(
+    [make({ status: "read", read: true, readBy: ["u-a"], readCount: 1 })],
+    "u-self",
+    { readSnapshotV4: { ...snapshot, intervals: [] } },
+    false,
+  );
+  expect(kept?.get("150")).toBeUndefined();
+
+  // DM でも既読フラグは巻き戻らない
+  const dm = applyReadWatermarkLocal(
+    [make({ chatId: "u-peer", status: "read", read: true })],
+    "u-self",
+    { readSnapshotV4: { ...snapshot, intervals: [] } },
+    false,
+  );
+  expect(dm?.get("150")).toBeUndefined();
 });
