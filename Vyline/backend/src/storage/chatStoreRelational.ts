@@ -184,9 +184,7 @@ export function ensureRelationalChatSchema(): void {
       .get();
     if (!table) return;
     const rows = sqlite
-      .query(
-        "SELECT account_id,chat_mid,reader_mid,message_id,at FROM chat_read_cursors_v1",
-      )
+      .query("SELECT account_id,chat_mid,reader_mid,message_id,at FROM chat_read_cursors_v1")
       .all() as Array<{
       account_id: string;
       chat_mid: string;
@@ -204,7 +202,7 @@ export function ensureRelationalChatSchema(): void {
       }
       writeLocalReadPosition(row.account_id, row.chat_mid, row.message_id, row.at);
     }
-    sqlite.exec("DROP TABLE chat_read_cursors_v1");
+    // 追加的な移行に留め、旧テーブルは残す（ロールバック可能・読み込み側は参照しない）。
   });
   // Additive migration: preserve existing rows while making local soft-delete
   // state available in the normalized message store.
