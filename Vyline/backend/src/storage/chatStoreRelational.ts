@@ -177,6 +177,33 @@ export function ensureRelationalChatSchema(): void {
       at TEXT NOT NULL, PRIMARY KEY(account_id, chat_mid)
     );
   `);
+  // 廃止した chat_read_cursors_v1 の self 既読位置を chat_local_read_v2 へ単調に折り畳む。旧テーブルは保持し、追加的でロールバック可能な移行に留める。
+  migrateOnce("chat-read-cursors-v1-fold", () => {
+    const table = sqlite
+      .query("SELECT name FROM sqlite_master WHERE type='table' AND name='chat_read_cursors_v1'")
+      .get();
+    if (!table) return;
+    const rows = sqlite
+      .query("SELECT account_id,chat_mid,reader_mid,message_id,at FROM chat_read_cursors_v1")
+      .all() as Array<{
+      account_id: string;
+      chat_mid: string;
+      reader_mid: string;
+      message_id: string;
+      at: string;
+    }>;
+    for (const row of rows) {
+      if (row.reader_mid !== "self") continue;
+      const existing = readLocalReadPosition(row.account_id, row.chat_mid)?.messageId;
+      try {
+        if (existing && BigInt(existing) > BigInt(row.message_id)) continue;
+      } catch {
+        /* replace malformed legacy cursor */
+      }
+      writeLocalReadPosition(row.account_id, row.chat_mid, row.message_id, row.at);
+    }
+    // 追加的な移行に留め、旧テーブルは残す（ロールバック可能・読み込み側は参照しない）。
+  });
   // Additive migration: preserve existing rows while making local soft-delete
   // state available in the normalized message store.
   const messageColumns = sqlite.query("PRAGMA table_info(chat_messages_v2)").all() as Array<{
@@ -948,17 +975,25 @@ export function writeChatMeta(accountId: string, meta: Meta): void {
     .run(accountId, meta.lastOpRevision ?? null, meta.chatsSyncedAt ?? null);
   writeChatBoxOrder(accountId, meta.boxOrder ?? []);
   sqlite.query("DELETE FROM chat_messages_synced_v2 WHERE account_id=?").run(accountId);
-  sqlite.query("DELETE FROM chat_local_read_v2 WHERE account_id=?").run(accountId);
   const synced = sqlite.query(
     "INSERT INTO chat_messages_synced_v2 (account_id,chat_mid,synced_at) VALUES (?,?,?)",
   );
   for (const [mid, at] of Object.entries(meta.messagesSyncedAt ?? {}))
     synced.run(accountId, mid, at);
-  const read = sqlite.query(
-    "INSERT INTO chat_local_read_v2 (account_id,chat_mid,message_id,at) VALUES (?,?,?,?)",
+  // 既読位置は巻き戻らない: DELETE+再挿入ではなく、既存行より古い値では上書きしない単調 upsert。
+  const upsertRead = sqlite.query(
+    `INSERT INTO chat_local_read_v2 (account_id,chat_mid,message_id,at) VALUES (?,?,?,?)
+    ON CONFLICT(account_id,chat_mid) DO UPDATE SET message_id=excluded.message_id,at=excluded.at`,
   );
-  for (const [mid, value] of Object.entries(meta.localReadUpTo ?? {}))
-    read.run(accountId, mid, value.messageId, value.at);
+  for (const [mid, value] of Object.entries(meta.localReadUpTo ?? {})) {
+    const existing = readLocalReadPosition(accountId, mid)?.messageId;
+    try {
+      if (existing && BigInt(existing) > BigInt(value.messageId)) continue;
+    } catch {
+      /* replace malformed legacy cursor */
+    }
+    upsertRead.run(accountId, mid, value.messageId, value.at);
+  }
 }
 
 export function writeChatSyncState(

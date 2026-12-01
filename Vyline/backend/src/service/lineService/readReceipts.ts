@@ -6,7 +6,6 @@
 import type { Message } from "@vyline/types";
 import { AuthService } from "../../auth/mod.js";
 import { enqueueTalkRpcBackground } from "../../line/clientManager.js";
-import { VylineStorage } from "../../storage/vylineStorage.js";
 import {
   getReadSnapshotV4,
   indexReadIntervalsV4,
@@ -31,17 +30,6 @@ import { chatsCache, invalidateBoxCursorCache, invalidateMessageBoxesCache } fro
 const READ_RANGE_MIN_INTERVAL_MS = Number(process.env.VYLINE_READ_RANGE_MIN_INTERVAL_MS ?? 5_000);
 
 const READ_RANGE_CIRCUIT_MS = Number(process.env.VYLINE_READ_RANGE_CIRCUIT_MS ?? 180_000);
-
-type ReadRangeCacheEntry = {
-  at: number;
-  ranges: Array<{ chatId?: string; ranges?: unknown }>;
-  failStreak: number;
-};
-
-const readRangeStorage = new VylineStorage<Record<string, ReadRangeCacheEntry>>(
-  "readRanges",
-  () => ({}),
-);
 
 /** fetchMessagesInner のバックグラウンド既読 RPC をチャットごとに間引く（毎 fetch で force 実行しない） */
 export const READ_RANGE_BG_MS = Number(process.env.VYLINE_READ_RANGE_BG_MS ?? 60_000);
@@ -517,9 +505,4 @@ export async function getReadReceiptsForChat(
     }
   }
   return { receipts, ...watermarks };
-}
-
-/** ログアウト/アカウント切替時に永続既読レンジストレージを解放する。揮発キャッシュは cache.ts の registry が掃除する。 */
-export async function releaseReadReceiptStorage(accountId: string): Promise<void> {
-  await readRangeStorage.release(accountId);
 }

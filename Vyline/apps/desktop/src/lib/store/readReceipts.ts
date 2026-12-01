@@ -387,8 +387,10 @@ export function createReadReceiptsSlice(
           });
         }
 
+        // 直前に反映したキャッシュ/応答レシートの既読者を巻き戻さないよう、
+        // 更新済みの最新ストア状態へ適用する（chatMessages は更新前のスナップショット）。
         const patched = applyReadWatermarkLocal(
-          chatMessages,
+          get().messages.filter((m) => m.chatId === chatId),
           get().self.mid,
           watermark,
           opts?.force === true,

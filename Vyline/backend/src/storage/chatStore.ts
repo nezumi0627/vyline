@@ -89,8 +89,6 @@ interface ChatDbMeta {
   messagesSyncedAt?: Record<string, string>;
   /** 自分が受信メッセージを既読にした最終位置（復元DBにも適用する）。 */
   localReadUpTo?: Record<string, { messageId: string; at: string }>;
-  /** reader MIDごとの既読カーソル。selfは従来のlocalReadUpToと同期する。 */
-  readCursors?: Record<string, Record<string, { messageId: string; at: string }>>;
 }
 
 interface ChatDb {
@@ -360,7 +358,7 @@ function importChatJsonOnce(accountId: string, legacy: ChatDb | null): void {
         writeStoredMessage(accountId, chatMid, message);
       }
     }
-    writeChatMetaState(accountId, legacy?.meta ?? {});
+    writeChatMeta(accountId, legacy?.meta ?? {});
   });
 }
 
@@ -388,111 +386,6 @@ function hydrateMessage(
   const loaded = readStoredMessage(accountId, chatMid, messageId);
   if (loaded) (db.messages[chatMid] ??= {})[messageId] = loaded;
   return loaded;
-}
-
-function mergeReadCursors(
-  previous: ChatDbMeta["readCursors"],
-  incoming: ChatDbMeta["readCursors"],
-): ChatDbMeta["readCursors"] {
-  const result: NonNullable<ChatDbMeta["readCursors"]> = {};
-  for (const [chatMid, readers] of Object.entries(previous ?? {})) result[chatMid] = { ...readers };
-  for (const [chatMid, readers] of Object.entries(incoming ?? {})) {
-    const target = (result[chatMid] ??= {});
-    for (const [readerMid, cursor] of Object.entries(readers)) {
-      const current = target[readerMid];
-      if (!current) {
-        target[readerMid] = cursor;
-        continue;
-      }
-      try {
-        if (BigInt(cursor.messageId) > BigInt(current.messageId)) target[readerMid] = cursor;
-      } catch {
-        target[readerMid] = cursor;
-      }
-    }
-  }
-  return Object.keys(result).length > 0 ? result : undefined;
-}
-
-function mergeLocalReadUpTo(
-  previous: ChatDbMeta["localReadUpTo"],
-  incoming: ChatDbMeta["localReadUpTo"],
-): ChatDbMeta["localReadUpTo"] {
-  const result = { ...(previous ?? {}) };
-  for (const [chatMid, cursor] of Object.entries(incoming ?? {})) {
-    const current = result[chatMid];
-    if (!current) {
-      result[chatMid] = cursor;
-      continue;
-    }
-    try {
-      if (BigInt(cursor.messageId) > BigInt(current.messageId)) result[chatMid] = cursor;
-    } catch {
-      result[chatMid] = cursor;
-    }
-  }
-  return Object.keys(result).length > 0 ? result : undefined;
-}
-
-function ensureReadCursorSchema(): void {
-  sqlite.exec(`CREATE TABLE IF NOT EXISTS chat_read_cursors_v1 (
-    account_id TEXT NOT NULL,
-    chat_mid TEXT NOT NULL,
-    reader_mid TEXT NOT NULL,
-    message_id TEXT NOT NULL,
-    at TEXT NOT NULL,
-    PRIMARY KEY(account_id, chat_mid, reader_mid)
-  )`);
-}
-
-function readPersistedReadCursors(accountId: string): ChatDbMeta["readCursors"] {
-  ensureReadCursorSchema();
-  const rows = sqlite
-    .query("SELECT chat_mid,reader_mid,message_id,at FROM chat_read_cursors_v1 WHERE account_id=?")
-    .all(accountId) as Array<{
-    chat_mid: string;
-    reader_mid: string;
-    message_id: string;
-    at: string;
-  }>;
-  if (!rows.length) return undefined;
-  const result: NonNullable<ChatDbMeta["readCursors"]> = {};
-  for (const row of rows) {
-    (result[row.chat_mid] ??= {})[row.reader_mid] = {
-      messageId: row.message_id,
-      at: row.at,
-    };
-  }
-  return result;
-}
-
-function writePersistedReadCursors(accountId: string, cursors: ChatDbMeta["readCursors"]): void {
-  ensureReadCursorSchema();
-  const upsert = sqlite.query(`INSERT INTO chat_read_cursors_v1
-    (account_id,chat_mid,reader_mid,message_id,at) VALUES (?,?,?,?,?)
-    ON CONFLICT(account_id,chat_mid,reader_mid) DO UPDATE SET
-      message_id=excluded.message_id,at=excluded.at`);
-  for (const [chatMid, readers] of Object.entries(cursors ?? {})) {
-    for (const [readerMid, cursor] of Object.entries(readers)) {
-      const existing = sqlite
-        .query(`SELECT message_id FROM chat_read_cursors_v1
-          WHERE account_id=? AND chat_mid=? AND reader_mid=?`)
-        .get(accountId, chatMid, readerMid) as { message_id: string } | null;
-      if (existing) {
-        try {
-          if (BigInt(existing.message_id) > BigInt(cursor.messageId)) continue;
-        } catch {
-          // Replace malformed legacy IDs with the newly observed cursor.
-        }
-      }
-      upsert.run(accountId, chatMid, readerMid, cursor.messageId, cursor.at);
-    }
-  }
-}
-
-function writeChatMetaState(accountId: string, meta: ChatDbMeta): void {
-  writeChatMeta(accountId, meta);
-  writePersistedReadCursors(accountId, meta.readCursors);
 }
 
 async function ensureDataDir(): Promise<void> {
@@ -541,18 +434,6 @@ async function loadDbFromDisk(accountId: string): Promise<ChatDb> {
   await ensureChatDbImported(accountId);
   const db = emptyDb();
   db.meta = readChatMeta(accountId);
-  const readCursors = mergeReadCursors(
-    readPersistedReadCursors(accountId),
-    db.meta.localReadUpTo
-      ? Object.fromEntries(
-          Object.entries(db.meta.localReadUpTo).map(([chatMid, cursor]) => [
-            chatMid,
-            { self: cursor },
-          ]),
-        )
-      : undefined,
-  );
-  if (readCursors) db.meta.readCursors = readCursors;
   for (const chat of readStoredChats(accountId)) {
     db.chats[chat.mid] = chat;
   }
@@ -772,7 +653,7 @@ async function flushDb(accountId: string): Promise<void> {
       try {
         sqlite
           .transaction(() => {
-            if (pending.full || pending.meta) writeChatMetaState(accountId, db.meta);
+            if (pending.full || pending.meta) writeChatMeta(accountId, db.meta);
             else {
               if (pending.boxOrder) writeChatBoxOrder(accountId, db.meta.boxOrder ?? []);
               if (pending.syncState)
@@ -1123,75 +1004,35 @@ export function applyLocalReadWatermark(
   return marked;
 }
 
-/** 既読リクエスト成功後、同じ地点以前の受信メッセージをDBへ単調に保存する。 */
+/** 既読リクエスト成功後、同じ地点以前の受信メッセージをDBへ単調に保存する。単一の write-through 経路。 */
 export async function markStoredMessagesReadThrough(
   accountId: string,
   chatMid: string,
   messageId: string,
-  readerMid = "self",
 ): Promise<void> {
-  if (!dirty.has(accountId)) {
-    await ensureChatDbImported(accountId);
-    const current = readLocalReadPosition(accountId, chatMid)?.messageId;
-    try {
-      if (current && BigInt(current) > BigInt(messageId)) return;
-    } catch {
-      /* replace malformed cursor */
-    }
-    const at = new Date().toISOString();
-    const db = memory.get(accountId);
-    const chat = db?.chats[chatMid] ?? readStoredChatById(accountId, chatMid);
-    if (chat) chat.unreadCount = 0;
-    sqlite
-      .transaction(() => {
-        writeLocalReadPosition(accountId, chatMid, messageId, at);
-        if (chat) writeStoredChat(accountId, chat);
-        markMessagesReadThrough(accountId, chatMid, messageId);
-      })
-      .immediate();
-    if (db) applyLocalReadWatermark(db.messages[chatMid] ?? {}, messageId);
-    if (db) {
-      db.meta.localReadUpTo = { ...db.meta.localReadUpTo, [chatMid]: { messageId, at } };
-      if (chat) db.chats[chatMid] = chat;
-    }
-    return;
-  }
-  const db = await getDb(accountId);
-  const current =
-    readerMid === "self"
-      ? db.meta.localReadUpTo?.[chatMid]?.messageId
-      : db.meta.readCursors?.[chatMid]?.[readerMid]?.messageId;
+  await ensureChatDbImported(accountId);
+  const current = readLocalReadPosition(accountId, chatMid)?.messageId;
   try {
     if (current && BigInt(current) > BigInt(messageId)) return;
   } catch {
     /* replace malformed legacy cursor */
   }
   const at = new Date().toISOString();
-  db.meta.readCursors = {
-    ...db.meta.readCursors,
-    [chatMid]: { ...(db.meta.readCursors?.[chatMid] ?? {}), [readerMid]: { messageId, at } },
-  };
-
-  if (readerMid === "self") {
-    db.meta.localReadUpTo = { ...db.meta.localReadUpTo, [chatMid]: { messageId, at } };
+  const db = memory.get(accountId);
+  const chat = db?.chats[chatMid] ?? readStoredChatById(accountId, chatMid);
+  if (chat) chat.unreadCount = 0;
+  sqlite
+    .transaction(() => {
+      writeLocalReadPosition(accountId, chatMid, messageId, at);
+      if (chat) writeStoredChat(accountId, chat);
+      markMessagesReadThrough(accountId, chatMid, messageId);
+    })
+    .immediate();
+  if (db) {
     applyLocalReadWatermark(db.messages[chatMid] ?? {}, messageId);
-    const chat = db.chats[chatMid];
-    if (chat) chat.unreadCount = 0;
-  } else {
-    for (const message of Object.values(db.messages[chatMid] ?? {})) {
-      if (!message.isMyMessage) continue;
-      try {
-        if (BigInt(message.id) <= BigInt(messageId)) {
-          message.readBy = [...new Set([...(message.readBy ?? []), readerMid])];
-          message.readAtBy = { ...(message.readAtBy ?? {}), [readerMid]: at };
-          message.readCount = Math.max(message.readCount ?? 0, message.readBy.length);
-        }
-      } catch {
-        /* local/non-numeric IDs cannot be ranged */
-      }
-    }
+    db.meta.localReadUpTo = { ...db.meta.localReadUpTo, [chatMid]: { messageId, at } };
+    if (chat) db.chats[chatMid] = chat;
   }
-  scheduleSave(accountId);
 }
 
 /** レコードは保持したまま、通常の取得結果からだけ隠す削除。復元可能。 */
