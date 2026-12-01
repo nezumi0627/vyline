@@ -224,7 +224,11 @@ const CONTACT_RPC_TIMEOUT_MS = Number(process.env.VYLINE_CONTACT_RPC_TIMEOUT_MS 
 const CONTACT_BATCH_CHUNK = Number(process.env.VYLINE_CONTACT_BATCH_CHUNK ?? 4);
 
 /** チャンク/個別/フォールバック RPC の並列度。逐次だとキャッシュが冷えた初回ブートストラップで数十秒待つ */
-const CONTACT_BATCH_CONCURRENCY = Number(process.env.VYLINE_CONTACT_BATCH_CONCURRENCY ?? 4);
+const contactBatchConcurrencyRaw = Number(process.env.VYLINE_CONTACT_BATCH_CONCURRENCY ?? 4);
+// 非数値（"auto" など）が指定されると NaN になりワーカーが 0 人になるので既定へフォールバック
+const CONTACT_BATCH_CONCURRENCY = Number.isFinite(contactBatchConcurrencyRaw)
+  ? contactBatchConcurrencyRaw
+  : 4;
 
 const CONTACT_INDIVIDUAL_TIMEOUT_MS = Number(
   process.env.VYLINE_CONTACT_INDIVIDUAL_TIMEOUT_MS ?? 2_500,
@@ -707,6 +711,8 @@ export async function fetchContactsBatch(
   const chunks: string[][] = [];
   for (let i = 0; i < needRpc.length; i += CHUNK) chunks.push(needRpc.slice(i, i + CHUNK));
 
+  const needIndividual: string[] = [];
+
   // チャンク RPC は互いに独立なので並列に投げる（逐次だとキャッシュが冷えた初回ブートストラップで数十秒待つ）
   await mapWithConcurrency(chunks, CONCURRENCY, async (chunk) => {
     let chunkOk = false;
@@ -736,28 +742,31 @@ export async function fetchContactsBatch(
       );
     }
 
-    // チャンク失敗時は個人取得でフォールバック（これも並列）
+    // チャンク失敗分は後で個別取得する（ここで即実行すると同時実行数が chunk 倍に膨らむ）
     if (!chunkOk) {
-      await Promise.all(
-        chunk.map(async (mid) => {
-          // キャッシュから既に取得済みならスキップ
-          if (out.has(mid)) return;
-          try {
-            const raw = await withTimeout(
-              client.base.relation.getContactsV3({ mids: [mid] }),
-              CONTACT_INDIVIDUAL_TIMEOUT_MS,
-              "getContactsV3.individual",
-            );
-            const first = raw.responses?.[0] as ContactV3Like | undefined;
-            if (first?.targetUserMid) {
-              const mapped = mapContactV3Like(first, String(first.targetUserMid));
-              if (mapped.mid) recordMapped(mapped);
-            }
-          } catch {
-            /* individual also failed — leave as MID */
-          }
-        }),
+      for (const mid of chunk) {
+        if (!out.has(mid)) needIndividual.push(mid);
+      }
+    }
+  });
+
+  // チャンク失敗時は個人取得でフォールバック（チャンクと同じ並列上限で並列）
+  await mapWithConcurrency(needIndividual, CONCURRENCY, async (mid) => {
+    // キャッシュから既に取得済みならスキップ
+    if (out.has(mid)) return;
+    try {
+      const raw = await withTimeout(
+        client.base.relation.getContactsV3({ mids: [mid] }),
+        CONTACT_INDIVIDUAL_TIMEOUT_MS,
+        "getContactsV3.individual",
       );
+      const first = raw.responses?.[0] as ContactV3Like | undefined;
+      if (first?.targetUserMid) {
+        const mapped = mapContactV3Like(first, String(first.targetUserMid));
+        if (mapped.mid) recordMapped(mapped);
+      }
+    } catch {
+      /* individual also failed — leave as MID */
     }
   });
 
