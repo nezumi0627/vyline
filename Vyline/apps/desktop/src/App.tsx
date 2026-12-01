@@ -1,8 +1,10 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { VylineApp } from "./pages/VylineApp.js";
 import { useTranslation } from "react-i18next";
 
+const VylineApp = lazy(() =>
+  import("./pages/VylineApp.js").then((module) => ({ default: module.VylineApp })),
+);
 const LoginPage = lazy(() =>
   import("./pages/LoginPage.js").then((module) => ({ default: module.LoginPage })),
 );

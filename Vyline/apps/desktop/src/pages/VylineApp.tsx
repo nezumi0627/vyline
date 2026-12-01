@@ -10,8 +10,10 @@ import { FloatNotice } from "../components/float-notice.js";
 import { TosConsentGate } from "../components/tos-consent.js";
 import { hasTosConsent } from "../lib/tosConsent.js";
 import { api } from "../api/client.js";
-import { VylineSetup } from "../components/vyline-setup.js";
 
+const VylineSetup = lazy(() =>
+  import("../components/vyline-setup.js").then((module) => ({ default: module.VylineSetup })),
+);
 const HubHome = lazy(() =>
   import("../components/hub-home.js").then((module) => ({ default: module.HubHome })),
 );
@@ -169,12 +171,14 @@ export function VylineApp() {
 
   if (!setupDone && setupNeeded && mid && /^u[0-9a-f]{32}$/i.test(mid)) {
     return (
-      <VylineSetup
-        mid={mid}
-        accountId={setupAccountId}
-        profileName={profileName}
-        onComplete={() => setSetupDone(true)}
-      />
+      <Suspense fallback={null}>
+        <VylineSetup
+          mid={mid}
+          accountId={setupAccountId}
+          profileName={profileName}
+          onComplete={() => setSetupDone(true)}
+        />
+      </Suspense>
     );
   }
   return (

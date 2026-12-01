@@ -22,6 +22,25 @@ export default defineConfig({
     __VYLINE_COMMIT_SHA__: JSON.stringify(buildCommitSha()),
   },
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Split the large framework/vendor code out of the entry chunk so it
+        // parses in parallel and stays cacheable across app-only updates.
+        // Packages only reachable via lazy routes (e.g. qrcode.react) are left
+        // to default splitting so they stay lazily loaded.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (/\/react-router(-dom)?\//.test(id)) return "vendor-router";
+          if (/\/(react-)?i18next\//.test(id)) return "vendor-i18n";
+          if (/\/(zustand|use-sync-external-store)\//.test(id)) return "vendor-state";
+          if (/\/(tailwind-merge|clsx)\//.test(id)) return "vendor-utils";
+          return undefined;
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": resolve(__dirname, "src"),
