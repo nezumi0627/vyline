@@ -86,11 +86,14 @@ export async function markAsRead(
   }
 
   try {
+    // sessionId は送らない。Vyline はセッション追跡を持たず、従来は thrift BYTE
+    // フィールドが writer 側で省略されていたため wire 上も存在しなかった。
+    // プロトコル更新で BYTE が書かれるようになったが、0 を新たに送り始めるより
+    // 従来どおり省略する方が安全なため、ここでは渡さない。
     await client.base.talk.sendChatChecked({
       seq: await client.base.getReqseq(),
       chatMid,
       lastMessageId: messageId,
-      sessionId: 0,
     });
     await markStoredMessagesReadThrough(accountId, chatMid, messageId);
     // 次のチャット一覧更新が既読前のMessageBox/Chatキャッシュを再利用しないようにする。
