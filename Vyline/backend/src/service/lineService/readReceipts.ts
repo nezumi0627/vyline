@@ -19,13 +19,13 @@ import {
 import { markStoredMessagesReadThrough } from "../../storage/chatStore.js";
 import {
   READ_RANGE_TIMEOUT_MS,
-  deleteAccountPrefixed,
   log,
   requireClient,
   resolveMyMid,
   withRetryOnReset,
   withTimeout,
 } from "./runtime.js";
+import { TtlCache } from "./cache.js";
 import { chatsCache, invalidateBoxCursorCache, invalidateMessageBoxesCache } from "./chatCache.js";
 
 const READ_RANGE_MIN_INTERVAL_MS = Number(process.env.VYLINE_READ_RANGE_MIN_INTERVAL_MS ?? 5_000);
@@ -46,7 +46,7 @@ const readRangeStorage = new VylineStorage<Record<string, ReadRangeCacheEntry>>(
 /** fetchMessagesInner のバックグラウンド既読 RPC をチャットごとに間引く（毎 fetch で force 実行しない） */
 export const READ_RANGE_BG_MS = Number(process.env.VYLINE_READ_RANGE_BG_MS ?? 60_000);
 
-export const readRangeBgAt = new Map<string, number>();
+export const readRangeBgAt = new TtlCache<true>({ ttlMs: READ_RANGE_BG_MS, maxSize: 2_048 });
 
 /** メッセージを既読にする（最新メッセージ ID を渡す） */
 export async function markAsRead(
@@ -516,8 +516,7 @@ export async function getReadReceiptsForChat(
   return { receipts, ...watermarks };
 }
 
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export async function clearReadReceiptCachesForAccount(accountId: string): Promise<void> {
-  deleteAccountPrefixed(readRangeBgAt, accountId);
+/** ログアウト/アカウント切替時に永続既読レンジストレージを解放する。揮発キャッシュは cache.ts の registry が掃除する。 */
+export async function releaseReadReceiptStorage(accountId: string): Promise<void> {
   await readRangeStorage.release(accountId);
 }

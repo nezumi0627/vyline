@@ -10,6 +10,7 @@ import { checkStickerGiftEligibility } from "../liffFeatures.js";
 import { wrapSession } from "@vyline/protocol";
 import { getStoredChats } from "../../storage/chatStore.js";
 import { assertChatUnlocked, log, requireClient, withTimeout } from "./runtime.js";
+import { InflightCache, TtlCache } from "./cache.js";
 import { chatsCache, invalidateMessageBoxesCache, rememberExitedChat } from "./chatCache.js";
 import { groupProfileMiss, pictureStatusToUrl } from "./contacts.js";
 
@@ -114,39 +115,31 @@ export async function leaveChat(
   return {};
 }
 
-/** ブロックリスト — Desktop: TalkService_getBlockedContactIds */
-const blockedCache = new Map<string, { at: number; ids: string[] }>();
-
 const BLOCKED_CACHE_TTL_MS = Number(process.env.VYLINE_BLOCKED_CACHE_TTL_MS ?? 5 * 60_000);
 
 const BLOCKED_RPC_TIMEOUT_MS = Number(process.env.VYLINE_BLOCKED_RPC_TIMEOUT_MS ?? 8_000);
 
-const blockedInflight = new Map<string, Promise<string[]>>();
+/** ブロックリスト — Desktop: TalkService_getBlockedContactIds */
+const blockedCache = new TtlCache<string[]>({ ttlMs: BLOCKED_CACHE_TTL_MS, maxSize: 32 });
+
+const blockedInflight = new InflightCache<string[]>();
 
 export async function getBlockedContactIds(accountId: string): Promise<string[]> {
   const cached = blockedCache.get(accountId);
-  if (cached && Date.now() - cached.at < BLOCKED_CACHE_TTL_MS) return cached.ids;
-  const inflight = blockedInflight.get(accountId);
-  if (inflight) return inflight;
-  const task = (async () => {
-    try {
-      const client = requireClient(accountId);
-      const ids = await withTimeout(
-        enqueueTalkRpcBackground(accountId, async () =>
-          client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
-        ),
-        BLOCKED_RPC_TIMEOUT_MS,
-        "getBlockedContactIds",
-      );
-      const out = (ids ?? []).map(String);
-      blockedCache.set(accountId, { at: Date.now(), ids: out });
-      return out;
-    } finally {
-      blockedInflight.delete(accountId);
-    }
-  })();
-  blockedInflight.set(accountId, task);
-  return task;
+  if (cached) return cached;
+  return blockedInflight.dedup(accountId, async () => {
+    const client = requireClient(accountId);
+    const ids = await withTimeout(
+      enqueueTalkRpcBackground(accountId, async () =>
+        client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
+      ),
+      BLOCKED_RPC_TIMEOUT_MS,
+      "getBlockedContactIds",
+    );
+    const out = (ids ?? []).map(String);
+    blockedCache.set(accountId, out);
+    return out;
+  });
 }
 
 type BlockVerificationStatus = "blocked" | "not_blocked" | "skipped" | "unknown";
@@ -162,11 +155,17 @@ const BLOCK_VERIFICATION_MIN_INTERVAL_MS = Number(
   process.env.VYLINE_BLOCK_VERIFICATION_MIN_INTERVAL_MS ?? 120_000,
 );
 
-const blockVerificationLastRun = new Map<string, number>();
+const blockVerificationLastRun = new TtlCache<true>({
+  ttlMs: BLOCK_VERIFICATION_MIN_INTERVAL_MS,
+  maxSize: 32,
+});
 
-const blockVerificationInflight = new Map<string, Promise<BlockVerificationResult[]>>();
+const blockVerificationInflight = new InflightCache<BlockVerificationResult[]>();
 
-const blockVerificationLastResults = new Map<string, BlockVerificationResult[]>();
+const blockVerificationLastResults = new TtlCache<BlockVerificationResult[]>({
+  ttlMs: null,
+  maxSize: 32,
+});
 
 function isOfficialUser(user: { raw?: unknown }): boolean {
   const userType = (user.raw as { userType?: unknown } | undefined)?.userType;
@@ -184,9 +183,7 @@ export async function verifyFriendBlockStatus(
   const inflight = blockVerificationInflight.get(accountId);
   if (inflight) return inflight;
 
-  const now = Date.now();
-  const lastRun = blockVerificationLastRun.get(accountId) ?? 0;
-  if (now - lastRun < BLOCK_VERIFICATION_MIN_INTERVAL_MS) {
+  if (blockVerificationLastRun.has(accountId)) {
     const cached = blockVerificationLastResults.get(accountId) ?? [];
     if (!targetMid) return cached;
     return cached.filter((result) => result.mid === targetMid).length > 0
@@ -202,108 +199,107 @@ export async function verifyFriendBlockStatus(
   }
 
   // ponytail: one sequential list pass is sufficient; per-contact probing would add API load and no stronger evidence.
-  const task: Promise<BlockVerificationResult[]> = (async () => {
-    blockVerificationLastRun.set(accountId, Date.now());
-    try {
-      const client = requireClient(accountId);
-      const users = await client.fetchUsers();
-      const giftResults = await checkStickerGiftEligibility(accountId);
-      const friend = users.find((user) => user.mid === targetMid);
-      const storedChatByMid = new Map(
-        (await getStoredChats(accountId)).map((chat) => [chat.mid, chat]),
-      );
-
-      if (targetMid && !friend) {
-        return [
-          { mid: targetMid, status: "skipped", reason: "not a current friend", official: false },
-        ];
-      }
-
-      if (targetMid && friend && isOfficialUser(friend)) {
-        return [
-          {
-            mid: targetMid,
-            status: "skipped",
-            reason: "official account is excluded",
-            official: true,
-          },
-        ];
-      }
-
-      const candidates = targetMid
-        ? friend && !isOfficialUser(friend)
-          ? [friend]
-          : []
-        : users.filter((user) => !isOfficialUser(user));
-      const results = candidates.map((user): BlockVerificationResult => {
-        const raw = user.raw as {
-          targetProfileDetail?: { profileName?: string; pictureStatus?: string };
-          friendDetail?: { user?: { overriddenName?: string } };
-          pictureStatus?: string;
-        };
-        const storedChat = storedChatByMid.get(user.mid);
-        const names = new Set(
-          [
-            storedChat?.name,
-            raw.friendDetail?.user?.overriddenName,
-            raw.targetProfileDetail?.profileName,
-          ].filter((name): name is string => Boolean(name)),
+  return blockVerificationInflight.dedup(
+    accountId,
+    async (): Promise<BlockVerificationResult[]> => {
+      blockVerificationLastRun.set(accountId, true);
+      try {
+        const client = requireClient(accountId);
+        const users = await client.fetchUsers();
+        const giftResults = await checkStickerGiftEligibility(accountId);
+        const friend = users.find((user) => user.mid === targetMid);
+        const storedChatByMid = new Map(
+          (await getStoredChats(accountId)).map((chat) => [chat.mid, chat]),
         );
-        const pictureUrls = new Set(
-          [
-            storedChat?.thumbnailUrl,
-            pictureStatusToUrl(raw.targetProfileDetail?.pictureStatus ?? raw.pictureStatus),
-          ].filter((url): url is string => Boolean(url)),
-        );
-        const matches = giftResults.filter(
-          (result) =>
-            names.has(result.name) ||
-            Boolean(result.pictureUrl && pictureUrls.has(result.pictureUrl)),
-        );
-        if (matches.length !== 1) {
+
+        if (targetMid && !friend) {
+          return [
+            { mid: targetMid, status: "skipped", reason: "not a current friend", official: false },
+          ];
+        }
+
+        if (targetMid && friend && isOfficialUser(friend)) {
+          return [
+            {
+              mid: targetMid,
+              status: "skipped",
+              reason: "official account is excluded",
+              official: true,
+            },
+          ];
+        }
+
+        const candidates = targetMid
+          ? friend && !isOfficialUser(friend)
+            ? [friend]
+            : []
+          : users.filter((user) => !isOfficialUser(user));
+        const results = candidates.map((user): BlockVerificationResult => {
+          const raw = user.raw as {
+            targetProfileDetail?: { profileName?: string; pictureStatus?: string };
+            friendDetail?: { user?: { overriddenName?: string } };
+            pictureStatus?: string;
+          };
+          const storedChat = storedChatByMid.get(user.mid);
+          const names = new Set(
+            [
+              storedChat?.name,
+              raw.friendDetail?.user?.overriddenName,
+              raw.targetProfileDetail?.profileName,
+            ].filter((name): name is string => Boolean(name)),
+          );
+          const pictureUrls = new Set(
+            [
+              storedChat?.thumbnailUrl,
+              pictureStatusToUrl(raw.targetProfileDetail?.pictureStatus ?? raw.pictureStatus),
+            ].filter((url): url is string => Boolean(url)),
+          );
+          const matches = giftResults.filter(
+            (result) =>
+              names.has(result.name) ||
+              Boolean(result.pictureUrl && pictureUrls.has(result.pictureUrl)),
+          );
+          if (matches.length !== 1) {
+            return {
+              mid: user.mid,
+              status: "unknown",
+              reason:
+                matches.length === 0
+                  ? `ギフト可否の対象プロフィールを特定できません（ショップ取得件数: ${giftResults.length}）`
+                  : "表示名が重複しているため特定できません",
+              official: false,
+            };
+          }
+          const gift = matches[0]!;
+          const blocked = !gift.giftable && gift.code === 16646;
           return {
             mid: user.mid,
-            status: "unknown",
-            reason:
-              matches.length === 0
-                ? `ギフト可否の対象プロフィールを特定できません（ショップ取得件数: ${giftResults.length}）`
-                : "表示名が重複しているため特定できません",
+            status: gift.giftable ? "not_blocked" : blocked ? "blocked" : "unknown",
+            reason: gift.giftable
+              ? "スタンプをギフト可能"
+              : blocked
+                ? "スタンプをギフト不可（HAR の拒否コード 16646）"
+                : `スタンプをギフト不可（理由コード ${gift.code ?? "不明"}）`,
             official: false,
           };
+        });
+        blockVerificationLastResults.set(accountId, results);
+        return results;
+      } catch (error) {
+        if (targetMid) {
+          return [
+            {
+              mid: targetMid,
+              status: "unknown",
+              reason: error instanceof Error ? error.message : String(error),
+              official: false,
+            },
+          ];
         }
-        const gift = matches[0]!;
-        const blocked = !gift.giftable && gift.code === 16646;
-        return {
-          mid: user.mid,
-          status: gift.giftable ? "not_blocked" : blocked ? "blocked" : "unknown",
-          reason: gift.giftable
-            ? "スタンプをギフト可能"
-            : blocked
-              ? "スタンプをギフト不可（HAR の拒否コード 16646）"
-              : `スタンプをギフト不可（理由コード ${gift.code ?? "不明"}）`,
-          official: false,
-        };
-      });
-      blockVerificationLastResults.set(accountId, results);
-      return results;
-    } catch (error) {
-      if (targetMid) {
-        return [
-          {
-            mid: targetMid,
-            status: "unknown",
-            reason: error instanceof Error ? error.message : String(error),
-            official: false,
-          },
-        ];
+        throw error;
       }
-      throw error;
-    } finally {
-      blockVerificationInflight.delete(accountId);
-    }
-  })();
-  blockVerificationInflight.set(accountId, task);
-  return task;
+    },
+  );
 }
 
 function invalidateBlockedCache(accountId: string): void {
@@ -548,10 +544,3 @@ export async function removeChatRoomAnnouncement(
 }
 
 /** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearGroupCachesForAccount(accountId: string): void {
-  blockedCache.delete(accountId);
-  blockedInflight.delete(accountId);
-  blockVerificationLastRun.delete(accountId);
-  blockVerificationInflight.delete(accountId);
-  blockVerificationLastResults.delete(accountId);
-}

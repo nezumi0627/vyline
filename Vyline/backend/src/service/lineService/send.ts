@@ -5,7 +5,6 @@
 
 import type { Message } from "@vyline/types";
 import { canUnsendMessage } from "@vyline/types";
-import { pruneTimedCache } from "../pruneTimedCache.js";
 import { runTalkFetchUrgent, runSendRpc } from "../../line/clientManager.js";
 import {
   ensureValidE2EEIdentity,
@@ -19,14 +18,8 @@ import {
   findStoredMessageById,
 } from "../../storage/chatStore.js";
 import { writeMediaStorage } from "../../storage/mediaStorage.js";
-import {
-  assertChatUnlocked,
-  deleteAccountPrefixed,
-  log,
-  requireClient,
-  resolveMyMid,
-  withTimeout,
-} from "./runtime.js";
+import { assertChatUnlocked, log, requireClient, resolveMyMid, withTimeout } from "./runtime.js";
+import { TtlCache } from "./cache.js";
 import {
   e2eeChatCacheKey,
   ensureE2EEIdentityCached,
@@ -340,9 +333,13 @@ const MEDIA_SEND_TIMEOUT_MS = 90_000;
 
 const MEDIA_FLOW_REQSEQ = 1;
 
-const mediaFlowCache = new Map<string, { flowMap: Record<string, number>; expiresAt: number }>();
-
 const MEDIA_FLOW_CACHE_MAX_SIZE = 512;
+
+/** determineMediaMessageFlow の結果。TTL はサーバー指定値（60s–6h に clamp）をエントリごとに持つ */
+const mediaFlowCache = new TtlCache<Record<string, number>>({
+  ttlMs: null,
+  maxSize: MEDIA_FLOW_CACHE_MAX_SIZE,
+});
 
 function mediaContentTypeNumber(mediaType: MediaSendType): number {
   if (mediaType === "video") return 2;
@@ -357,11 +354,8 @@ async function determinePlainMediaFlow(
   chatMid: string,
   mediaTypes: MediaSendType[],
 ): Promise<boolean> {
-  const now = Date.now();
   const key = `${accountId}:${chatMid}`;
-  const cached = mediaFlowCache.get(key);
-  if (cached && cached.expiresAt <= now) mediaFlowCache.delete(key);
-  let flowMap = cached && cached.expiresAt > now ? cached.flowMap : undefined;
+  let flowMap = mediaFlowCache.get(key);
   if (!flowMap) {
     try {
       const res = await client.base.talk.determineMediaMessageFlow({
@@ -374,15 +368,8 @@ async function determinePlainMediaFlow(
         typeof res.cacheTtlMillis === "bigint"
           ? Number(res.cacheTtlMillis)
           : Number(res.cacheTtlMillis ?? 0);
-      pruneTimedCache(
-        mediaFlowCache,
-        (entry) => entry.expiresAt,
-        Date.now(),
-        MEDIA_FLOW_CACHE_MAX_SIZE,
-      );
-      mediaFlowCache.set(key, {
-        flowMap,
-        expiresAt: now + Math.max(60_000, Math.min(ttl || 0, 6 * 60 * 60 * 1000)),
+      mediaFlowCache.set(key, flowMap, {
+        ttlMs: Math.max(60_000, Math.min(ttl || 0, 6 * 60 * 60 * 1000)),
       });
       log.info({ accountId, chatMid, flowMap }, "media message flow determined");
     } catch (err) {
@@ -1420,9 +1407,4 @@ export async function reactToMessage(
     { timeoutMs: REACT_RPC_TIMEOUT_MS + 5_000 },
   );
   log.info({ accountId, messageId, reaction }, "reacted");
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearSendCachesForAccount(accountId: string): void {
-  deleteAccountPrefixed(mediaFlowCache, accountId);
 }

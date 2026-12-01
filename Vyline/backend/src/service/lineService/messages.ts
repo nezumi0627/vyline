@@ -22,20 +22,10 @@ import {
 } from "../../storage/chatStore.js";
 import type { MessageLogEntry } from "../../storage/messageLog.js";
 import { appendMessageLog } from "../../storage/messageLog.js";
-import {
-  MAX_EPHEMERAL_CACHE_ENTRIES,
-  deleteAccountPrefixed,
-  isTimeoutError,
-  log,
-  requireClient,
-  resolveMyMid,
-  setBoundedCacheEntry,
-  withTimeout,
-} from "./runtime.js";
+import { isTimeoutError, log, requireClient, resolveMyMid, withTimeout } from "./runtime.js";
+import { TtlCache } from "./cache.js";
 import { decryptE2EEMessageSafe, ensureE2EEIdentityCached, ensureGroupE2EEKey } from "./e2ee.js";
 import {
-  BOX_CURSOR_CACHE_MS,
-  BOX_CURSOR_MISS_MS,
   DELTA_RPC_TIMEOUT_MS,
   MESSAGE_BOXES_TIMEOUT_MS,
   TALK_FETCH_TIMEOUT_MS,
@@ -163,18 +153,21 @@ export function chatMidFromRaw(msg: Record<string, unknown>, myMid: string): str
   return from === myMid ? to : from;
 }
 
-/** チャット名をローカルキャッシュから解決（log 用・RPC はしない） */
-const chatNameCache = new Map<string, { at: number; name: string | undefined }>();
-
 const CHAT_NAME_CACHE_TTL_MS = 60_000;
+
+/** チャット名をローカルキャッシュから解決（log 用・RPC はしない）。undefined は「見つからなかった」の negative cache */
+const chatNameCache = new TtlCache<{ name: string | undefined }>({
+  ttlMs: CHAT_NAME_CACHE_TTL_MS,
+  maxSize: 1_024,
+});
 
 async function resolveChatNameCached(
   accountId: string,
   chatMid: string,
 ): Promise<string | undefined> {
   const cacheKey = `${accountId}:${chatMid}`;
-  const cached = chatNameCache.get(cacheKey);
-  if (cached && Date.now() - cached.at < CHAT_NAME_CACHE_TTL_MS) return cached.name;
+  const cached = chatNameCache.freshEntry(cacheKey);
+  if (cached) return cached.value.name;
   let name: string | undefined;
   try {
     const chats = await getStoredChats(accountId);
@@ -187,7 +180,7 @@ async function resolveChatNameCached(
   } catch {
     /* log は best-effort */
   }
-  setBoundedCacheEntry(chatNameCache, cacheKey, { at: Date.now(), name }, 1_024);
+  chatNameCache.set(cacheKey, { name });
   return name;
 }
 
@@ -393,8 +386,8 @@ export async function fetchMessagesInner(
   } else {
     const cacheKey = `${accountId}:${chatMid}`;
     const now = Date.now();
-    const missAt = boxCursorMiss.get(cacheKey);
-    if (missAt != null && now - missAt < BOX_CURSOR_MISS_MS) {
+    const missAt = boxCursorMiss.has(cacheKey);
+    if (missAt) {
       // 最近空ボックスだった — getMessageBoxes をスキップして chatMid で合成カーソル
       boxId = chatMid;
       endMessageId = {
@@ -403,7 +396,7 @@ export async function fetchMessagesInner(
       };
     } else {
       const cachedBox = boxCursorCache.get(cacheKey);
-      if (cachedBox && now - cachedBox.at < BOX_CURSOR_CACHE_MS) {
+      if (cachedBox) {
         endMessageId = cachedBox.endMessageId;
         mark("boxCursorCache");
       } else {
@@ -426,9 +419,9 @@ export async function fetchMessagesInner(
         const box = messageBoxes.find((b: { id: string }) => b.id === chatMid);
         if (box) {
           endMessageId = (box as { lastDeliveredMessageId?: unknown }).lastDeliveredMessageId;
-          setBoundedCacheEntry(boxCursorCache, cacheKey, { at: now, endMessageId }, 2_048);
+          boxCursorCache.set(cacheKey, { endMessageId });
         } else {
-          setBoundedCacheEntry(boxCursorMiss, cacheKey, now, 2_048);
+          boxCursorMiss.set(cacheKey, true);
           // box が無い/取得失敗でも chatMid を boxId にした合成カーソルで最新を取得（空表示を防ぐ）
           boxId = chatMid;
           endMessageId = {
@@ -564,10 +557,8 @@ export async function fetchMessagesInner(
       log.debug({ accountId, chatMid, err }, "attach cached read receipts failed");
     }
     const bgKey = `${accountId}:${chatMid}`;
-    const bgNow = Date.now();
-    const bgLast = readRangeBgAt.get(bgKey);
-    if (bgLast == null || bgNow - bgLast > READ_RANGE_BG_MS) {
-      setBoundedCacheEntry(readRangeBgAt, bgKey, bgNow, MAX_EPHEMERAL_CACHE_ENTRIES);
+    if (!readRangeBgAt.has(bgKey)) {
+      readRangeBgAt.set(bgKey, true);
       void (async () => {
         try {
           const ranges = await fetchReadRanges(accountId, chatMid, { force: true });
@@ -647,9 +638,4 @@ export async function fetchMessagesInner(
     "TT-msg-fetch-timing",
   );
   return out;
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearMessageCachesForAccount(accountId: string): void {
-  deleteAccountPrefixed(chatNameCache, accountId);
 }

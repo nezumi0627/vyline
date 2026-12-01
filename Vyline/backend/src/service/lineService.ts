@@ -22,7 +22,6 @@ export { loadLockedChats, setChatLocked };
 export {
   ChatLockedError,
   assertChatUnlocked,
-  setBoundedCacheEntry,
   NotLoggedInError,
 } from "./lineService/runtime.js";
 export {
@@ -113,32 +112,19 @@ export { fetchStickersCatalog } from "./lineService/stickers.js";
 
 import { registerSessionServiceHooks } from "../line/clientManager.js";
 import { vylineReleaseCache } from "../storage/vylineCache.js";
-import { clearChatCachesForAccount, warmLineCache } from "./lineService/chatCache.js";
-import { clearContactCachesForAccount } from "./lineService/contacts.js";
-import { clearE2eeCachesForAccount } from "./lineService/e2ee.js";
-import { clearGroupCachesForAccount } from "./lineService/groups.js";
-import { clearMediaCachesForAccount } from "./lineService/media.js";
-import { clearMessageCachesForAccount } from "./lineService/messages.js";
-import { clearReadReceiptCachesForAccount } from "./lineService/readReceipts.js";
-import { clearRuntimeAccountCaches } from "./lineService/runtime.js";
-import { clearSendCachesForAccount } from "./lineService/send.js";
-import { clearStickerCachesForAccount } from "./lineService/stickers.js";
-import { clearGroupCallStatus } from "./lineService/calls.js";
+import { clearRegisteredAccountCaches } from "./lineService/cache.js";
+import { warmLineCache } from "./lineService/chatCache.js";
+import { releaseReadReceiptStorage } from "./lineService/readReceipts.js";
 import { detachFetchOps, processFetchedOperations } from "./lineService/sync.js";
 
-/** アカウント切替・ログアウト時に揮発キャッシュをまとめて解放する。 */
+/**
+ * アカウント切替・ログアウト時に揮発キャッシュをまとめて解放する。
+ * 各モジュールのキャッシュは cache.ts の registry に登録済みなので列挙不要
+ * （新しいキャッシュの追加忘れによるリークを防ぐ）。永続ストレージの解放だけ個別に行う。
+ */
 async function clearAccountRuntimeCaches(accountId: string): Promise<void> {
-  clearContactCachesForAccount(accountId);
-  clearChatCachesForAccount(accountId);
-  clearMessageCachesForAccount(accountId);
-  clearSendCachesForAccount(accountId);
-  clearE2eeCachesForAccount(accountId);
-  clearMediaCachesForAccount(accountId);
-  clearRuntimeAccountCaches(accountId);
-  clearGroupCachesForAccount(accountId);
-  clearStickerCachesForAccount(accountId);
-  clearGroupCallStatus(accountId);
-  await Promise.all([clearReadReceiptCachesForAccount(accountId), vylineReleaseCache(accountId)]);
+  clearRegisteredAccountCaches(accountId);
+  await Promise.all([releaseReadReceiptStorage(accountId), vylineReleaseCache(accountId)]);
 }
 
 registerSessionServiceHooks({

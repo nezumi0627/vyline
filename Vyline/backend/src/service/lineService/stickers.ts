@@ -5,7 +5,8 @@
 
 import { LINEStruct } from "@vyline/protocol/stack/thrift";
 import type { getClient } from "../../line/clientManager.js";
-import { log, requireClient, setBoundedCacheEntry } from "./runtime.js";
+import { log, requireClient } from "./runtime.js";
+import { TtlCache } from "./cache.js";
 import { fetchPremiumStatus } from "./contacts.js";
 
 // ─── Stickers / LINE emoji (sticon) catalog ───────────────────────────────
@@ -71,18 +72,19 @@ function packTitle(title: StickerMeta["title"], fallback: string): string {
   return title.ja || title.en || Object.values(title)[0] || fallback;
 }
 
-const packMetaCache = new Map<string, { data: CatalogPack | null; at: number }>();
-
 const PACK_META_TTL = 3_600_000; // 1h
 
+/** null は「存在しないパック」の negative cache */
+const packMetaCache = new TtlCache<CatalogPack | null>({ ttlMs: PACK_META_TTL, maxSize: 512 });
+
 async function loadStickerPack(packageId: string): Promise<CatalogPack | null> {
-  const cached = packMetaCache.get(`stk:${packageId}`);
-  if (cached && Date.now() - cached.at < PACK_META_TTL) return cached.data;
+  const cached = packMetaCache.freshEntry(`stk:${packageId}`);
+  if (cached) return cached.value;
   const meta = await fetchJsonSafe<StickerMeta>(
     `https://stickershop.line-scdn.net/stickershop/v1/product/${packageId}/android/productInfo.meta`,
   );
   if (!meta?.stickers?.length) {
-    setBoundedCacheEntry(packMetaCache, `stk:${packageId}`, { data: null, at: Date.now() }, 512);
+    packMetaCache.set(`stk:${packageId}`, null);
     return null;
   }
   const animated = Boolean(meta.hasAnimation);
@@ -102,18 +104,18 @@ async function loadStickerPack(packageId: string): Promise<CatalogPack | null> {
       };
     }),
   };
-  setBoundedCacheEntry(packMetaCache, `stk:${packageId}`, { data: result, at: Date.now() }, 512);
+  packMetaCache.set(`stk:${packageId}`, result);
   return result;
 }
 
 async function loadEmojiPack(packageId: string): Promise<CatalogPack | null> {
-  const cached = packMetaCache.get(`emoji:${packageId}`);
-  if (cached && Date.now() - cached.at < PACK_META_TTL) return cached.data;
+  const cached = packMetaCache.freshEntry(`emoji:${packageId}`);
+  if (cached) return cached.value;
   const meta = await fetchJsonSafe<SticonMeta>(
     `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${packageId}/ANDROID/meta.json`,
   );
   if (!meta?.orders?.length) {
-    setBoundedCacheEntry(packMetaCache, `emoji:${packageId}`, { data: null, at: Date.now() }, 512);
+    packMetaCache.set(`emoji:${packageId}`, null);
     return null;
   }
   const first = String(meta.orders[0]);
@@ -133,7 +135,7 @@ async function loadEmojiPack(packageId: string): Promise<CatalogPack | null> {
       return item;
     }),
   };
-  setBoundedCacheEntry(packMetaCache, `emoji:${packageId}`, { data: result, at: Date.now() }, 512);
+  packMetaCache.set(`emoji:${packageId}`, result);
   return result;
 }
 
@@ -244,18 +246,18 @@ async function listOwnedPackageIds(
   return ids;
 }
 
-/** 所持スタンプ / LINE 絵文字 + プレミアム状態。10分間キャッシュ */
-const catalogCache = new Map<string, { data: StickersCatalog; at: number }>();
-
 const CATALOG_CACHE_TTL_MS = 10 * 60_000;
+
+/** 所持スタンプ / LINE 絵文字 + プレミアム状態。10分間キャッシュ */
+const catalogCache = new TtlCache<StickersCatalog>({ ttlMs: CATALOG_CACHE_TTL_MS, maxSize: 32 });
 
 export async function fetchStickersCatalog(
   accountId: string,
   opts?: { force?: boolean },
 ): Promise<StickersCatalog> {
   const cached = catalogCache.get(accountId);
-  if (!opts?.force && cached && Date.now() - cached.at < CATALOG_CACHE_TTL_MS) {
-    return cached.data;
+  if (!opts?.force && cached) {
+    return cached;
   }
 
   const client = requireClient(accountId);
@@ -280,7 +282,7 @@ export async function fetchStickersCatalog(
   );
 
   const result: StickersCatalog = { premium, stickerPacks, emojiPacks };
-  setBoundedCacheEntry(catalogCache, accountId, { data: result, at: Date.now() }, 32);
+  catalogCache.set(accountId, result);
 
   log.info(
     {
@@ -293,9 +295,4 @@ export async function fetchStickersCatalog(
   );
 
   return result;
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearStickerCachesForAccount(accountId: string): void {
-  catalogCache.delete(accountId);
 }

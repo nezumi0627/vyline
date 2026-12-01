@@ -7,6 +7,7 @@
 import { childLogger } from "../../logger.js";
 import { getClient } from "../../line/clientManager.js";
 import { isChatLocked } from "../../storage/chatLockStore.js";
+import { TtlCache } from "./cache.js";
 
 export class ChatLockedError extends Error {
   readonly code = "CHAT_LOCKED";
@@ -23,7 +24,7 @@ export async function assertChatUnlocked(accountId: string, chatMid: string): Pr
 
 export const log = childLogger("service:line");
 
-export const myMidCache = new Map<string, string>();
+export const myMidCache = new TtlCache<string>({ ttlMs: null, maxSize: 32 });
 
 export const READ_RANGE_TIMEOUT_MS = Number(process.env.VYLINE_READ_RANGE_TIMEOUT_MS ?? 10_000);
 
@@ -50,29 +51,22 @@ export async function withRetryOnReset<T>(fn: () => Promise<T>, label: string): 
 
 export const MAX_EPHEMERAL_CACHE_ENTRIES = 2_048;
 
-export function setBoundedCacheEntry<K, V>(
-  map: Map<K, V>,
-  key: K,
-  value: V,
-  maxSize: number,
-): void {
-  map.delete(key);
-  map.set(key, value);
-  while (map.size > maxSize) {
-    const oldest = map.keys().next();
-    if (oldest.done) break;
-    map.delete(oldest.value);
-  }
-}
-
-export function deleteAccountPrefixed(
-  cache: { keys(): IterableIterator<string>; delete(key: string): unknown },
-  accountId: string,
-): void {
-  const prefix = `${accountId}:`;
-  for (const key of cache.keys()) {
-    if (key.startsWith(prefix)) cache.delete(key);
-  }
+/** items を同時 concurrency 本までで並列処理するワーカープール。fn は内部で例外を捕捉すること。 */
+export async function mapWithConcurrency<T>(
+  items: readonly T[],
+  concurrency: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const lanes = Math.max(1, Math.min(concurrency, items.length));
+  await Promise.all(
+    Array.from({ length: lanes }, async () => {
+      while (next < items.length) {
+        const item = items[next++]!;
+        await fn(item);
+      }
+    }),
+  );
 }
 
 export function isTimeoutError(err: unknown): boolean {
@@ -111,7 +105,7 @@ export async function resolveMyMid(
   const fromBase = client.base.profile?.mid;
   if (fromBase) {
     const mid = String(fromBase);
-    setBoundedCacheEntry(myMidCache, accountId, mid, 32);
+    myMidCache.set(accountId, mid);
     return mid;
   }
   const profile = await withTimeout(
@@ -120,7 +114,7 @@ export async function resolveMyMid(
     "getProfile",
   );
   const mid = String(profile.mid);
-  setBoundedCacheEntry(myMidCache, accountId, mid, 32);
+  myMidCache.set(accountId, mid);
   return mid;
 }
 
@@ -137,9 +131,4 @@ export function requireClient(accountId: string) {
   const client = getClient(accountId);
   if (!client) throw new NotLoggedInError(accountId);
   return client;
-}
-
-/** ログアウト/アカウント切替時にこのモジュールの揮発キャッシュを解放する。 */
-export function clearRuntimeAccountCaches(accountId: string): void {
-  myMidCache.delete(accountId);
 }

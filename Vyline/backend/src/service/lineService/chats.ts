@@ -25,7 +25,7 @@ import {
   callPreviewLabel,
 } from "../../storage/chatStore.js";
 import type { StoredChat } from "../../storage/chatStoreTypes.js";
-import { log, requireClient, resolveMyMid, setBoundedCacheEntry } from "./runtime.js";
+import { log, requireClient, resolveMyMid } from "./runtime.js";
 import {
   decryptE2EEMessageSafe,
   ensureE2EEIdentityCached,
@@ -354,7 +354,7 @@ async function fetchChatsCore(
   opts?: { light?: boolean; force?: boolean; refresh?: boolean },
 ): Promise<Chat[]> {
   const now = Date.now();
-  const memCached = chatsCache.get(accountId);
+  const memCached = chatsCache.entry(accountId);
 
   if (!opts?.force) {
     const local = await getStoredChats(accountId);
@@ -372,7 +372,7 @@ async function fetchChatsCore(
           const fresh = await fetchChatsInner(accountId, {
             light: opts?.light ?? true,
           });
-          setBoundedCacheEntry(chatsCache, accountId, { at: Date.now(), chats: fresh }, 32);
+          chatsCache.set(accountId, fresh);
           return fresh;
         });
 
@@ -397,27 +397,27 @@ async function fetchChatsCore(
         });
       }
       if (memCached && now - memCached.at < CHATS_CACHE_MS) {
-        return memCached.chats;
+        return memCached.value;
       }
       if (chatsAge <= CHATS_CACHE_MS) {
-        chatsCache.set(accountId, { at: now, chats: local });
+        chatsCache.set(accountId, local, { at: now });
       }
       return local;
     }
   }
 
   if (!opts?.force && memCached && now - memCached.at < CHATS_CACHE_MS) {
-    return memCached.chats;
+    return memCached.value;
   }
 
   try {
     const chats = await enqueueTalkRpcBackground(accountId, () => fetchChatsInner(accountId, opts));
-    setBoundedCacheEntry(chatsCache, accountId, { at: now, chats }, 32);
+    chatsCache.set(accountId, chats, { at: now });
     return chats;
   } catch (err) {
     if (memCached) {
       log.debug({ accountId, err }, "fetchChats failed — returning memory cache");
-      return memCached.chats;
+      return memCached.value;
     }
     const local = await getStoredChats(accountId);
     if (local.length > 0) {
