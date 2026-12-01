@@ -156,9 +156,14 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // Flush debounced saves now so no timer fires after the data dir is gone.
+  for (const id of chatStore.getChatCacheStats().cachedAccountIds)
+    await chatStore.releaseAccountChatCache(id);
   closeSqlite();
-  if (previousDataDir === undefined) process.env.VYLINE_DATA_DIR = undefined;
-  else process.env.VYLINE_DATA_DIR = previousDataDir;
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(dataDir, { recursive: true, force: true });
 });
 

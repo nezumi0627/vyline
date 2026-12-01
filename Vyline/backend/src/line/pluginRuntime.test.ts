@@ -1,4 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { PluginContext, VylinePlugin } from "@vyline/plugin-sdk";
 import { deactivatePluginsForAccount } from "./pluginManager.js";
 import {
@@ -9,6 +12,22 @@ import {
   isPluginActive,
   withPluginLifecycleTimeout,
 } from "./pluginRuntime.js";
+
+const previousDataDir = process.env.VYLINE_DATA_DIR;
+let dataDir: string;
+
+beforeAll(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "vyline-plugin-runtime-"));
+  process.env.VYLINE_DATA_DIR = dataDir;
+});
+
+afterAll(async () => {
+  if (previousDataDir === undefined) {
+    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    delete process.env.VYLINE_DATA_DIR;
+  } else process.env.VYLINE_DATA_DIR = previousDataDir;
+  await rm(dataDir, { recursive: true, force: true });
+});
 
 describe("plugin runtime lifecycle", () => {
   it("bounds a stuck plugin lifecycle without waiting forever", async () => {
