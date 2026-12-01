@@ -2128,8 +2128,7 @@ lineRouter.get("/:accountId/getMessageReadRange/:chatMid", async (c) => {
           .catch(() => undefined);
         return p;
       })();
-    const { receipts, peerReadUpTo, memberReadWatermarks, readSnapshotV4, memberMids } =
-      await task;
+    const { receipts, peerReadUpTo, memberReadWatermarks, readSnapshotV4, memberMids } = await task;
     return c.json({
       ok: true,
       receipts,
