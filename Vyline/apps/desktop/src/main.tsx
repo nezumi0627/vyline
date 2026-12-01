@@ -13,6 +13,41 @@ import { hydrateTosConsent } from "./lib/tosConsent.js";
 import { hydrateBetaConsent } from "./lib/betaConsent.js";
 import { initializeI18n } from "./i18n/index.js";
 
+// 起動フェーズ計測 (docs/performance.md 参照)。挙動は変えず Performance API に
+// マークを残すだけ。結果はコンソールと window.__vylineStartupPerf で確認できる。
+const startupMarks: Array<[string, number]> = [];
+function markStartupPhase(name: string): void {
+  try {
+    performance.mark(name);
+    startupMarks.push([name, performance.now()]);
+  } catch {
+    // Performance API が無い環境では計測しない。
+  }
+}
+function reportStartupPerf(): void {
+  try {
+    const phases: Record<string, number> = {};
+    for (let i = 1; i < startupMarks.length; i++) {
+      const [prevName, prevAt] = startupMarks[i - 1]!;
+      const [name, at] = startupMarks[i]!;
+      phases[`${prevName} -> ${name}`] = Math.round(at - prevAt);
+    }
+    const totalMs =
+      startupMarks.length > 1
+        ? Math.round(startupMarks[startupMarks.length - 1]![1] - startupMarks[0]![1])
+        : 0;
+    (window as unknown as { __vylineStartupPerf?: unknown }).__vylineStartupPerf = {
+      marks: startupMarks,
+      phases,
+      totalMs,
+    };
+    console.info("[vyline] startup perf (ms)", { ...phases, total: totalMs });
+  } catch {
+    // 計測の失敗で起動を止めない。
+  }
+}
+markStartupPhase("vyline:boot");
+
 const root = document.getElementById("root");
 if (!root) throw new Error("no #root element");
 
@@ -72,9 +107,12 @@ import.meta.hot?.dispose(() => {
 });
 void Promise.all(stores.map((store) => Promise.resolve(store.persist.rehydrate())))
   .then(async () => {
+    markStartupPhase("vyline:stores-rehydrated");
     await initializeI18n(useStore.getState().settings.uiLanguage);
+    markStartupPhase("vyline:i18n-ready");
     await Promise.all([hydrateTosConsent(), hydrateBetaConsent()]);
     await Promise.all([hydrateDismissedChatState(), hydrateHiddenChats()]);
+    markStartupPhase("vyline:hydrated");
   })
   .catch(() => {
     startupInitializationFailed = true;
@@ -107,4 +145,8 @@ void Promise.all(stores.map((store) => Promise.resolve(store.persist.rehydrate()
         </RootErrorBoundary>
       ),
     );
+    requestAnimationFrame(() => {
+      markStartupPhase("vyline:first-frame");
+      reportStartupPerf();
+    });
   });
