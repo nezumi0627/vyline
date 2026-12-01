@@ -201,7 +201,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 
 | ファイル                                     | 役割                                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `backend/src/service/lineService.ts`         | 全ビジネスロジック。メッセージ送受信、E2EE、メディア、スタンプ、プロフィール |
+| `backend/src/service/lineService.ts`         | ビジネスロジックの公開窓口 (facade)。実装は `service/lineService/` のドメイン別モジュール (chats, messages, send, contacts, e2ee, media, stickers, groups, calls, sync, readReceipts, chatCache, runtime) |
 | `apps/desktop/src/lib/store.ts`              | Zustand ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`       |
 | `apps/desktop/src/lib/mappers.ts`            | `mapChat`, `mapMessage`, `mapMember`, `looksLikeMid`                         |
 | `apps/desktop/src/api/client.ts`             | backend HTTP client                                                          |
@@ -216,10 +216,10 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 
 | 定数                            | デフォルト | 場所           |
 | ------------------------------- | ---------- | -------------- |
-| `CONTACT_RPC_TIMEOUT_MS`        | 8_000      | lineService.ts |
-| `CONTACT_BATCH_CHUNK`           | 4          | lineService.ts |
-| `CONTACT_INDIVIDUAL_TIMEOUT_MS` | 2_500      | lineService.ts |
-| `MY_PROFILE_RPC_TIMEOUT_MS`     | 10_000     | lineService.ts |
+| `CONTACT_RPC_TIMEOUT_MS`        | 8_000      | lineService/contacts.ts |
+| `CONTACT_BATCH_CHUNK`           | 4          | lineService/contacts.ts |
+| `CONTACT_INDIVIDUAL_TIMEOUT_MS` | 2_500      | lineService/contacts.ts |
+| `MY_PROFILE_RPC_TIMEOUT_MS`     | 10_000     | lineService/contacts.ts |
 | `DELTA_POLL_MIN_MS`             | 45_000     | store.ts       |
 | `MAX_MESSAGES_PER_CHAT`         | 120        | store.ts       |
 
