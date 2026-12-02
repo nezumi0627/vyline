@@ -5,6 +5,7 @@ import {
   authenticateSubdevice,
   completePairing,
   createPairing,
+  findSubdeviceById,
   getPairing,
   isValidInstallationId,
   listSubdevices,
@@ -12,6 +13,7 @@ import {
   setSubdeviceBlocked,
   type Subdevice,
 } from "../storage/subdeviceStore.js";
+import { removeSubscriptionsByInstallationHash } from "../push/pushStore.js";
 
 export const subdeviceRouter = new Hono();
 
@@ -143,7 +145,12 @@ subdeviceRouter.delete("/:id", async (c) => {
   if (!canManageSubdevices(c)) {
     return c.json({ ok: false, error: "local request required" }, 403);
   }
+  const device = await findSubdeviceById(c.req.param("id"));
   const ok = await removeSubdevice(c.req.param("id"));
+  if (ok && device?.installationIdHash) {
+    // 削除した端末に新着通知が届き続けないよう購読も掃除する。
+    await removeSubscriptionsByInstallationHash(device.installationIdHash);
+  }
   return c.json({ ok, error: ok ? undefined : "device not found" }, ok ? 200 : 404);
 });
 

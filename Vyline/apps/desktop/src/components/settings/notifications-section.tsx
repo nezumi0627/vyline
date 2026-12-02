@@ -4,11 +4,13 @@ import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
+import { disableWebPush, enableWebPush } from "@/lib/pushClient";
 
 export function NotificationsSection() {
   const settings = useStore((s) => s.settings);
   const updateSetting = useStore((s) => s.updateSetting);
   const accountId = useStore((s) => s.accountId);
+  const chats = useStore((s) => s.chats);
   const demoMode = useStore((s) => s.demoMode);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -71,7 +73,22 @@ export function NotificationsSection() {
           >
             <Toggle
               checked={settings.webNotificationsEnabled ?? false}
-              onChange={(v) => updateSetting("webNotificationsEnabled", v)}
+              onChange={(v) => {
+                updateSetting("webNotificationsEnabled", v);
+                // Demo mode shares the browser's single push subscription:
+                // never subscribe/unsubscribe the real account from here.
+                if (!accountId || demoMode) return;
+                if (v) {
+                  void enableWebPush(accountId, {
+                    hideContent: settings.hideNotificationContent ?? true,
+                    mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                  }).then((result) => {
+                    if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
+                  });
+                } else {
+                  void disableWebPush(accountId);
+                }
+              }}
               label={uiText("Web通知")}
             />
           </Row>
@@ -81,7 +98,23 @@ export function NotificationsSection() {
           >
             <Toggle
               checked={settings.hideNotificationContent ?? true}
-              onChange={(v) => updateSetting("hideNotificationContent", v)}
+              onChange={(v) => {
+                updateSetting("hideNotificationContent", v);
+                // Keep the server-side subscription flag in sync so Web Push
+                // payloads honour the same privacy choice as in-page ones.
+                if (
+                  settings.webNotificationsEnabled &&
+                  accountId &&
+                  !demoMode &&
+                  typeof Notification !== "undefined" &&
+                  Notification.permission === "granted"
+                ) {
+                  void enableWebPush(accountId, {
+                    hideContent: v,
+                    mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                  });
+                }
+              }}
               label={uiText("通知の内容を隠す")}
             />
           </Row>

@@ -6,6 +6,7 @@ import type { State, StoreGet, StoreSet } from "./state.js";
 import { api, type Announcement } from "../../api/client.js";
 import { setHiddenForAccount } from "../../hooks/useHiddenChats.js";
 import { createDefaultSettings } from "./initialState.js";
+import { enableWebPush } from "../pushClient.js";
 import { accountDraftKey, sessionOpenedChats } from "./runtime.js";
 import { THEME_PRESETS } from "@vyline/themes";
 
@@ -129,10 +130,24 @@ export function createPrefsSlice(
         };
       }),
 
-    toggleMute: (id) =>
+    toggleMute: (id) => {
       set((st) => ({
         chats: st.chats.map((c) => (c.id === id ? { ...c, muted: !c.muted } : c)),
-      })),
+      }));
+      // Push 側のミュート除外リストも追随させる。
+      const st = get();
+      if (
+        st.accountId &&
+        st.settings.webNotificationsEnabled &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        void enableWebPush(st.accountId, {
+          hideContent: st.settings.hideNotificationContent ?? true,
+          mutedChatIds: st.chats.filter((c) => c.muted).map((c) => c.id),
+        });
+      }
+    },
 
     setCustomOrder: (ids) => set({ customOrder: ids }),
 

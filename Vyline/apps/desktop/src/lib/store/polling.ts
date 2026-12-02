@@ -4,6 +4,7 @@
 
 import type { State, StoreGet, StoreSet } from "./state.js";
 import { api } from "../../api/client.js";
+import { enableWebPush } from "../pushClient.js";
 import { shouldThrottleDeltaPoll } from "../deltaPollPolicy.js";
 import {
   findLatestReceivedMessage,
@@ -19,6 +20,32 @@ import {
   pollIncomingInflight,
 } from "./runtime.js";
 import type { Message as LineMessage } from "@vyline/types";
+
+// The account whose Web Push subscription was last re-registered. Users who
+// enabled Web notifications before subscriptions existed (or on another
+// browser profile) otherwise stay unsubscribed while the settings UI shows
+// the feature as on. Re-checked whenever the active account changes.
+let pushSubscriptionEnsuredFor: string | null = null;
+let pushMutedSyncKey: string | null = null;
+
+async function showPageNotification(title: string, options: NotificationOptions): Promise<void> {
+  // The Notification constructor is unsupported on several mobile browsers;
+  // the service worker registration can always show the notification.
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration) {
+      await registration.showNotification(title, options);
+      return;
+    }
+  } catch {
+    // Fall through to the constructor.
+  }
+  try {
+    new Notification(title, options);
+  } catch {
+    // Unsupported environment: no in-page notification.
+  }
+}
 
 export function createPollingSlice(
   set: StoreSet,
@@ -104,6 +131,43 @@ export function createPollingSlice(
         try {
           const res = await api.line.fetchOperations(accountId, cursor);
           if (get().accountId !== accountId) return;
+          const current = get();
+          if (
+            current.settings.webNotificationsEnabled &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted" &&
+            pushSubscriptionEnsuredFor !== accountId
+          ) {
+            pushSubscriptionEnsuredFor = accountId;
+            const initialMuted = current.chats.filter((chat) => chat.muted).map((chat) => chat.id);
+            pushMutedSyncKey = [...initialMuted].sort().join("\n");
+            void enableWebPush(accountId, {
+              hideContent: current.settings.hideNotificationContent ?? true,
+              mutedChatIds: initialMuted,
+            });
+          }
+          // ミュート一覧の変化を購読へ反映する。再読込直後は ensure の時点で
+          // トーク一覧が未読込でミュート一覧が空になることがあるため、
+          // 一覧が揃った後のポーリングで差分を検知して再購読する。
+          // 設定インポート等でミュート状態が変わった場合もここで追随する。
+          if (
+            current.settings.webNotificationsEnabled &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted" &&
+            pushSubscriptionEnsuredFor === accountId
+          ) {
+            const mutedChatIds = current.chats.filter((chat) => chat.muted).map((chat) => chat.id);
+            const key = [...mutedChatIds].sort().join("\n");
+            if (key !== pushMutedSyncKey) {
+              pushMutedSyncKey = key;
+              void enableWebPush(accountId, {
+                hideContent: current.settings.hideNotificationContent ?? true,
+                mutedChatIds,
+              }).catch(() => {
+                pushMutedSyncKey = null;
+              });
+            }
+          }
           if (res.ok) {
             if (res.reset) {
               // バッファが失われた（再起動 / 追い出し）→ カーソルを現在に合わせ再同期
@@ -175,8 +239,8 @@ export function createPollingSlice(
                       message.from !== state.accountId &&
                       (!chat || isAfterChatMessageWatermark(message.id, message.createdTime, chat)),
                   );
-                  if (fresh) {
-                    new Notification(
+                  if (fresh && !chat?.muted) {
+                    void showPageNotification(
                       state.settings.hideNotificationContent
                         ? "新しいメッセージ"
                         : chat?.name || "Vyline",
