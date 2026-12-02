@@ -20,6 +20,7 @@ import {
   accountChatKey,
   recentlyReadAt,
   sessionOpenedChats,
+  windowInView,
 } from "./runtime.js";
 
 export function createRefreshSlice(
@@ -86,7 +87,9 @@ export function createRefreshSlice(
                       hidden: prev.hidden,
                       localName: prev.localName,
                       members: prev.members,
-                      unread: st.activeChatId === c.mid ? 0 : nextUnread,
+                      // 見ていない間は選択中でも未読を消さない（読む前にバッジが消える）。
+                      // 復帰時に resendReadOnFocus が既読を送り未読をリセットする。
+                      unread: st.activeChatId === c.mid && windowInView() ? 0 : nextUnread,
                       lastMessagePreview:
                         c.lastMessagePreview && c.lastMessagePreview !== "暗号化メッセージ"
                           ? c.lastMessagePreview

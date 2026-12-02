@@ -16,15 +16,16 @@ import { createMarkReadRetry } from "./markReadRetry.js";
 
 import { useStore } from "../lib/store.js";
 import { createReadReceiptPrimer } from "./readReceiptPriming.js";
+import { createEventsStream, eventsPollIntervalMs } from "../lib/eventsStream.js";
+import { eventPollCursor } from "../lib/store/runtime.js";
 
-function eventsPollIntervalMs(): number {
+function currentEventsPollIntervalMs(pushLive: boolean): number {
   if (typeof document === "undefined") return 2_000;
-
-  if (document.visibilityState === "hidden") return 60_000;
-
-  if (!document.hasFocus()) return 8_000;
-
-  return 2_000;
+  return eventsPollIntervalMs(
+    document.visibilityState === "hidden" ? "hidden" : "visible",
+    document.hasFocus(),
+    pushLive,
+  );
 }
 
 function chatsPollIntervalMs(): number {
@@ -77,10 +78,25 @@ export function useVylineSync(enabled = true) {
 
     let cancelled = false;
 
+    // backend SSE push: 新着が届いたら pollIncoming を即時呼ぶ（push-triggered pull）。
+    // push が生きている間は定期 poll が大間隔の保険になり、落ちている間は従来間隔に戻る。
+    const eventsPush = createEventsStream({
+      accountId,
+      getCursor: () => eventPollCursor.get(accountId) ?? 0,
+      triggerSync: () => pollIncoming(),
+      // push の生き死にが変わったら予約済みタイマーを張り直す。
+      // 切断時に従来間隔へ即座に戻し、最大 300s の無同期窓を塞ぐ。
+      onLivenessChange: () => {
+        if (cancelled) return;
+        if (eventsTimer) clearTimeout(eventsTimer);
+        scheduleEventsPoll();
+      },
+    });
+
     const scheduleEventsPoll = () => {
       if (cancelled) return;
 
-      const ms = eventsPollIntervalMs();
+      const ms = currentEventsPollIntervalMs(eventsPush.isLive());
 
       // pollIncoming は単一フライト（pollIncomingInflight）で重複実行されない。
       // 遅い delta RPC を待たずに次をスケジュールし、実効ポーリング間隔を一定に保つ。
@@ -134,6 +150,8 @@ export function useVylineSync(enabled = true) {
 
     return () => {
       cancelled = true;
+
+      eventsPush.close();
 
       if (eventsTimer) clearTimeout(eventsTimer);
 

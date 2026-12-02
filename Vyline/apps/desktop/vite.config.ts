@@ -56,7 +56,8 @@ export default defineConfig({
       // 正本として公開するため、ここで prefix を削ると設定・引継ぎ・診断 API が 404 になる。
       "/api": {
         target: process.env.VYLINE_BACKEND_URL ?? "http://127.0.0.1:3001",
-        timeout: 60_000,
+        // timeout を設けると Bun 上の vite では activity に関係なく 60s で切断され、
+        // events/stream (SSE) が heartbeat 中でも死ぬ。長寿命接続を許容するため cap は置かない。
       },
     },
   },

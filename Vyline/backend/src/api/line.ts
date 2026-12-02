@@ -23,6 +23,13 @@
 
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import { getSubdeviceSession } from "../storage/subdeviceStore.js";
+import {
+  isLanRemoteRequest,
+  subdeviceBearer,
+  subdeviceInstallationId,
+} from "./lanSubdeviceAuth.js";
 import { recordingRouter } from "./recordings.js";
 import {
   getSquareFeatureStatus,
@@ -123,6 +130,8 @@ import {
   fetchMessages,
   fetchMessagesSince,
   pollTalkEvents,
+  subscribeTalkEventSeqs,
+  talkEventBufferSeq,
   fetchMessageMedia,
   sendMessage,
   sendMedia,
@@ -1475,6 +1484,55 @@ lineRouter.get("/:accountId/fetchOperations", async (c) => {
   } catch (err) {
     return handleError(err, c);
   }
+});
+
+// ─── GET /line/:accountId/events/stream ───────
+// Talk Push バッファの新着を SSE で即時通知し、フロントの定期 events poll を置き換える。
+// payload は流さず seq だけを通知する。本文は従来どおり fetchOperations で取得するため、
+// ローカル削除フィルタ等の既存意味論を push 経路へ複製しないで済む。
+// vite proxy の socket timeout (60s) 対策として heartbeat を 20s 間隔で送る。
+
+const EVENTS_STREAM_HEARTBEAT_MS = 20_000;
+
+lineRouter.get("/:accountId/events/stream", (c) => {
+  const accountId = c.req.param("accountId");
+  // nginx 等のプロキシ配下で SSE がバッファされないようにする標準ヘッダ。
+  c.header("X-Accel-Buffering", "no");
+  // LAN のサブデバイス接続は middleware が接続時にしか認証しないため、
+  // ブロック/削除された端末へ通知し続けないよう heartbeat ごとに再検証する。
+  const lanRemote = isLanRemoteRequest(c);
+  const lanBearer = lanRemote ? subdeviceBearer(c) : "";
+  const lanInstallationId = lanRemote ? subdeviceInstallationId(c) : undefined;
+  return streamSSE(c, async (stream) => {
+    let closed = false;
+    stream.onAbort(() => {
+      closed = true;
+    });
+    // writeSSE はクライアントが読むまで解決しない（TransformStream backpressure）ため、
+    // hello より先に購読を開始して通知漏れの race を潰す。writer.write は呼び出し順に
+    // 直列化されるので frame 順序は hello → events に保たれる。
+    const unsubscribe = subscribeTalkEventSeqs(accountId, (seq) => {
+      if (closed) return;
+      void stream.writeSSE({ event: "events", data: JSON.stringify({ seq }) });
+    });
+    await stream.writeSSE({
+      event: "hello",
+      data: JSON.stringify({ seq: talkEventBufferSeq(accountId) }),
+    });
+    try {
+      while (!closed && !stream.aborted) {
+        await stream.sleep(EVENTS_STREAM_HEARTBEAT_MS);
+        if (closed || stream.aborted) break;
+        if (lanRemote && !(await getSubdeviceSession(lanBearer, lanInstallationId))) break;
+        await stream.writeSSE({
+          event: "heartbeat",
+          data: JSON.stringify({ seq: talkEventBufferSeq(accountId) }),
+        });
+      }
+    } finally {
+      unsubscribe();
+    }
+  });
 });
 
 // ─── GET /line/:accountId/messages/:chatMid/delta ───
