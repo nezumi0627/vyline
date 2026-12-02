@@ -26,6 +26,8 @@ import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
 import { tailscaleApi } from "./api/tailscale.js";
+import { isPublicPairingRequest } from "./security/policies.js";
+import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
@@ -81,35 +83,6 @@ function subdeviceInstallationId(c: Context) {
 function subdeviceBearer(c: Context) {
   const auth = c.req.header("authorization") ?? "";
   return auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-}
-
-function isPublicPairingRequest(path: string, method: string) {
-  if (method === "GET") return /^\/(?:api\/)?auth\/subdevices\/pairing\/[^/]+$/.test(path);
-  return method === "POST" && /^\/(?:api\/)?auth\/subdevices\/pairing\/[^/]+\/complete$/.test(path);
-}
-
-function isSubdeviceAuthRequest(path: string, method: string) {
-  if (/^\/(?:api\/)?auth\/subdevices(?:\/|$)/.test(path)) return true;
-  // #432: ペアリング直後の画面初期化で必要な一覧だけはサブデバイスにも開く。
-  // 返す中身は auth ルーター側でそのデバイスのアカウント分に絞る。
-  return method === "GET" && /^\/(?:api\/)?auth\/(?:accounts|sessions)$/.test(path);
-}
-
-type AccountScope = { kind: "accountId" | "mid"; value: string };
-
-function scopedAccount(path: string): AccountScope | null {
-  const accountMatch = path.match(/^\/(?:api\/)?(?:line|beta\/agent-i)\/([^/]+)(?:\/|$)/);
-  const midMatch = path.match(/^\/api\/(?:settings\/accounts|handoff|diagnostics)\/([^/]+)(?:\/|$)/);
-  const match = accountMatch ?? midMatch;
-  if (!match) return null;
-  try {
-    return {
-      kind: accountMatch ? "accountId" : "mid",
-      value: decodeURIComponent(match[1]!),
-    };
-  } catch {
-    return { kind: accountMatch ? "accountId" : "mid", value: "" };
-  }
 }
 
 app.use(

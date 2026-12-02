@@ -1,0 +1,123 @@
+import type { Context } from "hono";
+import {
+  SquareDisabledError,
+  SquareRoomUnavailableError,
+  SquareThreadNotJoinedError,
+} from "../../service/squareFeatureGate.js";
+import {
+  CallNotAllowedError,
+  NotLoggedInError,
+  ChatLockedError,
+} from "../../service/lineService.js";
+import { LiffNotLoggedInError } from "../../service/liffFeatures.js";
+import { childLogger } from "../../logger.js";
+
+const log = childLogger("bff:line");
+
+export type LiffError = { statusCode: number | string; statusMessage: string };
+
+export function isLiffError(res: unknown): LiffError | null {
+  if (!res || typeof res !== "object" || !("statusCode" in res) || !("statusMessage" in res)) {
+    return null;
+  }
+  const error = res as LiffError;
+  const code = error.statusCode;
+  if (typeof code === "number" && code >= 400) return error;
+  if (typeof code === "string" && /^(4|5)\d\d$/.test(code)) return error;
+  return null;
+}
+
+export function handleError(err: unknown, c: Context<any, any, any>) {
+  if (err instanceof SquareDisabledError) {
+    return c.json({ ok: false, error: "OpenChat Beta is disabled", code: err.code }, 403);
+  }
+  if (err instanceof SquareRoomUnavailableError) {
+    return c.json({ ok: false, error: "OpenChat room is not joined", code: err.code }, 404);
+  }
+  if (err instanceof SquareThreadNotJoinedError) {
+    return c.json({ ok: false, error: "Join the thread before sending", code: err.code }, 409);
+  }
+  if (err && typeof err === "object" && "code" in err) {
+    const code = String((err as { code?: unknown }).code ?? "");
+    if (code === "PROTECTED_CONTACT_DELETE") {
+      return c.json({ ok: false, error: "この友だちは保護対象のため削除できません", code }, 403);
+    }
+  }
+  if (err instanceof NotLoggedInError || err instanceof LiffNotLoggedInError) {
+    return c.json({ ok: false, error: "not logged in" }, 401);
+  }
+  if (err instanceof CallNotAllowedError) {
+    return c.json({ ok: false, error: err.message }, 403);
+  }
+  if (err instanceof ChatLockedError) {
+    return c.json({ ok: false, error: err.message, code: "CHAT_LOCKED" }, 423);
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  const code =
+    err && typeof err === "object" && "code" in err
+      ? String((err as { code?: unknown }).code ?? "")
+      : "";
+  if (code === "INVALID_STATE" || message.includes("INVALID_STATE")) {
+    return c.json(
+      {
+        ok: false,
+        error: "通話を開始できません。相手が通話に対応していない可能性があります。",
+        code: "INVALID_STATE",
+      },
+      400,
+    );
+  }
+  if (code === "CREATE_GROUP_BANNED" || message.includes("CREATE_GROUP_BANNED")) {
+    log.warn({ err: message }, "create group permanently banned");
+    return c.json(
+      {
+        ok: false,
+        error: "グループ作成はLINE側で制限されています。",
+        code: "CREATE_GROUP_BANNED",
+        createGroupBanned: true,
+      },
+      403,
+    );
+  }
+  if (
+    code === "MESSAGE_NOT_DESTRUCTIBLE" ||
+    message.toUpperCase().includes("MESSAGE_NOT_DESTRUCTIBLE")
+  ) {
+    return c.json(
+      {
+        ok: false,
+        error: "MESSAGE_NOT_DESTRUCTIBLE: message too old",
+        code: "MESSAGE_NOT_DESTRUCTIBLE",
+      },
+      400,
+    );
+  }
+  if (
+    code === "MESSAGE_ALREADY_REVOKED" ||
+    message.toUpperCase().includes("MESSAGE_ALREADY_REVOKED")
+  ) {
+    return c.json(
+      {
+        ok: false,
+        error: "このメッセージはすでに送信取り消し済みです。もう一度取り消すことはできません。",
+        code: "MESSAGE_ALREADY_REVOKED",
+      },
+      400,
+    );
+  }
+  const isTimeout =
+    message.includes("timed out") ||
+    message.includes("Timeout") ||
+    (err instanceof Error && err.name === "TimeoutError");
+  if (isTimeout) {
+    log.debug({ err: message }, "line api timeout");
+    return c.json({ ok: false, error: "timeout", timedOut: true }, 504);
+  }
+  const isNetwork = /connection|connect|ECONN|ENET|ETIMEDOUT|Unable to connect/i.test(message);
+  if (isNetwork) {
+    log.warn({ err }, "line api network error");
+    return c.json({ ok: false, error: "upstream service unavailable" }, 502);
+  }
+  log.error({ err }, "line api error");
+  return c.json({ ok: false, error: "internal server error" }, 500);
+}
