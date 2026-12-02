@@ -932,9 +932,7 @@ export function SquareChatPane({
                         <p className="mb-1 text-[10px] opacity-70">{uiText("スレッド返信")}</p>
                       ))}
                     {message.text ? (
-                      <p className="vy-msg-text whitespace-pre-wrap break-words">
-                        {message.text}
-                      </p>
+                      <p className="vy-msg-text whitespace-pre-wrap break-words">{message.text}</p>
                     ) : stickerUrl ? (
                       <img
                         src={stickerUrl}
@@ -971,7 +969,6 @@ export function SquareChatPane({
             );
           })}
           {bottomSpacer > 0 && <div style={{ height: bottomSpacer }} aria-hidden />}
-
         </div>
       </div>
 
