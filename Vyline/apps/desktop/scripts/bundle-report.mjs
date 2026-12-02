@@ -11,7 +11,7 @@ const assetsDir = join(distDir, "assets");
 const names = (await readdir(assetsDir)).filter((n) => [".js", ".css"].includes(extname(n)));
 // index.html が直接参照する ＝ 初期ロード対象。それ以外は遅延 chunk。
 const html = await readFile(join(distDir, "index.html"), "utf8").catch(() => "");
-const initialNames = new Set([...html.matchAll(/assets\/([\w.-]+\.(?:js|css))/g)].map((m) => m[1])]);
+const initialNames = new Set([...html.matchAll(/assets\/([\w.-]+\.(?:js|css))/g)].map((m) => m[1]));
 const rows = [];
 let totalRaw = 0;
 let totalGzip = 0;
