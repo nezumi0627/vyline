@@ -973,5 +973,7 @@
   "回答を返しませんでした": "回答を返しませんでした",
   "AI機能は設定で無効になっています": "AI機能は設定で無効になっています",
   "ログインが必要です": "ログインが必要です",
-  "画面の読み込みに失敗しました。ページを再読み込みしてください。": "Der Bildschirm konnte nicht geladen werden. Laden Sie die Seite neu."
+  "画面の読み込みに失敗しました。ページを再読み込みしてください。": "Der Bildschirm konnte nicht geladen werden. Laden Sie die Seite neu.",
+  "既読を送信": "Lesebestätigung senden",
+  "デモでは変更できません": "Im Demo-Modus nicht änderbar."
 }
