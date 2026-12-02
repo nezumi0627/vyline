@@ -12,6 +12,7 @@ import { hydrateHiddenChats } from "./hooks/useHiddenChats.js";
 import { hydrateTosConsent } from "./lib/tosConsent.js";
 import { hydrateBetaConsent } from "./lib/betaConsent.js";
 import { initializeI18n } from "./i18n/index.js";
+import { registerServiceWorker } from "./lib/pushClient.js";
 
 // 起動フェーズ計測 (docs/performance.md 参照)。挙動は変えず Performance API に
 // マークを残すだけ。結果はコンソールと window.__vylineStartupPerf で確認できる。
@@ -46,6 +47,7 @@ function reportStartupPerf(): void {
     // 計測の失敗で起動を止めない。
   }
 }
+registerServiceWorker();
 markStartupPhase("vyline:boot");
 
 const root = document.getElementById("root");

@@ -14,7 +14,7 @@ export function isSubdeviceAuthRequest(path: string, method: string): boolean {
 export type AccountScope = { kind: "accountId" | "mid"; value: string };
 
 export function scopedAccount(path: string): AccountScope | null {
-  const accountMatch = path.match(/^\/(?:api\/)?(?:line|beta\/agent-i)\/([^/]+)(?:\/|$)/);
+  const accountMatch = path.match(/^\/(?:api\/)?(?:line|beta\/agent-i|push)\/([^/]+)(?:\/|$)/);
   const midMatch = path.match(
     /^\/api\/(?:settings\/accounts|handoff|diagnostics)\/([^/]+)(?:\/|$)/,
   );

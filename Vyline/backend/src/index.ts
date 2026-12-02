@@ -32,6 +32,7 @@ import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
 import { diagnosticsRouter } from "./api/diagnostics.js";
+import { pushRouter } from "./api/push.js";
 import { updaterRouter } from "./api/updater.js";
 import {
   appendDiagnosticToKnownAccounts,
@@ -240,6 +241,7 @@ app.route("/api/handoff", handoffRouter);
 app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/updater", updaterRouter);
 app.route("/api/tailscale", tailscaleApi);
+app.route("/api/push", pushRouter);
 
 // 公開 REST API（Bearer トークン認証）
 app.route("/v1", publicRouter);

@@ -1022,5 +1022,6 @@
   "軽量な動きと滑らかな表示": "軽量な動きと滑らかな表示",
   "背景更新に失敗しました": "背景更新に失敗しました",
   "既読を送信": "Lesebestätigung senden",
-  "デモでは変更できません": "Im Demo-Modus nicht änderbar."
+  "デモでは変更できません": "Im Demo-Modus nicht änderbar.",
+  "Web通知を有効にできませんでした": "Web通知を有効にできませんでした"
 }

@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
+import { disableWebPush, enableWebPush } from "@/lib/pushClient";
 
 export function NotificationsSection() {
   const settings = useStore((s) => s.settings);
@@ -17,9 +18,7 @@ export function NotificationsSection() {
     if (demoMode) {
       const next = !settings.notificationsEnabled;
       updateSetting("notificationsEnabled", next);
-      setMsg(
-        next ? uiText("通知を有効にしました（デモ）") : uiText("通知を無効にしました（デモ）"),
-      );
+      setMsg(next ? uiText("通知を有効にしました（デモ）") : uiText("通知を無効にしました（デモ）"));
       return;
     }
     if (!accountId) {
@@ -35,9 +34,7 @@ export function NotificationsSection() {
       updateSetting("notificationsEnabled", next);
       // マスタースイッチが無効のままなら通知は鳴らないので明示する
       if (next && res.masterEnable === false) {
-        setMsg(
-          uiText("有効化しました（ただし Settings の通知マスターが無効のため端末には届きません）"),
-        );
+        setMsg(uiText("有効化しました（ただし Settings の通知マスターが無効のため端末には届きません）"));
       } else {
         setMsg(next ? uiText("通知を有効にしました") : uiText("通知を無効にしました"));
       }
@@ -71,7 +68,17 @@ export function NotificationsSection() {
           >
             <Toggle
               checked={settings.webNotificationsEnabled ?? false}
-              onChange={(v) => updateSetting("webNotificationsEnabled", v)}
+              onChange={(v) => {
+                updateSetting("webNotificationsEnabled", v);
+                if (!accountId) return;
+                if (v) {
+                  void enableWebPush(accountId).then((result) => {
+                    if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
+                  });
+                } else {
+                  void disableWebPush(accountId);
+                }
+              }}
               label={uiText("Web通知")}
             />
           </Row>
