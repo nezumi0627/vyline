@@ -201,7 +201,7 @@ v0.8.0-beta以降に統合された184件のマージPRと348コミットを見�
 - **送信取り消しエラー表示** — 可能時間超過（`MESSAGE_NOT_DESTRUCTIBLE` / message too old）を専用通知「取り消し失敗(送信取り消し可能な時間を過ぎています)」で表示
 - **利用規約・免責同意ゲート** — ログイン直後に ToS 同意画面を表示し、同意しない限り同期・通信・表示を含めアプリは一切動作しない。skip 等の想定外手法も同意とみなす（localStorage `vyline:tos-consent-v1`）
 - **Nezu→Vy リブランディング** — パッケージ名 `@vyline/nezuline` → `@vyline/protocol`、`NezuClient`/`NezuUpdater`/`NezuCache`/`NezuStorage` → `Vyline*`。旧 `nezu-*` データ・`nezuline` ディレクトリからの自動移行
-- **予定機能を docs に記載** — プラグイン API・オープンチャット（実装未確定）を [docs/tasks/STATUS.md](docs/tasks/STATUS.md) / [docs/plugin-api.md](docs/plugin-api.md) に整理
+- **予定機能を docs に記載** — プラグイン API・オープンチャット（実装未確定）を [docs/tasks/STATUS.md](docs/tasks/STATUS.md) / docs/plugin-api.md に整理
 
 ### 改善
 

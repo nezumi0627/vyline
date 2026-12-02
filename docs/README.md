@@ -81,7 +81,7 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [templates/](./templates/) | 新規ドキュメントの雛形 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 変更履歴 |
 
-パッケージごとの説明は各パッケージの README にあります: [protocol](../Vyline/packages/protocol/README.md)、[plugin](../Vyline/packages/plugin/README.md)、[themes](../Vyline/packages/themes/README.md)、[cli](../Vyline/packages/cli/README.md)、[Cloudflare 構成](../Vyline/cloudflare/README.md)。
+パッケージごとの説明は各パッケージの README にあります: [protocol](../Vyline/packages/protocol/README.md)、[themes](../Vyline/packages/themes/README.md)、[cli](../Vyline/packages/cli/README.md)、[Cloudflare 構成](../Vyline/cloudflare/README.md)。
 
 ## 記録（現在の仕様の正本ではない）
 
