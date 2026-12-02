@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { addSubscription, getVapidKeys, removeSubscription } from "../push/pushStore.js";
+import { isAllowedPushEndpoint } from "../push/webPush.js";
+import { isValidInstallationId } from "../storage/subdeviceStore.js";
 
 export const pushRouter = new Hono();
 
@@ -11,19 +14,30 @@ pushRouter.get("/:accountId/vapid-public-key", async (c) => {
 pushRouter.post("/:accountId/subscribe", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req
-    .json<{ endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }>()
+    .json<{
+      endpoint?: unknown;
+      keys?: { p256dh?: unknown; auth?: unknown };
+      hideContent?: unknown;
+    }>()
     .catch(() => null);
   const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
   const p256dh = typeof body?.keys?.p256dh === "string" ? body.keys.p256dh : "";
   const auth = typeof body?.keys?.auth === "string" ? body.keys.auth : "";
-  if (!endpoint.startsWith("https://") || !p256dh || !auth) {
+  if (!isAllowedPushEndpoint(endpoint) || !p256dh || !auth) {
     return c.json({ ok: false, error: "invalid subscription" }, 422);
   }
+  const installationId = c.req.header("x-vyline-installation-id");
   await addSubscription({
     accountId,
     endpoint,
     keys: { p256dh, auth },
     createdAt: new Date().toISOString(),
+    ...(isValidInstallationId(installationId)
+      ? {
+          installationIdHash: createHash("sha256").update(installationId).digest("hex"),
+        }
+      : {}),
+    ...(typeof body?.hideContent === "boolean" ? { hideContent: body.hideContent } : {}),
   });
   return c.json({ ok: true });
 });

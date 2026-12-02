@@ -34,7 +34,10 @@ export function isWebPushSupported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
-export async function enableWebPush(accountId: string): Promise<WebPushEnableResult> {
+export async function enableWebPush(
+  accountId: string,
+  options?: { hideContent?: boolean },
+): Promise<WebPushEnableResult> {
   if (!isWebPushSupported()) return { ok: false, reason: "unsupported" };
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return { ok: false, reason: "denied" };
@@ -55,7 +58,11 @@ export async function enableWebPush(accountId: string): Promise<WebPushEnableRes
     const res = await fetcher(`/push/${encodeURIComponent(accountId)}/subscribe`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
+      body: JSON.stringify({
+        endpoint: json.endpoint,
+        keys: json.keys,
+        ...(options?.hideContent !== undefined ? { hideContent: options.hideContent } : {}),
+      }),
     });
     if (!res.ok) return { ok: false, reason: "server" };
     return { ok: true };

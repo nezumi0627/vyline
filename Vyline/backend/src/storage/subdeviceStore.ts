@@ -196,6 +196,18 @@ export async function completePairing(
   );
 }
 
+export async function findSubdeviceById(id: string): Promise<Subdevice | undefined> {
+  const state = await load();
+  return state.devices.find((device) => device.id === id);
+}
+
+export async function findSubdeviceByInstallationHash(
+  installationIdHash: string,
+): Promise<Subdevice | undefined> {
+  const state = await load();
+  return state.devices.find((device) => device.installationIdHash === installationIdHash);
+}
+
 export async function listSubdevices() {
   return mutate((state) => {
     const devices = mergeDuplicateDevices(state.devices);

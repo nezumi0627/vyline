@@ -1,8 +1,17 @@
 // Vyline service worker: offline app-shell cache + Web Push notifications.
 const STATIC_CACHE = "vyline-static-v1";
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+self.addEventListener("install", (event) => {
+  // Cache the app shell up front: registration happens during the first
+  // page load, so without this the first offline launch has nothing to
+  // serve (the navigate handler only caches from the second load on).
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(STATIC_CACHE);
+      await cache.add("/index.html").catch(() => undefined);
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -64,10 +73,12 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
-      // When a Vyline window is open, the in-page notification path
-      // (polling-based Notification) already covers the event.
+      // When a Vyline window is focused and visible, the in-page
+      // notification path already covers the event. A merely open but
+      // backgrounded window must not suppress the push: on mobile the
+      // page may be frozen and its Notification path may never run.
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      if (windows.length > 0) return;
+      if (windows.some((w) => w.focused && w.visibilityState === "visible")) return;
       let data = {};
       try {
         data = event.data ? event.data.json() : {};

@@ -74,9 +74,13 @@ export function NotificationsSection() {
               checked={settings.webNotificationsEnabled ?? false}
               onChange={(v) => {
                 updateSetting("webNotificationsEnabled", v);
-                if (!accountId) return;
+                // Demo mode shares the browser's single push subscription:
+                // never subscribe/unsubscribe the real account from here.
+                if (!accountId || demoMode) return;
                 if (v) {
-                  void enableWebPush(accountId).then((result) => {
+                  void enableWebPush(accountId, {
+                    hideContent: settings.hideNotificationContent ?? true,
+                  }).then((result) => {
                     if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
                   });
                 } else {
@@ -92,7 +96,20 @@ export function NotificationsSection() {
           >
             <Toggle
               checked={settings.hideNotificationContent ?? true}
-              onChange={(v) => updateSetting("hideNotificationContent", v)}
+              onChange={(v) => {
+                updateSetting("hideNotificationContent", v);
+                // Keep the server-side subscription flag in sync so Web Push
+                // payloads honour the same privacy choice as in-page ones.
+                if (
+                  settings.webNotificationsEnabled &&
+                  accountId &&
+                  !demoMode &&
+                  typeof Notification !== "undefined" &&
+                  Notification.permission === "granted"
+                ) {
+                  void enableWebPush(accountId, { hideContent: v });
+                }
+              }}
               label={uiText("通知の内容を隠す")}
             />
           </Row>

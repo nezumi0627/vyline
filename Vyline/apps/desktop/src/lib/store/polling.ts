@@ -4,6 +4,7 @@
 
 import type { State, StoreGet, StoreSet } from "./state.js";
 import { api } from "../../api/client.js";
+import { enableWebPush } from "../pushClient.js";
 import { shouldThrottleDeltaPoll } from "../deltaPollPolicy.js";
 import {
   findLatestReceivedMessage,
@@ -27,6 +28,32 @@ export function createPollingSlice(
   return {
     backfillChat: async (chatId) => {
       const accountId = get().accountId;
+
+// Accounts whose Web Push subscription has been re-registered this session.
+// Users who enabled Web notifications before subscriptions existed (or on
+// another browser profile) otherwise stay unsubscribed while the settings
+// UI shows the feature as on.
+const pushSubscriptionEnsured = new Set<string>();
+
+async function showPageNotification(title: string, options: NotificationOptions): Promise<void> {
+  // The Notification constructor is unsupported on several mobile browsers;
+  // the service worker registration can always show the notification.
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration) {
+      await registration.showNotification(title, options);
+      return;
+    }
+  } catch {
+    // Fall through to the constructor.
+  }
+  try {
+    new Notification(title, options);
+  } catch {
+    // Unsupported environment: no in-page notification.
+  }
+}
+
       if (!accountId || !chatId) return;
       const chatKey = accountChatKey(accountId, chatId);
       const inflight = backfillInflight.get(chatKey);
@@ -104,6 +131,18 @@ export function createPollingSlice(
         try {
           const res = await api.line.fetchOperations(accountId, cursor);
           if (get().accountId !== accountId) return;
+          const current = get();
+          if (
+            current.settings.webNotificationsEnabled &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted" &&
+            !pushSubscriptionEnsured.has(accountId)
+          ) {
+            pushSubscriptionEnsured.add(accountId);
+            void enableWebPush(accountId, {
+              hideContent: current.settings.hideNotificationContent ?? true,
+            });
+          }
           if (res.ok) {
             if (res.reset) {
               // バッファが失われた（再起動 / 追い出し）→ カーソルを現在に合わせ再同期
@@ -176,7 +215,7 @@ export function createPollingSlice(
                       (!chat || isAfterChatMessageWatermark(message.id, message.createdTime, chat)),
                   );
                   if (fresh) {
-                    new Notification(
+                    void showPageNotification(
                       state.settings.hideNotificationContent
                         ? "新しいメッセージ"
                         : chat?.name || "Vyline",

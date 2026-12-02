@@ -14,6 +14,10 @@ export interface PushSubscriptionRecord {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   createdAt: string;
+  /** 購読した端末の installation ID の sha256（サブデバイス台帳と同じ形式）。 */
+  installationIdHash?: string;
+  /** 通知本文を隠す設定。未記録の旧購読は UI の既定に合わせて隠す扱い。 */
+  hideContent?: boolean;
 }
 
 function pushDir(): string {
@@ -64,6 +68,14 @@ export async function addSubscription(record: PushSubscriptionRecord): Promise<v
   const next = list.filter((s) => s.endpoint !== record.endpoint);
   next.push(record);
   await writeJson("subscriptions.json", next);
+}
+
+export async function removeSubscriptionsByInstallationHash(
+  installationIdHash: string,
+): Promise<void> {
+  const list = await readSubscriptions();
+  const next = list.filter((s) => s.installationIdHash !== installationIdHash);
+  if (next.length !== list.length) await writeJson("subscriptions.json", next);
 }
 
 export async function removeSubscription(accountId: string, endpoint: string): Promise<void> {

@@ -112,6 +112,31 @@ function encryptPayload(uaPublicB64: string, authB64: string, payload: string): 
   return Buffer.concat([header, ephemeralPublic, encrypted]);
 }
 
+/**
+ * Web Push の宛先はブラウザの PushManager が発行する正規のプッシュ
+ * サービスでなければならない。任意の URL を受け付けると、購読 API が
+ * バックエンドから内部/外部サービスへ POST する SSRF の踏み台になる。
+ */
+const PUSH_SERVICE_HOSTS = new Set([
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "web.push.apple.com",
+]);
+const PUSH_SERVICE_HOST_SUFFIXES = [".notify.windows.com"];
+
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:") return false;
+    return (
+      PUSH_SERVICE_HOSTS.has(url.hostname) ||
+      PUSH_SERVICE_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function sendWebPush(
   subscription: PushSubscriptionLike,
   payload: string,
