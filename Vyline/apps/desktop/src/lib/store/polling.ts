@@ -21,19 +21,11 @@ import {
 } from "./runtime.js";
 import type { Message as LineMessage } from "@vyline/types";
 
-export function createPollingSlice(
-  set: StoreSet,
-  get: StoreGet,
-): Pick<State, "backfillChat" | "pollMessagesDelta" | "pollIncoming"> {
-  return {
-    backfillChat: async (chatId) => {
-      const accountId = get().accountId;
-
-// Accounts whose Web Push subscription has been re-registered this session.
-// Users who enabled Web notifications before subscriptions existed (or on
-// another browser profile) otherwise stay unsubscribed while the settings
-// UI shows the feature as on.
-const pushSubscriptionEnsured = new Set<string>();
+// The account whose Web Push subscription was last re-registered. Users who
+// enabled Web notifications before subscriptions existed (or on another
+// browser profile) otherwise stay unsubscribed while the settings UI shows
+// the feature as on. Re-checked whenever the active account changes.
+let pushSubscriptionEnsuredFor: string | null = null;
 
 async function showPageNotification(title: string, options: NotificationOptions): Promise<void> {
   // The Notification constructor is unsupported on several mobile browsers;
@@ -54,6 +46,13 @@ async function showPageNotification(title: string, options: NotificationOptions)
   }
 }
 
+export function createPollingSlice(
+  set: StoreSet,
+  get: StoreGet,
+): Pick<State, "backfillChat" | "pollMessagesDelta" | "pollIncoming"> {
+  return {
+    backfillChat: async (chatId) => {
+      const accountId = get().accountId;
       if (!accountId || !chatId) return;
       const chatKey = accountChatKey(accountId, chatId);
       const inflight = backfillInflight.get(chatKey);
@@ -136,11 +135,12 @@ async function showPageNotification(title: string, options: NotificationOptions)
             current.settings.webNotificationsEnabled &&
             typeof Notification !== "undefined" &&
             Notification.permission === "granted" &&
-            !pushSubscriptionEnsured.has(accountId)
+            pushSubscriptionEnsuredFor !== accountId
           ) {
-            pushSubscriptionEnsured.add(accountId);
+            pushSubscriptionEnsuredFor = accountId;
             void enableWebPush(accountId, {
               hideContent: current.settings.hideNotificationContent ?? true,
+              mutedChatIds: current.chats.filter((chat) => chat.muted).map((chat) => chat.id),
             });
           }
           if (res.ok) {
@@ -214,7 +214,7 @@ async function showPageNotification(title: string, options: NotificationOptions)
                       message.from !== state.accountId &&
                       (!chat || isAfterChatMessageWatermark(message.id, message.createdTime, chat)),
                   );
-                  if (fresh) {
+                  if (fresh && !chat?.muted) {
                     void showPageNotification(
                       state.settings.hideNotificationContent
                         ? "新しいメッセージ"

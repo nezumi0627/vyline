@@ -158,11 +158,7 @@ subdeviceRouter.post("/:id/block", async (c) => {
   if (!canManageSubdevices(c)) {
     return c.json({ ok: false, error: "local request required" }, 403);
   }
-  const device = await findSubdeviceById(c.req.param("id"));
   const ok = await setSubdeviceBlocked(c.req.param("id"), true);
-  if (ok && device?.installationIdHash) {
-    await removeSubscriptionsByInstallationHash(device.installationIdHash);
-  }
   return c.json({ ok, error: ok ? undefined : "device not found" }, ok ? 200 : 404);
 });
 

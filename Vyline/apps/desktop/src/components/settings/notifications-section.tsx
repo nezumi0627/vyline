@@ -10,6 +10,7 @@ export function NotificationsSection() {
   const settings = useStore((s) => s.settings);
   const updateSetting = useStore((s) => s.updateSetting);
   const accountId = useStore((s) => s.accountId);
+  const chats = useStore((s) => s.chats);
   const demoMode = useStore((s) => s.demoMode);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export function NotificationsSection() {
                 if (v) {
                   void enableWebPush(accountId, {
                     hideContent: settings.hideNotificationContent ?? true,
+                    mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
                   }).then((result) => {
                     if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
                   });
@@ -107,7 +109,10 @@ export function NotificationsSection() {
                   typeof Notification !== "undefined" &&
                   Notification.permission === "granted"
                 ) {
-                  void enableWebPush(accountId, { hideContent: v });
+                  void enableWebPush(accountId, {
+                    hideContent: v,
+                    mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                  });
                 }
               }}
               label={uiText("通知の内容を隠す")}

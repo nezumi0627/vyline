@@ -22,20 +22,17 @@ export function notifyNewMessage(
       await Promise.all(
         subscriptions.map(async (sub) => {
           try {
-            // ブロック済みサブデバイスの購読は送らずに掃除する（削除時の
-            // 掃除を取りこぼした場合の保険）。台帳に無い installation は
-            // オーナー自身のブラウザなので対象外。
+            // ブロック済みサブデバイスには送らない（購読自体は残し、ブロック
+            // 解除で届くようにする）。台帳に無い installation はオーナー自身
+            // のブラウザなので対象外。ミュート中のトークも送らない。
+            if (sub.mutedChatIds?.includes(input.chatMid)) return;
             if (sub.installationIdHash) {
               const device = await findSubdeviceByInstallationHash(sub.installationIdHash);
-              if (device?.blocked) {
-                await removeSubscription(accountId, sub.endpoint);
-                return;
-              }
+              if (device?.blocked) return;
             }
             const payload = JSON.stringify({
               title: input.title,
-              body:
-                sub.hideContent === false ? input.body : "メッセージを受信しました",
+              body: sub.hideContent === false ? input.body : "メッセージを受信しました",
               chatMid: input.chatMid,
             });
             const { status } = await sendWebPush(sub, payload, vapid, VAPID_SUBJECT);

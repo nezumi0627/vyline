@@ -18,6 +18,8 @@ export interface PushSubscriptionRecord {
   installationIdHash?: string;
   /** 通知本文を隠す設定。未記録の旧購読は UI の既定に合わせて隠す扱い。 */
   hideContent?: boolean;
+  /** フロント側でミュート中のトーク（Push では通知しない）。 */
+  mutedChatIds?: string[];
 }
 
 function pushDir(): string {

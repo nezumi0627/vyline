@@ -18,6 +18,7 @@ pushRouter.post("/:accountId/subscribe", async (c) => {
       endpoint?: unknown;
       keys?: { p256dh?: unknown; auth?: unknown };
       hideContent?: unknown;
+      mutedChatIds?: unknown;
     }>()
     .catch(() => null);
   const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
@@ -38,6 +39,13 @@ pushRouter.post("/:accountId/subscribe", async (c) => {
         }
       : {}),
     ...(typeof body?.hideContent === "boolean" ? { hideContent: body.hideContent } : {}),
+    ...(Array.isArray(body?.mutedChatIds)
+      ? {
+          mutedChatIds: body.mutedChatIds
+            .filter((id): id is string => typeof id === "string" && id.length <= 200)
+            .slice(0, 1000),
+        }
+      : {}),
   });
   return c.json({ ok: true });
 });

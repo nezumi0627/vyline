@@ -36,7 +36,7 @@ export function isWebPushSupported(): boolean {
 
 export async function enableWebPush(
   accountId: string,
-  options?: { hideContent?: boolean },
+  options?: { hideContent?: boolean; mutedChatIds?: string[] },
 ): Promise<WebPushEnableResult> {
   if (!isWebPushSupported()) return { ok: false, reason: "unsupported" };
   const permission = await Notification.requestPermission();
@@ -62,6 +62,7 @@ export async function enableWebPush(
         endpoint: json.endpoint,
         keys: json.keys,
         ...(options?.hideContent !== undefined ? { hideContent: options.hideContent } : {}),
+        ...(options?.mutedChatIds !== undefined ? { mutedChatIds: options.mutedChatIds } : {}),
       }),
     });
     if (!res.ok) return { ok: false, reason: "server" };
