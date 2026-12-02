@@ -24,13 +24,10 @@ import {
   uploadNoteCommentImage,
   uploadNoteMedia,
 } from "../../service/noteService.js";
-import {
-  getContentClient,
-} from "../../line/clientManager.js";
-import type { Hono } from "hono";
+import { getContentClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
+import { lineRouter } from "./router.js";
 
-export function registerNotesRoutes(lineRouter: Hono): void {
 // ─── notes（LINE ノート / Timeline） ───
 lineRouter.get("/:accountId/notes", async (c) => {
   const accountId = c.req.param("accountId");
@@ -367,5 +364,3 @@ lineRouter.post("/:accountId/notes/:postId/share", async (c) => {
     return handleError(err, c);
   }
 });
-
-}

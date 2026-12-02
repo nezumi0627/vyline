@@ -9,9 +9,7 @@ import {
   NotLoggedInError,
   ChatLockedError,
 } from "../../service/lineService.js";
-import {
-  LiffNotLoggedInError,
-} from "../../service/liffFeatures.js";
+import { LiffNotLoggedInError } from "../../service/liffFeatures.js";
 import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");

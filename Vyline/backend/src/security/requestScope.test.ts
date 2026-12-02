@@ -26,7 +26,10 @@ test("scopedAccount extracts account ids from line and agent paths", () => {
 });
 
 test("scopedAccount extracts mids from settings/handoff/diagnostics paths", () => {
-  expect(scopedAccount("/api/settings/accounts/u123/profile")).toEqual({ kind: "mid", value: "u123" });
+  expect(scopedAccount("/api/settings/accounts/u123/profile")).toEqual({
+    kind: "mid",
+    value: "u123",
+  });
   expect(scopedAccount("/api/handoff/u123")).toEqual({ kind: "mid", value: "u123" });
   expect(scopedAccount("/api/diagnostics/u123/logs")).toEqual({ kind: "mid", value: "u123" });
 });

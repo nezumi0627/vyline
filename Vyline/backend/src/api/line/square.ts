@@ -22,20 +22,12 @@ import {
   sendSquareThreadText,
   setSquareFeatureEnabled,
 } from "../../service/squareService.js";
-import {
-  SquareDisabledError,
-} from "../../service/squareFeatureGate.js";
-import {
-  fetchLinkPreview,
-  readLinkPreviewImage,
-} from "../../service/linkPreviewService.js";
-import {
-  getClient,
-} from "../../line/clientManager.js";
-import type { Hono } from "hono";
+import { SquareDisabledError } from "../../service/squareFeatureGate.js";
+import { fetchLinkPreview, readLinkPreviewImage } from "../../service/linkPreviewService.js";
+import { getClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
+import { lineRouter } from "./router.js";
 
-export function registerSquareRoutes(lineRouter: Hono): void {
 // OpenChat / Square is an explicitly opted-in, separate transport and database.
 // The status/enable endpoints are local-only; no Square RPC occurs until a caller
 // uses overview/messages/send after enabling the feature.
@@ -478,4 +470,3 @@ lineRouter.get("/:accountId/link-preview/image/:imageId", (c) => {
   c.header("X-Content-Type-Options", "nosniff");
   return c.body(new Uint8Array(image.bytes), 200, { "Content-Type": image.contentType });
 });
-}

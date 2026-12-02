@@ -15,7 +15,9 @@ export type AccountScope = { kind: "accountId" | "mid"; value: string };
 
 export function scopedAccount(path: string): AccountScope | null {
   const accountMatch = path.match(/^\/(?:api\/)?(?:line|beta\/agent-i)\/([^/]+)(?:\/|$)/);
-  const midMatch = path.match(/^\/api\/(?:settings\/accounts|handoff|diagnostics)\/([^/]+)(?:\/|$)/);
+  const midMatch = path.match(
+    /^\/api\/(?:settings\/accounts|handoff|diagnostics)\/([^/]+)(?:\/|$)/,
+  );
   const match = accountMatch ?? midMatch;
   if (!match) return null;
   try {

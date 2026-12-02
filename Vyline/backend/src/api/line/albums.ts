@@ -18,13 +18,10 @@ import {
   updateAlbum,
   uploadAlbumMedia,
 } from "../../service/albumService.js";
-import {
-  getContentClient,
-} from "../../line/clientManager.js";
-import type { Hono } from "hono";
+import { getContentClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
+import { lineRouter } from "./router.js";
 
-export function registerAlbumsRoutes(lineRouter: Hono): void {
 // ─── albums（固定操作のみ公開し、任意 path proxy は持たない） ───
 function albumQuery(c: Context): Record<string, string> {
   return Object.fromEntries(new URL(c.req.url).searchParams.entries());
@@ -239,4 +236,3 @@ lineRouter.get("/:accountId/albums/:albumId/media/:oid", async (c) => {
     return handleError(err, c);
   }
 });
-}

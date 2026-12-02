@@ -40,17 +40,9 @@ import {
   rebuildAccountChatDb,
   searchStoredMessages,
 } from "../storage/chatStore.js";
-import {
-  getProxyConfig,
-  setProxyConfig,
-} from "../proxyConfig.js";
-import {
-  getFeatureLocks,
-  unbanCreateGroup,
-} from "../storage/featureLocks.js";
-import {
-  getClient,
-} from "../line/clientManager.js";
+import { getProxyConfig, setProxyConfig } from "../proxyConfig.js";
+import { getFeatureLocks, unbanCreateGroup } from "../storage/featureLocks.js";
+import { getClient } from "../line/clientManager.js";
 import {
   fetchProfile,
   fetchContactProfile,
@@ -144,19 +136,17 @@ import {
 } from "../service/lineService.js";
 import type { CredentialHandoffBundle } from "../storage/tokenStore.js";
 import { handleError, isLiffError } from "./line/shared.js";
-import { registerSquareRoutes } from "./line/square.js";
-import { registerNotesRoutes } from "./line/notes.js";
-import { registerAlbumsRoutes } from "./line/albums.js";
+import { lineRouter } from "./line/router.js";
+import "./line/square.js";
+import "./line/notes.js";
+import "./line/albums.js";
+
+export { lineRouter };
 import { childLogger } from "../logger.js";
 
 const log = childLogger("bff:line");
-export const lineRouter = new Hono();
 
 lineRouter.route("/:accountId/recordings", recordingRouter);
-
-registerSquareRoutes(lineRouter);
-registerNotesRoutes(lineRouter);
-registerAlbumsRoutes(lineRouter);
 
 // ─── Chat safety locks ─────────────────────────
 
@@ -178,7 +168,6 @@ lineRouter.put("/:accountId/chat-locks/:chatMid", async (c) => {
     return handleError(err, c);
   }
 });
-
 
 // ─── GET /line/:accountId/profile ─────────────
 
