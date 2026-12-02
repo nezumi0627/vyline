@@ -117,9 +117,6 @@ async function processSingleOperation(
       ]);
       emitEvent({ kind: "message", chatMid, message });
       logMessageAsync(accountId, chatMid, message);
-      if (String(message.from) !== myMid) {
-
-      }
     }
     return;
   }
