@@ -24,8 +24,9 @@ import {
   upsertMessages,
   markMessageRevoked,
 } from "../../storage/chatStore.js";
-import { log, requireClient, resolveMyMid } from "./runtime.js";
 import { dispatchInstalledPluginMessage } from "../../line/pluginPlatform.js";
+import { notifyNewMessage } from "../../push/notify.js";
+import { log, requireClient, resolveMyMid } from "./runtime.js";
 import { decryptE2EEMessageSafe } from "./e2ee.js";
 import { invalidateBoxCursorCache } from "./chatCache.js";
 import { fetchContactsBatch } from "./contacts.js";
@@ -126,6 +127,16 @@ async function processSingleOperation(
         contentType: message.contentType,
         createdAt: message.createdTime,
       });
+      if (String(message.from) !== myMid) {
+        notifyNewMessage(accountId, {
+          chatMid,
+          title: "Vyline",
+          body:
+            typeof message.text === "string" && message.text
+              ? message.text.slice(0, 80)
+              : "新しいメッセージ",
+        });
+      }
     }
     return;
   }

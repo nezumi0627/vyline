@@ -25,11 +25,15 @@ import type { CallWsData } from "./call/callManager.js";
 import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
-import { pluginsApi } from "./api/plugins.js";
+import { tailscaleApi } from "./api/tailscale.js";
+import { isPublicPairingRequest } from "./security/policies.js";
+import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
 import { diagnosticsRouter } from "./api/diagnostics.js";
+import { pushRouter } from "./api/push.js";
+import { pluginsApi } from "./api/plugins.js";
 import { updaterRouter } from "./api/updater.js";
 import {
   appendDiagnosticToKnownAccounts,
@@ -81,35 +85,6 @@ function subdeviceInstallationId(c: Context) {
 function subdeviceBearer(c: Context) {
   const auth = c.req.header("authorization") ?? "";
   return auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-}
-
-function isPublicPairingRequest(path: string, method: string) {
-  if (method === "GET") return /^\/(?:api\/)?auth\/subdevices\/pairing\/[^/]+$/.test(path);
-  return method === "POST" && /^\/(?:api\/)?auth\/subdevices\/pairing\/[^/]+\/complete$/.test(path);
-}
-
-function isSubdeviceAuthRequest(path: string, method: string) {
-  if (/^\/(?:api\/)?auth\/subdevices(?:\/|$)/.test(path)) return true;
-  // #432: ペアリング直後の画面初期化で必要な一覧だけはサブデバイスにも開く。
-  // 返す中身は auth ルーター側でそのデバイスのアカウント分に絞る。
-  return method === "GET" && /^\/(?:api\/)?auth\/(?:accounts|sessions)$/.test(path);
-}
-
-type AccountScope = { kind: "accountId" | "mid"; value: string };
-
-function scopedAccount(path: string): AccountScope | null {
-  const accountMatch = path.match(/^\/(?:api\/)?(?:line|beta\/agent-i)\/([^/]+)(?:\/|$)/);
-  const midMatch = path.match(/^\/api\/(?:settings\/accounts|handoff|diagnostics)\/([^/]+)(?:\/|$)/);
-  const match = accountMatch ?? midMatch;
-  if (!match) return null;
-  try {
-    return {
-      kind: accountMatch ? "accountId" : "mid",
-      value: decodeURIComponent(match[1]!),
-    };
-  } catch {
-    return { kind: accountMatch ? "accountId" : "mid", value: "" };
-  }
 }
 
 app.use(
@@ -171,6 +146,7 @@ app.use("/line/:accountId/proxy", requireLocalOnLan);
 app.use("/beta/agent-i/*", requireLanSubdevice);
 app.use("/debug/*", requireLocalOnLan);
 app.use("/api/line/:accountId/proxy", requireLocalOnLan);
+app.use("/api/tailscale/*", requireLocalOnLan);
 
 app.use("/api/*", async (c, next) => {
   if (!LAN_ACCESS || c.req.header("x-vyline-local-request") === "1") return next();
@@ -265,6 +241,8 @@ app.route("/api/settings/accounts", accountSettingsRouter);
 app.route("/api/handoff", handoffRouter);
 app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/updater", updaterRouter);
+app.route("/api/tailscale", tailscaleApi);
+app.route("/api/push", pushRouter);
 app.route("/api/plugins", pluginsApi);
 
 // 公開 REST API（Bearer トークン認証）
@@ -455,7 +433,9 @@ await initializeDiagnostics().catch((err) => logger.warn({ err }, "diagnostics s
 void ensureCdnCacheDir().catch(() => undefined);
 void ensureMediaStorageDir().catch(() => undefined);
 void import("./tailscale.js").then((m) => m.startTailscaleWatcher(PORT)).catch(() => undefined);
-void import("./line/pluginPlatform.js").then((m) => m.initPlugins()).catch(() => undefined);
+void import("./tailscaleSidecar.js")
+  .then((m) => m.startTailscaleSidecar(PORT))
+  .catch(() => undefined);
 
 restoreAllSessions().catch((err) => {
   logger.warn({ err }, "session restore had errors");
