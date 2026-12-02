@@ -10,6 +10,13 @@ import { childLogger } from "./logger.js";
 
 const log = childLogger("tailscaleSidecar");
 
+// bun の型定義では ChildProcess に exit / error イベントの on が含まれない
+// ため、利用する2つのイベントだけを補った型で受ける（実行時は Node 互換）。
+type SidecarProcess = ChildProcess & {
+  on(event: "exit", listener: (code: number | null) => void): SidecarProcess;
+  on(event: "error", listener: (error: Error) => void): SidecarProcess;
+};
+
 const CONTROL_ADDR = process.env.VYLINE_TAILSCALE_CONTROL_ADDR ?? "127.0.0.1:48157";
 const MAX_RESTARTS = 5;
 
@@ -74,7 +81,7 @@ export function startTailscaleSidecar(backendPort: number): void {
     return;
   }
   const launch = () => {
-    const proc: ChildProcess = spawn(binary, [], {
+    const proc = spawn(binary, [], {
       env: {
         ...process.env,
         VYLINE_BACKEND_URL: `http://127.0.0.1:${backendPort}`,
@@ -83,7 +90,7 @@ export function startTailscaleSidecar(backendPort: number): void {
           process.env.VYLINE_TAILSCALE_STATE_DIR ?? join(process.cwd(), "data", "tailscale"),
       },
       stdio: ["ignore", "pipe", "pipe"],
-    });
+    }) as SidecarProcess;
     child = proc;
     state = "running";
     proc.stdout?.on("data", (chunk: Buffer) => log.info({ sidecar: true }, String(chunk).trim()));
