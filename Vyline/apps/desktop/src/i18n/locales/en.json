@@ -1012,5 +1012,16 @@
   "通知を有効にしました（デモ）": "Notifications enabled (demo)",
   "通知を無効にしました": "Notifications disabled",
   "通知を無効にしました（デモ）": "Notifications disabled (demo)",
-  "Web通知を有効にできませんでした": "Could not enable web notifications"
+  "Web通知を有効にできませんでした": "Could not enable web notifications",
+  "プラグイン": "Plugins",
+  "プラグインをインストール": "Install a plugin",
+  "プラグインは Vyline と同じプロセスで動作します。信頼できるものだけをインストールしてください": "Plugins run in the same process as Vyline. Only install plugins you trust.",
+  "manifest.json を含む zip ファイルを選択します": "Choose a zip file containing manifest.json",
+  "zip を選択": "Choose zip",
+  "インストール済みのプラグインはありません": "No plugins installed",
+  "プラグイン一覧を取得できませんでした": "Could not load the plugin list",
+  "プラグインをインストールしました": "Plugin installed",
+  "インストールしましたが有効化に失敗しました": "Installed, but activation failed",
+  "プラグインを削除しますか？": "Delete this plugin?",
+  "作成日": "Created"
 }

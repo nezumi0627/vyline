@@ -13,6 +13,7 @@ import { takeSettingsSection } from "@/lib/settingsSection";
 import { Row, Card, Section } from "@/components/settings/shared";
 import { ThemeSectionWithPreview } from "@/components/settings/theme-section";
 import { NotificationsSection } from "@/components/settings/notifications-section";
+import { PluginsSection } from "@/components/settings/plugins-section";
 import { UpdatesSection } from "@/components/settings/updates-section";
 import { PrivacySection } from "@/components/settings/privacy-section";
 import { SessionSection } from "@/components/settings/session-section";
@@ -37,6 +38,7 @@ type Section =
   | "privacy"
   | "session"
   | "notifications"
+  | "plugins"
   | "updates"
   | "advanced"
   | "subdevices"
@@ -90,6 +92,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { key: "updates", label: "更新", icon: <IconUpdate size={18} /> },
       { key: "info", label: "情報", icon: <IconSpark size={18} /> },
       { key: "subdevices", label: "サブデバイス", icon: <IconSettings size={18} /> },
+      { key: "plugins", label: "プラグイン", icon: <IconSpark size={18} /> },
       { key: "beta", label: "ベータ機能", icon: <IconSpark size={18} /> },
       { key: "support", label: "サポート", icon: <IconSpark size={18} /> },
     ],
@@ -681,6 +684,8 @@ export function SettingsSections() {
               {section === "theme" && <ThemeSectionWithPreview />}
 
               {section === "notifications" && <NotificationsSection />}
+
+              {section === "plugins" && <PluginsSection />}
 
               {section === "updates" && <UpdatesSection />}
 
