@@ -268,7 +268,7 @@ export function SettingsSections() {
               : self.backgroundUrl,
         });
       } else {
-        setProfileMsg(res.error ?? "背景更新に失敗しました");
+        setProfileMsg(res.error ?? uiText("背景更新に失敗しました"));
       }
     } catch (err) {
       setProfileMsg(err instanceof Error ? err.message : String(err));

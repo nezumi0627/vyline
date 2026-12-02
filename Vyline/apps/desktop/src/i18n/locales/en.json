@@ -1011,5 +1011,16 @@
   "通知を有効にしました": "Notifications enabled",
   "通知を有効にしました（デモ）": "Notifications enabled (demo)",
   "通知を無効にしました": "Notifications disabled",
-  "通知を無効にしました（デモ）": "Notifications disabled (demo)"
+  "通知を無効にしました（デモ）": "Notifications disabled (demo)",
+  "トークと表示": "Chats and display",
+  "テーマ": "Theme",
+  "バックアップ": "Backup",
+  "高度な設定": "Advanced settings",
+  "システム": "System",
+  "フェザー": "Feather",
+  "オフ": "Off",
+  "低スペック端末向け": "For low-spec devices",
+  "アニメーションを停止": "Stop animations",
+  "軽量な動きと滑らかな表示": "Light motion and smooth display",
+  "背景更新に失敗しました": "Failed to update the background"
 }

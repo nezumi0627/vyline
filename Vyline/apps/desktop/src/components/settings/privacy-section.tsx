@@ -24,7 +24,9 @@ export function PrivacySection() {
     updateSetting("proxyUrl", proxyUrl);
     if (demoMode) {
       setProxyMsg(
-        enabled ? uiText("プロキシを適用しました（デモ）") : uiText("プロキシを無効化しました（デモ）"),
+        enabled
+          ? uiText("プロキシを適用しました（デモ）")
+          : uiText("プロキシを無効化しました（デモ）"),
       );
       return;
     }
