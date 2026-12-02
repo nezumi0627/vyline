@@ -130,3 +130,23 @@ profiler 自体にオーバーヘッドがあるため通常開発では有効�
 基本方針は「1 account = 1 restore」「restore = session 復元だけ」「重い履歴 index は明示実行」。
 
 今後は起動時に発生する LINE RPC 数、disk I/O、timer、cache warm、store hydrate を先に数え、同じデータを複数レイヤーで取り直していないかを優先して確認する。
+
+## アプリ内起動フェーズ計測
+
+`src/main.tsx` が起動フェーズごとに Performance API のマークを残す（挙動は変えない計測のみ）。
+
+| マーク | 意味 |
+| --- | --- |
+| `vyline:boot` | main.tsx の評価開始 |
+| `vyline:stores-rehydrated` | zustand persist の rehydrate 完了 |
+| `vyline:i18n-ready` | i18n 初期化完了 |
+| `vyline:hydrated` | 同意・非表示チャット等の hydration 完了 |
+| `vyline:first-frame` | 初回描画の直後フレーム |
+
+確認方法は3通り。
+
+- コンソールに `[vyline] startup perf (ms)` としてフェーズ間の内訳と合計が出る
+- `window.__vylineStartupPerf` に `{ marks, phases, totalMs }` が残る
+- DevTools の Performance パネルで `vyline:` マークを直接見る
+
+最適化はこの内訳で支配的なフェーズを特定してから行い、変更前後で同じ条件で比較する。
