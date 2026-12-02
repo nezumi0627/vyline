@@ -25,6 +25,7 @@ import type { CallWsData } from "./call/callManager.js";
 import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
+import { tailscaleApi } from "./api/tailscale.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
@@ -170,6 +171,7 @@ app.use("/line/:accountId/proxy", requireLocalOnLan);
 app.use("/beta/agent-i/*", requireLanSubdevice);
 app.use("/debug/*", requireLocalOnLan);
 app.use("/api/line/:accountId/proxy", requireLocalOnLan);
+app.use("/api/tailscale/*", requireLocalOnLan);
 
 app.use("/api/*", async (c, next) => {
   if (!LAN_ACCESS || c.req.header("x-vyline-local-request") === "1") return next();
@@ -264,6 +266,7 @@ app.route("/api/settings/accounts", accountSettingsRouter);
 app.route("/api/handoff", handoffRouter);
 app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/updater", updaterRouter);
+app.route("/api/tailscale", tailscaleApi);
 
 // 公開 REST API（Bearer トークン認証）
 app.route("/v1", publicRouter);
@@ -453,6 +456,9 @@ await initializeDiagnostics().catch((err) => logger.warn({ err }, "diagnostics s
 void ensureCdnCacheDir().catch(() => undefined);
 void ensureMediaStorageDir().catch(() => undefined);
 void import("./tailscale.js").then((m) => m.startTailscaleWatcher(PORT)).catch(() => undefined);
+void import("./tailscaleSidecar.js")
+  .then((m) => m.startTailscaleSidecar(PORT))
+  .catch(() => undefined);
 
 restoreAllSessions().catch((err) => {
   logger.warn({ err }, "session restore had errors");
