@@ -49,3 +49,11 @@ Dockerfile の `sidecar` ステージで Go バイナリをビルドし、ラン
 イメージの `/usr/local/bin/vyline-tailscale-sidecar` に配置する。
 状態ディレクトリは `/app/data/tailscale` (data ボリューム内) になるため、
 コンテナを作り直してもログインは維持される。
+
+## 既知の制限: tailnet 経由の HTTP ではマイクが使えない
+
+サイドカーの既定は `http://vyline:3000` の平文 HTTP です。ブラウザの
+マイク API (getUserMedia) は secure context (HTTPS または localhost)
+でしか提供されないため、tailnet 経由の HTTP 接続では通話の音声と
+ボイスメッセージの録音が使えません。通話を使う場合は端末ローカルで
+開くか、HTTPS 化 (Tailscale Serve 等) を別途行ってください。

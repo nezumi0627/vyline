@@ -35,7 +35,7 @@ RUN bun run build
 FROM golang:1.23 AS sidecar
 WORKDIR /src
 COPY Vyline/sidecar/ ./
-RUN CGO_ENABLED=0 go build -o /out/vyline-tailscale-sidecar .
+RUN go mod tidy && CGO_ENABLED=0 go build -o /out/vyline-tailscale-sidecar .
 
 ARG BUN_VERSION=1.4.0
 FROM oven/bun:${BUN_VERSION} AS runtime

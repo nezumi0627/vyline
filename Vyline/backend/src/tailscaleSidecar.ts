@@ -24,7 +24,8 @@ function resolveSidecarBinary(): string | null {
   const configured = process.env.VYLINE_TAILSCALE_SIDECAR;
   if (configured === "off") return null;
   if (configured) return existsSync(configured) ? configured : null;
-  const name = process.platform === "win32" ? "vyline-tailscale-sidecar.exe" : "vyline-tailscale-sidecar";
+  const name =
+    process.platform === "win32" ? "vyline-tailscale-sidecar.exe" : "vyline-tailscale-sidecar";
   const candidates = [
     join("/usr/local/bin", name),
     join(process.cwd(), "Vyline", "sidecar", name),
@@ -73,7 +74,7 @@ export function startTailscaleSidecar(backendPort: number): void {
     return;
   }
   const launch = () => {
-    const proc = spawn(binary, [], {
+    const proc: ChildProcess = spawn(binary, [], {
       env: {
         ...process.env,
         VYLINE_BACKEND_URL: `http://127.0.0.1:${backendPort}`,
@@ -107,10 +108,14 @@ export function startTailscaleSidecar(backendPort: number): void {
   };
   launch();
 
-  const shutdown = () => {
+  // シグナルを受けたら子を止め、同じシグナルを自分へ送り直して本体も
+  // 終了させる。ハンドラーだけ登録すると既定の終了動作が置き換わり、
+  // 本体が残って Docker stop が強制終了待ちになる。
+  const shutdown = (signal: NodeJS.Signals) => {
     shuttingDown = true;
     child?.kill("SIGTERM");
+    process.kill(process.pid, signal);
   };
-  process.once("SIGTERM", shutdown);
-  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
 }

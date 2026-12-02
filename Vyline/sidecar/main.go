@@ -101,12 +101,13 @@ func (n *node) start(ctx context.Context) error {
 		log.Printf("proxy error: %v", err)
 		http.Error(w, "vyline backend unavailable", http.StatusBadGateway)
 	}
-	n.httpSrv = &http.Server{Handler: proxy}
+	httpSrv := &http.Server{Handler: proxy}
+	n.httpSrv = httpSrv
 	n.server = server
 	n.listener = listener
 	n.started = true
 	go func() {
-		if err := n.httpSrv.Serve(listener); err != nil && err != http.ErrServerClosed {
+		if err := httpSrv.Serve(listener); err != nil && err != http.ErrServerClosed {
 			log.Printf("tailnet listener stopped: %v", err)
 		}
 	}()
