@@ -47,7 +47,6 @@ function formatTokenSchedule(timestamp: number, locale: string): string {
   return uiText("{{time}}（約{{relative}}）", { time: absolute, relative });
 }
 
-
 export function SessionSection() {
   const accountId = useStore((s) => s.accountId);
   const selfMid = useStore((s) => s.self.mid);

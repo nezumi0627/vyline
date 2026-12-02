@@ -1,7 +1,13 @@
 import { tr as uiText } from "@/i18n";
 import { useState, useEffect } from "react";
 import { useStore, UPDATE_NOTES } from "@/lib/store";
-import { BUILD_COMMIT_SHA, checkForUpdates, formatBuildVersion, getUpdateChannel, type UpdateInfo } from "@/lib/updater";
+import {
+  BUILD_COMMIT_SHA,
+  checkForUpdates,
+  formatBuildVersion,
+  getUpdateChannel,
+  type UpdateInfo,
+} from "@/lib/updater";
 import { ReleaseNotes } from "@/components/release-notes";
 import { Section } from "@/components/settings/shared";
 

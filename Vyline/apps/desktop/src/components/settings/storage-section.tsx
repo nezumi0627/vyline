@@ -304,7 +304,6 @@ export function StorageSection() {
   );
 }
 
-
 function TypeCard({
   title,
   desc,

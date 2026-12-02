@@ -27,7 +27,6 @@ export function formatPercent(value: number): string {
   return `${value.toFixed(digits)}%`;
 }
 
-
 export function Row({
   title,
   desc,
@@ -48,7 +47,6 @@ export function Row({
   );
 }
 
-
 export function Card({ children }: { children: React.ReactNode }) {
   return (
     <div className="rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface)] px-4 divide-y divide-[var(--vy-border)]">
@@ -56,7 +54,6 @@ export function Card({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-
 
 export function Section({
   title,

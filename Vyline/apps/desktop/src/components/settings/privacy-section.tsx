@@ -23,7 +23,9 @@ export function PrivacySection() {
     const enabled = useStore.getState().settings.proxyEnabled;
     updateSetting("proxyUrl", proxyUrl);
     if (demoMode) {
-      setProxyMsg(enabled ? uiText("プロキシを適用しました（デモ）") : uiText("プロキシを無効化しました（デモ）"));
+      setProxyMsg(
+        enabled ? uiText("プロキシを適用しました（デモ）") : uiText("プロキシを無効化しました（デモ）"),
+      );
       return;
     }
     try {
@@ -134,20 +136,14 @@ export function PrivacySection() {
                 label={uiText("名前を隠す")}
               />
             </Row>
-            <Row
-              title={uiText("アイコンを隠す")}
-              desc={uiText("プロフィール画像を伏せます")}
-            >
+            <Row title={uiText("アイコンを隠す")} desc={uiText("プロフィール画像を伏せます")}>
               <Toggle
                 checked={settings.streamerMaskAvatars}
                 onChange={(v) => updateSetting("streamerMaskAvatars", v)}
                 label={uiText("アイコンを隠す")}
               />
             </Row>
-            <Row
-              title={uiText("URLを隠す")}
-              desc={uiText("メッセージ内のURLを伏せます")}
-            >
+            <Row title={uiText("URLを隠す")} desc={uiText("メッセージ内のURLを伏せます")}>
               <Toggle
                 checked={settings.streamerMaskUrls}
                 onChange={(v) => updateSetting("streamerMaskUrls", v)}

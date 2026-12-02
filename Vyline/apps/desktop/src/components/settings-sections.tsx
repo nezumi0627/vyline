@@ -8,7 +8,20 @@ import { BetaSection } from "@/components/beta-consent";
 import { SupportSection } from "@/components/support-section";
 import { Toggle, Avatar } from "@/components/vy-ui";
 import { PremiumBadge } from "@/components/premium-badge";
-import { IconArrowLeft, IconEye, IconPalette, IconShield, IconSettings, IconEdit, IconChevron, IconSpark, IconBell, IconHardDrive, IconDownload, IconUpdate } from "@/components/icons";
+import {
+  IconArrowLeft,
+  IconEye,
+  IconPalette,
+  IconShield,
+  IconSettings,
+  IconEdit,
+  IconChevron,
+  IconSpark,
+  IconBell,
+  IconHardDrive,
+  IconDownload,
+  IconUpdate,
+} from "@/components/icons";
 import { takeSettingsSection } from "@/lib/settingsSection";
 import { Row, Card, Section } from "@/components/settings/shared";
 import { ThemeSectionWithPreview } from "@/components/settings/theme-section";
@@ -28,8 +41,7 @@ function revokeBlobUrl(value?: string): void {
   if (value?.startsWith("blob:")) URL.revokeObjectURL(value);
 }
 
-
-type Section =
+type SettingsSectionId =
   | "profile"
   | "read"
   | "display"
@@ -47,7 +59,7 @@ type Section =
   | "handoff"
   | "support";
 
-type NavItem = { key: Section; label: string; icon: React.ReactNode };
+type NavItem = { key: SettingsSectionId; label: string; icon: React.ReactNode };
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "アカウント",
@@ -106,8 +118,8 @@ export function SettingsSections() {
   const updateSelf = useStore((s) => s.updateSelf);
   const accountId = useStore((s) => s.accountId);
   const demoMode = useStore((s) => s.demoMode);
-  const [section, setSection] = useState<Section>(
-    () => (takeSettingsSection() as Section | null) ?? "read",
+  const [section, setSection] = useState<SettingsSectionId>(
+    () => (takeSettingsSection() as SettingsSectionId | null) ?? "read",
   );
   const [nameDraft, setNameDraft] = useState(self.name);
   const [statusDraft, setStatusDraft] = useState(self.status);
@@ -174,7 +186,9 @@ export function SettingsSections() {
       const res = await api.line.updateProfileAttributes(accountId, body);
       if (!res.ok || !res.profile) {
         setProfileMsg(
-          res.ok === false ? ((res as { error?: string }).error ?? uiText("更新失敗")) : uiText("更新失敗"),
+          res.ok === false
+            ? ((res as { error?: string }).error ?? uiText("更新失敗"))
+            : uiText("更新失敗"),
         );
         return;
       }
