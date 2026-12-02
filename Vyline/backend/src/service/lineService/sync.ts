@@ -24,7 +24,6 @@ import {
   upsertMessages,
   markMessageRevoked,
 } from "../../storage/chatStore.js";
-import { dispatchPluginMessage } from "../../line/pluginRuntime.js";
 import { log, requireClient, resolveMyMid } from "./runtime.js";
 import { decryptE2EEMessageSafe } from "./e2ee.js";
 import { invalidateBoxCursorCache } from "./chatCache.js";
@@ -118,14 +117,6 @@ async function processSingleOperation(
       ]);
       emitEvent({ kind: "message", chatMid, message });
       logMessageAsync(accountId, chatMid, message);
-      dispatchPluginMessage(accountId, {
-        id: String(message.id),
-        chatId: chatMid,
-        authorId: String(message.from),
-        text: typeof message.text === "string" ? message.text : null,
-        contentType: String(message.contentType),
-        createdAt: Number(message.createdTime),
-      });
     }
     return;
   }

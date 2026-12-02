@@ -46,12 +46,6 @@ export const documents = [
   ["docs/api/openapi.md", "開発", "公開API", "HTTP APIとOpenAPIの参照"],
   ["docs/CONTRIBUTING.md", "開発", "コントリビューション", "実装、調査、レビューの進め方"],
   [
-    "docs/developers/plugin-system.md",
-    "開発",
-    "プラグイン開発資料",
-    "旧実装の設計資料。現行配布版では無効",
-  ],
-  [
     "docs/protocol/dictionary.md",
     "開発",
     "プロトコルとRPC辞書",

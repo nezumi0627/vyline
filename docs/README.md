@@ -59,7 +59,6 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [api/mcp.md](./api/mcp.md) | 読み取り専用の MCP Server |
 | [api/media-batch.md](./api/media-batch.md) | 複数メディアの一括送信 |
 | [api-rpc-mapping.md](./api-rpc-mapping.md) | BFF API と LINE RPC の対応 |
-| [plugin-api.md](./plugin-api.md) | ローカルプラグイン API（Beta） |
 | [theme-api.md](./theme-api.md) | VyTheme API |
 
 ## 開発する
@@ -75,7 +74,6 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [performance.md](./performance.md) | 起動時間・CPU・メモリの計測 |
 | [login-flow.md](./login-flow.md) | QR / Email E2EE ログイン |
 | [developers/multi-account.md](./developers/multi-account.md) | 複数アカウントのデータ分離 |
-| [developers/plugin-system.md](./developers/plugin-system.md) | プラグインシステム |
 | [developers/vyl-cli.md](./developers/vyl-cli.md) | `vyl` CLI |
 | [developers/backend-cli.md](./developers/backend-cli.md) | GUI なしでアカウント・履歴・既読を操作する `bun run cli` |
 | [protocol/dictionary.md](./protocol/dictionary.md) | RPC 辞書と Desktop 検証表 |
@@ -83,7 +81,7 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [templates/](./templates/) | 新規ドキュメントの雛形 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 変更履歴 |
 
-パッケージごとの説明は各パッケージの README にあります: [protocol](../Vyline/packages/protocol/README.md)、[plugin](../Vyline/packages/plugin/README.md)、[themes](../Vyline/packages/themes/README.md)、[cli](../Vyline/packages/cli/README.md)、[Cloudflare 構成](../Vyline/cloudflare/README.md)。
+パッケージごとの説明は各パッケージの README にあります: [protocol](../Vyline/packages/protocol/README.md)、[themes](../Vyline/packages/themes/README.md)、[cli](../Vyline/packages/cli/README.md)、[Cloudflare 構成](../Vyline/cloudflare/README.md)。
 
 ## 記録（現在の仕様の正本ではない）
 
