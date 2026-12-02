@@ -1,6 +1,6 @@
 # vyl CLI
 
-`vyl` is the lightweight command entrypoint for Vyline setup, repair, plugin scaffolding, and Snapshots.
+`vyl` is the lightweight command entrypoint for Vyline setup, repair, and Snapshots.
 
 The goal is to make Vyline easier to try without forcing users to understand the full repository layout, Git submodules, or every Bun workspace command first.
 
@@ -46,7 +46,6 @@ Starts a small interactive setup menu for common actions:
 - start the development server
 - run doctor
 - repair setup
-- create a plugin
 - create a Snapshot
 - install Vyline with required submodules
 
@@ -104,21 +103,6 @@ bun run vyl dev
 
 Starts the usual backend + frontend development flow. Direct scripts such as `bun run dev`, `bun run typecheck`, `bun run lint`, and `bun run build` are still available for lower-level work.
 
-### Plugin scaffold
-
-```bash
-bun run vyl plugin create my-plugin
-```
-
-Creates a plugin template under `plugins/my-plugin` with:
-
-- `package.json`
-- `manifest.json`
-- `src/index.ts`
-- `README.md`
-
-The generated plugin is intentionally small and TypeScript-first. It is meant to become the base for `create-vyline-plugin` / `@vyline/plugin-sdk` publishing.
-
 ## Snapshots
 
 Backup/restore is rebranded as **Snapshot**. A Snapshot archives `VYLINE_DATA_DIR` only. It does not include `VYLINE_STORAGE_DIR` (saved media/cache). Stop Vyline before creating or restoring one for a consistent point-in-time copy.
@@ -153,7 +137,6 @@ On Linux/macOS it prints a command that can be wired into cron or a systemd time
 This PR adds the foundation without the Control Center.
 
 - `Vyline/packages/cli` provides `vyl` / `vyline`.
-- `Vyline/packages/create-plugin` provides the local plugin scaffold generator.
 - Root scripts expose convenient wrappers: `vyl`, `vyl:init`, `vyl:doctor`, `vyl:fix`, `vyl:snapshot`.
 
 ## Future npm shape
@@ -161,8 +144,6 @@ This PR adds the foundation without the Control Center.
 Recommended public package split:
 
 - `@vyline/cli` / `vyl`
-- `create-vyline-plugin`
-- `@vyline/plugin-sdk`
 - `@vyline/theme-sdk`
 
 Control Center is intentionally not part of this PR.
