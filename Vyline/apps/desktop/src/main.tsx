@@ -145,8 +145,12 @@ void Promise.all(stores.map((store) => Promise.resolve(store.persist.rehydrate()
         </RootErrorBoundary>
       ),
     );
+    // rAF は描画前に発火するため二重に挟み、初回描画後に寄せる。
+    // ただし React の遅延ロード完了までは待たない近似値である。
     requestAnimationFrame(() => {
-      markStartupPhase("vyline:first-frame");
-      reportStartupPerf();
+      requestAnimationFrame(() => {
+        markStartupPhase("vyline:first-frame");
+        reportStartupPerf();
+      });
     });
   });
