@@ -31,9 +31,7 @@ export function registerServiceWorker(): void {
 }
 
 export function isWebPushSupported(): boolean {
-  return (
-    "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
-  );
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
 export async function enableWebPush(accountId: string): Promise<WebPushEnableResult> {

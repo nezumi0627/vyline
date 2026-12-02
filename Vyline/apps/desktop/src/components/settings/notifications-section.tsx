@@ -18,7 +18,9 @@ export function NotificationsSection() {
     if (demoMode) {
       const next = !settings.notificationsEnabled;
       updateSetting("notificationsEnabled", next);
-      setMsg(next ? uiText("通知を有効にしました（デモ）") : uiText("通知を無効にしました（デモ）"));
+      setMsg(
+        next ? uiText("通知を有効にしました（デモ）") : uiText("通知を無効にしました（デモ）"),
+      );
       return;
     }
     if (!accountId) {
@@ -34,7 +36,9 @@ export function NotificationsSection() {
       updateSetting("notificationsEnabled", next);
       // マスタースイッチが無効のままなら通知は鳴らないので明示する
       if (next && res.masterEnable === false) {
-        setMsg(uiText("有効化しました（ただし Settings の通知マスターが無効のため端末には届きません）"));
+        setMsg(
+          uiText("有効化しました（ただし Settings の通知マスターが無効のため端末には届きません）"),
+        );
       } else {
         setMsg(next ? uiText("通知を有効にしました") : uiText("通知を無効にしました"));
       }
