@@ -25,6 +25,7 @@ import type { CallWsData } from "./call/callManager.js";
 import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
+import { pluginsApi } from "./api/plugins.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
@@ -264,6 +265,7 @@ app.route("/api/settings/accounts", accountSettingsRouter);
 app.route("/api/handoff", handoffRouter);
 app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/updater", updaterRouter);
+app.route("/api/plugins", pluginsApi);
 
 // 公開 REST API（Bearer トークン認証）
 app.route("/v1", publicRouter);
@@ -453,6 +455,7 @@ await initializeDiagnostics().catch((err) => logger.warn({ err }, "diagnostics s
 void ensureCdnCacheDir().catch(() => undefined);
 void ensureMediaStorageDir().catch(() => undefined);
 void import("./tailscale.js").then((m) => m.startTailscaleWatcher(PORT)).catch(() => undefined);
+void import("./line/pluginPlatform.js").then((m) => m.initPlugins()).catch(() => undefined);
 
 restoreAllSessions().catch((err) => {
   logger.warn({ err }, "session restore had errors");
