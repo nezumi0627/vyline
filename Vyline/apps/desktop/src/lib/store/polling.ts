@@ -26,6 +26,7 @@ import type { Message as LineMessage } from "@vyline/types";
 // browser profile) otherwise stay unsubscribed while the settings UI shows
 // the feature as on. Re-checked whenever the active account changes.
 let pushSubscriptionEnsuredFor: string | null = null;
+let pushMutedSyncKey: string | null = null;
 
 async function showPageNotification(title: string, options: NotificationOptions): Promise<void> {
   // The Notification constructor is unsupported on several mobile browsers;
@@ -138,10 +139,34 @@ export function createPollingSlice(
             pushSubscriptionEnsuredFor !== accountId
           ) {
             pushSubscriptionEnsuredFor = accountId;
+            const initialMuted = current.chats.filter((chat) => chat.muted).map((chat) => chat.id);
+            pushMutedSyncKey = [...initialMuted].sort().join("\n");
             void enableWebPush(accountId, {
               hideContent: current.settings.hideNotificationContent ?? true,
-              mutedChatIds: current.chats.filter((chat) => chat.muted).map((chat) => chat.id),
+              mutedChatIds: initialMuted,
             });
+          }
+          // ミュート一覧の変化を購読へ反映する。再読込直後は ensure の時点で
+          // トーク一覧が未読込でミュート一覧が空になることがあるため、
+          // 一覧が揃った後のポーリングで差分を検知して再購読する。
+          // 設定インポート等でミュート状態が変わった場合もここで追随する。
+          if (
+            current.settings.webNotificationsEnabled &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted" &&
+            pushSubscriptionEnsuredFor === accountId
+          ) {
+            const mutedChatIds = current.chats.filter((chat) => chat.muted).map((chat) => chat.id);
+            const key = [...mutedChatIds].sort().join("\n");
+            if (key !== pushMutedSyncKey) {
+              pushMutedSyncKey = key;
+              void enableWebPush(accountId, {
+                hideContent: current.settings.hideNotificationContent ?? true,
+                mutedChatIds,
+              }).catch(() => {
+                pushMutedSyncKey = null;
+              });
+            }
           }
           if (res.ok) {
             if (res.reset) {
