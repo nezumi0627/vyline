@@ -1,6 +1,6 @@
 # @vyline/cli
 
-`@vyline/cli` provides the `vyl` command for Vyline setup, diagnostics, snapshots, and plugin scaffolding.
+`@vyline/cli` provides the `vyl` command for Vyline setup, diagnostics, and snapshots.
 
 ## Register the cross-platform command
 
@@ -36,7 +36,6 @@ bun run vyl:snapshot -- create manual
 | `vyl dev` | Start backend and frontend |
 | `vyl start` | Start backend server |
 | `vyl snapshot create/list/restore/schedule` | Manage local data snapshots |
-| `vyl plugin create <name>` | Create a plugin scaffold |
 
 `vyl install` requires Git and a destination directory that does not already exist. GitHub source archives omit Vyline's required submodules, so the CLI installs through a shallow recursive clone.
 
