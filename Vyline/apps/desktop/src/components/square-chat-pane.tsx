@@ -22,6 +22,7 @@ import {
 } from "@/components/icons";
 import { MessageContextMenu, type MenuItem } from "@/components/message-context-menu";
 import { getSquareStickerUrl } from "@/lib/square-message";
+import { useVirtualList, type VirtualRow } from "@/hooks/useVirtualList";
 
 const StickerEmojiPanel = lazy(async () => ({
   default: (await import("@/components/sticker-emoji-panel")).StickerEmojiPanel,
@@ -39,6 +40,10 @@ type SquareMessage = {
   threadInfo?: { chatThreadMid?: string; threadRoot?: boolean };
   state?: unknown;
 };
+
+type SquareRow =
+  | { kind: "day"; label: string }
+  | { kind: "msg"; item: SquareMessage; index: number; grouped: boolean; fromMe: boolean };
 
 type SquareRoomMember = {
   squareMemberMid: string;
@@ -185,7 +190,6 @@ export function SquareChatPane({
     Array<{ announcementSeq: string | number; contents?: unknown }>
   >([]);
   const [announcementLoading, setAnnouncementLoading] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
   const operationIdRef = useRef<string | null>(null);
   const stickerOperationRef = useRef<{ key: string; id: string } | null>(null);
 
@@ -332,6 +336,64 @@ export function SquareChatPane({
     [messages],
   );
 
+  // 通常チャット (chat-area) と同じ useVirtualList でメッセージ一覧を仮想化する。
+  const rows = useMemo<VirtualRow<SquareRow>[]>(() => {
+    const built: VirtualRow<SquareRow>[] = [];
+    messages.forEach((item, index) => {
+      const message = item.message;
+      if (!message?.id) return;
+      const timestamp = Number(message.createdTime ?? 0);
+      const dayLabel = dayLabels[index];
+      const showDaySeparator = index === 0 || dayLabel !== dayLabels[index - 1];
+      if (showDaySeparator && timestamp > 0) {
+        built.push({
+          key: `square-day:${message.id}`,
+          item: { kind: "day", label: dayLabel ?? "" },
+        });
+      }
+      const fromMe = myMid ? message.from === myMid : message.from === "me";
+      const previous = index > 0 ? messages[index - 1] : null;
+      const previousFromMe = previous?.message?.from
+        ? myMid
+          ? previous.message.from === myMid
+          : previous.message.from === "me"
+        : false;
+      const grouped =
+        !showDaySeparator && previous?.message?.from === message.from && previousFromMe === fromMe;
+      built.push({
+        key: `${room.id}:${message.id}`,
+        item: { kind: "msg", item, index, grouped, fromMe },
+      });
+    });
+    return built;
+  }, [messages, dayLabels, myMid, room.id]);
+
+  const estimateSquareRowHeight = useCallback((row: SquareRow): number => {
+    if (row.kind === "day") return 40;
+    const message = row.item.message;
+    if (!message) return 60;
+    if (getSquareStickerUrl(message)) return 170;
+    if (getSquareMediaKind(message.contentType)) return 320;
+    return 64 + (message.text?.length ?? 0) * 0.35;
+  }, []);
+
+  const {
+    containerRef,
+    onScroll: onVirtualScroll,
+    visibleRows,
+    topSpacer,
+    bottomSpacer,
+    rowRef,
+    scrollToBottom,
+  } = useVirtualList<SquareRow>({ rows, estimateHeight: estimateSquareRowHeight });
+
+  const stickToBottomRef = useRef(true);
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    onVirtualScroll(event);
+    const el = event.currentTarget;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
+
   const openMenu = (x: number, y: number, messageId: string) => setMenu({ x, y, messageId });
   const longPressRef = useRef<{ timer: number; x: number; y: number } | null>(null);
   const pressHandlers = (messageId: string) => ({
@@ -435,8 +497,13 @@ export function SquareChatPane({
   }, [refresh]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+    stickToBottomRef.current = true;
+  }, [room.id, threadMid]);
+
+  const lastMessageId = messages.length > 0 ? messages[messages.length - 1]?.message?.id : null;
+  useEffect(() => {
+    if (lastMessageId && stickToBottomRef.current) scrollToBottom("auto");
+  }, [lastMessageId, messages.length, scrollToBottom]);
 
   const send = async () => {
     const value = text.trim();
@@ -659,7 +726,11 @@ export function SquareChatPane({
         </HeaderButton>
       </header>
 
-      <div className="vy-scroll vy-chat-surface vy-chat-messages [overflow-anchor:none] flex-1 overflow-y-auto px-3 py-4 md:px-6">
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        className="vy-scroll vy-chat-surface vy-chat-messages [overflow-anchor:none] flex-1 overflow-y-auto px-3 py-4 md:px-6"
+      >
         <div className="mx-auto flex w-full max-w-3xl flex-col">
           {membersOpen && (
             <section className="mb-2 rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface)] p-3">
@@ -779,133 +850,125 @@ export function SquareChatPane({
               {uiText("取得できるメッセージがありません")}
             </p>
           ) : null}
-          {messages.map((item, index) => {
+          {topSpacer > 0 && <div style={{ height: topSpacer }} aria-hidden />}
+          {visibleRows.map(({ key, item: row }) => {
+            if (row.kind === "day") {
+              return (
+                <div key={key} ref={rowRef(key)} className="my-3 flex justify-center">
+                  <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_12%,transparent)] px-3 py-1 text-[0.7rem] font-medium text-[var(--vy-text)] backdrop-blur">
+                    {row.label}
+                  </span>
+                </div>
+              );
+            }
+            const item = row.item;
             const message = item.message;
             if (!message?.id) return null;
-            const fromMe = myMid ? message.from === myMid : message.from === "me";
+            const fromMe = row.fromMe;
+            const grouped = row.grouped;
             const timestamp = Number(message.createdTime ?? 0);
             const mediaKind = getSquareMediaKind(message.contentType);
             const stickerUrl = getSquareStickerUrl(message);
             const author = message.from
               ? (memberByMid.get(message.from) ?? mapMember(message.from))
               : mapMember(message.id);
-            const previous = index > 0 ? messages[index - 1] : null;
-            const previousFromMe = previous?.message?.from
-              ? myMid
-                ? previous.message.from === myMid
-                : previous.message.from === "me"
-              : false;
-            const dayLabel = dayLabels[index];
-            const showDaySeparator = index === 0 || dayLabel !== dayLabels[index - 1];
-            const grouped =
-              !showDaySeparator &&
-              previous?.message?.from === message.from &&
-              previousFromMe === fromMe;
             return (
-              <div key={`${room.id}:${message.id}`} className="contents">
-                {showDaySeparator && timestamp > 0 && (
-                  <div className="my-3 flex justify-center">
-                    <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_12%,transparent)] px-3 py-1 text-[0.7rem] font-medium text-[var(--vy-text)] backdrop-blur">
-                      {dayLabel}
-                    </span>
+              <div
+                key={key}
+                id={key}
+                ref={rowRef(key)}
+                className={cn(
+                  "flex w-full gap-2 px-1",
+                  grouped ? "mt-0.5 vy-msg-stack-gap-tight" : "mt-3 vy-msg-stack-gap",
+                  fromMe ? "flex-row-reverse" : "flex-row",
+                )}
+              >
+                {!fromMe && (
+                  <div className="w-8 shrink-0 self-end">
+                    {!grouped && (
+                      <Avatar
+                        glyph={author.avatar}
+                        color={author.color}
+                        imageUrl={author.avatarUrl}
+                        size={32}
+                      />
+                    )}
                   </div>
                 )}
                 <div
                   className={cn(
-                    "flex w-full gap-2 px-1",
-                    grouped ? "mt-0.5 vy-msg-stack-gap-tight" : "mt-3 vy-msg-stack-gap",
-                    fromMe ? "flex-row-reverse" : "flex-row",
+                    "flex min-w-0 max-w-[78%] flex-col md:max-w-[72%]",
+                    fromMe ? "items-end" : "items-start",
                   )}
                 >
-                  {!fromMe && (
-                    <div className="w-8 shrink-0 self-end">
-                      {!grouped && (
-                        <Avatar
-                          glyph={author.avatar}
-                          color={author.color}
-                          imageUrl={author.avatarUrl}
-                          size={32}
-                        />
-                      )}
-                    </div>
+                  {!fromMe && !grouped && (
+                    <span
+                      className="mb-1 px-1 text-xs font-semibold"
+                      style={{ color: author.color }}
+                    >
+                      {author.name}
+                    </span>
                   )}
                   <div
+                    {...pressHandlers(message.id)}
+                    className="vy-msg-enter relative select-none rounded-msg text-[length:inherit] leading-relaxed vy-bubble-pad shadow-sm"
+                    style={{
+                      background: fromMe ? "var(--vy-msg-out)" : "var(--vy-msg-in)",
+                      color: fromMe ? "var(--vy-msg-out-text)" : "var(--vy-msg-in-text)",
+                      borderTopRightRadius: fromMe && settings.bubbleTail ? 6 : undefined,
+                      borderTopLeftRadius: !fromMe && settings.bubbleTail ? 6 : undefined,
+                    }}
+                  >
+                    {item.threadInfo?.chatThreadMid &&
+                      (item.threadInfo.threadRoot && !threadMid ? (
+                        <button
+                          type="button"
+                          onClick={() => setThreadMid(item.threadInfo?.chatThreadMid ?? null)}
+                          className="mb-1 block text-left text-[10px] text-[var(--vy-accent)] underline-offset-2 hover:underline"
+                        >
+                          {uiText("スレッドを開く")}
+                        </button>
+                      ) : (
+                        <p className="mb-1 text-[10px] opacity-70">{uiText("スレッド返信")}</p>
+                      ))}
+                    {message.text ? (
+                      <p className="vy-msg-text whitespace-pre-wrap break-words">{message.text}</p>
+                    ) : stickerUrl ? (
+                      <img
+                        src={stickerUrl}
+                        alt={uiText("スタンプ")}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="h-32 w-32 object-contain"
+                      />
+                    ) : !mediaKind ? (
+                      <p className="vy-msg-text whitespace-pre-wrap break-words">
+                        {uiText("テキスト以外のメッセージ（表示未対応）")}
+                      </p>
+                    ) : null}
+                    {mediaKind && accountId && (
+                      <SquareMediaPreview
+                        accountId={accountId}
+                        roomId={room.id}
+                        messageId={message.id}
+                        kind={mediaKind}
+                      />
+                    )}
+                  </div>
+                  <div
                     className={cn(
-                      "flex min-w-0 max-w-[78%] flex-col md:max-w-[72%]",
-                      fromMe ? "items-end" : "items-start",
+                      "mt-1 flex items-center gap-1.5 px-1 text-[0.7rem] text-[var(--vy-text-dim)]",
+                      fromMe && "flex-row-reverse",
                     )}
                   >
-                    {!fromMe && !grouped && (
-                      <span
-                        className="mb-1 px-1 text-xs font-semibold"
-                        style={{ color: author.color }}
-                      >
-                        {author.name}
-                      </span>
-                    )}
-                    <div
-                      {...pressHandlers(message.id)}
-                      className="vy-msg-enter relative select-none rounded-msg text-[length:inherit] leading-relaxed vy-bubble-pad shadow-sm"
-                      style={{
-                        background: fromMe ? "var(--vy-msg-out)" : "var(--vy-msg-in)",
-                        color: fromMe ? "var(--vy-msg-out-text)" : "var(--vy-msg-in-text)",
-                        borderTopRightRadius: fromMe && settings.bubbleTail ? 6 : undefined,
-                        borderTopLeftRadius: !fromMe && settings.bubbleTail ? 6 : undefined,
-                      }}
-                    >
-                      {item.threadInfo?.chatThreadMid &&
-                        (item.threadInfo.threadRoot && !threadMid ? (
-                          <button
-                            type="button"
-                            onClick={() => setThreadMid(item.threadInfo?.chatThreadMid ?? null)}
-                            className="mb-1 block text-left text-[10px] text-[var(--vy-accent)] underline-offset-2 hover:underline"
-                          >
-                            {uiText("スレッドを開く")}
-                          </button>
-                        ) : (
-                          <p className="mb-1 text-[10px] opacity-70">{uiText("スレッド返信")}</p>
-                        ))}
-                      {message.text ? (
-                        <p className="vy-msg-text whitespace-pre-wrap break-words">
-                          {message.text}
-                        </p>
-                      ) : stickerUrl ? (
-                        <img
-                          src={stickerUrl}
-                          alt={uiText("スタンプ")}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="h-32 w-32 object-contain"
-                        />
-                      ) : !mediaKind ? (
-                        <p className="vy-msg-text whitespace-pre-wrap break-words">
-                          {uiText("テキスト以外のメッセージ（表示未対応）")}
-                        </p>
-                      ) : null}
-                      {mediaKind && accountId && (
-                        <SquareMediaPreview
-                          accountId={accountId}
-                          roomId={room.id}
-                          messageId={message.id}
-                          kind={mediaKind}
-                        />
-                      )}
-                    </div>
-                    <div
-                      className={cn(
-                        "mt-1 flex items-center gap-1.5 px-1 text-[0.7rem] text-[var(--vy-text-dim)]",
-                        fromMe && "flex-row-reverse",
-                      )}
-                    >
-                      {timestamp > 0 && <time>{formatTime(timestamp)}</time>}
-                      {fromMe && <span className="opacity-60">{uiText("送信済み")}</span>}
-                    </div>
+                    {timestamp > 0 && <time>{formatTime(timestamp)}</time>}
+                    {fromMe && <span className="opacity-60">{uiText("送信済み")}</span>}
                   </div>
                 </div>
               </div>
             );
           })}
-          <div ref={endRef} />
+          {bottomSpacer > 0 && <div style={{ height: bottomSpacer }} aria-hidden />}
         </div>
       </div>
 
