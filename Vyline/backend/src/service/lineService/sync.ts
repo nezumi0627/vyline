@@ -24,7 +24,6 @@ import {
   upsertMessages,
   markMessageRevoked,
 } from "../../storage/chatStore.js";
-import { notifyNewMessage } from "../../push/notify.js";
 import { log, requireClient, resolveMyMid } from "./runtime.js";
 import { decryptE2EEMessageSafe } from "./e2ee.js";
 import { invalidateBoxCursorCache } from "./chatCache.js";
@@ -119,14 +118,7 @@ async function processSingleOperation(
       emitEvent({ kind: "message", chatMid, message });
       logMessageAsync(accountId, chatMid, message);
       if (String(message.from) !== myMid) {
-        notifyNewMessage(accountId, {
-          chatMid,
-          title: "Vyline",
-          body:
-            typeof message.text === "string" && message.text
-              ? message.text.slice(0, 80)
-              : "新しいメッセージ",
-        });
+
       }
     }
     return;
