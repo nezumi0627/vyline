@@ -11,9 +11,7 @@ const assetsDir = join(distDir, "assets");
 const names = (await readdir(assetsDir)).filter((n) => [".js", ".css"].includes(extname(n)));
 // index.html が直接参照する ＝ 初期ロード対象。それ以外は遅延 chunk。
 const html = await readFile(join(distDir, "index.html"), "utf8").catch(() => "");
-const initialNames = new Set(
-  [...html.matchAll(/assets\/([\w.-]+\.(?:js|css))/g)].map((m) => m[1]),
-);
+const initialNames = new Set([...html.matchAll(/assets\/([\w.-]+\.(?:js|css))/g)].map((m) => m[1])]);
 const rows = [];
 let totalRaw = 0;
 let totalGzip = 0;
@@ -34,6 +32,8 @@ for (const name of names) {
 rows.sort((a, b) => b.gzip - a.gzip);
 const kb = (n) => `${(n / 1024).toFixed(2)} kB`;
 for (const row of rows)
-  console.log(`${row.name}\traw ${kb(row.raw)}\tgzip ${kb(row.gzip)}${row.initial ? "\tinitial" : ""}`);
+  console.log(
+    `${row.name}\traw ${kb(row.raw)}\tgzip ${kb(row.gzip)}${row.initial ? "\tinitial" : ""}`,
+  );
 console.log(`INITIAL\traw ${kb(initialRaw)}\tgzip ${kb(initialGzip)}`);
 console.log(`TOTAL\traw ${kb(totalRaw)}\tgzip ${kb(totalGzip)}`);
