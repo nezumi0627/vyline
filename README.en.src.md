@@ -90,3 +90,16 @@ Thank you to [@yuz-mc](https://github.com/yuz-mc) for creating Vyline's logo and
 ## License
 
 The software is MIT licensed ([LICENSE](LICENSE)); logo and icon assets are separately licensed under CC BY 4.0 ([`logo/LICENCE`](logo/LICENCE)).
+## Deploy
+
+You can deploy to a PaaS using the presets bundled in this repository.
+
+<p align="center">
+  <a href="https://render.com/deploy?repo=https://github.com/nezumi0627/vyline"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" /></a>
+  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/nezumi0627/vyline"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+  <a href="docs/deployment/paas.md#flyio推奨"><img alt="Deploy to Fly.io" src="https://img.shields.io/badge/Deploy-Fly.io-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
+  <a href="docs/deployment/paas.md#railway"><img alt="Deploy on Railway" src="https://img.shields.io/badge/Deploy-Railway-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
+</p>
+
+> [!WARNING]
+> Do not expose the backend directly on a public URL. See [Deploying to a PaaS](docs/deployment/paas.md) for each preset's assumptions and security requirements.
