@@ -18,10 +18,7 @@ import {
 export const pluginsApi = new Hono();
 
 pluginsApi.use("*", async (c, next) => {
-  if (
-    process.env.VYLINE_LAN_ACCESS === "true" &&
-    c.req.header("x-vyline-local-request") !== "1"
-  ) {
+  if (process.env.VYLINE_LAN_ACCESS === "true" && c.req.header("x-vyline-local-request") !== "1") {
     return c.json({ error: "plugin management is only available from the local machine" }, 403);
   }
   await next();

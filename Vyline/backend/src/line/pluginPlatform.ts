@@ -6,8 +6,8 @@
 //   バックエンドが計測して台帳 (data/plugins/installs.json) に記録する。
 // - 実行は同一プロセス import + 例外隔離 + タイムアウト。「信頼できる
 //   プラグインのみ」インストールする前提で、権限は context の capability で制限する。
-import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { unzipSync } from "fflate";
@@ -64,8 +64,28 @@ function pluginDir(id: string): string {
   return join(PLUGINS_ROOT, id);
 }
 
-function pluginFilesDir(id: string): string {
-  return join(pluginDir(id), "files");
+/** 展開先はバージョン (ZIP の sha256) ごとに分ける。同一パスだと ESM の
+ * モジュールキャッシュにより、更新しても相対インポート先の旧版が残るため。 */
+function pluginFilesDir(id: string, sha256: string): string {
+  return join(pluginDir(id), "versions", sha256.slice(0, 12), "files");
+}
+
+// プラグイン単位の直列化: 有効化・無効化・削除・インストールの競合を防ぐ。
+// 起動時の有効化が進行中に無効化・削除されても、操作は順番に処理され、
+// 進行中の有効化が後から復活することはない。
+const pluginOpChains = new Map<string, Promise<unknown>>();
+
+function serializePluginOp<T>(id: string, task: () => Promise<T>): Promise<T> {
+  const previous = pluginOpChains.get(id) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  pluginOpChains.set(
+    id,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return run;
 }
 
 function safeJoin(base: string, relative: string): string | null {
@@ -157,66 +177,80 @@ export async function installPluginFromZip(zipBytes: Uint8Array): Promise<Instal
   }
 
   const sha256 = createHash("sha256").update(zipBytes).digest("hex");
-  const dir = pluginDir(manifest.id);
-  const ledger = await loadLedger();
-  const previous = ledger.plugins[manifest.id];
-  // 展開と検証がすべて成功するまで旧版には触らない (失敗時に旧版を失わない)。
-  const staging = join(PLUGINS_ROOT, `.staging-${manifest.id}-${process.pid}`);
-  await rm(staging, { recursive: true, force: true });
-  const stagingFiles = join(staging, "files");
-  await mkdir(stagingFiles, { recursive: true });
-  try {
-    await writeFile(join(staging, "plugin.zip"), zipBytes);
-    for (const name of names) {
-      const target = safeJoin(stagingFiles, name);
-      if (!target) throw new Error(`unsafe path in zip: ${name}`);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, files[name]!);
+  // ここから先 (停止・差し替え・台帳保存) はプラグイン単位で直列化する。
+  return serializePluginOp(manifest.id, async () => {
+    const dir = pluginDir(manifest.id);
+    const ledger = await loadLedger();
+    const previous = ledger.plugins[manifest.id];
+    // 展開と検証がすべて成功するまで旧版には触らない (失敗時に旧版を失わない)。
+    // ステージングは更新ごとに一意な名前で、重複した更新同士が干渉しない。
+    const staging = join(PLUGINS_ROOT, `.staging-${manifest.id}-${randomUUID().slice(0, 8)}`);
+    const stagingFiles = join(staging, "files");
+    await mkdir(stagingFiles, { recursive: true });
+    try {
+      await writeFile(join(staging, "plugin.zip"), zipBytes);
+      for (const name of names) {
+        const target = safeJoin(stagingFiles, name);
+        if (!target) throw new Error(`unsafe path in zip: ${name}`);
+        await mkdir(join(target, ".."), { recursive: true });
+        await writeFile(target, files[name]!);
+      }
+    } catch (error) {
+      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+      throw error;
     }
-  } catch (error) {
+    // 旧版が稼働中なら止めてから差し替える (更新後も旧版が動き続けない)。
+    if (active.has(manifest.id)) await deactivatePluginLocked(manifest.id);
+    const versionDir = join(dir, "versions", sha256.slice(0, 12));
+    await mkdir(versionDir, { recursive: true });
+    await rm(join(versionDir, "files"), { recursive: true, force: true });
+    await rename(stagingFiles, join(versionDir, "files"));
+    await rename(join(staging, "plugin.zip"), join(dir, "plugin.zip"));
     await rm(staging, { recursive: true, force: true }).catch(() => undefined);
-    throw error;
-  }
-  // 旧版が稼働中なら止めてから差し替える (更新後も旧版が動き続けない)。
-  if (active.has(manifest.id)) await deactivatePlugin(manifest.id);
-  // プラグイン設定は更新をまたいで保持する。
-  const previousSettings = await readFile(join(dir, "settings.json"), "utf8").catch(() => null);
-  await rm(dir, { recursive: true, force: true });
-  await rename(staging, dir);
-  if (previousSettings !== null) {
-    await writeFile(join(dir, "settings.json"), previousSettings, "utf8");
-  }
-  const record: InstalledPluginRecord = {
-    id: manifest.id,
-    manifest,
-    sha256,
-    installedAt: Date.now(),
-    enabled: previous?.enabled ?? true,
-  };
-  ledger.plugins[manifest.id] = record;
-  await saveLedger();
-  log.info({ pluginId: manifest.id, version: manifest.version, sha256 }, "plugin installed");
-  return record;
+    // 旧バージョンの展開先は掃除する (設定ファイルは <id> 直下で対象外)。
+    for (const entry of await readdir(join(dir, "versions")).catch(() => [] as string[])) {
+      if (entry !== sha256.slice(0, 12)) {
+        await rm(join(dir, "versions", entry), { recursive: true, force: true }).catch(
+          () => undefined,
+        );
+      }
+    }
+    const record: InstalledPluginRecord = {
+      id: manifest.id,
+      manifest,
+      sha256,
+      installedAt: Date.now(),
+      enabled: previous?.enabled ?? true,
+    };
+    ledger.plugins[manifest.id] = record;
+    await saveLedger();
+    log.info({ pluginId: manifest.id, version: manifest.version, sha256 }, "plugin installed");
+    return record;
+  });
 }
 
 export async function setPluginEnabled(
   id: string,
   enabled: boolean,
 ): Promise<InstalledPluginRecord> {
-  const ledger = await loadLedger();
-  const record = ledger.plugins[id];
-  if (!record) throw new Error(`plugin not installed: ${id}`);
-  record.enabled = enabled;
-  await saveLedger();
-  return record;
+  return serializePluginOp(id, async () => {
+    const ledger = await loadLedger();
+    const record = ledger.plugins[id];
+    if (!record) throw new Error(`plugin not installed: ${id}`);
+    record.enabled = enabled;
+    await saveLedger();
+    return record;
+  });
 }
 
 export async function removeInstalledPlugin(id: string): Promise<void> {
-  const ledger = await loadLedger();
-  if (!ledger.plugins[id]) throw new Error(`plugin not installed: ${id}`);
-  delete ledger.plugins[id];
-  await saveLedger();
-  await rm(pluginDir(id), { recursive: true, force: true });
+  return serializePluginOp(id, async () => {
+    const ledger = await loadLedger();
+    if (!ledger.plugins[id]) throw new Error(`plugin not installed: ${id}`);
+    delete ledger.plugins[id];
+    await saveLedger();
+    await rm(pluginDir(id), { recursive: true, force: true });
+  });
 }
 
 export async function verifyPluginIntegrity(record: InstalledPluginRecord): Promise<boolean> {
@@ -275,16 +309,20 @@ function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   ]);
 }
 
-export async function activatePlugin(id: string): Promise<void> {
+export function activatePlugin(id: string): Promise<void> {
+  return serializePluginOp(id, () => activatePluginLocked(id));
+}
+
+async function activatePluginLocked(id: string): Promise<void> {
   if (active.has(id)) return;
   const record = await getInstalledPlugin(id);
   if (!record) throw new Error(`plugin not installed: ${id}`);
   if (!(await verifyPluginIntegrity(record))) {
     throw new Error(`plugin integrity check failed (sha256 mismatch): ${id}`);
   }
-  const entryPath = safeJoin(pluginFilesDir(id), record.manifest.main);
+  const entryPath = safeJoin(pluginFilesDir(id, record.sha256), record.manifest.main);
   if (!entryPath) throw new Error(`invalid entry path: ${record.manifest.main}`);
-  const moduleUrl = `${pathToFileURL(entryPath).href}?v=${record.sha256.slice(0, 12)}`;
+  const moduleUrl = pathToFileURL(entryPath).href;
   const loaded = (await withTimeout(import(moduleUrl), `plugin import ${id}`)) as {
     default?: unknown;
     plugin?: unknown;
@@ -324,11 +362,25 @@ export async function activatePlugin(id: string): Promise<void> {
     },
   };
   await withTimeout(Promise.resolve(candidate.activate(ctx)), `plugin activate ${id}`);
-  active.set(id, { record, plugin: candidate, handlers });
+  // 有効化の進行中に無効化・削除されていたら、登録せずに後片付けする。
+  const fresh = await getInstalledPlugin(id);
+  if (!fresh || !fresh.enabled) {
+    try {
+      await candidate.deactivate?.();
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+  active.set(id, { record: fresh, plugin: candidate, handlers });
   log.info({ pluginId: id }, "plugin activated");
 }
 
-export async function deactivatePlugin(id: string): Promise<void> {
+export function deactivatePlugin(id: string): Promise<void> {
+  return serializePluginOp(id, () => deactivatePluginLocked(id));
+}
+
+async function deactivatePluginLocked(id: string): Promise<void> {
   const entry = active.get(id);
   if (!entry) return;
   active.delete(id);
