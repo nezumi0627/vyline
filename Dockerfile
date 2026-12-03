@@ -32,7 +32,7 @@ COPY --from=deps /app/Vyline/packages ./Vyline/packages
 COPY . .
 RUN bun run build
 
-FROM golang:1.23 AS sidecar
+FROM golang:1.26 AS sidecar
 WORKDIR /src
 COPY Vyline/sidecar/ ./
 RUN go mod tidy && CGO_ENABLED=0 go build -o /out/vyline-tailscale-sidecar .
