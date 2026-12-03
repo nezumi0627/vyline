@@ -9,7 +9,7 @@ require tailscale.com v1.80.0
 // バージョンは Trivy container scan 対策の固定 (x/crypto, x/net, x/text,
 // klauspost/compress) を含む。
 require (
-	filippo.io/edwards25519 v1.1.0 // indirect
+	filippo.io/edwards25519 v1.1.1 // indirect
 	github.com/akutz/memconn v0.1.0 // indirect
 	github.com/alexbrainman/sspi v0.0.0-20231016080023-1a75b4708caa // indirect
 	github.com/aws/aws-sdk-go-v2 v1.24.1 // indirect
