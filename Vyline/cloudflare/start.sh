@@ -31,6 +31,15 @@ mkdir -p /app/data
 /usr/local/bin/litestream restore -config /app/litestream.yml \
   -if-replica-exists /app/data/vyline.sqlite
 
+# One-time migration from the pre-Litestream layout, where the database
+# lived on the FUSE mount: only when no replica existed yet, copy the
+# old database down. Under `set -e` a failed copy aborts startup
+# instead of letting the backend create an empty database.
+if [ ! -f /app/data/vyline.sqlite ] && [ -f /mnt/vyline/data/vyline.sqlite ]; then
+  echo "Migrating the existing SQLite database from the R2 mount..."
+  cp /mnt/vyline/data/vyline.sqlite /app/data/vyline.sqlite
+fi
+
 cd /app
 # Litestream supervises the backend: it replicates WAL changes to R2
 # while the backend runs and forwards termination signals to it.

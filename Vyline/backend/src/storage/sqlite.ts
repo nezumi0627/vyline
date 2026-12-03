@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { chmodSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getSqliteDurability } from "./sqliteConfig.js";
 import { getDataDir } from "./dataDir.js";
@@ -20,10 +20,14 @@ function getDatabase(): Database {
   }
   const durability = getSqliteDurability(process.env);
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const dbDir = dirname(path);
+  const dbDirExisted = existsSync(dbDir);
+  mkdirSync(dbDir, { recursive: true, mode: 0o700 });
   if (process.platform !== "win32") {
     chmodSync(dataDir, 0o700);
-    chmodSync(dirname(path), 0o700);
+    // Only tighten the database directory when this process created it;
+    // an existing directory may be shared with other stores.
+    if (!dbDirExisted) chmodSync(dbDir, 0o700);
   }
   const db = new Database(path);
   if (process.platform !== "win32") chmodSync(path, 0o600);
