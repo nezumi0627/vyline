@@ -1,5 +1,7 @@
 # Tailscale サイドカー連携
 
+最終更新: 2026-12-02
+
 Vyline を自分の tailnet（Tailscale のプライベートネットワーク）から
 開けるようにするための構成。Tailscale 本体は Go ライブラリ (tsnet) として
 しか組み込めないため、Bun 製バックエンドとは別プロセスの Go サイドカーに

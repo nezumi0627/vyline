@@ -1,5 +1,7 @@
 # Product and Workspace Versioning
 
+最終更新: 2026-12-02
+
 The root `package.json` `version` is the canonical Vyline product version. The Desktop package mirrors it because it is a separately buildable workspace target. `UPDATE_NOTES.version` reads the root version through `PRODUCT_VERSION`; the release consistency check verifies both package versions, the release notes, changelog entry, README badges, and (in GitHub Actions) the triggering tag and commit.
 
 The updater defaults to the Stable release feed. Beta updates are opt-in and use a separate prerelease-only feed; Stable releases never enter the Beta candidate list. The sidebar notification preference is independent and controls whether an available update is surfaced there. Windows installer downloads resolve the exact selected release tag and revalidate its channel before downloading.

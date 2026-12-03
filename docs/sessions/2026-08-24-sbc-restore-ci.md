@@ -1,5 +1,7 @@
 # セッションまとめ — SBC クラウドバックアップ復元 → 履歴取り出し → CI 修复
 
+最終更新: 2026-08-24
+
 作成日: 2026-08-24 / 対象: Vyline プロジェクト（packages/protocol = vyline-api）
 
 ---
@@ -9,7 +11,7 @@
 **「LINE のクラウドバックアップ（SBC）から E2EE 鍵を復元し、トーク履歴を Vyline で取り出せるようにする」機能を実装し、PR として提出、CI を緑にしてマージまで持っていくこと。**
 
 | # | 目標 | 状態 |
-|---|------|------|
+| --- | ------ | ------ |
 | 1 | SBC (/EKBS4) PIN 復元の実装 | ✅ 実装・実機検証済み |
 | 2 | 実機での鍵復元（PIN → 16 鍵） | ✅ 成功 |
 | 3 | iOS トーク履歴バックアップの場所特定 | ✅ iCloud 行きと確定（第三者参照不可） |
@@ -52,7 +54,7 @@
 ユーザー指示「こっちが落ちてるので直して」→ 原因を 3 つ特定し、すべて対処済み。
 
 | # | 問題 | 原因 | 対処 | コミット / 操作 |
-|---|------|------|------|------------------|
+| --- | ------ | ------ | ------ | ------------------ |
 | 1 | Lint 失敗（run 32655843431, 11s） | `importDesktopE2EE.ts` の biome format 差分 | `bunx biome check --write` で整形 | 92e732d push → Lint 通過確認 |
 | 2 | Build 失敗（run 32656408532） | CI が親 monorepo **main** から line-types を取得するため LKBS4 型が存在せず TS2724/TS2694（protocol 先マージ制約との循環依存） | ci.yml に **Resolve sibling monorepo ref** ステップ追加（親リポジトリに同名ブランチがあればそれを使い、無ければ main にフォールバック） | d4fac1a push・ローカル `bun run build` OK |
 | 3 | required checks が永遠 pending | ruleset protect-main (id 21197617) が存在しないコンテキスト名 `Build/Lint/TypeScript` を要求していた | REST API PUT で実際のジョブ名 `Typecheck / Lint / Build` 1 件に置換 | リポジトリ設定変更・完了 |
@@ -87,7 +89,7 @@
 ## 主要ファイル
 
 | ファイル | 役割 |
-|---|---|
+| --- | --- |
 | `Vyline/packages/protocol/src/login/importDesktopE2EE.ts` | 鍵正規化・dedupe・SBC ダンプマージ（biome 整形済み） |
 | `Vyline/backend/src/service/restoreDesktop.ts` | SBC + desktop 鍵の統合 import |
 | `Vyline/backend/src/tools/sbcBackupExtract.ts` / `lkbsProbe.ts` | SBC 抽出・LKBS4 診断 CLI |

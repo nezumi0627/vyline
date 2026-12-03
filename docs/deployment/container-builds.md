@@ -1,5 +1,7 @@
 # Container CI
 
+最終更新: 2026-11-23
+
 `.github/workflows/container.yml` builds `linux/amd64` on `ubuntu-24.04` and
 `linux/arm64` on `ubuntu-24.04-arm` in parallel. Both run the existing Dockerfile
 on native CPUs, including Bun and Compose/Wasm compilation, without QEMU.

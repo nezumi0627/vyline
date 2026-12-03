@@ -14,7 +14,7 @@ UI からカスタムテーマを作るか、コードでプリセットを追�
 主な項目:
 
 | 項目 | 表示への反映 |
-|---|---|
+| --- | --- |
 | `accent` / `accentContrast` | ボタンやリンクの色と、その上に載る文字色 |
 | `bg` / `surface` / `surface2` / `sidebar` | 画面、パネル、サイドバーの背景 |
 | `chatBg` / `chatImage` / `pattern` | トーク背景色、画像、パターンの表示 |
@@ -61,7 +61,7 @@ export const THEME_PRESETS: VyTheme[] = [
 トークンは `Vyline/apps/desktop/src/components/theme-applier.tsx` が CSS 変数へ変換します:
 
 | トークン | 主な CSS 変数 |
-|---|---|
+| --- | --- |
 | accent | `--vy-accent` |
 | bg / surface / surface2 / sidebar | `--vy-bg` / `--vy-surface*` / `--vy-sidebar` |
 | msgIn / msgOut | `--vy-msg-in` / `--vy-msg-out`（+ `-text`） |

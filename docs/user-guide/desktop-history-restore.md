@@ -1,5 +1,7 @@
 # Windows LINE Desktop 履歴の取り込み
 
+最終更新: 2026-11-23
+
 設定 > 詳細・復元 > **LINE Desktopのトーク履歴を取り込む**から、現在のWindowsユーザーのLINE Desktop履歴をログイン中のVylineアカウントへ追加できます。
 
 ## EDBとWAL

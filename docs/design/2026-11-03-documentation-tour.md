@@ -1,5 +1,7 @@
 # Vyline documentation tour
 
+最終更新: 2026-11-23
+
 ## Intent
 
 Rebuild the GitHub Pages documentation without opening or reading the old website or its rendering source. The user requests an expressive guided installation and product tour, a consolidated documentation library, and clearer Japanese and English repository READMEs advertising stable 1.0.3.

@@ -1,5 +1,7 @@
 # Vyline Message Engine vNext 実装計画
 
+最終更新: 2026-11-23
+
 **Goal:** 既存のLINE形式とSQLite履歴を維持しながら、受信・履歴・既読・検索・UIの信頼性と性能を段階的に改善する。
 **Architecture:** additive migrationと互換経路を使う。最初にOperation batch処理の失敗がcursorへ反映されないことをテストし、その後に履歴・DB・既読・UIを独立した検証単位で実装する。未確認のLINE意味論は前提にしない。
 **Tech Stack:** Bun, TypeScript, Hono, SQLite, React, Zustand, IndexedDB.

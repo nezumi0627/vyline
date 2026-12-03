@@ -1,5 +1,7 @@
 # Public API
 
+最終更新: 2026-12-03
+
 The `/v1` API uses bearer tokens with `read` and `write` scopes. Each token is bound to exactly one active Vyline account; it cannot list or access other accounts.
 
 ## Create a token

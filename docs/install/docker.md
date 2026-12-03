@@ -1,5 +1,7 @@
 # Dockerとブラウザで使い始める
 
+最終更新: 2026-11-23
+
 Docker EngineまたはDocker Desktopと、Docker Composeを使います。
 公開イメージはamd64とarm64に対応しています。
 安定版のソース基準は **1.2.3** です。

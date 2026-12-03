@@ -1,5 +1,7 @@
 # OpenChat / Square Beta Implementation Plan
 
+最終更新: 2026-11-23
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking.
 
 **Goal:** Add an account-scoped opt-in OpenChat beta that stays completely silent until enabled, then discovers and displays Square rooms/messages through isolated APIs and SQLite.

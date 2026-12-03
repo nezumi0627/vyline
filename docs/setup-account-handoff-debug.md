@@ -1,5 +1,7 @@
 # Setup・アカウント設定・引継ぎ・診断ログ
 
+最終更新: 2026-08-30
+
 共通機能は `apps/desktop` 固有ではなく、backend と `@vyline/types` を正本にして Web / Desktop の UI から利用します。0.8.0-beta では Desktop UI に Vyline Setup、引継ぎ、診断ログの導線があります。初回 Setup は LINE ログイン後に開始し、端末内の VylineBackup、設定引継ぎ ZIP、歓迎画面、利用環境の詳細設定を順に案内します。
 
 ## データ所有

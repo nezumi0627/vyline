@@ -69,7 +69,7 @@ docs/
 ## 6. コマンド
 
 | 目的 | コマンド |
-|---|---|
+| --- | --- |
 | 全体型チェック | `bun run typecheck` |
 | Lint | `bun run lint` |
 | 単体テスト | `bun test` |

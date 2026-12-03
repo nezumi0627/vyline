@@ -1,5 +1,7 @@
 # Vyline MCP Server
 
+最終更新: 2026-11-23
+
 Vyline can run as a local Model Context Protocol server over stdio. MCP clients launch the process; Vyline does not open a network listener.
 
 ## Start
@@ -29,7 +31,7 @@ The process reads saved accounts from Vyline's local token store. It does not pr
 ## Tools
 
 | Tool | Data source | Network |
-|---|---|---|
+| --- | --- | --- |
 | `list_accounts` | Local saved account list | No |
 | `get_profile` | Selected account profile | Yes, if not cached |
 | `get_contact_profile` | Selected contact | Yes, if not cached |

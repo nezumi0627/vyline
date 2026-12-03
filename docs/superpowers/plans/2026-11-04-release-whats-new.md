@@ -1,5 +1,7 @@
 # Release and What's New Integration Plan
 
+最終更新: 2026-11-05
+
 > Implementation is being carried out in the task worktree. This plan records the acceptance path for review.
 
 **Goal:** Align version checking, release publication, update UI, and What's New behavior while preserving the current installer and persisted app data.

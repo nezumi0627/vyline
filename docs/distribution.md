@@ -1,5 +1,7 @@
 # Vyline 配布・更新ガイド（Windows / macOS / Linux / Docker）
 
+最終更新: 2026-11-08
+
 安定版は **1.2.3** です。初回導入はOS別ガイドへ進んでください。
 [Windows](./install/windows.md) / [Linux](./install/linux.md) / [macOS](./install/macos.md) / [Docker](./install/docker.md)
 このページでは配布の仕組みとローカルビルドを扱います。

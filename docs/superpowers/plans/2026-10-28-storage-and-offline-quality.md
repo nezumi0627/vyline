@@ -1,5 +1,7 @@
 # Vyline Storage and Offline Quality Plan
 
+最終更新: 2026-11-23
+
 > **For agentic workers:** Execute task by task with TDD. Preserve all unrelated working-tree changes, including the pre-existing dirty protocol submodule changes.
 
 **Goal:** Move Vyline-managed persistent application state out of JSON files into SQLite (backend) or IndexedDB (browser), while preserving JSON only for interchange/export, and make core behavior verifiable without LINE network access.

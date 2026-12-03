@@ -1,5 +1,7 @@
 # OpenChat / Square Beta Design
 
+最終更新: 2026-11-04
+
 ## Intent
 
 Add an explicitly opt-in, beta OpenChat experience to Vyline. Once enabled for an account, joined OpenChat rooms should be discoverable and usable from the chat UI, with Square-specific identity, storage, synchronization, safety controls, and documentation.

@@ -5,7 +5,7 @@
 Vyline バックエンドは 2 種類の API を持つ。
 
 | API | prefix | 認証 | 仕様 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 公開 REST API | `/v1` (`/api/v1`) | Bearer トークン | `openapi.yaml` |
 | BFF（フロントエンド内部 API） | `/line` `/auth` `/debug` `/cdn` | ローカルセッション | `backend/src/api/openapi.line.ts` |
 
