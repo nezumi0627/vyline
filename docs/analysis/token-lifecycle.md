@@ -21,7 +21,7 @@ LINE 側で端末認証そのものが剥奪された場合は refresh では復
 ## Token / credential の種類
 
 | 種類 | 用途 / スコープ | 保存 | 更新・失効時 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Primary auth/access token | Talk / Square など主要 RPC のログイン資格情報 | `data/accounts/<accountId>/credentials.json`。Windows は DPAPI (CurrentUser) で保護 | refresh token で自動更新。更新後は backend が新しい access token を再保存 |
 | Refresh token | V3 access token の更新 | `data/accounts/<accountId>/protocol.json` の `refreshToken` | `/EXT/auth/tokenrefresh/v1` で利用。LINE が新しい refresh token を返した場合は必ず置き換える |
 | `expire` | 次回 refresh を行う基準時刻（epoch seconds） | `protocol.json` の `expire` | `tokenIssueTimeEpochSec + durationUntilRefreshInSec` で更新 |
@@ -201,7 +201,7 @@ NOT_AUTHORIZED_DEVICE / AUTHENTICATION_DIVESTED_BY_OTHER_DEVICE
 ## Known Channel IDs
 
 | Channel | ID |
-|---|---:|
+| --- | ---: |
 | TIMELINE | `1341209950` |
 | HOME | `1341209850` |
 | HOME26 | `2007835442` |

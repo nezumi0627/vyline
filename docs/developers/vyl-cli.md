@@ -1,5 +1,7 @@
 # vyl CLI
 
+最終更新: 2026-12-02
+
 `vyl` is the lightweight command entrypoint for Vyline setup, repair, and Snapshots.
 
 The goal is to make Vyline easier to try without forcing users to understand the full repository layout, Git submodules, or every Bun workspace command first.

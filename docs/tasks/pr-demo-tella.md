@@ -1,5 +1,7 @@
 # Vyline PR動画をTellaで仕上げる
 
+最終更新: 2026-11-23
+
 `/pr-demo` は、Vyline本体と同じ `ChatShell` / `Sidebar` / `ChatArea` /
 `MessageInput` / `SettingsSections` を、個人情報のない仮データで表示する撮影専用モードです。
 `accountId` は常に `null` で、デモ中の送信もローカルストアにだけ追加されます。

@@ -1,5 +1,7 @@
 # Chat F — Diagnostics / Issue UX / Vyline Web Page
 
+最終更新: 2026-11-23
+
 あなたは2つの独立した成果物を担当します。先に diagnostics を完成・検証し、その後 Vyline の公開ページを設計してください。両者のコードや責務は混ぜない。
 
 最初に `AGENTS.md` と diagnostics/logging 関連コード、既存サイト構成を調査する。必要な Skill は `observability-and-instrumentation`, `frontend-ui-engineering`, `design`, `common-web-visual-testing`, `ponytail`, `minimize-cursor-cost`。

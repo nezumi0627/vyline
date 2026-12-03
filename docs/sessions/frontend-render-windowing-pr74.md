@@ -1,5 +1,7 @@
 # セッションまとめ: フロントエンド最適化と PR #74
 
+最終更新: 2026-11-23
+
 ## ブランチ / 作業環境
 
 - **ブランチ**: `perf/frontend-render-windowing`
@@ -17,7 +19,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 ## 2. プロファイル所見 → 特定した原因
 
 | 所見 | 数値 | 原因 | 対策 |
-|------|------|------|------|
+| ------ | ------ | ------ | ------ |
 | DOM 過多 | Nodes 12→10,348 / Listeners 10→4,269 | サイドバーが全チャット全件描画 | 固定高さウィンドウリング（±10 overscan） |
 | Scripting 重い | 2,370ms / 長タスク 370–790ms | `useLineData` がルートで呼ばれ contactCache 解決ごとに全体再描画 | Sidebar / ChatArea / ChatShell を `memo()` 化 |
 | ヒープ急増 | 989kB → 616MB | hydrate 効果が毎回全チャット+メッセージ再マップ | `hydrateLineData` を 300ms バースト統合 |
@@ -29,7 +31,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 ## 3. 変更ファイル（8ファイル, +150 −69）
 
 | ファイル | 主な変更 |
-|----------|----------|
+| ---------- | ---------- |
 | `Vyline/apps/desktop/src/components/sidebar.tsx` | 固定高さウィンドウリング導入、`memo` 化、`data-vy-chat-row` 付与、**spacer ガード (hasMeasured)** |
 | `Vyline/apps/desktop/src/hooks/useVirtualList.ts` | refCache（安定 ref）+ rAF で同一フレーム計測を 1 再描画に統合、`rowRef(key)` 返却、**spacer ガード (hasMeasured)** |
 | `Vyline/apps/desktop/src/components/chat-area.tsx` | `memo` 化、行 ref を `rowRef(key)` に置換 |
@@ -44,7 +46,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 ### 調査で読んだファイル（未改変）
 
 | ファイル | 役割・調査メモ |
-|----------|----------------|
+| ---------- | ---------------- |
 | `Vyline/apps/desktop/src/lib/store.ts` | Zustand ストア正本（2,582 行）。`hydrateLineData` ~660–780 / `pollMessagesDelta` ~2313 / `pollIncoming` ~2349 / `mergeIncomingMessages` ~2080–2140。`MAX_MESSAGES_PER_CHAT = 120`（79 行目） |
 | `Vyline/apps/desktop/src/hooks/useHiddenChats.ts` | 非表示チャット管理（localStorage）。Set 識別子は安定 → リーク候補から除外 |
 | `Vyline/apps/desktop/src/components/message-bubble.tsx` | 454 行目で既に `memo` 化済み → 対応不要と確認 |
@@ -54,7 +56,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 ### スペーサー調査の主嫌疑ファイル（現在の対象）
 
 | ファイル | 確認ポイント |
-|----------|--------------|
+| ---------- | -------------- |
 | `Vyline/apps/desktop/src/components/sidebar.tsx` | windowing spacer の描画条件・rowH 推定初期値。スクロール不要でも spacer を出していないか（526, 554 行目） |
 | `Vyline/apps/desktop/src/hooks/useVirtualList.ts` | offset 二分探索と `topSpacer`/`bottomSpacer` の推定ロジック（120-121 行目） |
 | `Vyline/apps/desktop/src/components/chat-area.tsx` | `topSpacer`/`bottomSpacer` の使用箇所（548, 580 行目） |
@@ -62,7 +64,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 ### 作業環境・補助ファイル
 
 | パス | 役割 |
-|------|------|
+| ------ | ------ |
 | `E:\projects\vyline-perf-wt` | git worktree ルート（PR への修正はここにコミット） |
 | `E:\projects\Vyline` | メインツリー（無関係な未コミット作業があり触らない） |
 | `.pr-body.md`（worktree 直下） | PR 本文の一時ファイル、適用後に削除済み |
@@ -91,7 +93,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 ### 修正内容 (commit c7c19ff)
 
 | ファイル | 変更 |
-|----------|------|
+| ---------- | ------ |
 | `sidebar.tsx` | `hasMeasured` state 追加。実測行高取得後に `true` に。spacer 描画を `hasMeasured &&` でガード |
 | `useVirtualList.ts` | `hasMeasured = measuredTick.current > 0` を導出。spacer を `hasMeasured ? 計算値 : 0` に |
 

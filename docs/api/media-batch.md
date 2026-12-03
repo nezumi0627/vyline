@@ -23,7 +23,7 @@ OpenAPI 仕様: `GET /openapi.json`（Swagger UI: `GET /docs`）
 ```
 
 | field | 型 | 必須 | 備考 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | chatMid | string | ✓ | 送信先 (u.../c.../r...) |
 | items | array | ✓ | 1〜32 件 |
 | items[].dataBase64 | string | ✓ | 既定の上限は 15,000,000 Base64 文字（元データで約 11.4 MiB） |

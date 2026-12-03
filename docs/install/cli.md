@@ -1,5 +1,7 @@
 # Bunとvyl CLIで起動する
 
+最終更新: 2026-11-08
+
 Windows・macOS・Linuxで同じコマンドを使う方法です。GitとBun 1.4.0以降を用意します。
 
 ## 1. Vylineを取得する

@@ -14,7 +14,7 @@
 ## 発見した主要シンボル
 
 | シンボル / 文字列 | 種別 | 意味 |
-|---|---|---|
+| --- | --- | --- |
 | `TalkService_editMessage_pargs` / `TalkService_editMessage_presult` | RTTI (thrift) | 編集 RPC のリクエスト/レスポンス型 |
 | `TalkService_getMessageEditNotice_pargs` / `_presult` | RTTI (thrift) | 編集通知取得 RPC の型 |
 | `line::LanService::onPremiumMessageEditTermsCompleted` | 関数名 | サーバー(LAN)からの premium 編集規約 受信コールバック |

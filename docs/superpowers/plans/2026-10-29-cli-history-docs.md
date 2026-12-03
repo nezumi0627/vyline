@@ -1,5 +1,7 @@
 # Vyline CLI and History Performance Plan
 
+最終更新: 2026-11-23
+
 > **For agentic workers:** Preserve unrelated working-tree changes and keep all message-send verification offline.
 
 **Goal:** Provide a GUI-free CLI for common account operations, keep message paging bounded during pending writes, and make command and storage documentation agree with the code.

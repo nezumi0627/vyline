@@ -1,5 +1,7 @@
 # In-App Updater and Installer Hardening Plan
 
+最終更新: 2026-11-03
+
 > **For agentic workers:** Execute this plan task by task with test-first changes.
 
 **Goal:** Make releases discoverable and installable from Vyline's information screen, identify builds as `V<version>(<short-commit>)`, and harden Windows/Linux installation without risking user data.

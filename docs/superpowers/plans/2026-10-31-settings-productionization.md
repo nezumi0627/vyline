@@ -1,5 +1,7 @@
 # Settings and Beta Productionization Implementation Plan
 
+最終更新: 2026-11-23
+
 > **For agentic workers:** execute in independent testable slices. Preserve existing local changes and account data.
 
 **Goal:** Reorganize settings, fix text-only scaling, and safely promote selected Beta features while improving privacy, notifications, backup, and support flows.

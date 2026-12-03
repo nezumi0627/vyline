@@ -143,7 +143,7 @@ This investigation and implementation scope is limited to Japanese public materi
 Checked against LINE's **official app instructions** on 2026-11-05. “Documented” means the help page provides Windows/Mac or iPad/Android steps. “Excluded” is used only where the official page explicitly excludes Chrome secondary devices. Official-app instructions do not prove that Vyline's private `/SQ1` RPCs work in the same device mode.
 
 | Feature | Windows/Mac secondary | iPad/Android secondary | Chrome secondary | Vyline status |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | OpenChat use, search, join, invite | Documented | Documented | Excluded | Joined-list/search RPCs absent from supplied HAR; unverified |
 | Create an OpenChat | Documented | Documented | Excluded | `createSquare` observed; private/code-only flow implemented |
 | Per-OpenChat profile | Documented | Documented | Excluded | Not implemented; profile API and permissions unverified |

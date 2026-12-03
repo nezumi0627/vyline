@@ -1,5 +1,7 @@
 # Documentation tour implementation plan
 
+最終更新: 2026-11-23
+
 > Execute inline with executing-plans. Use a final whole-branch review.
 
 **Goal:** A black/white guided documentation experience and coherent v1.0.3 installation documentation.

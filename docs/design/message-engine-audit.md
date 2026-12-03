@@ -1,5 +1,7 @@
 # Vyline Message Engine 全体監査・設計調査
 
+最終更新: 2026-11-23
+
 - 調査日: 2026-10-31
 - 対象: Vyline Backend、Protocol、SQLite、Desktop React、IndexedDB、履歴・バックアップ取込、既読。
 - 方法: ソースコード静的追跡。DB・アカウント・LINE通信へのアクセス、コード変更、テスト実行なし。
@@ -279,7 +281,7 @@ flowchart LR
 ## Part 4 — 候補比較
 
 | 方式 | 正確性 | 読取/書込 | メモリ/容量 | 移行/保守 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 現行 | 既存互換高、source衝突規則不足 | page良好、child全置換あり | dirty path高 | 低 |
 | 差分UPSERT+Dirty Tracking | field policy次第で高 | child差分で削減 | 小 | 中 |
 | 正規化store+派生view | 正本明確 | join/派生更新コスト | payload削減 | 高 |
@@ -307,7 +309,7 @@ flowchart LR
 ## Part 6 — ロードマップ
 
 | 段階 | 対象/作業 | 検証 | rollback |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 計測 | clientManager/lineService/chatStore/UIにlatency・SQL数 | offline synthetic fixture | 計測flag off |
 | 1 正確性 | durable checkpoint、commit後event、retry | crash/replay/duplicate | 旧loopへ戻す |
 | 2 履歴 | useLineData/API/lineService remote paging | cursor境界、ローカル終端、再試行 | backfill flag off |

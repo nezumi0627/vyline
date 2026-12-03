@@ -47,7 +47,7 @@ bun run vyl snapshot restore snapshots/xxx.tar.gz --force
 ### PC 側のソフトウェア
 
 | ソフト | 入手先 |
-|--------|--------|
+| -------- | -------- |
 | **Apple Devices**（推奨） | [Microsoft Store](https://apps.microsoft.com/detail/9ng5wzg8w2d4) |
 | **iTunes（Microsoft Store 版）** | [Microsoft Store](https://apps.microsoft.com/detail/9PB2MZ1ZMB1S) |
 

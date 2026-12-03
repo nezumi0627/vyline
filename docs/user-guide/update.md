@@ -60,7 +60,7 @@ GitHub ReleasesからCPUに合うZIPを取得します。Apple Silicon（M1以�
 ## うまくいかないとき
 
 | 症状 | 対処 |
-|---|---|
+| --- | --- |
 | `submodule` 関連エラー | `git submodule update --init --recursive --force` |
 | 型エラーで build 失敗 | `rm -rf node_modules && bun install` 後に再試行 |
 | 起動しない | `Vyline/backend/data/logs/backend-debug.log` を確認し Issue へ |

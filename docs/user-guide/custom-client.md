@@ -17,7 +17,7 @@ Vyline のバックエンド API を使えば、公式フロントエンド以�
 ## 1. 認証
 
 | API | 認証 | 用途 |
-|---|---|---|
+| --- | --- | --- |
 | BFF (`/line/...`) | ローカル実行では不要。リモート公開時は保護必須 | 公式フロントエンド・同一ホストのツール |
 | Public (`/v1/...`) | Bearer トークン（`VYLINE_API_ADMIN_SECRET` で発行） | 外部クライアント・Bot |
 
@@ -56,7 +56,7 @@ Public API (/v1) を使う場合は `Authorization: Bearer vyl_...` ヘッダー
 ## 3. よく使うエンドポイント
 
 | 操作 | エンドポイント |
-|---|---|
+| --- | --- |
 | プロフィール | `GET /line/:accountId/getProfile` |
 | チャット一覧 | `GET /line/:accountId/getMessageBoxes` |
 | メッセージ取得 | `GET /line/:accountId/getPreviousMessagesV2WithRequest/:chatMid?limit=30` |
