@@ -1,20 +1,7 @@
 # OSV-Scanner configuration (https://google.github.io/osv-scanner/configuration/)
 #
-# Vulnerabilities whose fixes are not available upstream yet live here, each with
-# a reason and an expiry so they resurface automatically instead of being
-# forgotten. Everything else must stay fixed via the `overrides` in package.json.
-
-[[IgnoredVulns]]
-id = "GO-2025-3884"
-# gorilla/csrf is a transitive dependency of tailscale.com in the sidecar.
-# GO-2025-3884 (GHSA-82ff-hg59-8x73) covers improper validation of
-# TrustedOrigins; the sidecar never configures TrustedOrigins, and upstream
-# has no fixed release yet (introduced in v1.7.3, the latest release).
-# Remove this once gorilla/csrf ships a fix.
-ignoreUntil = 2027-06-01
-reason = "gorilla/csrf via tailscale.com; TrustedOrigins is never configured by the sidecar and no fixed release exists upstream."
-
-[[IgnoredVulns]]
-id = "GHSA-82ff-hg59-8x73"
-ignoreUntil = 2027-06-01
-reason = "Alias of GO-2025-3884; see the entry above."
+# Vulnerabilities whose fixes are not available upstream yet live in the
+# osv-scanner.toml of the directory that owns the lockfile (osv-scanner
+# resolves configuration per scanned directory), each with a reason and
+# an expiry so they resurface automatically instead of being forgotten.
+# Everything else must stay fixed via the `overrides` in package.json.
