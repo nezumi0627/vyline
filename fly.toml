@@ -15,6 +15,10 @@ primary_region = "nrt"
   dockerfile = "Dockerfile"
 
 [env]
+  # flyctl proxy / WireGuard reach the machine on its private IPv6
+  # address, so the backend must listen on :: (dual-stack, still
+  # accepts IPv4) instead of the image's IPv4-only default.
+  VYLINE_HOST = "::"
   VYLINE_STORAGE_DIR = "/app/data/storage"
   VYLINE_CDN_CACHE_DIR = "/app/data/storage/cache/cdn-cache"
   VYLINE_ICON_CACHE_DIR = "/app/data/storage/cache/icons"

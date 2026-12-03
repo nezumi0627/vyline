@@ -31,7 +31,9 @@ PaaS の永続ボリュームは1つだけのことが多いため、各サー�
 リポジトリ直下の `fly.toml` がそのまま使えます（東京リージョン `nrt`、
 常時起動、ボリューム `/app/data`）。公開 HTTP サービスは持たないため、
 アクセスは `flyctl proxy 3000 -a vyline` でトンネルを開いて
-`http://localhost:3000` から行います。
+`http://localhost:3000` から行います。flyctl proxy は Machine の
+プライベート IPv6 アドレスへ接続するため、プリセットでは
+`VYLINE_HOST=::`（デュアルスタック待ち受け）を設定しています。
 
 ```bash
 fly apps create vyline            # fly.toml の app 名と合わせる
