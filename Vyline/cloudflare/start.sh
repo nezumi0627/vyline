@@ -33,11 +33,40 @@ mkdir -p /app/data
 
 # One-time migration from the pre-Litestream layout, where the database
 # lived on the FUSE mount: only when no replica existed yet, copy the
-# old database down. Under `set -e` a failed copy aborts startup
-# instead of letting the backend create an empty database.
-if [ ! -f /app/data/vyline.sqlite ] && [ -f /mnt/vyline/data/vyline.sqlite ]; then
-  echo "Migrating the existing SQLite database from the R2 mount..."
-  cp /mnt/vyline/data/vyline.sqlite /app/data/vyline.sqlite
+# old database down. A missing source just means a fresh install; any
+# other read failure aborts startup, because starting empty would make
+# Litestream replicate a new database over the old one's place.
+old_db=/mnt/vyline/data/vyline.sqlite
+if [ ! -f /app/data/vyline.sqlite ]; then
+  if cp "$old_db" /app/data/vyline.sqlite 2>/tmp/migrate.err; then
+    echo "Migrating the existing SQLite database from the R2 mount..."
+    # A hot rollback journal left by a crashed writer must travel with
+    # the database so SQLite can undo the partial transaction on open.
+    cp "$old_db-journal" /app/data/vyline.sqlite-journal 2>/dev/null || true
+    # Opening the copy performs the journal recovery; only a database
+    # that passes integrity_check may proceed to replication.
+    cat > /tmp/verify-db.ts <<'VERIFY_EOF'
+import { Database } from "bun:sqlite";
+const db = new Database("/app/data/vyline.sqlite");
+const row = db.query("PRAGMA integrity_check").get() as {
+  integrity_check?: string;
+} | null;
+db.close();
+if (row?.integrity_check !== "ok") {
+  console.error("Migrated database failed integrity_check.");
+  process.exit(1);
+}
+VERIFY_EOF
+    bun /tmp/verify-db.ts
+    rm -f /tmp/verify-db.ts /tmp/migrate.err
+  elif grep -qi "no such file" /tmp/migrate.err; then
+    echo "No pre-Litestream database found; starting fresh."
+    rm -f /tmp/migrate.err
+  else
+    cat /tmp/migrate.err >&2
+    echo "Could not read the pre-Litestream database; aborting startup." >&2
+    exit 1
+  fi
 fi
 
 cd /app
