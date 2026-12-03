@@ -67,13 +67,23 @@ async function requireToken(
   return { token: apiToken, tokenStr };
 }
 
+// バックエンド本体 (index.ts) と同じ VYLINE_CORS_ORIGIN の解釈:
+// カンマ区切りを分割・整形し、未設定時は開発用オリジンを許可する。
+const CORS_ORIGIN = process.env.VYLINE_CORS_ORIGIN ?? "http://localhost:5173";
+const CORS_ORIGINS = new Set(
+  CORS_ORIGIN.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+
 /**
- * ブラウザからの呼び出しを同一ホスト (または VYLINE_CORS_ORIGIN) に限る。
+ * ブラウザからの呼び出しを同一ホスト (または CORS 許可オリジン) に限る。
  * Origin の無い通常の MCP クライアントはそのまま通す (DNS リバインディング対策)。
  */
 function originAllowed(c: Context<any>): boolean {
   const origin = c.req.header("origin");
   if (!origin) return true;
+  if (CORS_ORIGINS.has(origin)) return true;
   let originUrl: URL;
   try {
     originUrl = new URL(origin);
@@ -81,8 +91,7 @@ function originAllowed(c: Context<any>): boolean {
     return false;
   }
   const host = c.req.header("host");
-  if (host && originUrl.host === host) return true;
-  return process.env.VYLINE_CORS_ORIGIN !== undefined && origin === process.env.VYLINE_CORS_ORIGIN;
+  return host !== undefined && originUrl.host === host;
 }
 
 const handler = createMcpHandler(

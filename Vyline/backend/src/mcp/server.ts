@@ -11,11 +11,10 @@ import * as z from "zod/v4";
 
 export interface VylineMcpServerOptions {
   /** 指定時はこのアカウント ID 以外を拒否する (HTTP 経由のトークン制限用)。 */
-  allowedAccountIds?: readonly string[];
+  allowedAccountIds?: readonly string[] | undefined;
   /** stdio 用: サーバー終了時に LINE セッションを片付ける。 */
   closeOnServerClose?: boolean;
 }
-
 
 const [lineClient, lineService, chatStore, tokenStore, sqliteStore] = await Promise.all([
   import("../line/clientManager.js"),
@@ -83,6 +82,14 @@ async function ensureSession(
 
   const task = (async () => {
     await lineClient.loginWithToken(accountId);
+    try {
+      // ログイン処理中にアカウントが削除されていたら、復元した
+      // セッションを破棄して資格情報を再保存させない。
+      await requireAccount(accountId, allowedAccountIds);
+    } catch (error) {
+      lineClient.removeClient(accountId);
+      throw error;
+    }
     connectedAccounts.add(accountId);
   })();
   sessionInflight.set(accountId, task);
@@ -135,8 +142,14 @@ export async function closeVylineMcpSessions(): Promise<void> {
   cleanupTask = (async () => {
     await Promise.allSettled([...sessionInflight.values()]);
     const accounts = [...connectedAccounts];
+    const savedAccounts = await tokenStore.loadTokens();
     await Promise.all(
       accounts.map(async (accountId) => {
+        // 終了処理中に削除されたアカウントの資格情報は再保存しない。
+        if (!Object.hasOwn(savedAccounts, accountId)) {
+          lineClient.removeClient(accountId);
+          return;
+        }
         const refreshedToken = lineClient.getAuthToken(accountId);
         try {
           if (refreshedToken) await tokenStore.saveToken(accountId, refreshedToken);
