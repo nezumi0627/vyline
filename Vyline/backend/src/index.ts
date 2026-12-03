@@ -19,7 +19,7 @@ import { debugRouter } from "./api/debug.js";
 import { cdnRouter } from "./api/cdn.js";
 import { publicRouter } from "./api/public.js";
 import { mcpRouter } from "./api/mcp.js";
-import { requireCfAccess } from "./api/cfAccess.js";
+import { checkCfAccess, requireCfAccess } from "./api/cfAccess.js";
 import { lineOpenApiSpec } from "./api/openapi.line.js";
 import { getClient, restoreAllSessions } from "./line/clientManager.js";
 import { initVylineProfile } from "./vyline/profileBridge.js";
@@ -489,6 +489,9 @@ export default {
       if (!isAllowedWebSocketOrigin(request, CORS_ORIGINS)) {
         return new Response("websocket origin not allowed", { status: 403 });
       }
+      // 通話 WebSocket は Hono の外で受けるため、Access 検証もここで行う。
+      const cfRejection = await checkCfAccess(request);
+      if (cfRejection) return cfRejection;
       let accountId: string;
       try {
         accountId = decodeURIComponent(m[1]!);

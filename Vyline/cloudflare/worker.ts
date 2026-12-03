@@ -6,6 +6,8 @@ interface Env {
   AWS_SECRET_ACCESS_KEY: string;
   R2_ACCOUNT_ID: string;
   R2_BUCKET_NAME: string;
+  VYLINE_CF_ACCESS_TEAM_DOMAIN?: string;
+  VYLINE_CF_ACCESS_AUD?: string;
 }
 
 export class VylineContainer extends Container<Env> {
@@ -31,6 +33,13 @@ export class VylineContainer extends Container<Env> {
     VYLINE_CDN_CACHE_DIR: "/mnt/vyline/storage/cache/cdn-cache",
     VYLINE_ICON_CACHE_DIR: "/mnt/vyline/storage/cache/icons",
     VYLINE_MEDIA_STORAGE_DIR: "/mnt/vyline/storage/saved-media",
+    // Backend-side Cloudflare Access verification (optional): forwarded
+    // only when set as Worker vars, each independently, so a half
+    // configuration still reaches the backend and fails closed (503).
+    ...(this.env.VYLINE_CF_ACCESS_TEAM_DOMAIN
+      ? { VYLINE_CF_ACCESS_TEAM_DOMAIN: this.env.VYLINE_CF_ACCESS_TEAM_DOMAIN }
+      : {}),
+    ...(this.env.VYLINE_CF_ACCESS_AUD ? { VYLINE_CF_ACCESS_AUD: this.env.VYLINE_CF_ACCESS_AUD } : {}),
   };
 }
 
