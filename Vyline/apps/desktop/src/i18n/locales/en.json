@@ -1025,5 +1025,16 @@
   "背景更新に失敗しました": "Failed to update the background",
   "既読を送信": "Send read receipt",
   "デモでは変更できません": "Cannot change this in demo mode.",
-  "Web通知を有効にできませんでした": "Could not enable web notifications"
+  "Web通知を有効にできませんでした": "Could not enable web notifications",
+  "プラグイン": "Plugins",
+  "プラグインをインストール": "Install a plugin",
+  "プラグインは Vyline と同じプロセスで動作します。信頼できるものだけをインストールしてください": "Plugins run in the same process as Vyline. Only install plugins you trust.",
+  "manifest.json を含む zip ファイルを選択します": "Choose a zip file containing manifest.json",
+  "zip を選択": "Choose zip",
+  "インストール済みのプラグインはありません": "No plugins installed",
+  "プラグイン一覧を取得できませんでした": "Could not load the plugin list",
+  "プラグインをインストールしました": "Plugin installed",
+  "インストールしましたが有効化に失敗しました": "Installed, but activation failed",
+  "プラグインを削除しますか？": "Delete this plugin?",
+  "作成日": "Created"
 }

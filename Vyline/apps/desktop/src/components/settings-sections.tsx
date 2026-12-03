@@ -35,6 +35,7 @@ import { StorageSection } from "@/components/settings/storage-section";
 import { VylineBackupPanel } from "@/components/settings/backup-panel";
 import { InfoSection } from "@/components/settings/info-section";
 import { HandoffSection } from "@/components/settings/handoff-section";
+import { PluginsSection } from "@/components/settings/plugins-section";
 import { ReadDisabledChatList } from "@/components/settings/read-disabled-chat-list";
 
 function revokeBlobUrl(value?: string): void {
@@ -57,7 +58,8 @@ type SettingsSectionId =
   | "info"
   | "beta"
   | "handoff"
-  | "support";
+  | "support"
+  | "plugins";
 
 type NavItem = { key: SettingsSectionId; label: string; icon: React.ReactNode };
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
@@ -102,6 +104,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { key: "updates", label: "更新", icon: <IconUpdate size={18} /> },
       { key: "info", label: "情報", icon: <IconSpark size={18} /> },
       { key: "subdevices", label: "サブデバイス", icon: <IconSettings size={18} /> },
+      { key: "plugins", label: "プラグイン", icon: <IconSpark size={18} /> },
       { key: "beta", label: "ベータ機能", icon: <IconSpark size={18} /> },
       { key: "support", label: "サポート", icon: <IconSpark size={18} /> },
     ],
@@ -717,6 +720,7 @@ export function SettingsSections() {
               {section === "support" && <SupportSection />}
 
               {section === "beta" && <BetaSection />}
+              {section === "plugins" && <PluginsSection />}
             </div>
           </div>
         </div>
