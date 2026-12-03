@@ -79,7 +79,6 @@ async function verifyAccessJwt(token: string, config: CfAccessConfig): Promise<b
   if (payload.iss !== config.teamDomain) return false;
   const audiences = Array.isArray(payload.aud) ? payload.aud : payload.aud ? [payload.aud] : [];
   if (!audiences.includes(config.audience)) return false;
-  if (typeof payload.exp !== "number" || payload.exp * 1000 <= Date.now()) return false;
 
   let keys = await fetchJwks(config.teamDomain, false);
   let jwk = keys.find((k) => k.kid === header.kid);
@@ -91,7 +90,12 @@ async function verifyAccessJwt(token: string, config: CfAccessConfig): Promise<b
   if (!jwk) return false;
   const publicKey = createPublicKey({ key: jwk, format: "jwk" });
   const signingInput = Buffer.from(`${headerSeg}.${payloadSeg}`, "utf8");
-  return cryptoVerify("RSA-SHA256", signingInput, publicKey, base64UrlDecode(signatureSeg));
+  if (!cryptoVerify("RSA-SHA256", signingInput, publicKey, base64UrlDecode(signatureSeg))) {
+    return false;
+  }
+  // 有効期限は最後に照合する。JWKS の取得に時間がかかっても、取得中に
+  // 期限切れになったトークンを受理しないため。
+  return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
 }
 
 function rejection(status: number, error: string): Response {
