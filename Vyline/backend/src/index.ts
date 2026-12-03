@@ -33,6 +33,8 @@ import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
 import { diagnosticsRouter } from "./api/diagnostics.js";
 import { pushRouter } from "./api/push.js";
+import { pluginsApi } from "./api/plugins.js";
+import { initPlugins } from "./line/pluginPlatform.js";
 import { updaterRouter } from "./api/updater.js";
 import {
   appendDiagnosticToKnownAccounts,
@@ -242,6 +244,7 @@ app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/updater", updaterRouter);
 app.route("/api/tailscale", tailscaleApi);
 app.route("/api/push", pushRouter);
+app.route("/api/plugins", pluginsApi);
 
 // 公開 REST API（Bearer トークン認証）
 app.route("/v1", publicRouter);
@@ -394,6 +397,9 @@ logger.info(
   { port: PORT, host: HOST, staticDir: STATIC_DIR, cors: CORS_ORIGIN },
   "starting Vyline backend",
 );
+
+// 有効なプラグインを起動時に読み込む (個別の失敗は initPlugins 側で隔離される)。
+void initPlugins();
 
 process.on("unhandledRejection", (reason) => {
   const msg = reason instanceof Error ? reason.message : String(reason);
