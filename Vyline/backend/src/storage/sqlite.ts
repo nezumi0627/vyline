@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
-import { chmodSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { getSqliteDurability } from "./sqliteConfig.js";
 import { getDataDir } from "./dataDir.js";
 
@@ -9,7 +9,10 @@ let connectionPath: string | undefined;
 
 function getDatabase(): Database {
   const dataDir = getDataDir();
-  const path = join(dataDir, "vyline.sqlite");
+  // VYLINE_SQLITE_PATH lets deployments keep the database on a different
+  // filesystem than the rest of the data dir (e.g. local disk while the
+  // data dir is a network mount). Defaults to <dataDir>/vyline.sqlite.
+  const path = process.env.VYLINE_SQLITE_PATH ?? join(dataDir, "vyline.sqlite");
   if (connection) {
     if (connectionPath !== path)
       throw new Error("VYLINE_DATA_DIR cannot change after SQLite initialization");
@@ -17,7 +20,15 @@ function getDatabase(): Database {
   }
   const durability = getSqliteDurability(process.env);
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  if (process.platform !== "win32") chmodSync(dataDir, 0o700);
+  const dbDir = dirname(path);
+  const dbDirExisted = existsSync(dbDir);
+  mkdirSync(dbDir, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") {
+    chmodSync(dataDir, 0o700);
+    // Only tighten the database directory when this process created it;
+    // an existing directory may be shared with other stores.
+    if (!dbDirExisted) chmodSync(dbDir, 0o700);
+  }
   const db = new Database(path);
   if (process.platform !== "win32") chmodSync(path, 0o600);
   const journal = db.query(`PRAGMA journal_mode = ${durability.journalMode}`).get() as {

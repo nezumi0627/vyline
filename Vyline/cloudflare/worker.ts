@@ -23,9 +23,10 @@ export class VylineContainer extends Container<Env> {
     VYLINE_LAN_ACCESS: "false",
     VYLINE_DISABLE_WATCH: "1",
     VYLINE_DATA_DIR: "/mnt/vyline/data",
-    // Object-backed FUSE storage must not use SQLite WAL sidecar files.
-    VYLINE_SQLITE_JOURNAL_MODE: "DELETE",
-    VYLINE_SQLITE_SYNCHRONOUS: "FULL",
+    // SQLite stays on the container's local disk in WAL mode and is
+    // replicated to R2 by Litestream; object-backed FUSE is not safe
+    // for WAL sidecar files.
+    VYLINE_SQLITE_PATH: "/app/data/vyline.sqlite",
     VYLINE_STORAGE_DIR: "/mnt/vyline/storage",
     VYLINE_CDN_CACHE_DIR: "/mnt/vyline/storage/cache/cdn-cache",
     VYLINE_ICON_CACHE_DIR: "/mnt/vyline/storage/cache/icons",
