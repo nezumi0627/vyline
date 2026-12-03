@@ -37,7 +37,8 @@ async function readJson<T>(name: string, fallback: T): Promise<T> {
 async function writeJson(name: string, value: unknown): Promise<void> {
   await mkdir(pushDir(), { recursive: true });
   const tmp = join(pushDir(), `${name}.tmp`);
-  await writeFile(tmp, JSON.stringify(value, null, 2));
+  // vapid.json には VAPID 秘密鍵が入るため、台帳ファイルは所有者のみ読み書き可。
+  await writeFile(tmp, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
   await rename(tmp, join(pushDir(), name));
 }
 

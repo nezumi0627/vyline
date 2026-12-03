@@ -115,7 +115,7 @@ async function save(tokens: StoredApiToken[]): Promise<void> {
 
   const queuedSave = saveQueue.then(async () => {
     try {
-      await writeFile(tempFile, payload, "utf8");
+      await writeFile(tempFile, payload, { encoding: "utf8", mode: 0o600 });
       await rename(tempFile, TOKEN_FILE);
     } finally {
       await rm(tempFile, { force: true }).catch(() => undefined);
