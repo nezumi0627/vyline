@@ -1,0 +1,43 @@
+# Vyline on Fly.io
+#
+#   fly launch --no-deploy   # or: fly apps create <name> and set `app` below
+#   fly volumes create vyline_data --region nrt --size 10
+#   fly deploy
+#
+# One always-on machine: Vyline keeps a long-lived LINE connection, so
+# auto-stop stays off. The image keeps mutable state in /app/data and
+# /app/storage; the storage env vars below fold /app/storage into the
+# single volume mounted at /app/data.
+app = "vyline"
+primary_region = "nrt"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  VYLINE_STORAGE_DIR = "/app/data/storage"
+  VYLINE_CDN_CACHE_DIR = "/app/data/storage/cache/cdn-cache"
+  VYLINE_ICON_CACHE_DIR = "/app/data/storage/cache/icons"
+  VYLINE_MEDIA_STORAGE_DIR = "/app/data/storage/saved-media"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    type = "http"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[mounts]]
+  source = "vyline_data"
+  destination = "/app/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

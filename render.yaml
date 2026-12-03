@@ -1,0 +1,24 @@
+# Vyline on Render (Blueprint) — "Deploy to Render" reads this file.
+# One persistent disk holds everything: the storage env vars fold the
+# image's /app/storage tree into the disk mounted at /app/data.
+services:
+  - type: web
+    name: vyline
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - key: VYLINE_STORAGE_DIR
+        value: /app/data/storage
+      - key: VYLINE_CDN_CACHE_DIR
+        value: /app/data/storage/cache/cdn-cache
+      - key: VYLINE_ICON_CACHE_DIR
+        value: /app/data/storage/cache/icons
+      - key: VYLINE_MEDIA_STORAGE_DIR
+        value: /app/data/storage/saved-media
+    disk:
+      name: vyline-data
+      mountPath: /app/data
+      sizeGB: 10
