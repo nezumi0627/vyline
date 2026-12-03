@@ -366,7 +366,9 @@ async function activatePluginLocked(id: string): Promise<void> {
   const fresh = await getInstalledPlugin(id);
   if (!fresh || !fresh.enabled) {
     try {
-      await candidate.deactivate?.();
+      if (candidate.deactivate) {
+        await withTimeout(Promise.resolve(candidate.deactivate()), `plugin deactivate ${id}`);
+      }
     } catch {
       /* ignore */
     }
@@ -396,7 +398,9 @@ async function deactivatePluginLocked(id: string): Promise<void> {
 export async function initPlugins(): Promise<void> {
   const records = await listInstalledPlugins();
   for (const record of records) {
-    if (!record.enabled) continue;
+    // 一覧取得の後に無効化・削除されていたら起動しない (状態は都度読み直す)。
+    const fresh = await getInstalledPlugin(record.id);
+    if (!fresh?.enabled) continue;
     try {
       await activatePlugin(record.id);
     } catch (error) {
