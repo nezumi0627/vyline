@@ -110,7 +110,6 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
 ];
-const NAV = NAV_GROUPS.flatMap((group) => group.items);
 
 export function SettingsSections() {
   const setScreen = useStore((s) => s.setScreen);
