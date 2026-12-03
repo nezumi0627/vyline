@@ -18,6 +18,7 @@ import { agentIRouter } from "./api/agentI.js";
 import { debugRouter } from "./api/debug.js";
 import { cdnRouter } from "./api/cdn.js";
 import { publicRouter } from "./api/public.js";
+import { mcpRouter } from "./api/mcp.js";
 import { lineOpenApiSpec } from "./api/openapi.line.js";
 import { getClient, restoreAllSessions } from "./line/clientManager.js";
 import { initVylineProfile } from "./vyline/profileBridge.js";
@@ -256,6 +257,7 @@ app.route("/api/plugins", pluginsApi);
 
 // 公開 REST API（Bearer トークン認証）
 app.route("/v1", publicRouter);
+app.route("/mcp", mcpRouter);
 app.route("/api/v1", publicRouter);
 
 // OpenAPI 仕様
