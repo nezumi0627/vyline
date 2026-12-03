@@ -23,7 +23,7 @@ const log = childLogger("pluginPlatform");
 
 const PLUGINS_ROOT = join(process.cwd(), "data", "plugins");
 const LEDGER_PATH = join(PLUGINS_ROOT, "installs.json");
-const MAX_ZIP_BYTES = 20 * 1024 * 1024;
+export const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES = 50 * 1024 * 1024;
 const MAX_FILES = 500;
 const LIFECYCLE_TIMEOUT_MS = 15_000;
@@ -83,9 +83,50 @@ export async function getInstalledPlugin(id: string): Promise<InstalledPluginRec
   return ledger.plugins[id] ?? null;
 }
 
+/** ZIP のセントラルディレクトリから申告上のファイル数と展開後サイズを先に読む。 */
+function declaredZipContents(zipBytes: Uint8Array): { files: number; totalBytes: number } {
+  const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+  let eocd = -1;
+  const floor = Math.max(0, zipBytes.length - 22 - 0xffff);
+  for (let i = zipBytes.length - 22; i >= floor; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("invalid zip archive");
+  const count = view.getUint16(eocd + 10, true);
+  let offset = view.getUint32(eocd + 16, true);
+  let files = 0;
+  let totalBytes = 0;
+  for (let n = 0; n < count; n++) {
+    if (offset + 46 > zipBytes.length || view.getUint32(offset, true) !== 0x02014b50) {
+      throw new Error("invalid zip archive");
+    }
+    const size = view.getUint32(offset + 24, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const name = new TextDecoder().decode(zipBytes.subarray(offset + 46, offset + 46 + nameLength));
+    if (!name.endsWith("/")) {
+      files += 1;
+      // ZIP64 の番兵値は予算超過として扱い、巨大な展開を未然に断つ。
+      totalBytes += size === 0xffffffff ? MAX_EXTRACTED_BYTES + 1 : size;
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return { files, totalBytes };
+}
+
 export async function installPluginFromZip(zipBytes: Uint8Array): Promise<InstalledPluginRecord> {
   if (zipBytes.length === 0) throw new Error("empty zip");
   if (zipBytes.length > MAX_ZIP_BYTES) throw new Error("plugin zip is too large (max 20MB)");
+  // 展開前に申告サイズで予算を判定し、ZIP 爆弾でメモリを枯渇させない。
+  const declared = declaredZipContents(zipBytes);
+  if (declared.files > MAX_FILES) throw new Error("too many files in zip");
+  if (declared.totalBytes > MAX_EXTRACTED_BYTES) {
+    throw new Error("extracted plugin is too large (max 50MB)");
+  }
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(zipBytes);
@@ -111,36 +152,57 @@ export async function installPluginFromZip(zipBytes: Uint8Array): Promise<Instal
   for (const name of names) {
     if (name.includes("\\") || name.startsWith("/")) throw new Error(`unsafe path in zip: ${name}`);
     totalBytes += files[name]!.length;
-    if (totalBytes > MAX_EXTRACTED_BYTES) throw new Error("extracted plugin is too large (max 50MB)");
+    if (totalBytes > MAX_EXTRACTED_BYTES)
+      throw new Error("extracted plugin is too large (max 50MB)");
   }
 
   const sha256 = createHash("sha256").update(zipBytes).digest("hex");
   const dir = pluginDir(manifest.id);
-  const filesDir = pluginFilesDir(manifest.id);
+  const ledger = await loadLedger();
+  const previous = ledger.plugins[manifest.id];
+  // 展開と検証がすべて成功するまで旧版には触らない (失敗時に旧版を失わない)。
+  const staging = join(PLUGINS_ROOT, `.staging-${manifest.id}-${process.pid}`);
+  await rm(staging, { recursive: true, force: true });
+  const stagingFiles = join(staging, "files");
+  await mkdir(stagingFiles, { recursive: true });
+  try {
+    await writeFile(join(staging, "plugin.zip"), zipBytes);
+    for (const name of names) {
+      const target = safeJoin(stagingFiles, name);
+      if (!target) throw new Error(`unsafe path in zip: ${name}`);
+      await mkdir(join(target, ".."), { recursive: true });
+      await writeFile(target, files[name]!);
+    }
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+  // 旧版が稼働中なら止めてから差し替える (更新後も旧版が動き続けない)。
+  if (active.has(manifest.id)) await deactivatePlugin(manifest.id);
+  // プラグイン設定は更新をまたいで保持する。
+  const previousSettings = await readFile(join(dir, "settings.json"), "utf8").catch(() => null);
   await rm(dir, { recursive: true, force: true });
-  await mkdir(filesDir, { recursive: true });
-  await writeFile(join(dir, "plugin.zip"), zipBytes);
-  for (const name of names) {
-    const target = safeJoin(filesDir, name);
-    if (!target) throw new Error(`unsafe path in zip: ${name}`);
-    await mkdir(join(target, ".."), { recursive: true });
-    await writeFile(target, files[name]!);
+  await rename(staging, dir);
+  if (previousSettings !== null) {
+    await writeFile(join(dir, "settings.json"), previousSettings, "utf8");
   }
   const record: InstalledPluginRecord = {
     id: manifest.id,
     manifest,
     sha256,
     installedAt: Date.now(),
-    enabled: true,
+    enabled: previous?.enabled ?? true,
   };
-  const ledger = await loadLedger();
   ledger.plugins[manifest.id] = record;
   await saveLedger();
   log.info({ pluginId: manifest.id, version: manifest.version, sha256 }, "plugin installed");
   return record;
 }
 
-export async function setPluginEnabled(id: string, enabled: boolean): Promise<InstalledPluginRecord> {
+export async function setPluginEnabled(
+  id: string,
+  enabled: boolean,
+): Promise<InstalledPluginRecord> {
   const ledger = await loadLedger();
   const record = ledger.plugins[id];
   if (!record) throw new Error(`plugin not installed: ${id}`);

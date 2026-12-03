@@ -1,5 +1,6 @@
-// プラグイン管理 API。インストールは端末ローカル操作のため、LAN モードでは
-// ローカル限定側に置く (scopedAccount の対象外 = ローカル以外からは到達不可)。
+// プラグイン管理 API。プラグインのコードはバックエンドと同一権限で動くため、
+// LAN モードではペアリング済み端末からも管理させず、ローカル限定にする
+// (index.ts の requireLocalOnLan と同じ規則を、このルーター内で強制する)。
 import { Hono } from "hono";
 import {
   activatePlugin,
@@ -8,12 +9,23 @@ import {
   installPluginFromZip,
   isPluginActive,
   listInstalledPlugins,
+  MAX_ZIP_BYTES,
   removeInstalledPlugin,
   setPluginEnabled,
   type InstalledPluginRecord,
 } from "../line/pluginPlatform.js";
 
 export const pluginsApi = new Hono();
+
+pluginsApi.use("*", async (c, next) => {
+  if (
+    process.env.VYLINE_LAN_ACCESS === "true" &&
+    c.req.header("x-vyline-local-request") !== "1"
+  ) {
+    return c.json({ error: "plugin management is only available from the local machine" }, 403);
+  }
+  await next();
+});
 
 function toResponse(record: InstalledPluginRecord) {
   return {
@@ -43,13 +55,19 @@ pluginsApi.get("/", async (c) => {
 
 pluginsApi.post("/install", async (c) => {
   try {
+    const declaredLength = Number(c.req.header("content-length") ?? 0);
+    if (declaredLength > MAX_ZIP_BYTES) {
+      return c.json({ error: "plugin zip is too large (max 20MB)" }, 413);
+    }
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const record = await installPluginFromZip(bytes);
     let activationError: string | null = null;
-    try {
-      await activatePlugin(record.id);
-    } catch (error) {
-      activationError = errorMessage(error);
+    if (record.enabled) {
+      try {
+        await activatePlugin(record.id);
+      } catch (error) {
+        activationError = errorMessage(error);
+      }
     }
     return c.json({ plugin: toResponse(record), activationError }, 201);
   } catch (error) {
@@ -80,7 +98,8 @@ pluginsApi.post("/:id/disable", async (c) => {
 pluginsApi.delete("/:id", async (c) => {
   try {
     const id = c.req.param("id");
-    if (!(await getInstalledPlugin(id))) return c.json({ error: `plugin not installed: ${id}` }, 404);
+    if (!(await getInstalledPlugin(id)))
+      return c.json({ error: `plugin not installed: ${id}` }, 404);
     await deactivatePlugin(id);
     await removeInstalledPlugin(id);
     return c.json({ ok: true });

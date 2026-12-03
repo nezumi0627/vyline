@@ -122,6 +122,7 @@ export function validateManifest(input: unknown): ManifestValidation {
     }
   }
   if (errors.length > 0) return { ok: false, errors };
+  const author = normalizeAuthor(raw.author);
   const manifest: NormalizedPluginManifest = {
     id,
     name,
@@ -129,7 +130,7 @@ export function validateManifest(input: unknown): ManifestValidation {
     ...(typeof raw.description === "string" && raw.description.trim()
       ? { description: raw.description.trim() }
       : {}),
-    ...(normalizeAuthor(raw.author) ? { author: normalizeAuthor(raw.author) } : {}),
+    ...(author ? { author } : {}),
     ...(typeof raw.createdAt === "string" && raw.createdAt.trim()
       ? { createdAt: raw.createdAt.trim() }
       : {}),
