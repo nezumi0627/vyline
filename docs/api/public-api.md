@@ -23,3 +23,30 @@ curl https://vyline.example/v1/accounts/<active-account-id>/chats \
 Tokens created before account binding have no account and are rejected by account routes. Create a replacement token with an explicit `accountId`, then revoke the old token through `DELETE /v1/tokens/{token}`.
 
 The token store keeps only a SHA-256 digest. The administrator secret is separate from API tokens and must not be reused as an API bearer token.
+
+## MCP over HTTP
+
+The same read-only tools as the stdio MCP server are served over Streamable
+HTTP at `/mcp`, authenticated with the same `/v1` bearer tokens. A token
+needs the `read` scope, and tools can only reach the accounts bound to that
+token. Requests are rate limited per token (300 requests/minute), and
+browser `Origin` headers are restricted to the Vyline host itself (or
+`VYLINE_CORS_ORIGIN`).
+
+Client configuration (for example Claude Code or any MCP client with a
+remote HTTP transport):
+
+```json
+{
+  "mcpServers": {
+    "vyline": {
+      "type": "http",
+      "url": "https://vyline.example/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+The stdio server (`bun run src/mcp.ts`) remains available for local clients
+and needs no token.
