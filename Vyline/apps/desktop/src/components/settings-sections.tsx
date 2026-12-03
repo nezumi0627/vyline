@@ -124,6 +124,13 @@ export function SettingsSections() {
   const [section, setSection] = useState<SettingsSectionId>(
     () => (takeSettingsSection() as SettingsSectionId | null) ?? "read",
   );
+  // デモでは実バックエンドを操作するプラグイン管理を出さない。
+  const navGroups: typeof NAV_GROUPS = [];
+  for (const group of NAV_GROUPS) {
+    const items = demoMode ? group.items.filter((item) => item.key !== "plugins") : group.items;
+    if (items.length > 0) navGroups.push({ ...group, items });
+  }
+  const navItems = navGroups.flatMap((group) => group.items);
   const [nameDraft, setNameDraft] = useState(self.name);
   const [statusDraft, setStatusDraft] = useState(self.status);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -298,7 +305,7 @@ export function SettingsSections() {
       <div className="mx-auto flex w-full max-w-5xl flex-1 overflow-hidden">
         {/* nav */}
         <nav className="vy-scroll hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--vy-border)] p-3 md:block">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.title} className="mb-3">
               <p className="break-words px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--vy-text-dim)]">
                 {uiText(group.title)}
@@ -327,7 +334,7 @@ export function SettingsSections() {
         {/* mobile section chips */}
         <div className="flex w-full flex-col overflow-hidden">
           <div className="vy-scroll flex gap-2 overflow-x-auto border-b border-[var(--vy-border)] px-4 py-2 md:hidden">
-            {NAV.map((n) => (
+            {navItems.map((n) => (
               <button
                 key={n.key}
                 type="button"
@@ -720,7 +727,7 @@ export function SettingsSections() {
               {section === "support" && <SupportSection />}
 
               {section === "beta" && <BetaSection />}
-              {section === "plugins" && <PluginsSection />}
+              {section === "plugins" && !demoMode && <PluginsSection />}
             </div>
           </div>
         </div>
