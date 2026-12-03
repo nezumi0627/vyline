@@ -93,6 +93,7 @@ Thank you to [@yuz-mc](https://github.com/yuz-mc) for creating Vyline's logo and
 ## License
 
 The software is MIT licensed ([LICENSE](LICENSE)); logo and icon assets are separately licensed under CC BY 4.0 ([`logo/LICENCE`](logo/LICENCE)).
+
 ## Deploy
 
 You can deploy to a PaaS using the presets bundled in this repository.

@@ -92,6 +92,7 @@ Vylineのロゴ・アイコンを制作してくださった [@yuz-mc](https://g
 ## ライセンス
 
 ソフトウェア本体はMIT（[LICENSE](LICENSE)）、ロゴ・アイコン素材は別途CC BY 4.0（[`logo/LICENCE`](logo/LICENCE)）です。
+
 ## デプロイ
 
 PaaS へはリポジトリ同梱のプリセットでデプロイできます。
