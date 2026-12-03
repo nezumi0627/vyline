@@ -19,6 +19,7 @@ import { debugRouter } from "./api/debug.js";
 import { cdnRouter } from "./api/cdn.js";
 import { publicRouter } from "./api/public.js";
 import { mcpRouter } from "./api/mcp.js";
+import { requireCfAccess } from "./api/cfAccess.js";
 import { lineOpenApiSpec } from "./api/openapi.line.js";
 import { getClient, restoreAllSessions } from "./line/clientManager.js";
 import { initVylineProfile } from "./vyline/profileBridge.js";
@@ -103,6 +104,9 @@ app.use(
     credentials: true,
   }),
 );
+
+// Cloudflare Access の JWT をバックエンドでも検証する (VYLINE_CF_ACCESS_* 設定時のみ有効)。
+app.use("*", requireCfAccess);
 
 // JSONメディアは互換上Base64を受け取るため、解析前にも総量を制限する。
 // Androidバックアップ等の大きなraw uploadはこの制限対象にしない。
