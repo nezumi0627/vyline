@@ -2,7 +2,7 @@
 
 Cloudflare Workers routes traffic to one Cloudflare Container running the existing Bun backend and bundled desktop UI. The normal local workflow (`bun run dev`) is unchanged.
 
-The container mounts a dedicated R2 bucket at `/mnt/vyline` for account data, session tokens, chat history, backups, media, and caches. Use a bucket reserved for this Vyline instance and an R2 API token limited to that bucket. The mount uses FUSE, so it has higher latency and weaker filesystem semantics than local disk; this deployment is intended for personal use and a single container instance. SQLite uses DELETE journaling and FULL synchronization on this mount (WAL is disabled), but object-backed FUSE still does not provide the same durability guarantees as a local filesystem. Keep independent Vyline backups and do not run multiple containers against the same bucket.
+The container mounts a dedicated R2 bucket at `/mnt/vyline` for account data, session tokens, chat history, backups, media, and caches. Use a bucket reserved for this Vyline instance and an R2 API token limited to that bucket. The mount uses FUSE, so it has higher latency and weaker filesystem semantics than local disk; this deployment is intended for personal use and a single container instance. The SQLite database is the exception: it lives on the container's local disk (`VYLINE_SQLITE_PATH=/app/data/vyline.sqlite`) in WAL mode and is continuously replicated to the same R2 bucket by [Litestream](https://litestream.io) (see `litestream.yml`); `start.sh` restores it before the backend starts. Keep independent Vyline backups and do not run multiple containers against the same bucket.
 
 ## Prerequisites
 
@@ -43,6 +43,6 @@ The Worker sends all paths, including the UI and WebSocket endpoints, to the sam
 - Local primary workflow: `bun run dev` from the repository root; data stays in the existing local `Vyline/backend/data` directories.
 - Cloudflare preview: `npm run dev`; it builds the same container and requires Docker plus R2 credentials in `.dev.vars`.
 - Cloudflare deployment: `npm run deploy`; the running backend and frontend are served from the container.
-- Cloudflare SQLite uses `VYLINE_SQLITE_JOURNAL_MODE=DELETE` and `VYLINE_SQLITE_SYNCHRONOUS=FULL`; startup fails if SQLite cannot apply the requested journal mode.
+- Cloudflare SQLite runs on the container's local disk with the default WAL journaling and is replicated to R2 by Litestream; the JSON stores, media, and caches stay on the FUSE mount under `/mnt/vyline`.
 
 Do not use a public Worker hostname without Cloudflare Access. Vyline stores LINE session tokens and message/media data in the configured R2 bucket.

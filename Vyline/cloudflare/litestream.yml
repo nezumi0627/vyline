@@ -1,0 +1,16 @@
+# Litestream replication for the Cloudflare Containers deployment.
+#
+# The SQLite database (vyline.sqlite) lives on the container's local
+# disk in WAL mode. Litestream continuously replicates it to the R2
+# bucket below and start.sh restores it before the backend starts.
+# Credentials come from the AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
+# Worker secrets, the same ones used for the FUSE mount.
+dbs:
+  - path: /app/data/vyline.sqlite
+    replicas:
+      - type: s3
+        bucket: ${R2_BUCKET_NAME}
+        path: litestream/vyline
+        endpoint: https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+        region: auto
+        sync-interval: 1s

@@ -18,11 +18,20 @@ RUN ARCH="$(dpkg --print-architecture)" \
   && rm /tmp/tigrisfs.tar.gz \
   && chmod +x /usr/local/bin/tigrisfs
 
+ARG LITESTREAM_VERSION=0.5.19
+RUN ARCH="$(dpkg --print-architecture)" \
+  && case "$ARCH" in amd64) LITESTREAM_ARCH=x86_64 ;; arm64) LITESTREAM_ARCH=arm64 ;; *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;; esac \
+  && curl -fL "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-${LITESTREAM_ARCH}.tar.gz" -o /tmp/litestream.tar.gz \
+  && tar -xzf /tmp/litestream.tar.gz -C /usr/local/bin/ \
+  && rm /tmp/litestream.tar.gz \
+  && chmod +x /usr/local/bin/litestream
+
 WORKDIR /app
 COPY .build-context/package.json .build-context/bun.lock ./
 COPY .build-context/Vyline/ ./Vyline/
 RUN bun install --production --frozen-lockfile --ignore-scripts
 COPY --from=build /app/Vyline/apps/desktop/dist ./Vyline/apps/desktop/dist
+COPY litestream.yml /app/litestream.yml
 COPY start.sh /usr/local/bin/vyline-cloudflare-start
 RUN chmod +x /usr/local/bin/vyline-cloudflare-start
 

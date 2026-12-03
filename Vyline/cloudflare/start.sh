@@ -26,8 +26,16 @@ until mountpoint -q /mnt/vyline; do
   sleep 1
 done
 
+# SQLite lives on local disk; restore the latest replica from R2 first.
+mkdir -p /app/data
+/usr/local/bin/litestream restore -config /app/litestream.yml \
+  -if-replica-exists /app/data/vyline.sqlite
+
 cd /app
-bun run server &
+# Litestream supervises the backend: it replicates WAL changes to R2
+# while the backend runs and forwards termination signals to it.
+/usr/local/bin/litestream replicate -config /app/litestream.yml \
+  -exec "bun run server" &
 backend_pid=$!
 
 shutdown() {
