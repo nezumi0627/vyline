@@ -46,3 +46,14 @@ The Worker sends all paths, including the UI and WebSocket endpoints, to the sam
 - Cloudflare SQLite runs on the container's local disk with the default WAL journaling and is replicated to R2 by Litestream; the JSON stores, media, and caches stay on the FUSE mount under `/mnt/vyline`.
 
 Do not use a public Worker hostname without Cloudflare Access. Vyline stores LINE session tokens and message/media data in the configured R2 bucket.
+
+## Backend-side Access verification (optional)
+
+Access is enforced at the Cloudflare edge, but the backend can also verify the `Cf-Access-Jwt-Assertion` header itself, so a request that reaches the origin without passing Access is rejected even though it arrives from the local `cloudflared` process. For this preset, add both values to `vars` in `wrangler.jsonc` (the Worker forwards them to the container as environment variables of the same name):
+
+- `VYLINE_CF_ACCESS_TEAM_DOMAIN` — your Access team domain, e.g. `your-team.cloudflareaccess.com`
+- `VYLINE_CF_ACCESS_AUD` — the application audience (AUD) tag of the Access application protecting the custom domain (Zero Trust → Access → Applications → your application → Overview)
+
+For non-Cloudflare deployments, set the same two environment variables on the backend process directly.
+
+When both are set, every HTTP request — including the call WebSocket upgrade, which is handled outside the HTTP router — must carry a valid Access JWT (RS256 signature verified against the team JWKS, issuer and audience checked); anything else is rejected with 401. The single exception is `GET /healthz`, which returns no sensitive data and stays reachable for platform health checks. JWKS is always fetched over HTTPS, even if the team domain is written with an `http://` scheme. Setting only one of the two is treated as a misconfiguration and all requests are rejected with 503. Leave both unset to keep edge-only enforcement.
