@@ -20,14 +20,21 @@ primary_region = "nrt"
   VYLINE_ICON_CACHE_DIR = "/app/data/storage/cache/icons"
   VYLINE_MEDIA_STORAGE_DIR = "/app/data/storage/saved-media"
 
-[http_service]
+# No public HTTP service on purpose: Vyline's backend is built for local
+# use, and its management API (including plugin installation, which runs
+# third-party code with the backend's privileges) must never sit on a
+# public URL without an authenticated edge. Reach the app privately via
+# `flyctl proxy 3000 -a vyline` or a Fly WireGuard connection, put a
+# Cloudflare Tunnel with Access in front of it, or use the built-in
+# Tailscale sidecar. See docs/deployment/paas.md.
+[[services]]
   internal_port = 3000
-  force_https = true
+  protocol = "tcp"
   auto_stop_machines = "off"
   auto_start_machines = true
   min_machines_running = 1
 
-  [[http_service.checks]]
+  [[services.http_checks]]
     type = "http"
     path = "/healthz"
     interval = "30s"
