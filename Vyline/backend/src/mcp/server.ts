@@ -3,11 +3,23 @@ import type { Message } from "@vyline/types";
 import * as z from "zod/v4";
 
 /**
- * mcp/server.ts — Vyline MCP サーバーの共通実装。
+ * mcp/server.ts — Vyline MCP サーバーのツール定義。
  *
  * stdio 入口 (src/mcp.ts) と HTTP 入口 (src/api/mcp.ts) の両方から使う。
  * ツールはすべて読み取り専用で、E2EE 鍵や raw contentMetadata は返さない。
+ * LINE セッションの管理とストア群は mcp/session.ts に置く。
  */
+
+import {
+  chatStore,
+  closeVylineMcpSessions,
+  ensureSession,
+  lineService,
+  requireAccount,
+  tokenStore,
+} from "./session.js";
+
+export { closeVylineMcpSessions };
 
 export interface VylineMcpServerOptions {
   /** 指定時はこのアカウント ID 以外を拒否する (HTTP 経由のトークン制限用)。 */
@@ -15,18 +27,6 @@ export interface VylineMcpServerOptions {
   /** stdio 用: サーバー終了時に LINE セッションを片付ける。 */
   closeOnServerClose?: boolean;
 }
-
-const [lineClient, lineService, chatStore, tokenStore, sqliteStore] = await Promise.all([
-  import("../line/clientManager.js"),
-  import("../service/lineService.js"),
-  import("../storage/chatStore.js"),
-  import("../storage/tokenStore.js"),
-  import("../storage/sqlite.js"),
-]);
-
-const sessionInflight = new Map<string, Promise<void>>();
-const connectedAccounts = new Set<string>();
-let cleanupTask: Promise<void> | undefined;
 
 function json(value: unknown): string {
   return JSON.stringify(value, (_key, item) => (typeof item === "bigint" ? String(item) : item), 2);
@@ -57,49 +57,6 @@ async function run<T>(operation: () => Promise<T>) {
       error instanceof Error ? error.message : "unknown error",
     );
     return failed();
-  }
-}
-
-async function requireAccount(
-  accountId: string,
-  allowedAccountIds?: readonly string[],
-): Promise<void> {
-  if (allowedAccountIds && !allowedAccountIds.includes(accountId)) {
-    throw new Error("account is not allowed for this token");
-  }
-  const accounts = await tokenStore.loadTokens();
-  if (!Object.hasOwn(accounts, accountId)) throw new Error("saved account not found");
-}
-
-async function ensureSession(
-  accountId: string,
-  allowedAccountIds?: readonly string[],
-): Promise<void> {
-  await requireAccount(accountId, allowedAccountIds);
-  if (connectedAccounts.has(accountId) && lineClient.getAuthToken(accountId)) return;
-  const existing = sessionInflight.get(accountId);
-  if (existing) return existing;
-
-  const task = (async () => {
-    await lineClient.loginWithToken(accountId);
-    try {
-      // ログイン処理中にアカウントが削除されていたら、復元した
-      // セッションを破棄して資格情報を再保存させない。
-      await requireAccount(accountId, allowedAccountIds);
-    } catch (error) {
-      lineClient.removeClient(accountId);
-      throw error;
-    }
-    connectedAccounts.add(accountId);
-  })();
-  sessionInflight.set(accountId, task);
-  try {
-    await task;
-  } catch (error) {
-    connectedAccounts.delete(accountId);
-    throw error;
-  } finally {
-    sessionInflight.delete(accountId);
   }
 }
 
@@ -135,34 +92,6 @@ function safeMessage(message: Message & { chatMid?: string }, fallbackChatMid: s
     relatedMessageId: message.relatedMessageId,
     messageState: message.messageState,
   };
-}
-
-export async function closeVylineMcpSessions(): Promise<void> {
-  if (cleanupTask) return cleanupTask;
-  cleanupTask = (async () => {
-    await Promise.allSettled([...sessionInflight.values()]);
-    const accounts = [...connectedAccounts];
-    const savedAccounts = await tokenStore.loadTokens();
-    await Promise.all(
-      accounts.map(async (accountId) => {
-        // 終了処理中に削除されたアカウントの資格情報は再保存しない。
-        if (!Object.hasOwn(savedAccounts, accountId)) {
-          lineClient.removeClient(accountId);
-          return;
-        }
-        const refreshedToken = lineClient.getAuthToken(accountId);
-        try {
-          if (refreshedToken) await tokenStore.saveToken(accountId, refreshedToken);
-        } catch (error) {
-          console.error("Vyline MCP token update failed for an account.");
-        } finally {
-          lineClient.removeClient(accountId);
-        }
-      }),
-    );
-    sqliteStore.closeSqlite();
-  })();
-  return cleanupTask;
 }
 
 export function createVylineMcpServer(options: VylineMcpServerOptions = {}): McpServer {

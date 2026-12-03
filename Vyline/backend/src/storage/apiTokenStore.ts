@@ -13,16 +13,6 @@ const TOKEN_FILE = join(DATA_DIR, "api-tokens.json");
 const VALID_SCOPES = new Set(["read", "write"]);
 const LAST_USED_PERSIST_INTERVAL_MS = 60_000;
 
-type StoredApiToken = {
-  tokenHash?: string;
-  token?: string;
-  name: string;
-  scopes: string[];
-  accountIds: string[];
-  createdAt: string;
-  lastUsedAt?: string;
-};
-
 export interface ApiToken {
   token?: string;
   tokenHash?: string;
@@ -33,7 +23,7 @@ export interface ApiToken {
   lastUsedAt?: string;
 }
 
-let cache: StoredApiToken[] | null = null;
+let cache: ApiToken[] | null = null;
 let saveQueue = Promise.resolve();
 
 function normalizeScopes(scopes: unknown): string[] {
@@ -72,21 +62,21 @@ function tokenHashMatches(token: string, expectedHash: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-async function load(): Promise<StoredApiToken[]> {
+async function load(): Promise<ApiToken[]> {
   if (cache) return cache;
 
   try {
     const raw = await readFile(TOKEN_FILE, "utf8");
     // Tighten a ledger written before the 0600 writes were introduced.
     await chmod(TOKEN_FILE, 0o600).catch(() => {});
-    const parsed = JSON.parse(raw) as StoredApiToken[];
+    const parsed = JSON.parse(raw) as ApiToken[];
     let migrated = false;
 
     cache = parsed.map((entry) => {
       const scopes = normalizeScopes(entry.scopes);
       const accountIds = normalizeAccountIds(entry.accountIds);
       const tokenHash = entry.tokenHash ?? (entry.token ? hashToken(entry.token) : undefined);
-      const record: StoredApiToken = {
+      const record: ApiToken = {
         name: entry.name,
         scopes,
         accountIds,
@@ -110,7 +100,7 @@ async function load(): Promise<StoredApiToken[]> {
   return cache;
 }
 
-async function save(tokens: StoredApiToken[]): Promise<void> {
+async function save(tokens: ApiToken[]): Promise<void> {
   mkdirSync(DATA_DIR, { recursive: true });
   const payload = JSON.stringify(tokens, null, 2);
   const tempFile = `${TOKEN_FILE}.${randomBytes(8).toString("hex")}.tmp`;
@@ -147,7 +137,7 @@ export async function createToken(
   if (normalizedAccountIds.length === 0) {
     throw new Error("at least one accountId is required");
   }
-  const record: StoredApiToken = {
+  const record: ApiToken = {
     tokenHash: hashToken(token),
     name,
     scopes: normalizeScopes(scopes),
