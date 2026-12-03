@@ -1,0 +1,20 @@
+# OSV-Scanner configuration for the sidecar module.
+#
+# Kept next to go.mod: osv-scanner applies the config found in the
+# scanned file's own directory tree, and the repository-root config
+# was reported as unused for findings sourced from this go.mod.
+
+[[IgnoredVulns]]
+id = "GO-2025-3884"
+# gorilla/csrf is a transitive dependency of tailscale.com.
+# GO-2025-3884 (GHSA-82ff-hg59-8x73) covers improper validation of
+# TrustedOrigins; the sidecar never configures TrustedOrigins, and
+# upstream has no fixed release yet (introduced in v1.7.3, the
+# latest release). Remove this once gorilla/csrf ships a fix.
+ignoreUntil = 2027-06-01
+reason = "gorilla/csrf via tailscale.com; TrustedOrigins is never configured by the sidecar and no fixed release exists upstream."
+
+[[IgnoredVulns]]
+id = "GHSA-82ff-hg59-8x73"
+ignoreUntil = 2027-06-01
+reason = "Alias of GO-2025-3884; see the entry above."
