@@ -1,0 +1,11 @@
+{
+  "id": "dev.vyline.hello",
+  "name": "Hello Vyline",
+  "version": "1.0.0",
+  "description": "受信メッセージをログに残し、件数をプラグイン設定に数えるサンプルプラグイン。",
+  "author": { "name": "nezumi0627" },
+  "createdAt": "2026-12-02",
+  "license": "MIT",
+  "main": "index.ts",
+  "permissions": ["messages:read", "settings:read", "settings:write"]
+}
