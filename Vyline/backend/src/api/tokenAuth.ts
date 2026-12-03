@@ -28,8 +28,8 @@ function pruneRateWindows(now: number): void {
   for (const [key] of oldest) rateWindows.delete(key);
 }
 
-/** Bearer トークン認証 + レート制限。失敗時は Response を返す */
-export async function requireApiToken(
+/** Bearer トークンの検証だけを行う (レート制限は消費しない)。失敗時は Response を返す */
+export async function authenticateApiToken(
   c: Context<any>,
 ): Promise<{ token: ApiToken; tokenStr: string } | Response> {
   const auth = c.req.header("authorization") ?? "";
@@ -41,23 +41,39 @@ export async function requireApiToken(
   if (!apiToken) {
     return c.json({ ok: false, error: "Invalid or revoked token" }, 401);
   }
+  return { token: apiToken, tokenStr };
+}
+
+/** トークンのレート制限を1回分消費する。超過時は 429 Response、問題なければ null */
+export function consumeRateLimit(c: Context<any>, apiToken: ApiToken): Response | null {
   const rateKey = apiToken.tokenHash ?? apiToken.name;
   const now = Date.now();
   pruneRateWindows(now);
   const current = rateWindows.get(rateKey);
   if (!current || now - current.startedAt >= RATE_LIMIT_WINDOW_MS) {
     rateWindows.set(rateKey, { startedAt: now, count: 1 });
-  } else {
-    current.count += 1;
-    if (current.count > RATE_LIMIT_MAX_REQUESTS) {
-      c.header(
-        "Retry-After",
-        String(Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - current.startedAt)) / 1000))),
-      );
-      return c.json({ ok: false, error: "rate limit exceeded" }, 429);
-    }
+    return null;
   }
-  return { token: apiToken, tokenStr };
+  current.count += 1;
+  if (current.count > RATE_LIMIT_MAX_REQUESTS) {
+    c.header(
+      "Retry-After",
+      String(Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - current.startedAt)) / 1000))),
+    );
+    return c.json({ ok: false, error: "rate limit exceeded" }, 429);
+  }
+  return null;
+}
+
+/** Bearer トークン認証 + レート制限。失敗時は Response を返す */
+export async function requireApiToken(
+  c: Context<any>,
+): Promise<{ token: ApiToken; tokenStr: string } | Response> {
+  const auth = await authenticateApiToken(c);
+  if (auth instanceof Response) return auth;
+  const limited = consumeRateLimit(c, auth.token);
+  if (limited) return limited;
+  return auth;
 }
 
 /** トークンのスコープ確認。失敗時は Response を返す */

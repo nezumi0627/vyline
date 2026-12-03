@@ -18,9 +18,8 @@ const sessionInflight = new Map<string, Promise<void>>();
 const connectedAccounts = new Set<string>();
 let cleanupTask: Promise<void> | undefined;
 
-
 export { chatStore, lineClient, lineService, sqliteStore, tokenStore };
-async function requireAccount(
+export async function requireAccount(
   accountId: string,
   allowedAccountIds?: readonly string[],
 ): Promise<void> {
@@ -31,7 +30,7 @@ async function requireAccount(
   if (!Object.hasOwn(accounts, accountId)) throw new Error("saved account not found");
 }
 
-async function ensureSession(
+export async function ensureSession(
   accountId: string,
   allowedAccountIds?: readonly string[],
 ): Promise<void> {

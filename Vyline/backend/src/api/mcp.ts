@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { childLogger } from "../logger.js";
 import { createVylineMcpServer } from "../mcp/server.js";
-import { requireApiToken, requireScope } from "./tokenAuth.js";
+import { authenticateApiToken, consumeRateLimit, requireScope } from "./tokenAuth.js";
 
 const log = childLogger("mcp-http");
 
@@ -62,10 +62,13 @@ const handler = createMcpHandler(
 export const mcpRouter = new Hono();
 
 mcpRouter.all("/", async (c) => {
-  const auth = await requireApiToken(c);
+  const auth = await authenticateApiToken(c);
   if (auth instanceof Response) return auth;
+  // スコープ不足はレート制限を消費せずに 403 で返す (従来の /mcp の挙動)。
   const permission = requireScope(c, auth.token, "read");
   if (permission instanceof Response) return permission;
+  const limited = consumeRateLimit(c, auth.token);
+  if (limited) return limited;
   if (!originAllowed(c)) {
     return c.json({ ok: false, error: "origin not allowed" }, 403);
   }
