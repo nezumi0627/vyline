@@ -112,6 +112,7 @@ function requireAdmin(c: Context<any>): true | Response {
   const auth = c.req.header("authorization") ?? "";
   const secret = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!secretEquals(secret, adminSecret)) {
+    c.header("WWW-Authenticate", "Bearer");
     return c.json({ ok: false, error: "Invalid admin secret" }, 401);
   }
   return true;

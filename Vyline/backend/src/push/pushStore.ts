@@ -28,7 +28,11 @@ function pushDir(): string {
 
 async function readJson<T>(name: string, fallback: T): Promise<T> {
   try {
-    return JSON.parse(await readFile(join(pushDir(), name), "utf8")) as T;
+    const parsed = JSON.parse(await readFile(join(pushDir(), name), "utf8")) as T;
+    // Tighten files written before the 0600 writes were introduced (e.g. an
+    // existing vapid.json still holding the VAPID private key).
+    await chmod(join(pushDir(), name), 0o600).catch(() => {});
+    return parsed;
   } catch {
     return fallback;
   }

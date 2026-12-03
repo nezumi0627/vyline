@@ -77,6 +77,8 @@ async function load(): Promise<StoredApiToken[]> {
 
   try {
     const raw = await readFile(TOKEN_FILE, "utf8");
+    // Tighten a ledger written before the 0600 writes were introduced.
+    await chmod(TOKEN_FILE, 0o600).catch(() => {});
     const parsed = JSON.parse(raw) as StoredApiToken[];
     let migrated = false;
 
