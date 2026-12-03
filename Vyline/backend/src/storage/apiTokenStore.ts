@@ -4,7 +4,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getDataDir } from "./dataDir.js";
 
@@ -77,6 +77,8 @@ async function load(): Promise<StoredApiToken[]> {
 
   try {
     const raw = await readFile(TOKEN_FILE, "utf8");
+    // Tighten a ledger written before the 0600 writes were introduced.
+    await chmod(TOKEN_FILE, 0o600).catch(() => {});
     const parsed = JSON.parse(raw) as StoredApiToken[];
     let migrated = false;
 
@@ -115,7 +117,10 @@ async function save(tokens: StoredApiToken[]): Promise<void> {
 
   const queuedSave = saveQueue.then(async () => {
     try {
-      await writeFile(tempFile, payload, "utf8");
+      await writeFile(tempFile, payload, { encoding: "utf8", mode: 0o600 });
+      // writeFile's mode only applies when the file is created; chmod makes
+      // 0600 hold even if a stale temp file was left behind by a crash.
+      await chmod(tempFile, 0o600);
       await rename(tempFile, TOKEN_FILE);
     } finally {
       await rm(tempFile, { force: true }).catch(() => undefined);

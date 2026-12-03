@@ -7,6 +7,7 @@
  * トークン管理（POST/GET/DELETE /v1/tokens）は VYLINE_API_ADMIN_SECRET で保護。
  */
 
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { childLogger } from "../logger.js";
@@ -93,18 +94,26 @@ function requireAccount(c: Context<any>, token: ApiToken, accountId: string): tr
   return true;
 }
 
+/** 秘密情報の定数時間比較（長さの違いを吸収するためハッシュ同士で比べる）。 */
+function secretEquals(a: string, b: string): boolean {
+  const da = createHash("sha256").update(a, "utf8").digest();
+  const db = createHash("sha256").update(b, "utf8").digest();
+  return timingSafeEqual(da, db);
+}
+
 function requireAdmin(c: Context<any>): true | Response {
   const adminSecret = process.env.VYLINE_API_ADMIN_SECRET;
   if (!adminSecret) {
     return c.json(
       { ok: false, error: "Admin API not configured (set VYLINE_API_ADMIN_SECRET)" },
-      403,
+      503,
     );
   }
   const auth = c.req.header("authorization") ?? "";
   const secret = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (secret !== adminSecret) {
-    return c.json({ ok: false, error: "Invalid admin secret" }, 403);
+  if (!secretEquals(secret, adminSecret)) {
+    c.header("WWW-Authenticate", "Bearer");
+    return c.json({ ok: false, error: "Invalid admin secret" }, 401);
   }
   return true;
 }

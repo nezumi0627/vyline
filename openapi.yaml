@@ -387,8 +387,14 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/ApiToken"
-        "403":
+        "401":
           description: 管理者認証エラー
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: 管理 API が未設定（VYLINE_API_ADMIN_SECRET 未設定）
           content:
             application/json:
               schema:
@@ -440,8 +446,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "403":
+        "401":
           description: 管理者認証エラー
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: 管理 API が未設定（VYLINE_API_ADMIN_SECRET 未設定）
           content:
             application/json:
               schema:
@@ -469,8 +481,14 @@ paths:
                 properties:
                   ok:
                     type: boolean
-        "403":
+        "401":
           description: 管理者認証エラー
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: 管理 API が未設定（VYLINE_API_ADMIN_SECRET 未設定）
           content:
             application/json:
               schema:

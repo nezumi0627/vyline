@@ -4,7 +4,7 @@
  * VAPID 鍵と Web Push 購読の永続化。保存先はデータディレクトリの push/ 配下。
  * VAPID 秘密鍵はサーバー外に出さない（公開鍵だけを API で返す）。
  */
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getDataDir } from "../storage/dataDir.js";
 import { generateVapidKeys, type VapidKeys } from "./webPush.js";
@@ -28,7 +28,11 @@ function pushDir(): string {
 
 async function readJson<T>(name: string, fallback: T): Promise<T> {
   try {
-    return JSON.parse(await readFile(join(pushDir(), name), "utf8")) as T;
+    const parsed = JSON.parse(await readFile(join(pushDir(), name), "utf8")) as T;
+    // Tighten files written before the 0600 writes were introduced (e.g. an
+    // existing vapid.json still holding the VAPID private key).
+    await chmod(join(pushDir(), name), 0o600).catch(() => {});
+    return parsed;
   } catch {
     return fallback;
   }
@@ -37,7 +41,11 @@ async function readJson<T>(name: string, fallback: T): Promise<T> {
 async function writeJson(name: string, value: unknown): Promise<void> {
   await mkdir(pushDir(), { recursive: true });
   const tmp = join(pushDir(), `${name}.tmp`);
-  await writeFile(tmp, JSON.stringify(value, null, 2));
+  // vapid.json には VAPID 秘密鍵が入るため、台帳ファイルは所有者のみ読み書き可。
+  await writeFile(tmp, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
+  // The tmp name is fixed, so a leftover from a crash could already exist
+  // with looser permissions; chmod makes 0600 hold in that case too.
+  await chmod(tmp, 0o600);
   await rename(tmp, join(pushDir(), name));
 }
 

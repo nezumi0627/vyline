@@ -63,6 +63,13 @@ const MAX_REQUEST_BODY_BYTES = Number(
 );
 const LAN_ACCESS = process.env.VYLINE_LAN_ACCESS === "true";
 const HOST = LAN_ACCESS ? "0.0.0.0" : (process.env.VYLINE_HOST ?? "127.0.0.1");
+if (LAN_ACCESS) {
+  logger.warn(
+    "VYLINE_LAN_ACCESS=true: Vyline listens on all interfaces over plaintext HTTP. " +
+      "Session tokens and message content can be read by anyone on the same network. " +
+      "Prefer Tailscale or a TLS-terminating reverse proxy for remote access.",
+  );
+}
 const CORS_ORIGIN = process.env.VYLINE_CORS_ORIGIN ?? "http://localhost:5173";
 const CORS_ORIGINS = new Set(
   CORS_ORIGIN.split(",")
@@ -146,6 +153,7 @@ app.use("/line/*", requireLanSubdevice);
 app.use("/line/:accountId/proxy", requireLocalOnLan);
 app.use("/beta/agent-i/*", requireLanSubdevice);
 app.use("/debug/*", requireLocalOnLan);
+app.use("/metrics", requireLocalOnLan);
 app.use("/api/line/:accountId/proxy", requireLocalOnLan);
 app.use("/api/tailscale/*", requireLocalOnLan);
 
