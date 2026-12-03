@@ -106,13 +106,13 @@ function requireAdmin(c: Context<any>): true | Response {
   if (!adminSecret) {
     return c.json(
       { ok: false, error: "Admin API not configured (set VYLINE_API_ADMIN_SECRET)" },
-      403,
+      503,
     );
   }
   const auth = c.req.header("authorization") ?? "";
   const secret = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!secretEquals(secret, adminSecret)) {
-    return c.json({ ok: false, error: "Invalid admin secret" }, 403);
+    return c.json({ ok: false, error: "Invalid admin secret" }, 401);
   }
   return true;
 }
