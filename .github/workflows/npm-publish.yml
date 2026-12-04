@@ -11,7 +11,6 @@ on:
         options:
           - vyl
           - cli
-          - create-plugin
           - all
       dry_run:
         description: "Run npm publish --dry-run"
@@ -46,7 +45,6 @@ jobs:
         run: |
           bun run --cwd Vyline/packages/cli typecheck
           bun run --cwd Vyline/packages/vyl typecheck
-          bun run --cwd Vyline/packages/create-plugin typecheck
       - name: npm dry run
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
@@ -56,9 +54,6 @@ jobs:
           fi
           if [[ "${{ inputs.package }}" == "vyl" || "${{ inputs.package }}" == "all" ]]; then
             npm publish --dry-run --workspace Vyline/packages/vyl
-          fi
-          if [[ "${{ inputs.package }}" == "create-plugin" || "${{ inputs.package }}" == "all" ]]; then
-            npm publish --dry-run --workspace Vyline/packages/create-plugin
           fi
       - name: npm publish
         if: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
@@ -71,7 +66,4 @@ jobs:
           fi
           if [[ "${{ github.event_name }}" == "release" || "${{ inputs.package }}" == "vyl" || "${{ inputs.package }}" == "all" ]]; then
             npm publish --workspace Vyline/packages/vyl
-          fi
-          if [[ "${{ github.event_name }}" == "release" || "${{ inputs.package }}" == "create-plugin" || "${{ inputs.package }}" == "all" ]]; then
-            npm publish --workspace Vyline/packages/create-plugin
           fi
