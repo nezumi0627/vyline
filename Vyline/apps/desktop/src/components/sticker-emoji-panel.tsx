@@ -108,7 +108,10 @@ export function StickerEmojiPanel({
     items: Array<{ packageId: string; stickerId: string; x?: number; y?: number; size?: number }>,
   ) => Promise<void> | void;
 }) {
-  const demoMode = typeof window !== "undefined" && window.location.pathname === "/pr-demo";
+  // デモ判定は開発時のみ有効にする。本番では /pr-demo が /* (VylineApp) に
+  // 落ちるため、URL だけを見ると実チャットでサンプルカタログが有効になってしまう。
+  const demoMode =
+    import.meta.env.DEV && typeof window !== "undefined" && window.location.pathname === "/pr-demo";
   const [tab, setTab] = useState<Tab>("sticker");
   const [favorites, setFavorites] = useState<StickerFavorite[]>(() =>
     accountId && !demoMode ? loadStickerFavorites(accountId) : [],
