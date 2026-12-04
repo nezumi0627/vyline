@@ -8,6 +8,7 @@ import { createSupportZip, redactSupportValue } from "@/lib/supportBundle";
 import { getBetaFeatureConsentHistory } from "@/lib/betaConsent";
 import { useThemeStore } from "@/stores/themeStore";
 import { SupportBot } from "./support-bot";
+import { DiagnosticsSection } from "@/components/settings/diagnostics-section";
 import {
   buildSupportIssueBody,
   SUPPORT_CATEGORIES,
@@ -401,6 +402,8 @@ export function SupportSection() {
           )}
         </div>
       )}
+
+      <DiagnosticsSection />
 
       <ActionFeedback error={error || null} status={notice || null} className="mt-3 text-sm" />
     </section>
