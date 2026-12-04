@@ -214,121 +214,100 @@ export async function decryptE2EEMessageSafe(
     await ensureGroupE2EEKey(client, accountId, chatMid);
   }
 
-  // 自分が送ったグループ履歴: プロトコルスタックは mid 既定の「最新」pub を使うため、
-  // envelope の senderKeyId に合わせて一時的に mid 鍵を差し替える
-  const myMidForSwap = client.base.profile?.mid;
-  const isSelf = Boolean(myMidForSwap && String(msg.from) === myMidForSwap);
-  const senderKeyIdForSwap = chunkKeyId(msg.chunks?.[3]);
-  let swappedMidKey: string | null = null;
-  if (isGroupLike && isSelf && senderKeyIdForSwap != null && myMidForSwap) {
-    try {
-      const byId = await client.base.storage.get(`e2eeKeys:${senderKeyIdForSwap}`);
-      if (byId && typeof byId === "string") {
-        const prev = await client.base.storage.get(`e2eeKeys:${myMidForSwap}`);
-        swappedMidKey = typeof prev === "string" ? prev : null;
-        await client.base.storage.set(`e2eeKeys:${myMidForSwap}`, byId);
-      }
-    } catch {
-      /* ignore */
-    }
-  }
+  // 自分が送ったグループ履歴: プロトコルスタックは envelope の senderKeyId で自己鍵を
+  // ピン留めするため、共有ストレージの e2eeKeys:<mid> を復号中に一時書き換えする
+  // 従来の swap は不要 (同時復号で競合するため廃止)
+  const myMid = client.base.profile?.mid;
+  const isSelf = Boolean(myMid && String(msg.from) === myMid);
 
   try {
+    return await decryptViaLetterSealingOrProtocol(client, chatMid, msg, isSelf);
+  } catch (firstErr) {
+    const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+    const isMissingKey = firstMsg.includes("missing self privKey");
+    const isAuthFail =
+      firstMsg.includes("BAD_DECRYPT") ||
+      firstMsg.includes("OPENSSL") ||
+      firstMsg.includes("unable to authenticate") ||
+      firstMsg.includes("Unsupported state");
+    if (isMissingKey) {
+      // 秘密鍵が無いメッセージはリトライしても復旧しない（dump 再抽出が必要）
+      log.warn(
+        { accountId, chatMid, msgId: String(msg.id), err: firstMsg },
+        "E2EE missing self key — skip retry",
+      );
+      return msg;
+    }
+    if (!isAuthFail) throw firstErr;
+
+    log.warn(
+      { accountId, chatMid, msgId: String(msg.id) },
+      "E2EE auth fail — clearing key cache and retrying",
+    );
+
+    const senderKeyId = chunkKeyId(msg.chunks?.[3]);
+    const receiverKeyId = chunkKeyId(msg.chunks?.[4]);
+    const peerMid = isSelf ? String(msg.to ?? chatMid) : String(msg.from ?? chatMid);
+    const peerKeyId = isSelf ? receiverKeyId : senderKeyId;
+    const groupKeyId = isGroupLike ? groupKeyIdFromMessage(msg) : null;
+    try {
+      if (!isGroupLike) {
+        const clearKey = e2eeChatCacheKey(accountId, chatMid);
+        if (!dmPubKeyCleared.has(clearKey)) {
+          if (peerMid.startsWith("u") && peerKeyId !== null) {
+            invalidatePeerPubCache(client, peerMid, peerKeyId);
+            await client.base.storage.delete(peerPubCacheKey(peerMid, peerKeyId));
+          }
+          if (peerMid.startsWith("u") && senderKeyId !== null) {
+            invalidatePeerPubCache(client, peerMid, senderKeyId);
+            await client.base.storage.delete(peerPubCacheKey(peerMid, senderKeyId));
+          }
+          if (peerMid.startsWith("u") && receiverKeyId !== null) {
+            invalidatePeerPubCache(client, peerMid, receiverKeyId);
+          }
+          dmPubKeyCleared.add(clearKey);
+        }
+      } else {
+        if (senderKeyId !== null) {
+          await client.base.storage.delete(selfPubCacheKey(senderKeyId));
+          await client.base.storage.delete(`e2eePublicKeys:${senderKeyId}`);
+        }
+        // グループ専用。USER チャットで呼ぶと disallowed chatType: USER になる
+        const isGroup = chatMid.startsWith("c") || chatMid.startsWith("r");
+        if (isGroup) {
+          await client.base.storage.delete(`e2eeGroupKeys:${chatMid}`);
+          const cacheKey = e2eeChatCacheKey(accountId, chatMid);
+          groupKeyWarm.delete(cacheKey);
+          groupKeyWarmFailed.delete(cacheKey);
+          if (groupKeyId != null) {
+            await client.base.storage
+              .delete(`e2eeGroupKeys:${chatMid}:${groupKeyId}`)
+              .catch(() => undefined);
+            await ensureGroupKeyById(client, chatMid, groupKeyId);
+          } else {
+            await ensureGroupE2EEKey(client, accountId, chatMid);
+          }
+        }
+      }
+    } catch (cacheErr) {
+      log.warn({ accountId, chatMid, cacheErr }, "e2ee cache clear failed");
+    }
+
     try {
       return await decryptViaLetterSealingOrProtocol(client, chatMid, msg, isSelf);
-    } catch (firstErr) {
-      const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-      const isMissingKey = firstMsg.includes("missing self privKey");
-      const isAuthFail =
-        firstMsg.includes("BAD_DECRYPT") ||
-        firstMsg.includes("OPENSSL") ||
-        firstMsg.includes("unable to authenticate") ||
-        firstMsg.includes("Unsupported state");
-      if (isMissingKey) {
-        // 秘密鍵が無いメッセージはリトライしても復旧しない（dump 再抽出が必要）
+    } catch (retryErr) {
+      try {
+        const decrypted = await client.base.e2ee.decryptE2EEMessage(msg as never);
+        return { ...msg, ...decrypted };
+      } catch (protoErr) {
+        const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+        const protoMsg = protoErr instanceof Error ? protoErr.message : String(protoErr);
         log.warn(
-          { accountId, chatMid, msgId: String(msg.id), err: firstMsg },
-          "E2EE missing self key — skip retry",
+          { accountId, chatMid, msgId: String(msg.id), retryErr: retryMsg, protoErr: protoMsg },
+          "E2EE decrypt retry failed — returning raw msg",
         );
         return msg;
       }
-      if (!isAuthFail) throw firstErr;
-
-      log.warn(
-        { accountId, chatMid, msgId: String(msg.id) },
-        "E2EE auth fail — clearing key cache and retrying",
-      );
-
-      const senderKeyId = chunkKeyId(msg.chunks?.[3]);
-      const receiverKeyId = chunkKeyId(msg.chunks?.[4]);
-      const peerMid = isSelf ? String(msg.to ?? chatMid) : String(msg.from ?? chatMid);
-      const peerKeyId = isSelf ? receiverKeyId : senderKeyId;
-      const groupKeyId = isGroupLike ? groupKeyIdFromMessage(msg) : null;
-      try {
-        if (!isGroupLike) {
-          const clearKey = e2eeChatCacheKey(accountId, chatMid);
-          if (!dmPubKeyCleared.has(clearKey)) {
-            if (peerMid.startsWith("u") && peerKeyId !== null) {
-              invalidatePeerPubCache(client, peerMid, peerKeyId);
-              await client.base.storage.delete(peerPubCacheKey(peerMid, peerKeyId));
-            }
-            if (peerMid.startsWith("u") && senderKeyId !== null) {
-              invalidatePeerPubCache(client, peerMid, senderKeyId);
-              await client.base.storage.delete(peerPubCacheKey(peerMid, senderKeyId));
-            }
-            if (peerMid.startsWith("u") && receiverKeyId !== null) {
-              invalidatePeerPubCache(client, peerMid, receiverKeyId);
-            }
-            dmPubKeyCleared.add(clearKey);
-          }
-        } else {
-          if (senderKeyId !== null) {
-            await client.base.storage.delete(selfPubCacheKey(senderKeyId));
-            await client.base.storage.delete(`e2eePublicKeys:${senderKeyId}`);
-          }
-          // グループ専用。USER チャットで呼ぶと disallowed chatType: USER になる
-          const isGroup = chatMid.startsWith("c") || chatMid.startsWith("r");
-          if (isGroup) {
-            await client.base.storage.delete(`e2eeGroupKeys:${chatMid}`);
-            const cacheKey = e2eeChatCacheKey(accountId, chatMid);
-            groupKeyWarm.delete(cacheKey);
-            groupKeyWarmFailed.delete(cacheKey);
-            if (groupKeyId != null) {
-              await client.base.storage
-                .delete(`e2eeGroupKeys:${chatMid}:${groupKeyId}`)
-                .catch(() => undefined);
-              await ensureGroupKeyById(client, chatMid, groupKeyId);
-            } else {
-              await ensureGroupE2EEKey(client, accountId, chatMid);
-            }
-          }
-        }
-      } catch (cacheErr) {
-        log.warn({ accountId, chatMid, cacheErr }, "e2ee cache clear failed");
-      }
-
-      try {
-        return await decryptViaLetterSealingOrProtocol(client, chatMid, msg, isSelf);
-      } catch (retryErr) {
-        try {
-          const decrypted = await client.base.e2ee.decryptE2EEMessage(msg as never);
-          return { ...msg, ...decrypted };
-        } catch (protoErr) {
-          const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-          const protoMsg = protoErr instanceof Error ? protoErr.message : String(protoErr);
-          log.warn(
-            { accountId, chatMid, msgId: String(msg.id), retryErr: retryMsg, protoErr: protoMsg },
-            "E2EE decrypt retry failed — returning raw msg",
-          );
-          return msg;
-        }
-      }
-    }
-  } finally {
-    if (swappedMidKey != null && myMidForSwap) {
-      await client.base.storage
-        .set(`e2eeKeys:${myMidForSwap}`, swappedMidKey)
-        .catch(() => undefined);
     }
   }
 }
