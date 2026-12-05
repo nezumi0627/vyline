@@ -79,7 +79,7 @@ export function createInitialState(): Pick<
   | "readWatermarks"
 > {
   return {
-    screen: "home",
+    screen: "hub",
 
     demoMode: false,
 

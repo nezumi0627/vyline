@@ -107,7 +107,7 @@ export function createRefreshSlice(
                     activeChatId: null,
                     ...(st.screen === "chat"
                       ? {
-                          screen: "home" as const,
+                          screen: "hub" as const,
                           messages: [],
                           initialChatScrollMessageId: null,
                           initialChatScrollUnreadCount: 0,

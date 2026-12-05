@@ -137,7 +137,7 @@ test("rehydration discards a stale persisted chat selection", () => {
   const afterHydrate = useStore.persist.getOptions().onRehydrateStorage?.(useStore.getState());
   afterHydrate?.(useStore.getState(), undefined);
   expect(useStore.getState().activeChatId).toBeNull();
-  expect(useStore.getState().screen).toBe("home");
+  expect(useStore.getState().screen).toBe("hub");
 });
 
 test("hydrating Keep Memo drops other users' messages already in the store", () => {

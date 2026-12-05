@@ -70,7 +70,7 @@ export function VylineApp() {
   // setScreen("login") したら、画面の状態を戻して /login へ移す（戻るで元の画面へ）
   useEffect(() => {
     if (screen !== "login") return;
-    setScreen("home");
+    setScreen("hub");
     navigate("/login");
   }, [screen, setScreen, navigate]);
 
@@ -186,14 +186,14 @@ export function VylineApp() {
       <ThemeApplier />
       {indexing?.active && <FloatNotice>{indexing.label}</FloatNotice>}
       {notice && !indexing?.active && <FloatNotice>{notice}</FloatNotice>}
-      {screen === "home" && showUpdateNote && (
+      {screen === "hub" && showUpdateNote && (
         <div className="vy-screen-enter h-full">
           <Suspense fallback={null}>
             <HubHome />
           </Suspense>
         </div>
       )}
-      {(screen === "chat" || screen === "updater" || (screen === "home" && !showUpdateNote)) && (
+      {(screen === "chat" || screen === "updater" || (screen === "hub" && !showUpdateNote)) && (
         <div className="vy-screen-enter h-full">
           <ChatShell />
         </div>

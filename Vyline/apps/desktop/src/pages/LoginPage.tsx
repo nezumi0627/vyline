@@ -93,11 +93,11 @@ export function LoginPage() {
     }
   }, [pendingLoginAccountId]);
 
-  const goHome = useCallback(
+  const goLanding = useCallback(
     async (loggedInAccountId: string) => {
       await onLoginSuccess(loggedInAccountId);
       const showNote = useStore.getState().showUpdateNote;
-      setScreen(showNote ? "home" : "chat");
+      setScreen(showNote ? "hub" : "chat");
       navigate("/");
     },
     [onLoginSuccess, setScreen, navigate],
@@ -115,7 +115,7 @@ export function LoginPage() {
   useEffect(() => {
     if (initialized && accounts.length > 0 && loginMode === "auto") {
       const showNote = useStore.getState().showUpdateNote;
-      setScreen(showNote ? "home" : "chat");
+      setScreen(showNote ? "hub" : "chat");
       navigate("/", { replace: true });
     }
   }, [initialized, accounts.length, loginMode, setScreen, navigate]);
@@ -137,7 +137,7 @@ export function LoginPage() {
       await refreshSessions();
       return;
     }
-    await goHome(id);
+    await goLanding(id);
   };
 
   const prepareReauth = (id: string) => {
@@ -166,7 +166,7 @@ export function LoginPage() {
       return;
     }
     setEmailMsg("PIN が表示されたら、LINE 端末側に入力してください。");
-    // 他のログイン方式のポーリングを止めて二重 goHome を防ぐ
+    // 他のログイン方式のポーリングを止めて二重 goLanding を防ぐ
     if (pollRef.current) clearInterval(pollRef.current);
     if (emailPollRef.current) clearInterval(emailPollRef.current);
     emailPollInFlight.current = false;
@@ -186,7 +186,7 @@ export function LoginPage() {
         if (polled.status === "completed") {
           setEmailStatus("completed");
           if (emailPollRef.current) clearInterval(emailPollRef.current);
-          await goHome(accountId);
+          await goLanding(accountId);
         }
       } finally {
         emailPollInFlight.current = false;
@@ -207,7 +207,7 @@ export function LoginPage() {
     }
     setTokenStatus("completed");
     setTokenMsg("ログイン完了 — セッションを保存しました");
-    await goHome(tokenAccountId);
+    await goLanding(tokenAccountId);
   };
 
   const handleSubdeviceConnect = async (e: FormEvent<HTMLFormElement>) => {
@@ -250,7 +250,7 @@ export function LoginPage() {
     setQrExpired(false);
     setPincode(null);
     setQrStatus("waiting");
-    // 他のログイン方式のポーリングを止めて二重 goHome を防ぐ
+    // 他のログイン方式のポーリングを止めて二重 goLanding を防ぐ
     if (emailPollRef.current) clearInterval(emailPollRef.current);
     if (pollRef.current) clearInterval(pollRef.current);
     qrPollInFlight.current = false;
@@ -279,13 +279,13 @@ export function LoginPage() {
         if (res.status === "completed") {
           setQrStatus("completed");
           if (pollRef.current) clearInterval(pollRef.current);
-          await goHome(qrAccountId);
+          await goLanding(qrAccountId);
         }
       } finally {
         qrPollInFlight.current = false;
       }
     }, 1500);
-  }, [qrAccountId, loginQrStart, goHome]);
+  }, [qrAccountId, loginQrStart, goLanding]);
 
   useEffect(() => {
     return () => {

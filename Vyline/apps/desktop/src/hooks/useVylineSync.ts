@@ -264,7 +264,7 @@ export function useVylineSync(enabled = true) {
     if (accountId && !showUpdateNote) {
       const screen = useStore.getState().screen;
 
-      if (screen === "home") setScreen("chat");
+      if (screen === "hub") setScreen("chat");
     }
   }, [enabled, accountId, setAccountId, setScreen, showUpdateNote]);
 
