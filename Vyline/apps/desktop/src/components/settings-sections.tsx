@@ -94,7 +94,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { key: "storage", label: "ストレージ", icon: <IconHardDrive size={18} /> },
       { key: "backup", label: "バックアップ", icon: <IconDownload size={18} /> },
-      { key: "handoff", label: "引継ぎ・診断", icon: <IconDownload size={18} /> },
+      { key: "handoff", label: "引継ぎ", icon: <IconDownload size={18} /> },
       { key: "advanced", label: "高度な設定", icon: <IconChevron size={18} /> },
     ],
   },
