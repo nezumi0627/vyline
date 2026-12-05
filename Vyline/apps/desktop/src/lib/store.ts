@@ -142,7 +142,7 @@ export const useStore = create<State>()(
             );
           if (match) state.theme = { ...match, ...state.theme, id: match.id, name: match.name };
         }
-        state.screen = "home";
+        state.screen = "hub";
       },
     },
   ),

@@ -1,4 +1,5 @@
-export type Screen = "lock" | "home" | "chat" | "settings" | "updater" | "login";
+// hub: ログイン直後の中継状態。更新ノートがある時だけ HubHome を表示し、無ければ chat へ移る。
+export type Screen = "hub" | "chat" | "settings" | "updater" | "login";
 
 export type UiLanguage =
   | "system"
