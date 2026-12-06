@@ -38,6 +38,38 @@ type AccountBuffer = {
 const buffers = new Map<string, AccountBuffer>();
 const MAX_EVENTS = 400;
 
+/** 新着イベントを即時に知りたい購読者（SSE push 用）。seq のみを渡し、payload は poll 側で取得する。 */
+const seqListeners = new Map<string, Set<(seq: number) => void>>();
+
+export function subscribeTalkEventSeqs(
+  accountId: string,
+  listener: (seq: number) => void,
+): () => void {
+  const set = seqListeners.get(accountId) ?? new Set();
+  set.add(listener);
+  seqListeners.set(accountId, set);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) seqListeners.delete(accountId);
+  };
+}
+
+export function talkEventBufferSeq(accountId: string): number {
+  return buffers.get(accountId)?.seq ?? 0;
+}
+
+function notifyTalkEventSeq(accountId: string, seq: number): void {
+  const set = seqListeners.get(accountId);
+  if (!set) return;
+  for (const listener of set) {
+    try {
+      listener(seq);
+    } catch {
+      /* 1つの購読者の失敗で他を止めない */
+    }
+  }
+}
+
 export function pushTalkEvent(accountId: string, payload: TalkPollEventPayload): number {
   const buf = buffers.get(accountId) ?? { seq: 0, events: [] };
   buf.seq += 1;
@@ -46,6 +78,7 @@ export function pushTalkEvent(accountId: string, payload: TalkPollEventPayload):
     buf.events.splice(0, buf.events.length - MAX_EVENTS);
   }
   buffers.set(accountId, buf);
+  notifyTalkEventSeq(accountId, buf.seq);
   return buf.seq;
 }
 
@@ -61,6 +94,7 @@ export function pushTalkEventAtSequence(
   if (buf.events.length > MAX_EVENTS) buf.events.splice(0, buf.events.length - MAX_EVENTS);
   buf.seq = Math.max(buf.seq, seq);
   buffers.set(accountId, buf);
+  notifyTalkEventSeq(accountId, buf.seq);
 }
 
 export function restoreTalkEventBuffer(

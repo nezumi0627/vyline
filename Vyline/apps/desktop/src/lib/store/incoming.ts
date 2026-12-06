@@ -18,7 +18,7 @@ import {
   deferPeerMessages,
   isAfterChatMessageWatermark,
 } from "./readWatermarks.js";
-import { accountChatKey, contactFetched, sessionOpenedChats } from "./runtime.js";
+import { accountChatKey, contactFetched, sessionOpenedChats, windowInView } from "./runtime.js";
 
 export function createIncomingSlice(
   set: StoreSet,
@@ -37,6 +37,9 @@ export function createIncomingSlice(
       if (!accountId || incoming.length === 0) return;
 
       const silent = opts?.silent === true;
+      // Desktop 準拠: 実際に見ているときだけ既読し、見ていない間は未読を進める。
+      // 復帰時は lib/store.ts の resendReadOnFocus が既読を再送し未読をリセットする。
+      const chatInView = activeChatId === chatId && windowInView();
       const contactCache = buildContactCache(chats);
       const mapped = incoming.map((m) =>
         mapMessage(m, chatId, accountId, contactCache, get().settings.mediaAutoSave ?? true),
@@ -172,7 +175,7 @@ export function createIncomingSlice(
             if (c.id !== chatId) return c;
             return {
               ...c,
-              unread: activeChatId === chatId || silent ? c.unread : c.unread + incomingFromPeer,
+              unread: chatInView || silent ? c.unread : c.unread + incomingFromPeer,
               ...(latest
                 ? {
                     lastMessagePreview: messagePreview(latest),
@@ -190,7 +193,7 @@ export function createIncomingSlice(
       });
 
       if (activeChatId === chatId && !silent && sessionOpenedChats.has(chatId)) {
-        if (get().settings.readReceipts) void get().markChatRead(chatId);
+        if (get().settings.readReceipts && chatInView) void get().markChatRead(chatId);
         for (const m of fresh) {
           const contactKey = accountChatKey(accountId, m.authorId);
           if (m.authorId !== "me" && !contactFetched.has(contactKey)) {
