@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   compareMessagesNewestFirst,
   mergeChatDbRecords,
+  mergeRestoredMessageContent,
   rebuildChatDbRecords,
   type ChatDbRecords,
 } from "./chatStore.js";
@@ -152,5 +153,32 @@ describe("mergeChatDbRecords", () => {
     expect(target.messages["u-chat"]?.["1"]?.text).toBe("restored text");
     expect(target.messages["u-chat"]?.["1"]?.contentType).toBe("IMAGE");
     expect(target.messages["u-chat"]?.["1"]?.contentMetadata?.FILE_NAME).toBe("photo.jpg");
+  });
+
+  test("repairs unresolved encrypted content while preserving local read and deletion state", () => {
+    const existing = message("1", "u-chat", "");
+    existing.text = null;
+    existing.contentType = "E2EE_UNAVAILABLE";
+    existing.seen = true;
+    existing.readBy = ["u-reader"];
+    existing.isDeleted = false;
+    const incoming = message("1", "u-chat", "restored encrypted text");
+    incoming.contentType = "TEXT";
+    incoming.contentMetadata = { MENTION: "u-mention" };
+
+    expect(mergeRestoredMessageContent(existing, incoming)).toMatchObject({
+      text: "restored encrypted text",
+      contentType: "TEXT",
+      contentMetadata: { MENTION: "u-mention" },
+      seen: true,
+      readBy: ["u-reader"],
+      isDeleted: false,
+    });
+  });
+
+  test("does not replace already resolved content during Desktop restore", () => {
+    const existing = message("1", "u-chat", "current text");
+    const incoming = message("1", "u-chat", "stale Desktop text");
+    expect(mergeRestoredMessageContent(existing, incoming)).toBeNull();
   });
 });

@@ -146,6 +146,110 @@ export function mapDecodedRawToMessage(msg: Record<string, unknown>, myMid: stri
   return out;
 }
 
+/** Prepare E2EE keys and decrypt a batch from live history or a local Desktop restore. */
+export async function decryptMessageBatchWithKeys(
+  accountId: string,
+  chatMid: string,
+  rawMessages: Array<Record<string, unknown>>,
+  opts?: { prepareIdentity?: boolean; prepareGroupKey?: boolean; myMid?: string },
+): Promise<Array<Record<string, unknown>>> {
+  const withChunks = rawMessages.filter(
+    (message) => Array.isArray(message.chunks) && message.chunks.length > 0,
+  );
+  const isGroupChat = chatMid.startsWith("c") || chatMid.startsWith("r");
+  const prepareIdentity = opts?.prepareIdentity !== false;
+  const prepareGroupKey = opts?.prepareGroupKey !== false && isGroupChat;
+  if (withChunks.length === 0 && !prepareIdentity && !prepareGroupKey) return rawMessages;
+
+  const client = requireClient(accountId);
+  const myMid = opts?.myMid ?? (withChunks.length > 0 ? await resolveMyMid(client, accountId) : "");
+
+  if (prepareIdentity) {
+    try {
+      await ensureE2EEIdentityCached(client, accountId);
+    } catch (err) {
+      log.warn(
+        { accountId, errorType: err instanceof Error ? err.name : "unknown" },
+        "E2EE identity ensure failed during message decrypt",
+      );
+    }
+  }
+
+  if (isGroupChat) {
+    if (prepareGroupKey) {
+      try {
+        await ensureGroupE2EEKey(client, accountId, chatMid);
+        if (withChunks.length > 0) {
+          const prep = await prepareGroupKeysForMessages(client, chatMid, withChunks);
+          if (prep.prepared > 0 || prep.failed > 0) {
+            log.info({ accountId, chatMid, ...prep }, "message batch group keys prepared");
+          }
+        }
+      } catch (err) {
+        log.warn(
+          { accountId, chatMid, errorType: err instanceof Error ? err.name : "unknown" },
+          "message batch group key preparation failed",
+        );
+      }
+    }
+  } else if (withChunks.length > 0) {
+    try {
+      await prefetchDmPeerKeysForMessages(
+        client,
+        myMid,
+        withChunks as Array<{ from?: unknown; to?: unknown; chunks?: unknown[] }>,
+      );
+    } catch (err) {
+      log.warn(
+        { accountId, chatMid, errorType: err instanceof Error ? err.name : "unknown" },
+        "message batch peer key preparation failed",
+      );
+    }
+  }
+
+  try {
+    patchGroupKeyLookup(client);
+  } catch {
+    /* decryption reports the per-message failure */
+  }
+
+  let failedCount = 0;
+  const decoded = await Promise.all(
+    rawMessages.map(async (message) => {
+      if (!Array.isArray(message.chunks) || message.chunks.length === 0) return message;
+      try {
+        const groupKeyId = groupKeyIdFromMessage(message);
+        if (groupKeyId != null && isGroupChat) {
+          await ensureGroupKeyById(client, chatMid, groupKeyId);
+        }
+      } catch {
+        /* the decrypt path can still use a cached key */
+      }
+      try {
+        const result = await decryptE2EEMessageSafe(client, accountId, chatMid, message);
+        if (result === message) failedCount++;
+        return result;
+      } catch (err) {
+        failedCount++;
+        log.debug(
+          {
+            accountId,
+            chatMid,
+            messageId: String(message.id ?? ""),
+            errorType: err instanceof Error ? err.name : "unknown",
+          },
+          "message batch decrypt failed",
+        );
+        return message;
+      }
+    }),
+  );
+  if (failedCount > 0) {
+    log.warn({ accountId, chatMid, count: failedCount }, "messages could not be decrypted");
+  }
+  return decoded;
+}
+
 export function chatMidFromRaw(msg: Record<string, unknown>, myMid: string): string {
   const from = String(msg.from ?? "");
   const to = String(msg.to ?? "");
@@ -457,93 +561,17 @@ export async function fetchMessagesInner(
     throw err;
   }
 
-  // E2EE 送受信に必要な profile / 自己鍵を先にロード
   const myMid = await resolveMyMid(client, accountId);
-  const isGroupChat = chatMid.startsWith("c") || chatMid.startsWith("r");
-  if (!opts?.lite) {
-    try {
-      await ensureE2EEIdentityCached(client, accountId);
-    } catch (err) {
-      log.warn({ accountId, err }, "E2EE identity ensure failed");
-    }
-  }
-
-  if (!opts?.lite && !opts?.delta) {
-    await ensureGroupE2EEKey(client, accountId, chatMid);
-  }
-
-  // Desktop/Android 準拠: 履歴 batch の groupKeyId を並列で用意（DM はスキップ）
-  if (!opts?.lite && isGroupChat) {
-    try {
-      const prep = await prepareGroupKeysForMessages(client, chatMid, rawMessages as unknown[]);
-      if (prep.prepared > 0 || prep.failed > 0) {
-        log.info({ accountId, chatMid, ...prep }, "group e2ee keys prepared for message batch");
-      }
-    } catch (err) {
-      log.warn({ accountId, chatMid, err }, "prepareGroupKeysForMessages failed");
-    }
-  }
-
-  const decryptFailures: string[] = [];
-
-  try {
-    patchGroupKeyLookup(client);
-  } catch {
-    /* ignore */
-  }
-
-  if (!isGroupChat) {
-    try {
-      await prefetchDmPeerKeysForMessages(
-        client,
-        myMid,
-        rawMessages as Array<{ from?: unknown; to?: unknown; chunks?: unknown[] }>,
-      );
-    } catch {
-      /* optional */
-    }
-  }
-
-  const decryptOne = async (msg: Record<string, unknown>) => {
-    const hasChunks = Array.isArray(msg.chunks) && msg.chunks.length > 0;
-    if (!hasChunks) return msg;
-
-    try {
-      const gk = groupKeyIdFromMessage(msg);
-      if (gk != null && (chatMid.startsWith("c") || chatMid.startsWith("r"))) {
-        await ensureGroupKeyById(client, chatMid, gk);
-      }
-    } catch {
-      /* decrypt 側で失敗ログ */
-    }
-
-    try {
-      return await decryptE2EEMessageSafe(client, accountId, chatMid, msg);
-    } catch (err) {
-      decryptFailures.push(String(msg.id));
-      log.debug(
-        {
-          accountId,
-          chatMid,
-          msgId: String(msg.id),
-          err: err instanceof Error ? err.message : String(err),
-        },
-        "decrypt failed",
-      );
-      return msg;
-    }
-  };
-
-  const decoded = await Promise.all(
-    (rawMessages as unknown as Record<string, unknown>[]).map((msg) => decryptOne(msg)),
+  const decoded = await decryptMessageBatchWithKeys(
+    accountId,
+    chatMid,
+    rawMessages as unknown as Array<Record<string, unknown>>,
+    {
+      prepareIdentity: !opts?.lite,
+      prepareGroupKey: !opts?.lite && !opts?.delta,
+      myMid,
+    },
   );
-
-  if (decryptFailures.length > 0) {
-    log.warn(
-      { accountId, chatMid, count: decryptFailures.length },
-      "some messages could not be decrypted",
-    );
-  }
 
   const messages: Message[] = decoded.map((msg) => mapDecodedRawToMessage(msg, myMid));
 

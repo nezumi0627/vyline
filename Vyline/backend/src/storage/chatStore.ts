@@ -934,7 +934,26 @@ export async function upsertMessages(
   }
 }
 
-/** Add only absent Desktop history rows; current/revoked/read state always wins on conflict. */
+/** Merge content from Desktop history only when it repairs an unresolved encrypted row. */
+export function mergeRestoredMessageContent(
+  existing: StoredMessage,
+  incoming: StoredMessage,
+): StoredMessage | null {
+  const currentType = String(existing.contentType).toUpperCase();
+  const unresolved =
+    currentType === "E2EE_UNAVAILABLE" ||
+    ((!existing.text || !existing.text.trim()) && (currentType === "NONE" || currentType === "0"));
+  if (!unresolved || !incoming.text?.trim()) return null;
+  const contentMetadata = incoming.contentMetadata ?? existing.contentMetadata;
+  return {
+    ...existing,
+    text: incoming.text,
+    contentType: incoming.contentType,
+    ...(contentMetadata !== undefined ? { contentMetadata } : {}),
+    savedAt: incoming.savedAt,
+  };
+}
+
 export async function insertRestoredMessages(
   accountId: string,
   chatMid: string,
@@ -947,31 +966,40 @@ export async function insertRestoredMessages(
   const tombstoned = getDeletedMessageIds(accountId, chatMid, ids);
   const db = memory.get(accountId);
   const cachedChat = db?.messages[chatMid];
-  const storedIds = new Set(
+  const storedById = new Map(
     readStoredMessagesByIds(
       accountId,
       chatMid,
       ids.filter((id) => !cachedChat?.[id]),
-    ).map((message) => message.id),
+    ).map((message) => [message.id, message] as const),
   );
-  const fresh = candidates.filter(
-    (message) =>
-      !tombstoned.has(message.id) && !cachedChat?.[message.id] && !storedIds.has(message.id),
-  );
-  if (!fresh.length) return 0;
+  const fresh: StoredMessage[] = [];
+  const repaired: StoredMessage[] = [];
+  for (const message of candidates) {
+    if (tombstoned.has(message.id)) continue;
+    const existing = cachedChat?.[message.id] ?? storedById.get(message.id);
+    if (!existing) {
+      fresh.push(message);
+      continue;
+    }
+    const merged = mergeRestoredMessageContent(existing, message);
+    if (merged) repaired.push(merged);
+  }
+  const changed = [...fresh, ...repaired];
+  if (!changed.length) return 0;
   const stamp = new Date().toISOString();
   sqlite
     .transaction(() => {
-      writeStoredMessages(accountId, chatMid, fresh);
+      writeStoredMessages(accountId, chatMid, changed);
       writeMessagesSyncedAt(accountId, chatMid, stamp);
     })
     .immediate();
   if (db) {
     const byChat = (db.messages[chatMid] ??= {});
-    for (const message of fresh) byChat[message.id] = message;
+    for (const message of changed) byChat[message.id] = message;
     db.meta.messagesSyncedAt = { ...db.meta.messagesSyncedAt, [chatMid]: stamp };
   }
-  return fresh.length;
+  return changed.length;
 }
 
 /**

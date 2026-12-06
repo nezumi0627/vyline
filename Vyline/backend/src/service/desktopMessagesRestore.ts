@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite";
 import { decryptDesktopEdbSnapshot } from "@vyline/protocol/desktop/edb";
 import type { Chat } from "@vyline/types";
 import { getClient } from "../line/clientManager.js";
+import { decryptMessageBatchWithKeys } from "./lineService/messages.js";
 import {
   getStoredChats,
   flushAccountChatDb,
@@ -16,6 +17,7 @@ import type { StoredMessage } from "../storage/chatStoreTypes.js";
 import {
   mapDesktopMessageRow,
   mergeRestoredDesktopChat,
+  parseDesktopMessageChunks,
   type DesktopChatDescriptor,
   type DesktopMessageRow,
 } from "./desktopHistoryRestore.js";
@@ -238,6 +240,62 @@ function asMessageRow(value: unknown): DesktopMessageRow {
   return value as DesktopMessageRow;
 }
 
+async function mapDesktopRowsForRestore(
+  accountId: string,
+  chatMid: string,
+  rows: DesktopMessageRow[],
+  myMid: string,
+  savedAt: string,
+): Promise<StoredMessage[]> {
+  const chunks = rows.map((row) => parseDesktopMessageChunks(row._chunks));
+  try {
+    const protocolRows = rows.map((row, index) => {
+      let contentMetadata: unknown = row._contentMetadata;
+      if (typeof contentMetadata === "string") {
+        try {
+          contentMetadata = JSON.parse(contentMetadata);
+        } catch {
+          contentMetadata = null;
+        }
+      }
+      return {
+        id: row._id,
+        from: row._from,
+        to: row._to,
+        createdTime: row._createdTime,
+        text: row._text,
+        contentType: row._contentType,
+        contentMetadata,
+        chunks: chunks[index],
+      };
+    });
+    const hasEncryptedChunks = protocolRows.some(
+      (message) => Array.isArray(message.chunks) && message.chunks.length > 0,
+    );
+    const decoded = await decryptMessageBatchWithKeys(accountId, chatMid, protocolRows, {
+      prepareIdentity: hasEncryptedChunks,
+      prepareGroupKey: hasEncryptedChunks,
+    });
+    return decoded
+      .map((message, index) => {
+        const source = rows[index]!;
+        return mapDesktopMessageRow(
+          {
+            ...source,
+            _text: message.text ?? source._text,
+            _contentType: message.contentType ?? source._contentType,
+            _contentMetadata: message.contentMetadata ?? source._contentMetadata,
+          },
+          myMid,
+          savedAt,
+        );
+      })
+      .filter((message): message is StoredMessage => message !== null);
+  } finally {
+    for (const batch of chunks) for (const chunk of batch) chunk.fill(0);
+  }
+}
+
 export async function restoreDesktopMessages(
   accountId: string,
   databaseId: string,
@@ -295,6 +353,12 @@ export async function restoreDesktopMessages(
     const integrity = db.query("PRAGMA integrity_check").get() as { integrity_check: string };
     if (integrity.integrity_check !== "ok")
       throw classifyDesktopHistoryRestoreFailure(new Error("integrity check failed"));
+    const messageColumns = new Set(
+      (db.query("PRAGMA table_info(_message)").all() as Array<{ name: string }>).map(
+        (column) => column.name,
+      ),
+    );
+    const chunksSelection = messageColumns.has("_chunks") ? "_chunks" : "NULL AS _chunks";
 
     const existingChats = new Map(
       (await getStoredChats(accountId)).map((chat) => [chat.mid, chat]),
@@ -317,11 +381,13 @@ export async function restoreDesktopMessages(
         .get(mid) as { oldest: number | null; newest: number | null };
       const latestRow = db
         .query(
-          `SELECT _chatId,_id,_from,_to,_createdTime,_text,_contentType,_contentMetadata
+          `SELECT _chatId,_id,_from,_to,_createdTime,_text,_contentType,_contentMetadata,${chunksSelection}
            FROM _message WHERE _chatId=? ORDER BY _createdTime DESC,_id DESC LIMIT 1`,
         )
         .get(mid) as DesktopMessageRow | null;
-      const latest = latestRow ? mapDesktopMessageRow(latestRow, myMid, now) : null;
+      const latest = latestRow
+        ? ((await mapDesktopRowsForRestore(accountId, mid, [latestRow], myMid, now))[0] ?? null)
+        : null;
       if (!latest) continue;
 
       const descriptor = chatDescriptor(db, mid);
@@ -337,21 +403,21 @@ export async function restoreDesktopMessages(
           : Math.max(newestCreatedTimeMs, Number(rangeRow.newest));
 
       const query = db.query(
-        `SELECT _chatId,_id,_from,_to,_createdTime,_text,_contentType,_contentMetadata
+        `SELECT _chatId,_id,_from,_to,_createdTime,_text,_contentType,_contentMetadata,${chunksSelection}
          FROM _message WHERE _chatId=? ORDER BY _createdTime,_id`,
       );
-      let batch: StoredMessage[] = [];
+      let batch: DesktopMessageRow[] = [];
       for (const raw of query.iterate(mid)) {
-        const message = mapDesktopMessageRow(asMessageRow(raw), myMid, now);
-        if (!message) continue;
-        batch.push(message);
+        batch.push(asMessageRow(raw));
         if (batch.length >= MESSAGE_BATCH_SIZE) {
-          importedMessages += await insertRestoredMessages(accountId, mid, batch);
+          const restored = await mapDesktopRowsForRestore(accountId, mid, batch, myMid, now);
+          importedMessages += await insertRestoredMessages(accountId, mid, restored);
           batch = [];
         }
       }
       if (batch.length) {
-        importedMessages += await insertRestoredMessages(accountId, mid, batch);
+        const restored = await mapDesktopRowsForRestore(accountId, mid, batch, myMid, now);
+        importedMessages += await insertRestoredMessages(accountId, mid, restored);
       }
     }
 
