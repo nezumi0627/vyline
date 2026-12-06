@@ -160,8 +160,15 @@ export function VylineApp() {
         </p>
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => navigate("/login")}
           className="rounded-xl bg-[var(--vy-accent)] px-4 py-2 text-sm font-semibold text-[var(--vy-accent-contrast)]"
+        >
+          {uiText("ログイン画面へ")}
+        </button>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-xl border border-[var(--vy-border)] px-4 py-2 text-sm font-semibold text-[var(--vy-text)]"
         >
           {uiText("再読み込み")}
         </button>
