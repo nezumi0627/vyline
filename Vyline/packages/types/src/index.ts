@@ -244,7 +244,27 @@ export type TalkPollEvent =
   | { kind: "message"; seq: number; chatMid: string; message: Message }
   | { kind: "revoke"; seq: number; chatMid: string; messageId: string }
   | { kind: "read"; seq: number; chatMid: string }
-  | { kind: "reaction"; seq: number; chatMid: string; messageId: string };
+  | { kind: "reaction"; seq: number; chatMid: string; messageId: string }
+  | {
+      kind: "call:incoming";
+      seq: number;
+      chatMid: string;
+      callerMid: string;
+      callType: "audio" | "video";
+      callMid?: string;
+      receivedAt?: number;
+    }
+  | { kind: "call:end"; seq: number; chatMid: string; durationSec?: number; callMid?: string }
+  | { kind: "call:cancel"; seq: number; chatMid: string; callerMid: string; callMid?: string }
+  | {
+      kind: "membership";
+      seq: number;
+      chatMid: string;
+      event: "invited" | "joined" | "left" | "kicked";
+      targetMid?: string;
+    }
+  | { kind: "chat:update"; seq: number; chatMid: string }
+  | { kind: "announce"; seq: number; chatMid: string; text: string };
 export type EventsPollResponse = ApiResult<{
   cursor: number;
   events: TalkPollEvent[];

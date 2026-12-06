@@ -5,6 +5,7 @@
 
 import { processOperationBatch } from "../../line/operationBatch.js";
 import type { TalkPollEventPayload, TalkPollEvent } from "../../line/talkEventBuffer.js";
+
 import {
   drainTalkEvents,
   pushTalkEvent,
@@ -12,6 +13,9 @@ import {
   restoreTalkEventBuffer,
   clearTalkEvents,
 } from "../../line/talkEventBuffer.js";
+
+// SSE push 窓口。BFF ルートはバッファを直接触らずここ経由で購読する。
+export { subscribeTalkEventSeqs, talkEventBufferSeq } from "../../line/talkEventBuffer.js";
 import { isReadOperationType, isReceiveMessageOperationType } from "../talkOperationTypes.js";
 import {
   normalizeIncomingCall,

@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { resolveDeferredPeerMessages, useStore } from "./store.js";
+import { accountChatKey, contactFetched, sessionOpenedChats } from "./store/runtime.js";
 
 const originalFetch = globalThis.fetch;
 
@@ -791,4 +792,103 @@ test("recounts deferred incoming messages when the peer watermark becomes availa
   expect(
     resolveDeferredPeerMessages(deferred, { ...chat, lastIncomingMessageId: undefined }),
   ).toBeUndefined();
+});
+
+function stubDocumentVisibility(visibilityState: "visible" | "hidden", focused: boolean) {
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    writable: true,
+    value: { visibilityState, hasFocus: () => focused },
+  });
+  return () => {
+    (globalThis as Record<string, unknown>).document = undefined;
+  };
+}
+
+function prepareActiveReadChat(id: string) {
+  sessionOpenedChats.add(id);
+  // 新着メッセージの sender プロフィール取得 (network) を抑止する
+  contactFetched.add(accountChatKey(`acct-${id}`, "u-peer"));
+  const originalMarkChatRead = useStore.getState().markChatRead;
+  const originalSettings = useStore.getState().settings;
+  let markReadCalls = 0;
+  useStore.setState({
+    accountId: `acct-${id}`,
+    activeChatId: id,
+    messages: [],
+    settings: { ...originalSettings, readReceipts: true },
+    markChatRead: (async () => {
+      markReadCalls += 1;
+      return true;
+    }) as never,
+    chats: [
+      {
+        id,
+        name: "Peer",
+        type: "friend" as const,
+        avatar: "P",
+        color: "#000",
+        status: "",
+        unread: 0,
+        lastMessageTime: 0,
+      } as never,
+    ],
+  });
+  return {
+    calls: () => markReadCalls,
+    cleanup: () => {
+      sessionOpenedChats.delete(id);
+      useStore.setState({ markChatRead: originalMarkChatRead, settings: originalSettings });
+    },
+  };
+}
+
+const peerIncoming = (id: string) =>
+  [
+    {
+      id,
+      from: "u-peer",
+      to: "self",
+      text: "hello",
+      contentType: "TEXT",
+      createdTime: 9_000,
+      isMyMessage: false,
+    },
+  ] as never;
+
+test("defers read receipt and counts unread while the active chat is not in view", () => {
+  const restoreDocument = stubDocumentVisibility("hidden", false);
+  const { calls, cleanup } = prepareActiveReadChat("hidden-active-chat");
+  try {
+    useStore.getState().mergeIncomingMessages("hidden-active-chat", peerIncoming("1"));
+    expect(calls()).toBe(0);
+    expect(useStore.getState().chats[0]?.unread).toBe(1);
+  } finally {
+    restoreDocument();
+    cleanup();
+  }
+});
+
+test("sends read receipt immediately when the active chat is visible and focused", () => {
+  const restoreDocument = stubDocumentVisibility("visible", true);
+  const { calls, cleanup } = prepareActiveReadChat("visible-active-chat");
+  try {
+    useStore.getState().mergeIncomingMessages("visible-active-chat", peerIncoming("1"));
+    expect(calls()).toBe(1);
+    expect(useStore.getState().chats[0]?.unread).toBe(0);
+  } finally {
+    restoreDocument();
+    cleanup();
+  }
+});
+
+test("treats the chat as in view when no DOM document exists", () => {
+  const { calls, cleanup } = prepareActiveReadChat("domless-active-chat");
+  try {
+    useStore.getState().mergeIncomingMessages("domless-active-chat", peerIncoming("1"));
+    expect(calls()).toBe(1);
+    expect(useStore.getState().chats[0]?.unread).toBe(0);
+  } finally {
+    cleanup();
+  }
 });

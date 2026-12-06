@@ -15,11 +15,25 @@ import {
   DELTA_POLL_MIN_MS,
   accountChatKey,
   backfillInflight,
+  chatListRefreshTimer,
   eventPollCursor,
   lastDeltaPollAt,
   pollIncomingInflight,
 } from "./runtime.js";
 import type { Message as LineMessage } from "@vyline/types";
+
+const CHAT_LIST_REFRESH_DEBOUNCE_MS = 2_000;
+
+/** chat:update / membership は連発しうるので trailing debounce で一覧を 1 回だけ再取得する。 */
+function scheduleChatListRefresh(get: StoreGet): void {
+  if (chatListRefreshTimer.current) return;
+  chatListRefreshTimer.current = setTimeout(() => {
+    chatListRefreshTimer.current = null;
+    void get()
+      .refreshChatsSilently()
+      .catch(() => undefined);
+  }, CHAT_LIST_REFRESH_DEBOUNCE_MS);
+}
 
 // The account whose Web Push subscription was last re-registered. Users who
 // enabled Web notifications before subscriptions existed (or on another
@@ -215,6 +229,9 @@ export function createPollingSlice(
                       .pollMessagesDelta(ev.chatMid)
                       .catch(() => undefined);
                   }
+                } else if (ev.kind === "chat:update" || ev.kind === "membership") {
+                  // グループ名変更・メンバー増減。push 経路では即時に届くので一覧を追従させる。
+                  scheduleChatListRefresh(get);
                 }
               }
               for (const [chatId, msgs] of byChat) {

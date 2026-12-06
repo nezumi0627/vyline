@@ -189,7 +189,9 @@ if (typeof window !== "undefined") {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     const st = useStore.getState();
     const id = st.activeChatId;
-    if (id && st.settings.readReceipts && !st.readDisabledMids[id] && sessionOpenedChats.has(id)) {
+    // readReceipts / readDisabledMids のゲートは markChatRead 内部にある。
+    // ここで除外すると、非表示中に積み上がった未読が復帰後もローカルで消えない。
+    if (id && sessionOpenedChats.has(id)) {
       void st.markChatRead(id);
     }
   };
