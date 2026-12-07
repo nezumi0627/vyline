@@ -33,6 +33,7 @@ export function VylineApp() {
   const accounts = useAuthStore((s) => s.accounts);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const openLogin = useAuthStore((s) => s.openLogin);
   const screen = useStore((s) => s.screen);
   const setScreen = useStore((s) => s.setScreen);
   const navigate = useNavigate();
@@ -160,7 +161,10 @@ export function VylineApp() {
         </p>
         <button
           type="button"
-          onClick={() => navigate("/login")}
+          onClick={() => {
+            openLogin("manual", setupAccountId);
+            navigate("/login");
+          }}
           className="rounded-xl bg-[var(--vy-accent)] px-4 py-2 text-sm font-semibold text-[var(--vy-accent-contrast)]"
         >
           {uiText("ログイン画面へ")}
