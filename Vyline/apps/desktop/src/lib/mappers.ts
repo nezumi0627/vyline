@@ -27,7 +27,7 @@ import { parseMentions } from "../utils/mention.js";
 import type { Chat, Member, Message, MessageKind, MessageStatus } from "./store-types.js";
 import { parseImageMediaGroup } from "./mediaGroup.js";
 
-const COLORS = ["#2aabee", "#06c755", "#f0728f", "#7c5cff", "#f5a623", "#2dd4bf", "#a78bfa"];
+const COLORS = ["#2aabee", "#06c755", "#7c5cff", "#2dd4bf", "#a78bfa", "#4f8ff7", "#14b8a6"];
 
 /** LINE mid っぽい文字列（u/c/r + hex32） */
 export function looksLikeMid(value: string | null | undefined): boolean {
