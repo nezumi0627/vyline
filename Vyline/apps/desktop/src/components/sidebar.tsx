@@ -1019,7 +1019,7 @@ function SidebarBase() {
                   }
                   className="vy-sidebar-row relative mb-1 flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--vy-surface-2)]"
                 >
-                  <Avatar glyph={(room.name || "O").slice(0, 1)} color="#635bff" size={48} />
+                  <Avatar glyph="" icon={<IconChat size={22} />} color="#635bff" size={48} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-semibold">

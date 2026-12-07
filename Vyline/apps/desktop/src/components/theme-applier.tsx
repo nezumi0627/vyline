@@ -11,8 +11,10 @@ export function ThemeApplier() {
 
   useLayoutEffect(() => {
     const r = document.documentElement;
+    const appBackground = theme.id === "line-dark" ? theme.surface : theme.bg;
+    const chatBackground = theme.id === "line-dark" ? theme.surface : theme.chatBg;
     const map: Record<string, string> = {
-      "--vy-bg": theme.bg,
+      "--vy-bg": appBackground,
       "--vy-surface": theme.surface,
       "--vy-surface-2": theme.surface2,
       "--vy-sidebar": theme.sidebar,
@@ -27,7 +29,7 @@ export function ThemeApplier() {
       "--vy-msg-out-text": theme.msgOutText,
       "--vy-radius": `${theme.radius}rem`,
       "--vy-message-radius": `${theme.radius}rem`,
-      "--vy-chat-bg": theme.chatBg,
+      "--vy-chat-bg": chatBackground,
       "--vy-chat-pattern": String(theme.pattern),
     };
     for (const [k, v] of Object.entries(map)) r.style.setProperty(k, v);
@@ -37,7 +39,7 @@ export function ThemeApplier() {
       r.style.removeProperty("--vy-chat-image");
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme.bg);
+    if (meta) meta.setAttribute("content", appBackground);
   }, [theme]);
 
   useLayoutEffect(() => {
