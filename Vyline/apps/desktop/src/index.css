@@ -45,20 +45,19 @@
   --vy-text-primary: var(--vy-text);
   --vy-text-secondary: var(--vy-text-dim);
   --vy-text-muted: #6d7f8f;
-  --vy-border-primary: #0f1a24;
   --vy-border-subtle: rgba(255, 255, 255, 0.06);
   --vy-message-radius: 14px;
   --vy-sidebar-width: 360px;
   --vy-topbar-height: 0px;
-  --vy-control-height-sm: 2rem;
-  --vy-control-height-md: 2.5rem;
-  --vy-control-height-lg: 2.75rem;
-  --vy-control-radius: min(0.75rem, var(--vy-radius));
+  --vy-control-height-sm: 2.25rem;
+  --vy-control-height-md: 2.75rem;
+  --vy-control-height-lg: 3rem;
+  --vy-control-radius: 0.75rem;
   --vy-motion-fast: 120ms;
   --vy-motion-ui: 180ms;
   --vy-ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --vy-font-family: "IBM Plex Sans JP", "IBM Plex Sans", "Segoe UI", "Hiragino Sans", "Noto Sans JP",
-    sans-serif;
+  --vy-font-family: -apple-system, "SF Pro Text", "IBM Plex Sans JP", "IBM Plex Sans",
+    "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -70,7 +69,15 @@
     background-color: var(--vy-bg);
     color: var(--vy-text);
     margin: 0;
+    line-height: 1.5;
+    /* 日本語の約物を詰めて表示する（見出し・本文共通の字詰め） */
+    font-feature-settings: "palt" 1;
+    text-spacing-trim: trim-start;
     -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2 {
+    letter-spacing: -0.02em;
   }
   ::selection {
     background: color-mix(in oklab, var(--vy-accent) 40%, transparent);
@@ -88,7 +95,7 @@
   gap: 0.5rem;
   border: 1px solid transparent;
   border-radius: var(--vy-control-radius);
-  padding: 0 0.875rem;
+  padding: 0 1rem;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
@@ -99,11 +106,11 @@
 .vy-button[data-size="sm"] {
   min-height: var(--vy-control-height-sm);
   padding-inline: 0.75rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .vy-button[data-size="lg"] {
   min-height: var(--vy-control-height-lg);
-  padding-inline: 1.125rem;
+  padding-inline: 1.25rem;
 }
 .vy-button[data-variant="primary"] {
   background: var(--vy-accent);
@@ -183,8 +190,8 @@
 
 .vy-switch-hit {
   display: inline-flex;
-  width: 3rem;
-  min-width: 3rem;
+  width: 3.5rem;
+  min-width: 3.5rem;
   height: var(--vy-control-height-lg);
   align-items: center;
   justify-content: center;
@@ -197,8 +204,8 @@
 .vy-switch-track {
   position: relative;
   display: block;
-  width: 2.75rem;
-  height: 1.5rem;
+  width: 3.1875rem;
+  height: 1.9375rem;
   border-radius: 999px;
   background: color-mix(in oklab, var(--vy-text-dim) 35%, transparent);
   transition: background-color var(--vy-motion-fast) var(--vy-ease-ui);
@@ -207,8 +214,8 @@
   position: absolute;
   top: 0.125rem;
   left: 0.125rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.6875rem;
+  height: 1.6875rem;
   border-radius: 999px;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
@@ -451,17 +458,17 @@ html[data-animation-mode="none"] * {
 :root {
   --vy-font-scale: 1;
   --vy-msg-pad-y: 0.5rem;
-  --vy-msg-pad-x: 0.875rem;
+  --vy-msg-pad-x: 1rem;
   --vy-sidebar-row-pad-y: 0.625rem;
   --vy-header-pad-y: 0.625rem;
   --vy-input-pad-y: 0.375rem;
 }
 html.vy-compact {
-  --vy-msg-pad-y: 0.22rem;
-  --vy-msg-pad-x: 0.55rem;
-  --vy-sidebar-row-pad-y: 0.3rem;
-  --vy-header-pad-y: 0.3rem;
-  --vy-input-pad-y: 0.15rem;
+  --vy-msg-pad-y: 0.25rem;
+  --vy-msg-pad-x: 0.5rem;
+  --vy-sidebar-row-pad-y: 0.25rem;
+  --vy-header-pad-y: 0.25rem;
+  --vy-input-pad-y: 0.125rem;
   font-size: 94%;
 }
 /* Scale typography utilities only. Keep rem-based layout dimensions stable. */
@@ -533,10 +540,13 @@ header,
   transition: padding 180ms ease;
 }
 .vy-msg-text,
-.vy-chat-text,
+.vy-chat-text {
+  font-size: calc(1rem * var(--vy-font-scale, 1)) !important;
+  line-height: 1.65;
+}
 .vy-input-text {
   font-size: calc(1rem * var(--vy-font-scale, 1)) !important;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 .vy-msg-text {
   min-width: 0;
@@ -547,10 +557,10 @@ header,
   line-height: 1.4;
 }
 .vy-sidebar-tools > div:first-child {
-  border-radius: 6px !important;
+  border-radius: 8px !important;
 }
 .vy-sidebar-tabs button {
-  border-radius: 6px !important;
+  border-radius: 8px !important;
 }
 .vy-chat-header > button {
   flex-shrink: 0;
@@ -563,7 +573,8 @@ header,
 }
 .vy-chat-header-title {
   font-size: calc(1rem * var(--vy-font-scale, 1)) !important;
-  line-height: 1.35;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
 }
 .vy-chat-messages {
   font-size: calc(1rem * var(--vy-font-scale, 1));
@@ -587,16 +598,8 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
 .vy-bubble-pad {
   padding: var(--vy-msg-pad-y) var(--vy-msg-pad-x);
 }
-/* Theme radius drives common rounded utilities used in UI chrome */
-.rounded-xl {
-  border-radius: max(0.5rem, calc(var(--vy-radius, 0.9rem) * 0.85)) !important;
-}
-.rounded-2xl {
-  border-radius: var(--vy-radius, 0.9rem) !important;
-}
-.rounded-3xl {
-  border-radius: calc(var(--vy-radius, 0.9rem) * 1.25) !important;
-}
+/* 角丸は tailwind.config の固定スケール (4/8/12/16/20/24px) が正本。
+   テーマの --vy-radius はメッセージバブル (--vy-message-radius) 専用。 */
 
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -301,7 +301,7 @@ export function SquareDemoPage() {
   if (!ready) return null;
   return (
     <>
-      <div className="pointer-events-none fixed right-6 top-5 z-50 rounded-full border border-emerald-300/30 bg-emerald-950/90 px-3 py-1.5 text-[0.65rem] font-semibold tracking-wide text-emerald-100 shadow-xl backdrop-blur">
+      <div className="pointer-events-none fixed bottom-28 right-4 z-50 sm:bottom-auto sm:right-6 sm:top-5 rounded-full border border-emerald-300/30 bg-emerald-950/90 px-3 py-1.5 text-[0.65rem] font-semibold tracking-wide text-emerald-100 shadow-xl backdrop-blur">
         DEMO MODE ON · 仮データのみ · 実アカウント接続なし
       </div>
       <VylineApp />

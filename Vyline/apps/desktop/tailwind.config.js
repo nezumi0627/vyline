@@ -24,7 +24,6 @@ export default {
         "vy-text-primary": "var(--vy-text-primary)",
         "vy-text-secondary": "var(--vy-text-secondary)",
         "vy-text-muted": "var(--vy-text-muted)",
-        "vy-border-primary": "var(--vy-border-primary)",
         "vy-border-subtle": "var(--vy-border-subtle)",
       },
       width: {
@@ -32,15 +31,23 @@ export default {
       },
       fontFamily: {
         sans: [
+          "-apple-system",
+          "SF Pro Text",
           "IBM Plex Sans JP",
           "IBM Plex Sans",
-          "Segoe UI",
           "Hiragino Sans",
           "Noto Sans JP",
+          "Segoe UI",
           "sans-serif",
         ],
       },
       borderRadius: {
+        sm: "0.25rem",
+        md: "0.5rem",
+        lg: "0.75rem",
+        xl: "1rem",
+        "2xl": "1.25rem",
+        "3xl": "1.5rem",
         msg: "var(--vy-message-radius)",
       },
     },
