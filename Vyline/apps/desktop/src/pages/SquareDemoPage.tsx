@@ -1,13 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { changeUiLanguage } from "@/i18n";
 import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/stores/authStore";
-import { ChatShell } from "@/components/chat-shell";
-import { SettingsSections } from "@/components/settings-sections";
-import { FloatNotice } from "@/components/float-notice";
-import { ThemeApplier } from "@/components/theme-applier";
+import { VylineApp } from "./VylineApp.js";
 import { demoChats, demoMessages, demoSelf, demoSettings } from "@/demo/demoData";
+
+const DEMO_MID = "u00000000000000000000000000000001";
+const TOS_CONSENT_KEY = "vyline:tos-consent-v4";
 
 const MY_MID = "sqm0000000000000000000000000000001";
 const M_NEKO = "sqm0000000000000000000000000000002";
@@ -109,13 +109,17 @@ const DEMO_MEMBERS = [
   { squareMemberMid: M_KUMA, displayName: "くま", role: 2 },
 ];
 
-/** OpenChat(Square) の見た目確認用デモ。accountId は使わず API をモックに差し替える。 */
+/**
+ * OpenChat(Square) の見た目確認用デモ。画面は本番の VylineApp をそのまま描画し、
+ * ストアのデータと Square API だけをデモ用に差し替える（デモ専用の画面は作らない）。
+ */
 export function SquareDemoPage() {
-  const screen = useStore((s) => s.screen);
-  const notice = useStore((s) => s.notice);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const line = api.line as unknown as Record<string, unknown>;
+    const settingsApi = api.settings as unknown as Record<string, unknown>;
     const original = {
       squareStatus: line.squareStatus,
       squareEnable: line.squareEnable,
@@ -137,7 +141,9 @@ export function SquareDemoPage() {
       squareAnnouncements: line.squareAnnouncements,
       squareInvitation: line.squareInvitation,
       squareThreadContext: line.squareThreadContext,
+      getProfile: line.getProfile,
     };
+    const originalSettingsAccount = settingsApi.account;
     const messages = [...DEMO_MESSAGES];
     Object.assign(line, {
       squareMessages: async () => ({
@@ -177,7 +183,7 @@ export function SquareDemoPage() {
             id: `demo-sticker-${Date.now()}`,
             from: MY_MID,
             createdTime: Date.now(),
-            contentType: "STICKER",
+            contentType: "NONE",
             contentMetadata: { STKID: stickerId, STKPKGID: _packageId },
           },
         });
@@ -207,7 +213,14 @@ export function SquareDemoPage() {
       squareDeleteAnnouncement: async () => ({ ok: true }),
       squareThreadJoin: async () => ({ ok: true }),
       squareThreadSendMessage: async () => ({ ok: true }),
+      // VylineApp のプロフィール取得を通すためのモック
+      getProfile: async () => ({ ok: true, profile: { mid: DEMO_MID } }),
     });
+    // VylineApp のセットアップ確認を通すためのモック（完了済みとして返す）
+    settingsApi.account = async () => ({ ok: true, settings: { setup: { completed: true } } });
+    // VylineApp の同意ゲートを通すため、同意済みフラグをデモの間だけ立てる
+    const previousConsent = localStorage.getItem(TOS_CONSENT_KEY);
+    localStorage.setItem(TOS_CONSENT_KEY, "1");
     const previousAuth = {
       initialized: useAuthStore.getState().initialized,
       accounts: useAuthStore.getState().accounts,
@@ -224,7 +237,7 @@ export function SquareDemoPage() {
           savedAt: new Date().toISOString(),
           hasToken: true,
           active: true,
-          mid: "u00000000000000000000000000000001",
+          mid: DEMO_MID,
           displayName: "デモユーザー",
         },
       ],
@@ -261,6 +274,8 @@ export function SquareDemoPage() {
         blockedMids: [],
         announcements: {},
       });
+      if (cancelled) return;
+      setReady(true);
       // 本番と同じ導線で OpenChat を開く (ChatShell の vyline:square-room listener)
       setTimeout(() => {
         window.dispatchEvent(
@@ -268,10 +283,14 @@ export function SquareDemoPage() {
             detail: { id: DEMO_ROOM.id, name: DEMO_ROOM.name, squareName: DEMO_SQUARE.name },
           }),
         );
-      }, 50);
+      }, 100);
     });
     return () => {
+      cancelled = true;
       Object.assign(line, original);
+      settingsApi.account = originalSettingsAccount;
+      if (previousConsent === null) localStorage.removeItem(TOS_CONSENT_KEY);
+      else localStorage.setItem(TOS_CONSENT_KEY, previousConsent);
       window.removeEventListener("beforeunload", restoreAuth);
       restoreAuth();
       useStore.setState(previous);
@@ -279,16 +298,13 @@ export function SquareDemoPage() {
     };
   }, []);
 
+  if (!ready) return null;
   return (
-    <main className="min-h-dvh bg-[var(--vy-bg)] text-[var(--vy-text)]">
-      <ThemeApplier />
+    <>
       <div className="pointer-events-none fixed right-6 top-5 z-50 rounded-full border border-emerald-300/30 bg-emerald-950/90 px-3 py-1.5 text-[0.65rem] font-semibold tracking-wide text-emerald-100 shadow-xl backdrop-blur">
         DEMO MODE ON · 仮データのみ · 実アカウント接続なし
       </div>
-      {notice && <FloatNotice>{notice}</FloatNotice>}
-      <div className="vy-screen-enter h-full">
-        {screen === "settings" ? <SettingsSections /> : <ChatShell />}
-      </div>
-    </main>
+      <VylineApp />
+    </>
   );
 }
