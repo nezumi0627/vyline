@@ -6,7 +6,7 @@ import type { AnimationMode, UiLanguage } from "@/lib/store-types";
 import { cn } from "@/lib/utils";
 import { BetaSection } from "@/components/beta-consent";
 import { SupportSection } from "@/components/support-section";
-import { Toggle, Avatar } from "@/components/vy-ui";
+import { Toggle, Avatar, Button, TextField } from "@/components/vy-ui";
 import { PremiumBadge } from "@/components/premium-badge";
 import {
   IconArrowLeft,
@@ -294,19 +294,19 @@ export function SettingsSections() {
           type="button"
           onClick={() => setScreen("chat")}
           aria-label={uiText("チャットに戻る")}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
         >
           <IconArrowLeft size={20} />
         </button>
-        <h1 className="text-lg font-semibold">{uiText("設定")}</h1>
+        <h1 className="text-xl font-semibold">{uiText("設定")}</h1>
       </header>
 
       <div className="mx-auto flex w-full max-w-5xl flex-1 overflow-hidden">
         {/* nav */}
-        <nav className="vy-scroll hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--vy-border)] p-3 md:block">
+        <nav className="vy-scroll hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--vy-border)] px-4 py-3 md:block md:px-6">
           {navGroups.map((group) => (
             <div key={group.title} className="mb-3">
-              <p className="break-words px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--vy-text-dim)]">
+              <p className="break-words px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--vy-text-dim)]">
                 {uiText(group.title)}
               </p>
               {group.items.map((n) => (
@@ -315,7 +315,7 @@ export function SettingsSections() {
                   type="button"
                   onClick={() => setSection(n.key)}
                   className={cn(
-                    "mb-1 flex min-w-0 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
+                    "mb-1 flex min-w-0 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
                     section === n.key
                       ? "text-[var(--vy-accent-contrast)]"
                       : "text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]",
@@ -339,7 +339,7 @@ export function SettingsSections() {
                 type="button"
                 onClick={() => setSection(n.key)}
                 className={cn(
-                  "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                  "shrink-0 rounded-full px-3.5 py-2.5 text-xs font-medium transition-colors",
                   section === n.key
                     ? "text-[var(--vy-accent-contrast)]"
                     : "bg-[var(--vy-surface-2)] text-[var(--vy-text-dim)]",
@@ -351,7 +351,7 @@ export function SettingsSections() {
             ))}
           </div>
 
-          <div className="vy-scroll flex-1 overflow-y-auto px-4 py-6 md:px-8">
+          <div className="vy-scroll flex-1 overflow-y-auto px-4 py-6 md:px-6">
             <div key={section} className="vy-section-enter mx-auto max-w-2xl">
               {section === "profile" && (
                 <Section
@@ -371,7 +371,7 @@ export function SettingsSections() {
                           : undefined
                       }
                     >
-                      <label className="absolute right-3 bottom-3 cursor-pointer rounded-lg bg-black/45 px-2.5 py-1 text-[0.7rem] font-medium text-white backdrop-blur hover:bg-black/60">
+                      <label className="absolute right-3 bottom-3 flex min-h-10 cursor-pointer items-center rounded-lg bg-black/45 px-3 py-2 text-xs font-medium text-white backdrop-blur hover:bg-black/60">
                         {uiText("背景を変更")}{" "}
                         <input
                           type="file"
@@ -391,7 +391,7 @@ export function SettingsSections() {
                           size={72}
                           imageUrl={self.avatarUrl}
                         />
-                        <label className="absolute -right-1 -bottom-1 cursor-pointer rounded-full bg-[var(--vy-accent)] px-2 py-0.5 text-[0.65rem] font-semibold text-[var(--vy-accent-contrast)] shadow">
+                        <label className="absolute -right-1 -bottom-1 cursor-pointer rounded-full bg-[var(--vy-accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--vy-accent-contrast)] shadow">
                           {uiText("変更")}{" "}
                           <input
                             type="file"
@@ -416,38 +416,37 @@ export function SettingsSections() {
                   <Card>
                     <div className="py-3">
                       <label className="text-sm font-medium">{uiText("表示名")}</label>
-                      <input
+                      <TextField
                         value={nameDraft}
                         disabled={profileLoading}
                         onChange={(e) => setNameDraft(e.target.value)}
-                        className="mt-2 w-full rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
+                        className="mt-2"
                       />
                     </div>
                     <div className="py-3">
                       <label className="text-sm font-medium">
                         {uiText("ステータスメッセージ")}
                       </label>
-                      <input
+                      <TextField
                         value={statusDraft}
                         disabled={profileLoading}
                         onChange={(e) => setStatusDraft(e.target.value)}
-                        className="mt-2 w-full rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
+                        className="mt-2"
                       />
                     </div>
                   </Card>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
                     disabled={profileLoading || profileSaving}
                     onClick={() => void saveLineProfile()}
-                    className="mt-4 rounded-xl px-4 py-2.5 text-sm font-semibold text-[var(--vy-accent-contrast)] disabled:opacity-50"
-                    style={{ background: "var(--vy-accent)" }}
+                    className="mt-4"
                   >
                     {profileLoading
                       ? uiText("プロフィール取得中…")
                       : profileSaving
                         ? uiText("保存中…")
                         : uiText("LINE に保存")}
-                  </button>
+                  </Button>
                   {profileMsg && (
                     <p className="mt-2 text-xs text-[var(--vy-text-dim)]">{profileMsg}</p>
                   )}
@@ -512,7 +511,8 @@ export function SettingsSections() {
                           updateSetting("uiLanguage", language);
                           void changeUiLanguage(language);
                         }}
-                        className="max-w-full rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-sm text-[var(--vy-text)]"
+                        className="vy-text-field max-w-full"
+                        style={{ width: "auto" }}
                       >
                         {UI_LANGUAGES.map((language) => (
                           <option key={language.code} value={language.code}>
@@ -554,7 +554,7 @@ export function SettingsSections() {
                             }
                           >
                             <span className="block text-xs font-semibold">{uiText(label)}</span>
-                            <span className="mt-1 block text-[0.65rem] leading-relaxed opacity-80">
+                            <span className="mt-1 block text-[11px] leading-relaxed opacity-80">
                               {uiText(desc)}
                             </span>
                           </button>
@@ -688,7 +688,8 @@ export function SettingsSections() {
                         onChange={(event) =>
                           updateSetting("linkPreviewLimit", Number(event.currentTarget.value))
                         }
-                        className="rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-sm text-[var(--vy-text)]"
+                        className="vy-text-field"
+                        style={{ width: "auto" }}
                       >
                         {[0, 1, 2, 3, 4, 5].map((n) => (
                           <option key={n} value={n}>

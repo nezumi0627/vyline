@@ -164,7 +164,7 @@ export function AdvancedSection() {
         <Row title={uiText("最新を同期")} desc={uiText("新着メッセージを差分で取得します（手動）")}>
           <div className="flex items-center gap-2">
             {lastSyncAt && (
-              <span className="text-[0.65rem] text-[var(--vy-text-dim)]">
+              <span className="text-[11px] text-[var(--vy-text-dim)]">
                 {formatRelativeTime(lastSyncAt)}
               </span>
             )}
@@ -172,7 +172,9 @@ export function AdvancedSection() {
               type="button"
               onClick={handleSync}
               disabled={syncing || (!accountId && !demoMode)}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {syncing ? uiText("同期中…") : uiText("同期")}
             </button>
@@ -191,7 +193,9 @@ export function AdvancedSection() {
             type="button"
             onClick={handleRestore}
             disabled={restoring || (!accountId && !demoMode)}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"
+            data-variant="secondary"
+            data-size="sm"
+            className="vy-button"
           >
             {restoring ? uiText("復元中…") : uiText("復元")}
           </button>
@@ -210,7 +214,9 @@ export function AdvancedSection() {
               type="button"
               onClick={() => void loadDesktopHistoryOptions()}
               disabled={!accountId || desktopHistoryBusy}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--vy-surface-2)] disabled:opacity-50"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("再読み込み")}
             </button>
@@ -372,7 +378,9 @@ export function AdvancedSection() {
               a.click();
               URL.revokeObjectURL(url);
             }}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)]"
+            data-variant="secondary"
+            data-size="sm"
+            className="vy-button"
           >
             {uiText("エクスポート")}{" "}
           </button>
@@ -466,7 +474,9 @@ export function AdvancedSection() {
               };
               input.click();
             }}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)]"
+            data-variant="secondary"
+            data-size="sm"
+            className="vy-button"
           >
             {uiText("インポート")}{" "}
           </button>
@@ -475,10 +485,7 @@ export function AdvancedSection() {
           title={uiText("デバッグログを表示")}
           desc={uiText("接続状態や送受信ログを確認します（開発者向け）")}
         >
-          <button
-            type="button"
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)]"
-          >
+          <button type="button" data-variant="secondary" data-size="sm" className="vy-button">
             {uiText("開く")}{" "}
           </button>
         </Row>
@@ -500,7 +507,7 @@ export function AdvancedSection() {
               useStore.getState().resetSettings();
               void changeUiLanguage("system");
             }}
-            className="rounded-lg border border-[var(--vy-danger)] px-3 py-1.5 text-xs font-medium text-[var(--vy-danger)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-danger)_12%,transparent)]"
+            className="rounded-xl border border-[var(--vy-danger)] px-3.5 py-2 text-[13px] font-medium text-[var(--vy-danger)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-danger)_12%,transparent)]"
           >
             {uiText("初期化")}{" "}
           </button>

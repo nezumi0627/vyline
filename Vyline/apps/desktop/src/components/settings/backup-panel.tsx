@@ -67,7 +67,9 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
             type="button"
             disabled={busy || !accountId}
             onClick={() => void create()}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs disabled:opacity-50"
+            data-variant="secondary"
+            data-size="sm"
+            className="vy-button"
           >
             {busy ? uiText("処理中…") : uiText("作成")}
           </button>
@@ -94,7 +96,7 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
                 <p className="text-xs font-medium">
                   {new Date(backup.createdAt).toLocaleString(getIntlLocale())}
                 </p>
-                <p className="text-[0.65rem] text-[var(--vy-text-dim)]">
+                <p className="text-[11px] text-[var(--vy-text-dim)]">
                   {backup.chatCount}
                   {uiText("チャット ·")} {backup.messageCount.toLocaleString(getIntlLocale())}
                   {uiText("件 ·")} {formatBytes(backup.sizeBytes)}
@@ -105,7 +107,9 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void restore(backup.id, backup.includeMedia)}
-                className="shrink-0 rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs disabled:opacity-50"
+                data-variant="secondary"
+                data-size="sm"
+                className="vy-button shrink-0"
               >
                 {uiText("復元")}{" "}
               </button>

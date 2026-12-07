@@ -94,7 +94,9 @@ export function HandoffSection() {
             <button
               type="button"
               onClick={() => void exportHandoff()}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("エクスポート")}{" "}
             </button>
@@ -106,7 +108,9 @@ export function HandoffSection() {
             <button
               type="button"
               onClick={importHandoff}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("インポート")}{" "}
             </button>

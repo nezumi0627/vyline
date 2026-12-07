@@ -2,7 +2,7 @@ import { tr as uiText } from "@/i18n";
 import { useState, useEffect } from "react";
 import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
-import { Toggle, Avatar } from "@/components/vy-ui";
+import { Toggle, Avatar, Button, TextField } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
 
 export function PrivacySection() {
@@ -171,20 +171,15 @@ export function PrivacySection() {
           <div className="py-3.5">
             <p className="text-sm font-medium">{uiText("プロキシ URL")}</p>
             <div className="mt-2 flex gap-2">
-              <input
+              <TextField
                 value={proxyUrl}
                 onChange={(e) => setProxyUrl(e.target.value)}
                 placeholder={uiText("http://127.0.0.1:7890")}
-                className="flex-1 rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
+                className="flex-1"
               />
-              <button
-                type="button"
-                onClick={() => void applyProxy()}
-                className="rounded-lg px-3 py-2 text-xs font-semibold text-[var(--vy-accent-contrast)]"
-                style={{ background: "var(--vy-accent)" }}
-              >
+              <Button variant="primary" onClick={() => void applyProxy()}>
                 {uiText("適用")}{" "}
-              </button>
+              </Button>
             </div>
             {proxyMsg && <p className="mt-2 text-xs text-[var(--vy-text-dim)]">{proxyMsg}</p>}
           </div>
@@ -227,7 +222,7 @@ export function PrivacySection() {
                         <p className="truncate text-xs font-medium">
                           {b.name || `${b.mid.slice(0, 14)}…`}
                         </p>
-                        <p className="truncate font-mono text-[0.6rem] text-[var(--vy-text-dim)]">
+                        <p className="truncate font-mono text-[11px] text-[var(--vy-text-dim)]">
                           {b.mid}
                         </p>
                       </div>
@@ -235,7 +230,7 @@ export function PrivacySection() {
                         type="button"
                         disabled={unblocking.has(b.mid)}
                         onClick={() => void handleUnblock(b.mid)}
-                        className="shrink-0 rounded-lg border border-[var(--vy-border)] px-2.5 py-1 text-[0.65rem] font-medium text-[var(--vy-text-dim)] transition-colors hover:border-[var(--vy-danger)] hover:text-[var(--vy-danger)] disabled:opacity-40"
+                        className="shrink-0 rounded-lg border border-[var(--vy-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--vy-text-dim)] transition-colors hover:border-[var(--vy-danger)] hover:text-[var(--vy-danger)] disabled:opacity-40"
                       >
                         {unblocking.has(b.mid) ? "…" : uiText("解除")}
                       </button>

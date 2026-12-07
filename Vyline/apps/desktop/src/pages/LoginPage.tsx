@@ -656,7 +656,7 @@ function PinBox({ code }: { code: string }) {
   return (
     <div className="w-full rounded-xl border border-yellow-500/50 bg-yellow-500/15 px-4 py-3 text-center">
       <p className="text-xs text-yellow-200 mb-1">{uiText("LINE 端末にこの PIN を入力")}</p>
-      <p className="text-3xl font-bold tracking-[0.3em] text-yellow-100">{code}</p>
+      <p className="text-3xl font-bold tabular-nums tracking-[0.2em] text-yellow-100">{code}</p>
     </div>
   );
 }

@@ -140,7 +140,7 @@ export function VylineSetup({
   return (
     <main className="flex min-h-dvh items-center justify-center bg-[var(--vy-bg)] px-6 py-8 text-[var(--vy-text)]">
       <section className="w-full max-w-2xl rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface)] p-6 shadow-xl sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--vy-accent)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--vy-accent)]">
           {uiText("Vyline Setup ·")} {step + 1}
           {uiText("/")}
           {TOTAL_STEPS}

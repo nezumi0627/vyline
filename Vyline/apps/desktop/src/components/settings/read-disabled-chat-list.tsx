@@ -38,7 +38,7 @@ export function ReadDisabledChatList() {
                   <button
                     type="button"
                     onClick={() => toggleChatReadDisabled(chat.id)}
-                    className="shrink-0 rounded-lg border border-[var(--vy-border)] px-2 py-1 text-[0.65rem] text-[var(--vy-text-dim)] hover:text-[var(--vy-text)]"
+                    className="shrink-0 rounded-lg border border-[var(--vy-border)] px-2 py-1 text-[11px] text-[var(--vy-text-dim)] hover:text-[var(--vy-text)]"
                   >
                     {uiText("既読を有効化")}{" "}
                   </button>

@@ -124,7 +124,9 @@ export function SubdevicesSection() {
             <button
               type="button"
               onClick={() => void startPairing()}
-              className="rounded-lg bg-[var(--vy-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+              data-variant="primary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("QRを表示")}{" "}
             </button>

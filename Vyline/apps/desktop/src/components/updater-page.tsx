@@ -105,7 +105,7 @@ export function UpdaterPage() {
   return (
     <section className="vy-scroll h-full flex-1 overflow-y-auto bg-[var(--vy-bg)] px-5 py-8 md:px-10">
       <div className="mx-auto max-w-2xl">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--vy-accent)]">
+        <p className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--vy-accent)]">
           {uiText("Vyline updater")}{" "}
         </p>
         <h1 className="mt-2 text-2xl font-bold">{uiText("アップデート")}</h1>

@@ -153,7 +153,9 @@ export function PluginsSection() {
             type="button"
             disabled={busy === "install" || forbidden}
             onClick={() => fileRef.current?.click()}
-            className="rounded-lg bg-[var(--vy-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--vy-accent-contrast)] disabled:opacity-50"
+            data-variant="primary"
+            data-size="sm"
+            className="vy-button"
           >
             {busy === "install" ? uiText("処理中…") : uiText("zip を選択")}
           </button>

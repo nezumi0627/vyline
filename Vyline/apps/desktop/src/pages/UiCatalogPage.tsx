@@ -29,7 +29,7 @@ export function UiCatalogPage() {
       <main className="min-h-dvh bg-[var(--vy-bg)] px-4 py-8 text-[var(--vy-text)] sm:px-6 lg:px-10">
         <div className="mx-auto max-w-5xl space-y-6">
           <header className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--vy-accent)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--vy-accent)]">
               Vyline UI Catalog
             </p>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">共有UIの状態確認</h1>
