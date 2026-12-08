@@ -287,7 +287,7 @@ export function CreateGroupDialog({ onClose }: { onClose: () => void }) {
                 placeholder={uiText("友だちを検索")}
                 className="w-full rounded-xl border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
               />
-              <p className="text-[0.7rem] text-[var(--vy-text-dim)]">
+              <p className="text-[11px] text-[var(--vy-text-dim)]">
                 {uiText("選択中")} {selected.size} {uiText("人")}
               </p>
             </div>
@@ -317,7 +317,7 @@ export function CreateGroupDialog({ onClose }: { onClose: () => void }) {
                         {displayName(f, streamerMode)}
                       </span>
                       <span
-                        className="flex h-5 w-5 items-center justify-center rounded-full border text-[0.65rem]"
+                        className="flex h-5 w-5 items-center justify-center rounded-full border text-[11px]"
                         style={
                           on
                             ? {

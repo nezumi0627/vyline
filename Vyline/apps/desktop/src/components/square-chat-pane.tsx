@@ -768,7 +768,7 @@ export function SquareChatPane({
                         {member.displayName || uiText("名前未設定")}
                       </span>
                       {(owner || coAdmin) && (
-                        <span className="shrink-0 text-[10px] text-[var(--vy-text-dim)]">
+                        <span className="shrink-0 text-[11px] text-[var(--vy-text-dim)]">
                           {owner ? uiText("管理者") : uiText("共同管理者")}
                         </span>
                       )}
@@ -855,7 +855,7 @@ export function SquareChatPane({
             if (row.kind === "day") {
               return (
                 <div key={key} ref={rowRef(key)} className="my-3 flex justify-center">
-                  <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_12%,transparent)] px-3 py-1 text-[0.7rem] font-medium text-[var(--vy-text)] backdrop-blur">
+                  <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_12%,transparent)] px-3 py-1 text-[11px] font-medium text-[var(--vy-text)] backdrop-blur">
                     {row.label}
                   </span>
                 </div>
@@ -924,12 +924,12 @@ export function SquareChatPane({
                         <button
                           type="button"
                           onClick={() => setThreadMid(item.threadInfo?.chatThreadMid ?? null)}
-                          className="mb-1 block text-left text-[10px] text-[var(--vy-accent)] underline-offset-2 hover:underline"
+                          className="mb-1 block text-left text-[11px] text-[var(--vy-accent)] underline-offset-2 hover:underline"
                         >
                           {uiText("スレッドを開く")}
                         </button>
                       ) : (
-                        <p className="mb-1 text-[10px] opacity-70">{uiText("スレッド返信")}</p>
+                        <p className="mb-1 text-[11px] opacity-70">{uiText("スレッド返信")}</p>
                       ))}
                     {message.text ? (
                       <p className="vy-msg-text whitespace-pre-wrap break-words">{message.text}</p>
@@ -957,7 +957,7 @@ export function SquareChatPane({
                   </div>
                   <div
                     className={cn(
-                      "mt-1 flex items-center gap-1.5 px-1 text-[0.7rem] text-[var(--vy-text-dim)]",
+                      "mt-1 flex items-center gap-1.5 px-1 text-[11px] text-[var(--vy-text-dim)]",
                       fromMe && "flex-row-reverse",
                     )}
                   >

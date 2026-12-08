@@ -550,7 +550,7 @@ export function ProfileDrawer({
                     </span>
                   )}
                   {!streamerMode && (
-                    <p className="mt-1 font-mono text-[0.65rem] break-all text-[var(--vy-text-dim)] select-all">
+                    <p className="mt-1 font-mono text-[11px] break-all text-[var(--vy-text-dim)] select-all">
                       {chat.id}
                     </p>
                   )}

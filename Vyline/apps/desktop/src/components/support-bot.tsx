@@ -216,7 +216,7 @@ export function SupportBot() {
                 key={`${turn.role}-${index}`}
                 className={`w-fit min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2.5 text-sm leading-relaxed ${turn.role === "assistant" ? "border border-[var(--vy-border)] bg-[var(--vy-surface)]" : "ml-auto bg-[var(--vy-accent)] text-[var(--vy-accent-contrast)]"}`}
               >
-                <p className="mb-1 text-[10px] font-semibold opacity-70">
+                <p className="mb-1 text-[11px] font-semibold opacity-70">
                   {turn.role === "assistant" ? "Agent I" : "あなた"}
                 </p>
                 {turn.text}

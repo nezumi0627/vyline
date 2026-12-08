@@ -681,7 +681,7 @@ function SidebarBase() {
             imageUrl={self.avatarUrl}
           />
         </button>
-        <span className="pointer-events-none truncate text-sm font-medium tracking-wide text-[var(--vy-text)]">
+        <span className="pointer-events-none truncate text-sm font-medium text-[var(--vy-text)]">
           <span className="inline-flex items-center gap-1.5">
             <img src="/icon-64.png" alt={uiText("")} className="h-5 w-5 object-contain" />
             {uiText("Vyline")}{" "}
@@ -698,7 +698,7 @@ function SidebarBase() {
               title={uiText("Vyline {{version}} の更新があります", {
                 version: availableUpdate.latestVersion,
               })}
-              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--vy-accent)] transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--vy-accent)] transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
             >
               <IconUpdate size={19} />
               <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[var(--vy-danger)]" />
@@ -708,7 +708,7 @@ function SidebarBase() {
             type="button"
             onClick={() => setScreen("chat")}
             aria-label={uiText("チャット")}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
           >
             <IconChat size={19} />
           </button>
@@ -716,7 +716,7 @@ function SidebarBase() {
             type="button"
             onClick={() => setScreen("settings")}
             aria-label={uiText("設定")}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
           >
             <IconSettings size={19} />
           </button>
@@ -724,7 +724,7 @@ function SidebarBase() {
       </div>
 
       <div className="vy-sidebar-tools flex items-center gap-2 px-4 pb-3">
-        <div className="flex flex-1 items-center gap-2 rounded-xl bg-[var(--vy-surface-2)] px-3 py-2">
+        <div className="flex h-11 flex-1 items-center gap-2 rounded-xl bg-[var(--vy-surface-2)] px-3">
           <IconSearch size={17} className="text-[var(--vy-text-dim)]" />
           <input
             value={query}
@@ -763,7 +763,7 @@ function SidebarBase() {
             <>
               <div className="fixed inset-0 z-40" onClick={() => setSortOpen(false)} aria-hidden />
               <div className="vy-scale-in absolute right-0 top-11 z-50 w-40 overflow-hidden rounded-xl border border-[var(--vy-border)] bg-[var(--vy-surface-2)] py-1 shadow-2xl">
-                <p className="px-3 py-1.5 text-[0.7rem] font-medium text-[var(--vy-text-dim)]">
+                <p className="px-3 py-1.5 text-[11px] font-medium text-[var(--vy-text-dim)]">
                   {uiText("並び順")}{" "}
                 </p>
                 {SORTS.map((s) => (
@@ -824,7 +824,7 @@ function SidebarBase() {
                 <span className="block truncate text-sm font-semibold">
                   {midProfile.displayName || uiText("名前未設定")}
                 </span>
-                <span className="block truncate font-mono text-[0.65rem] text-[var(--vy-text-dim)]">
+                <span className="block truncate font-mono text-[11px] text-[var(--vy-text-dim)]">
                   {midProfile.mid}
                 </span>
               </span>
@@ -855,7 +855,7 @@ function SidebarBase() {
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={cn(
-              "shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
+              "shrink-0 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
               tab === t.key
                 ? "text-[var(--vy-accent-contrast)]"
                 : "text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]",
@@ -881,7 +881,7 @@ function SidebarBase() {
       )}
 
       {sort === "custom" && (
-        <p className="vy-sidebar-sort-hint px-4 pb-1.5 text-[0.7rem] text-[var(--vy-text-dim)]">
+        <p className="vy-sidebar-sort-hint px-4 pb-1.5 text-[11px] text-[var(--vy-text-dim)]">
           {uiText("ドラッグして並び替え")}{" "}
         </p>
       )}
@@ -900,10 +900,10 @@ function SidebarBase() {
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold">{uiText("OpenChatを作成")}</p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-[var(--vy-text-dim)]">
+                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--vy-text-dim)]">
                     {uiText("検索には表示せず、参加コード制で作成します")}
                   </p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-[var(--vy-text-dim)]">
+                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--vy-text-dim)]">
                     {uiText(
                       "副端末での公式対応とVylineのAPI対応は別です。機能ごとの検証状況はOpenChatガイドを確認してください",
                     )}
@@ -972,7 +972,7 @@ function SidebarBase() {
                     <p className="mt-1 line-clamp-2 text-xs text-[var(--vy-text-dim)]">
                       {square.desc || uiText("説明はありません")}
                     </p>
-                    <p className="mt-1 text-[10px] text-[var(--vy-text-dim)]">
+                    <p className="mt-1 text-[11px] text-[var(--vy-text-dim)]">
                       {squareNames[square.mid]
                         ? uiText("参加中")
                         : uiText("検索結果。参加操作は未対応です")}
@@ -1017,7 +1017,7 @@ function SidebarBase() {
                       }),
                     )
                   }
-                  className="vy-sidebar-row relative mb-1 flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--vy-surface-2)]"
+                  className="vy-sidebar-row relative mb-1 flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--vy-surface-2)]"
                 >
                   <Avatar glyph="" icon={<IconChat size={22} />} color="#635bff" size={48} />
                   <span className="min-w-0 flex-1">
@@ -1025,7 +1025,7 @@ function SidebarBase() {
                       <span className="truncate text-sm font-semibold">
                         {room.name || uiText("名前未設定のルーム")}
                       </span>
-                      <span className="shrink-0 rounded bg-indigo-500/15 px-1 py-0.5 text-[9px] font-bold text-indigo-300">
+                      <span className="shrink-0 rounded bg-indigo-500/15 px-1 py-0.5 text-[11px] font-bold text-indigo-300">
                         OC
                       </span>
                     </span>
@@ -1238,7 +1238,7 @@ const ChatRow = memo(function ChatRow({
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         className={cn(
-          "vy-sidebar-row relative flex w-full items-center gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
+          "vy-sidebar-row relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
           active ? "text-[var(--vy-accent-contrast)]" : "hover:bg-[var(--vy-surface-2)]",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
@@ -1281,7 +1281,7 @@ const ChatRow = memo(function ChatRow({
                 className={active ? "opacity-90" : "text-[var(--vy-text-dim)]"}
               />
             )}
-            <span className="truncate text-sm font-semibold">{name}</span>
+            <span className="truncate text-[15px] font-semibold">{name}</span>
             {chat.isOfficial && <OfficialBadge />}
             {chat.left && (
               <span
@@ -1289,7 +1289,7 @@ const ChatRow = memo(function ChatRow({
                   chat.type === "friend" ? uiText("アカウントは削除済みです") : uiText("退出済み")
                 }
                 className={cn(
-                  "shrink-0 rounded px-1 py-0.5 text-[0.65rem] font-medium",
+                  "shrink-0 rounded px-1 py-0.5 text-[11px] font-medium",
                   active
                     ? "bg-black/20"
                     : "bg-[color-mix(in_oklab,var(--vy-danger)_16%,transparent)] text-[var(--vy-danger)]",
@@ -1301,7 +1301,7 @@ const ChatRow = memo(function ChatRow({
             {preview && preview.time > 0 && (
               <span
                 className={cn(
-                  "ml-auto shrink-0 text-[0.7rem]",
+                  "ml-auto shrink-0 text-xs",
                   active ? "opacity-80" : "text-[var(--vy-text-dim)]",
                 )}
               >
@@ -1326,7 +1326,7 @@ const ChatRow = memo(function ChatRow({
             {chat.unread > 0 && (
               <span
                 className={cn(
-                  "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[0.7rem] font-bold",
+                  "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
                   chat.muted && "opacity-60",
                   active
                     ? "bg-[var(--vy-accent-contrast)] text-[var(--vy-accent)]"
@@ -1398,7 +1398,7 @@ function AccountSwitcher() {
             <p className="truncate text-sm font-semibold">{currentName}</p>
             {currentPremium && <PremiumBadge size={14} compact />}
           </div>
-          <p className="truncate text-[0.65rem] text-[var(--vy-text-dim)]">{accountId}</p>
+          <p className="truncate text-[11px] text-[var(--vy-text-dim)]">{accountId}</p>
         </div>
         <IconChevron
           size={16}
@@ -1433,7 +1433,7 @@ function AccountSwitcher() {
                       <p className="truncate text-xs font-medium">{name}</p>
                       {isPremium && <PremiumBadge size={12} compact />}
                     </div>
-                    <p className="truncate text-[0.6rem] text-[var(--vy-text-dim)]">{id}</p>
+                    <p className="truncate text-[11px] text-[var(--vy-text-dim)]">{id}</p>
                   </div>
                 </button>
               );

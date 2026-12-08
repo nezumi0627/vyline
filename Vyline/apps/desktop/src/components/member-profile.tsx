@@ -240,7 +240,7 @@ export function MemberProfilePopover({ chat }: { chat: Chat }) {
                   <TinyInfo label={uiText("ステメ")} value={rich.statusMessage} />
                 )}
                 {isOfficial && (
-                  <span className="inline-flex rounded-full bg-[var(--vy-surface-2)] px-2.5 py-1 text-[0.65rem] font-medium text-[var(--vy-text)]">
+                  <span className="inline-flex rounded-full bg-[var(--vy-surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--vy-text)]">
                     {uiText("公式アカウント")}{" "}
                   </span>
                 )}
@@ -291,7 +291,7 @@ export function MemberProfilePopover({ chat }: { chat: Chat }) {
                 <IconUsers size={14} />
                 {uiText("共通のグループ")}{" "}
                 {commonGroups.length > 0 && (
-                  <span className="rounded-full bg-[var(--vy-surface-2)] px-2 py-0.5 text-[0.65rem]">
+                  <span className="rounded-full bg-[var(--vy-surface-2)] px-2 py-0.5 text-[11px]">
                     {commonGroups.length}
                   </span>
                 )}

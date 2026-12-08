@@ -172,7 +172,7 @@ export function VyThemePanel() {
             readOnly
             value={serializeTheme(theme)}
             aria-label={uiText("テーマコード")}
-            className="vy-scroll h-20 w-full resize-none rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-2 font-mono text-[0.7rem] outline-none"
+            className="vy-scroll h-20 w-full resize-none rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-2 font-mono text-[11px] outline-none"
           />
           <div className="h-px bg-[var(--vy-border)]" />
           <span className="text-sm font-medium">{uiText("コードから読み込み")}</span>
@@ -186,7 +186,7 @@ export function VyThemePanel() {
             aria-label={uiText("テーマコードを貼り付け")}
             aria-invalid={importError || undefined}
             aria-describedby={importError ? "theme-import-error" : undefined}
-            className="vy-scroll h-16 w-full resize-none rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-2 font-mono text-[0.7rem] outline-none placeholder:text-[var(--vy-text-dim)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
+            className="vy-scroll h-16 w-full resize-none rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-2 font-mono text-[11px] outline-none placeholder:text-[var(--vy-text-dim)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
           />
           {importError && (
             <p id="theme-import-error" role="alert" className="text-xs text-[var(--vy-danger)]">

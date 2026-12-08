@@ -742,12 +742,12 @@ function ChatAreaBase() {
     <div className="flex h-full min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* header */}
-        <header className="vy-chat-header flex min-h-16 items-center gap-2 border-b border-[var(--vy-border)] bg-[var(--vy-surface)] px-3 py-2.5 md:gap-3 md:pl-12 md:pr-4">
+        <header className="vy-chat-header flex min-h-16 items-center gap-2 border-b border-[var(--vy-border)] bg-[var(--vy-surface)] px-4 py-2.5 md:gap-3 md:pl-12 md:pr-4">
           <button
             type="button"
             onClick={() => closeChat()}
             aria-label={uiText("チャット一覧に戻る")}
-            className="vy-mobile-back flex h-9 w-9 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none md:hidden"
+            className="vy-mobile-back flex h-11 w-11 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none md:hidden"
           >
             <IconArrowLeft size={20} />
           </button>
@@ -766,13 +766,13 @@ function ChatAreaBase() {
             />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5">
-                <span className="vy-chat-header-title truncate text-sm font-semibold">{name}</span>
+                <span className="vy-chat-header-title truncate font-semibold">{name}</span>
                 {chat.isOfficial && <OfficialBadge />}
                 {chat.muted && (
                   <IconBellOff size={13} className="shrink-0 text-[var(--vy-text-dim)]" />
                 )}
                 {groupCallOnline && (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_oklab,var(--vy-accent)_18%,transparent)] px-2 py-0.5 text-[0.65rem] font-semibold text-[var(--vy-accent)]">
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_oklab,var(--vy-accent)_18%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--vy-accent)]">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--vy-accent)]" />
                     {uiText("通話中")}{" "}
                   </span>
@@ -991,7 +991,7 @@ function ChatAreaBase() {
             {visibleRows.map(({ key, item }) =>
               item.kind === "day" ? (
                 <div key={key} ref={rowRef(key)} className="my-3 flex justify-center">
-                  <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_12%,transparent)] px-3 py-1 text-[0.7rem] font-medium text-[var(--vy-text)] backdrop-blur">
+                  <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_12%,transparent)] px-3 py-1 text-[11px] font-medium text-[var(--vy-text)] backdrop-blur">
                     {item.label}
                   </span>
                 </div>
@@ -1122,7 +1122,7 @@ function HeaderButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
+        "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
         active
           ? "bg-[color-mix(in_oklab,var(--vy-accent)_18%,transparent)] text-[var(--vy-accent)]"
           : "text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]",
