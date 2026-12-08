@@ -357,14 +357,14 @@ export function LoginPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{name}</p>
-                        <p className="truncate text-[0.7rem] text-[var(--vy-text-dim)]">
+                        <p className="truncate text-[11px] text-[var(--vy-text-dim)]">
                           {s.accountId}
                           {s.savedAt ? ` · ${formatSavedAt(s.savedAt)}` : ""}
                           {s.active ? " · 接続中" : ""}
                           {s.reauthRequired ? " · 再認証が必要" : ""}
                         </p>
                         {s.reauthRequired && (
-                          <p className="mt-1 text-[0.68rem] leading-relaxed text-amber-400">
+                          <p className="mt-1 text-[11px] leading-relaxed text-amber-400">
                             {uiText("履歴・E2EE鍵・設定を残したまま再認証できます")}{" "}
                           </p>
                         )}
@@ -398,7 +398,7 @@ export function LoginPage() {
               <ActionFeedback error={sessionError} />
               <div className="my-5 flex items-center gap-3">
                 <span className="h-px flex-1 bg-[var(--vy-border)]" />
-                <span className="text-[0.7rem] text-[var(--vy-text-dim)]">
+                <span className="text-[11px] text-[var(--vy-text-dim)]">
                   {uiText("または新規ログイン")}
                 </span>
                 <span className="h-px flex-1 bg-[var(--vy-border)]" />
@@ -471,7 +471,7 @@ export function LoginPage() {
               >
                 {loading ? "ログイン中..." : "ログイン"}
               </button>
-              <p className="text-center text-[0.7rem] text-[var(--vy-text-dim)]">
+              <p className="text-center text-[11px] text-[var(--vy-text-dim)]">
                 {uiText("ログイン成功後、セッションは自動で保存されます")}{" "}
               </p>
               {emailStatus === "pending" && emailPincode && <PinBox code={emailPincode} />}
@@ -536,7 +536,7 @@ export function LoginPage() {
                   {uiText("ログイン完了 — セッションを保存しました")}{" "}
                 </p>
               )}
-              <p className="text-center text-[0.7rem] text-[var(--vy-text-dim)]">
+              <p className="text-center text-[11px] text-[var(--vy-text-dim)]">
                 {uiText("ログイン成功後、セッションは自動で保存されます")}{" "}
               </p>
             </div>
@@ -570,7 +570,7 @@ export function LoginPage() {
               >
                 {loading ? "ログイン中..." : "ログイン"}
               </button>
-              <p className="text-center text-[0.7rem] text-[var(--vy-text-dim)]">
+              <p className="text-center text-[11px] text-[var(--vy-text-dim)]">
                 {uiText("ログイン成功後、セッションは自動で保存されます")}{" "}
               </p>
               {tokenError && (

@@ -162,7 +162,7 @@ export function UpdaterPage() {
                 </div>
               )}
               {info.downloadDigest && (
-                <p className="mt-4 break-all font-mono text-[0.68rem] text-[var(--vy-text-dim)]">
+                <p className="mt-4 break-all font-mono text-[11px] text-[var(--vy-text-dim)]">
                   {uiText("SHA-256:")} {info.downloadDigest.replace(/^sha256:/, "")}
                 </p>
               )}
