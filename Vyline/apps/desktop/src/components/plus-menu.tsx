@@ -1,14 +1,14 @@
+import { api } from "@/api/client";
+import { IconClose, IconPlus } from "@/components/icons";
 import { tr as uiText } from "@/i18n";
 import { getIntlLocale } from "@/i18n";
-import { useEffect, useState } from "react";
-import { api } from "@/api/client";
-import { useStore } from "@/lib/store";
 import { mapMember } from "@/lib/mappers";
+import { useStore } from "@/lib/store";
 import type { Member } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { IconClose } from "@/components/icons";
 import { lineCdnProxy, lineStickerUrl } from "@/utils/lineMedia";
-import { segmentTextWithSticon, type SticonResource } from "@/utils/lineSticon";
+import { type SticonResource, segmentTextWithSticon } from "@/utils/lineSticon";
+import { useEffect, useState } from "react";
 
 /** ストアに members が無いときの安定参照。毎レンダー新しい [] を返すと
  *  useEffect の依存が毎回変わり、取得ループになる。 */
@@ -681,10 +681,16 @@ export function NoteModal({
     ...(text.trim() ? { text: text.trim() } : {}),
     ...(sharedPostId.trim() ? { sharedPostId: sharedPostId.trim() } : {}),
     ...(stickerId.trim()
-      ? { stickerIds: [stickerId.trim()], stickerPackageIds: [stickerPackageId.trim() || "1"] }
+      ? {
+          stickerIds: [stickerId.trim()],
+          stickerPackageIds: [stickerPackageId.trim() || "1"],
+        }
       : {}),
     ...(media.length
-      ? { mediaObjectIds: media.map((m) => m.id), mediaObjectTypes: media.map((m) => m.type) }
+      ? {
+          mediaObjectIds: media.map((m) => m.id),
+          mediaObjectTypes: media.map((m) => m.type),
+        }
       : {}),
   });
 
@@ -1586,7 +1592,12 @@ export function PlusMenu({ chatId }: { chatId: string }) {
     disabled?: boolean;
   }[] = [
     { key: "schedule", label: "イベントを作成", icon: "📅" },
-    { key: "ladder", label: "あみだくじ", icon: "🎯", disabled: chat?.type !== "group" },
+    {
+      key: "ladder",
+      label: "あみだくじ",
+      icon: "🎯",
+      disabled: chat?.type !== "group",
+    },
     { key: "poll", label: "アンケート", icon: "🗳️" },
   ];
 
@@ -1597,13 +1608,13 @@ export function PlusMenu({ chatId }: { chatId: string }) {
         <button
           type="button"
           className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-full text-lg text-[var(--vy-text-dim)] transition-transform duration-200 hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]",
+            "flex h-10 w-10 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-transform duration-200 hover:bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] hover:text-[var(--vy-text)] md:h-11 md:w-11",
             open && "rotate-45 text-[var(--vy-accent)]",
           )}
           onClick={() => setOpen((p) => !p)}
           aria-label={uiText("メニューを開く")}
         >
-          {uiText("＋")}{" "}
+          <IconPlus size={22} />
         </button>
         {open && (
           <div
