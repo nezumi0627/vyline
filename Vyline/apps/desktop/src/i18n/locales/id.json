@@ -1038,5 +1038,9 @@
   "作成日": "Tanggal pembuatan",
   "プラグイン管理はこの端末では利用できません": "Pengelolaan plugin tidak tersedia di perangkat ini",
   "プラグインの管理はバックエンドを実行している端末でのみ行えます": "Pengelolaan plugin hanya dapat dilakukan pada perangkat yang menjalankan backend",
-  "未稼働": "Tidak beroperasi"
+  "未稼働": "Tidak beroperasi",
+  "ボタンを表示": "ボタンを表示",
+  "表示とトーク": "表示とトーク",
+  "プライバシーとデータ": "プライバシーとデータ",
+  "拡張と詳細": "拡張と詳細"
 }

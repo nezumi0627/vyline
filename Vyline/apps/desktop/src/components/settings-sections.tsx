@@ -11,16 +11,22 @@ import { PremiumBadge } from "@/components/premium-badge";
 import {
   IconArrowLeft,
   IconEye,
+  IconEyeOff,
   IconPalette,
   IconShield,
   IconSettings,
   IconEdit,
-  IconChevron,
   IconSpark,
   IconBell,
   IconHardDrive,
   IconDownload,
   IconUpdate,
+  IconPhone,
+  IconCopy,
+  IconCopyCode,
+  IconPanelLeft,
+  IconChat,
+  IconMemo,
 } from "@/components/icons";
 import { takeSettingsSection } from "@/lib/settingsSection";
 import { Row, Card, Section } from "@/components/settings/shared";
@@ -68,45 +74,41 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { key: "profile", label: "プロフィール", icon: <IconEdit size={18} /> },
       { key: "session", label: "ログイン・セッション", icon: <IconShield size={18} /> },
+      { key: "subdevices", label: "サブデバイス", icon: <IconPhone size={18} /> },
     ],
   },
   {
-    title: "トークと表示",
+    title: "表示とトーク",
     items: [
       { key: "read", label: "既読", icon: <IconEye size={18} /> },
-      { key: "display", label: "表示", icon: <IconSettings size={18} /> },
+      { key: "display", label: "表示", icon: <IconPanelLeft size={18} /> },
+      { key: "theme", label: "テーマ", icon: <IconPalette size={18} /> },
+      { key: "notifications", label: "通知", icon: <IconBell size={18} /> },
     ],
   },
   {
-    title: "外観",
-    items: [{ key: "theme", label: "テーマ", icon: <IconPalette size={18} /> }],
-  },
-  {
-    title: "通知",
-    items: [{ key: "notifications", label: "通知", icon: <IconBell size={18} /> }],
-  },
-  {
-    title: "プライバシー",
-    items: [{ key: "privacy", label: "プライバシー", icon: <IconShield size={18} /> }],
-  },
-  {
-    title: "データ",
+    title: "プライバシーとデータ",
     items: [
+      { key: "privacy", label: "プライバシー", icon: <IconEyeOff size={18} /> },
       { key: "storage", label: "ストレージ", icon: <IconHardDrive size={18} /> },
       { key: "backup", label: "バックアップ", icon: <IconDownload size={18} /> },
-      { key: "handoff", label: "引継ぎ", icon: <IconDownload size={18} /> },
-      { key: "advanced", label: "高度な設定", icon: <IconChevron size={18} /> },
+      { key: "handoff", label: "引継ぎ", icon: <IconCopy size={18} /> },
     ],
   },
   {
-    title: "システム",
+    title: "拡張と詳細",
+    items: [
+      { key: "plugins", label: "プラグイン", icon: <IconCopyCode size={18} /> },
+      { key: "beta", label: "ベータ機能", icon: <IconSpark size={18} /> },
+      { key: "advanced", label: "高度な設定", icon: <IconSettings size={18} /> },
+    ],
+  },
+  {
+    title: "その他",
     items: [
       { key: "updates", label: "更新", icon: <IconUpdate size={18} /> },
-      { key: "info", label: "情報", icon: <IconSpark size={18} /> },
-      { key: "subdevices", label: "サブデバイス", icon: <IconSettings size={18} /> },
-      { key: "plugins", label: "プラグイン", icon: <IconSpark size={18} /> },
-      { key: "beta", label: "ベータ機能", icon: <IconSpark size={18} /> },
-      { key: "support", label: "サポート", icon: <IconSpark size={18} /> },
+      { key: "support", label: "サポート", icon: <IconChat size={18} /> },
+      { key: "info", label: "情報", icon: <IconMemo size={18} /> },
     ],
   },
 ];
@@ -121,7 +123,7 @@ export function SettingsSections() {
   const accountId = useStore((s) => s.accountId);
   const demoMode = useStore((s) => s.demoMode);
   const [section, setSection] = useState<SettingsSectionId>(
-    () => (takeSettingsSection() as SettingsSectionId | null) ?? "read",
+    () => (takeSettingsSection() as SettingsSectionId | null) ?? "profile",
   );
   // デモでは実バックエンドを操作するプラグイン管理を出さない。
   const navGroups: typeof NAV_GROUPS = [];

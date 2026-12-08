@@ -1038,5 +1038,9 @@
   "作成日": "Date de création",
   "プラグイン管理はこの端末では利用できません": "La gestion des plugins n'est pas disponible sur cet appareil",
   "プラグインの管理はバックエンドを実行している端末でのみ行えます": "La gestion des plugins ne peut être effectuée que sur l'appareil exécutant le backend",
-  "未稼働": "Pas en opération"
+  "未稼働": "Pas en opération",
+  "ボタンを表示": "ボタンを表示",
+  "表示とトーク": "表示とトーク",
+  "プライバシーとデータ": "プライバシーとデータ",
+  "拡張と詳細": "拡張と詳細"
 }
