@@ -860,17 +860,46 @@ function mergeIncomingStoredMessage(
     next.contentType = prev ? prev.contentType : message.contentType;
     next.text = prev ? prev.text : message.text;
   }
-  // 未復号のプレースホルダ行で、復号済みの既存本文を上書きしない。
-  // 復号予算の超過やリトライポイズンで未復号のまま返った行が保存されると、
+  // キー欠落・null で来たフィールドは「未提供」であり、保存済みの値を消す
+  // 信号ではない。後着の不完全な行で完全な行を劣化させないよう引き継ぐ。
+  // （キーがあり値が提供された場合は、そちらを正として採用する）
+  if (!Object.hasOwn(message, "reactions") && prev?.reactions) {
+    next.reactions = prev.reactions;
+  }
+  if (message.contentMetadata == null && prev?.contentMetadata) {
+    next.contentMetadata = prev.contentMetadata;
+  }
+  if (!Object.hasOwn(message, "relatedMessageId") && prev?.relatedMessageId) {
+    next.relatedMessageId = prev.relatedMessageId;
+  }
+  if (!Object.hasOwn(message, "stickerAnimated") && prev?.stickerAnimated !== undefined) {
+    next.stickerAnimated = prev.stickerAnimated;
+  }
+  if (!Object.hasOwn(message, "stickerSticky") && prev?.stickerSticky !== undefined) {
+    next.stickerSticky = prev.stickerSticky;
+  }
+  // プレースホルダ化した行の素の upsert で、保存済みの本文・型を劣化させない。
+  // 復号予算の超過やリトライポイズンで未復号のまま返った行（E2EE_UNAVAILABLE）
+  // や、写像の過程で本文を取りこぼした行（UNSENT / NONE / 0）が保存されると、
   // 以前読めていた本文が null に置き換わってしまうため、既存の本文を残す。
+  // 本物の送信取消は DESTROY op の専用経路（markMessageRevoked）を通るため、
+  // 素の upsert で来るプレースホルダは権威的な取消信号ではない。
+  const incomingType = String(message.contentType).toUpperCase();
+  const prevType = prev ? String(prev.contentType).toUpperCase() : "";
+  const isPlaceholderType = (t: string) =>
+    t === "E2EE_UNAVAILABLE" || t === "UNSENT" || t === "NONE" || t === "0";
   if (
-    prev?.text &&
+    prev &&
     !message.text &&
-    String(message.contentType).toUpperCase() === "E2EE_UNAVAILABLE"
+    !incomingRevoked &&
+    isPlaceholderType(incomingType) &&
+    (prev.text || prev.contentMetadata || !isPlaceholderType(prevType))
   ) {
-    next.text = prev.text;
-    next.contentType = prev.contentType;
-    if (prev.contentMetadata !== undefined) next.contentMetadata = prev.contentMetadata;
+    if (prev.text) next.text = prev.text;
+    // 型は、既存行に本文があるか、既存の型自体が実コンテンツの場合に引き継ぐ
+    // （テキストメッセージの型は NONE/0 なので、本文の有無でも判定する）
+    if (prev.text || !isPlaceholderType(prevType)) next.contentType = prev.contentType;
+    if (prev.contentMetadata) next.contentMetadata = prev.contentMetadata;
   }
   return next;
 }
