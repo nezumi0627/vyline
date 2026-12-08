@@ -111,12 +111,20 @@ export function handleError(err: unknown, c: Context<any, any, any>) {
     (err instanceof Error && err.name === "TimeoutError");
   if (isTimeout) {
     log.debug({ err: message }, "line api timeout");
-    return c.json({ ok: false, error: "timeout", timedOut: true }, 504);
+    // タイムアウトは「送れたかどうか不明」を意味する。フロントが即「失敗」と
+    // 決めず履歴で結果確認できるよう、配信状態も併せて返す。
+    return c.json({ ok: false, error: "timeout", timedOut: true, deliveryStatus: "unknown" }, 504);
   }
   const isNetwork = /connection|connect|ECONN|ENET|ETIMEDOUT|Unable to connect/i.test(message);
   if (isNetwork) {
     log.warn({ err }, "line api network error");
-    return c.json({ ok: false, error: "upstream service unavailable" }, 502);
+    // 接続リセット等も送信系では「届いたかどうか不明」であり得る（リクエストが
+    // LINE に届いた後に切れた場合）。タイムアウトと同じく deliveryStatus を
+    // 付け、フロントが即「失敗」と決めず履歴確認へ回せるようにする。
+    return c.json(
+      { ok: false, error: "upstream service unavailable", deliveryStatus: "unknown" },
+      502,
+    );
   }
   log.error({ err }, "line api error");
   return c.json({ ok: false, error: "internal server error" }, 500);

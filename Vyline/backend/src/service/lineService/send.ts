@@ -134,10 +134,15 @@ export async function sendMessage(
     const isGroupLike = chatMid.startsWith("c") || chatMid.startsWith("r");
     const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
     let skipE2ee = noE2eePeers.has(e2eeKey);
-    try {
-      await ensureE2EEIdentityCached(client, accountId);
-    } catch (err) {
-      log.warn({ accountId, err }, "E2EE ensure before send failed");
+    // 既知の非 E2EE 相手（公式アカウント等）では identity の ensure を待たない。
+    // ensure は失敗しても握りつぶされるが、回線混雑時はプロトコル RPC の
+    // タイムアウト（最大 30s）を送信のたびに払うことになるため。
+    if (!skipE2ee) {
+      try {
+        await ensureE2EEIdentityCached(client, accountId);
+      } catch (err) {
+        log.warn({ accountId, err }, "E2EE ensure before send failed");
+      }
     }
 
     if (isGroupLike && !skipE2ee) {
@@ -176,13 +181,20 @@ export async function sendMessage(
       baseContentMetadata.NOTIFICATION_DISABLED = "true";
     }
 
+    // 暗号化段（相手の鍵取得＋封緘）まで完了したか。送信 RPC と暗号化段では
+    // 失敗時の扱いが違う: 暗号化段の失敗ではまだ何も送られていないので
+    // 平文フォールバックが安全だが、送信 RPC のタイムアウトは結果不明
+    // （二重送信の恐れ）なのでフォールバックしない。
+    let encryptCompleted = false;
     const tryE2eeSend = async () => {
+      encryptCompleted = false;
       const envelope = await encryptLetterSealingMessage(client, {
         to: chatMid,
         from: myMid,
         contentType: LETTER_SEALING_CONTENT_TYPE.TEXT,
         payload: { text },
       });
+      encryptCompleted = true;
       return client.base.talk.sendMessage({
         to: chatMid,
         contentType: "NONE",
@@ -289,7 +301,11 @@ export async function sendMessage(
 
       const finalMsg = err instanceof Error ? err.message : String(err);
       markNoE2eePeer(accountId, chatMid, err);
-      if (!isE2EESendError(err) && !isSenderKeyError(err)) {
+      // 暗号化段で失敗した場合は未送信が確定しているため、エラー種別を問わず
+      // （タイムアウト含む）平文フォールバックへ進む。送信 RPC 段の失敗は
+      // 従来どおり E2EE 系エラーだけをフォールバック対象にする（タイムアウトは
+      // 結果不明として throw し、呼び出し側が deliveryStatus=unknown で扱う）。
+      if (encryptCompleted && !isE2EESendError(err) && !isSenderKeyError(err)) {
         throw err;
       }
 
