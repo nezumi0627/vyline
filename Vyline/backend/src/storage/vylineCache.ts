@@ -175,7 +175,43 @@ export async function vylinePutProfile(
   if (!entry.mid) return;
   await storage.mutate(accountId, (db) => {
     db.profiles[entry.mid] = mergeProfile(db.profiles[entry.mid], entry, Date.now());
+    pruneProfiles(db);
   });
+}
+
+const PROFILE_PRUNE_AGE_MS = 30 * 86_400_000;
+const GROUP_PRUNE_AGE_MS = 7 * 86_400_000;
+const PROFILE_MAX_ENTRIES = 5_000;
+const GROUP_MAX_ENTRIES = 2_000;
+
+/** 古い・多すぎるキャッシュ行を間引く（put のついでにだけ走らせる） */
+function pruneProfiles(db: VylineCacheDb): void {
+  const now = Date.now();
+  const entries = Object.entries(db.profiles);
+  for (const [mid, entry] of entries) {
+    if (now - entry.updatedAt > PROFILE_PRUNE_AGE_MS) delete db.profiles[mid];
+  }
+  const rest = Object.entries(db.profiles);
+  if (rest.length > PROFILE_MAX_ENTRIES) {
+    rest.sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+    for (const [mid] of rest.slice(0, rest.length - PROFILE_MAX_ENTRIES)) {
+      delete db.profiles[mid];
+    }
+  }
+}
+
+function pruneGroups(db: VylineCacheDb): void {
+  const now = Date.now();
+  for (const [chatMid, entry] of Object.entries(db.groups)) {
+    if (now - entry.updatedAt > GROUP_PRUNE_AGE_MS) delete db.groups[chatMid];
+  }
+  const rest = Object.entries(db.groups);
+  if (rest.length > GROUP_MAX_ENTRIES) {
+    rest.sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+    for (const [chatMid] of rest.slice(0, rest.length - GROUP_MAX_ENTRIES)) {
+      delete db.groups[chatMid];
+    }
+  }
 }
 
 export async function vylinePutProfiles(
@@ -189,6 +225,7 @@ export async function vylinePutProfiles(
       if (!entry.mid) continue;
       db.profiles[entry.mid] = mergeProfile(db.profiles[entry.mid], entry, now);
     }
+    pruneProfiles(db);
   });
   log.debug({ accountId, count: entries.length }, "VylineCache profiles put");
 }
@@ -221,6 +258,7 @@ export async function vylinePutGroup(accountId: string, entry: VylineGroupInput)
     const thumb = pickStr(entry.thumbnailUrl) ?? pickStr(prev?.thumbnailUrl);
     if (thumb) next.thumbnailUrl = thumb;
     db.groups[entry.chatMid] = next;
+    pruneGroups(db);
   });
 }
 

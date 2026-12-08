@@ -15,6 +15,7 @@ import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/pro
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { childLogger } from "../logger.js";
+import { writeBinaryAtomic } from "./safeFile.js";
 import { VYLINE_SAVED_MEDIA_DIR } from "./vylineStorageInfo.js";
 
 const log = childLogger("media-storage");
@@ -230,6 +231,13 @@ export async function removeMediaStorageEntry(
   chatMid: string,
   messageId: string,
 ): Promise<void> {
+  // ディスクだけ消すとメモリに残った分が最大10分返され続けるため、先にメモリから落とす。
+  const memKey = `${accountId}:${chatMid}:${messageId}`;
+  const mem = memory.get(memKey);
+  if (mem) {
+    memoryBytes -= mem.buf.byteLength;
+    memory.delete(memKey);
+  }
   for (const hit of await findStoredMediaPaths(accountId, chatMid, messageId)) {
     await unlink(hit.path).catch(() => undefined);
   }
@@ -265,8 +273,8 @@ export async function writeMediaStorage(
 ): Promise<void> {
   try {
     const path = diskPath(accountId, chatMid, messageId, contentType);
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, buf);
+    // 読み側が書き込み途中のファイルを掴まないよう原子的に置く。
+    await writeBinaryAtomic(path, buf);
     remember(`${accountId}:${chatMid}:${messageId}`, buf, contentType);
   } catch (err) {
     log.warn({ err, messageId }, "media storage write failed");
