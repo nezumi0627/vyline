@@ -6,6 +6,7 @@
 
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
 
 import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -31,11 +32,7 @@ import { tailscaleApi } from "./api/tailscale.js";
 import { isPublicPairingRequest } from "./security/policies.js";
 import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
-import {
-  LAN_ACCESS,
-  subdeviceBearer,
-  subdeviceInstallationId,
-} from "./api/lanSubdeviceAuth.js";
+import { LAN_ACCESS, subdeviceBearer, subdeviceInstallationId } from "./api/lanSubdeviceAuth.js";
 import { accountSettingsRouter } from "./api/accountSettings.js";
 import { handoffRouter } from "./api/handoff.js";
 import { diagnosticsRouter } from "./api/diagnostics.js";
@@ -60,7 +57,9 @@ import { requestDiagnostics } from "./service/requestDiagnostics.js";
 import { isAllowedWebSocketOrigin } from "./remoteAccess.js";
 
 void maintainCallRecordings().catch(() => undefined);
-setInterval(() => { void maintainCallRecordings().catch(() => undefined); }, 60_000).unref();
+setInterval(() => {
+  void maintainCallRecordings().catch(() => undefined);
+}, 60_000).unref();
 
 const PORT = Number(process.env.PORT ?? 3001);
 const MAX_REQUEST_BODY_BYTES = Number(
@@ -198,10 +197,20 @@ app.get("/api/v1/status", (c) =>
 const metricsState = { requests: 0, errors: 0 };
 const cpuBaseline = process.cpuUsage();
 app.use("*", async (c, next) => {
-  await next();
-  if (c.req.path === "/metrics") return;
-  metricsState.requests++;
-  if (c.res.status >= 500) metricsState.errors++;
+  // Hono v5 では下流で throw されると next() が reject する。エラー応答も数えるため
+  // 例外を捕まえて集計してから再 throw する。
+  let thrown: unknown;
+  try {
+    await next();
+  } catch (err) {
+    thrown = err;
+  }
+  if (c.req.path !== "/metrics") {
+    metricsState.requests++;
+    const status = thrown ? (thrown instanceof HTTPException ? thrown.status : 500) : c.res.status;
+    if (status >= 500) metricsState.errors++;
+  }
+  if (thrown) throw thrown;
 });
 app.get("/metrics", (c) => {
   const mem = process.memoryUsage();
