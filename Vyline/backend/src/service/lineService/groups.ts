@@ -4,7 +4,7 @@
  */
 
 import { AuthService } from "../../auth/mod.js";
-import { enqueueTalkRpcBackground, runSendRpc } from "../../line/clientManager.js";
+import { runSendRpc, runTalkRpcImmediate } from "../../line/clientManager.js";
 import { banCreateGroup, isCreateGroupBanned } from "../../storage/featureLocks.js";
 import { checkStickerGiftEligibility } from "../liffFeatures.js";
 import { wrapSession } from "@vyline/protocol";
@@ -129,16 +129,32 @@ export async function getBlockedContactIds(accountId: string): Promise<string[]>
   if (cached) return cached;
   return blockedInflight.dedup(accountId, async () => {
     const client = requireClient(accountId);
-    const ids = await withTimeout(
-      enqueueTalkRpcBackground(accountId, async () =>
-        client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
-      ),
-      BLOCKED_RPC_TIMEOUT_MS,
-      "getBlockedContactIds",
-    );
-    const out = (ids ?? []).map(String);
-    blockedCache.set(accountId, out);
-    return out;
+    // 送信前の必須チェック。poll や復号バッチが詰まる background キューに
+    // 並ばせると、復号できない履歴の処理に巻き込まれて送信ごと 8s で
+    // タイムアウトする。結果は TTL キャッシュ＋inflight dedup で保護される
+    // 単発 RPC なので、送信系と同じ即時実行にする。
+    try {
+      const ids = await withTimeout(
+        runTalkRpcImmediate(accountId, async () =>
+          client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
+        ),
+        BLOCKED_RPC_TIMEOUT_MS,
+        "getBlockedContactIds",
+      );
+      const out = (ids ?? []).map(String);
+      blockedCache.set(accountId, out);
+      return out;
+    } catch (err) {
+      // 回線混雑でチェック自体がタイムアウトしても、送信を巻き込まない。
+      // 前回取得できたリスト（TTL 切れでも）で代替し、キャッシュが一度も
+      // 無ければ空リストで通す。ブロック判定は次回取得成功時に復帰する。
+      const stale = blockedCache.peek(accountId);
+      log.warn(
+        { accountId, err: err instanceof Error ? err.message : String(err), stale: Boolean(stale) },
+        "getBlockedContactIds failed — continuing with stale/empty list",
+      );
+      return stale ?? [];
+    }
   });
 }
 
