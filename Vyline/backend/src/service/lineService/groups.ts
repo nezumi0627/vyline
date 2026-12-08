@@ -124,7 +124,10 @@ const blockedCache = new TtlCache<string[]>({ ttlMs: BLOCKED_CACHE_TTL_MS, maxSi
 
 const blockedInflight = new InflightCache<string[]>();
 
-export async function getBlockedContactIds(accountId: string): Promise<string[]> {
+export async function getBlockedContactIds(
+  accountId: string,
+  opts?: { timeoutMs?: number },
+): Promise<string[]> {
   const cached = blockedCache.get(accountId);
   if (cached) return cached;
   return blockedInflight.dedup(accountId, async () => {
@@ -133,11 +136,16 @@ export async function getBlockedContactIds(accountId: string): Promise<string[]>
     // 並ばせると、復号できない履歴の処理に巻き込まれて送信ごと 8s で
     // タイムアウトする。結果は TTL キャッシュ＋inflight dedup で保護される
     // 単発 RPC なので、送信系と同じ即時実行にする。
+    // 送信パスからは短い timeoutMs が渡される: 回線混雑時にこのチェックが
+    // 送信全体の予算を食い潰し、実際に送る RPC が始まる前にクライアント側の
+    // 待ちが尽きてしまうため。失敗時の stale/空リストでの継続は送信専用
+    // ラッパー getBlockedContactIdsForSend 側の責務（#496 の分離を維持し、
+    // 通常取得・差分同期では失敗を throw する）。
     const ids = await withTimeout(
       runTalkRpcImmediate(accountId, async () =>
         client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
       ),
-      BLOCKED_RPC_TIMEOUT_MS,
+      opts?.timeoutMs ?? BLOCKED_RPC_TIMEOUT_MS,
       "getBlockedContactIds",
     );
     const out = (ids ?? []).map(String);
@@ -154,9 +162,12 @@ export async function getBlockedContactIds(accountId: string): Promise<string[]>
  * 化けて SQLite 差分同期が保存済みブロック情報を全削除してしまうため、
  * 送信パス以外からは使わないこと。
  */
-export async function getBlockedContactIdsForSend(accountId: string): Promise<string[]> {
+export async function getBlockedContactIdsForSend(
+  accountId: string,
+  opts?: { timeoutMs?: number },
+): Promise<string[]> {
   try {
-    return await getBlockedContactIds(accountId);
+    return await getBlockedContactIds(accountId, opts);
   } catch (err) {
     const stale = blockedCache.peek(accountId);
     log.warn(

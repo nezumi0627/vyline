@@ -38,6 +38,106 @@ export function createSendSlice(
   | "toggleShowOriginal"
   | "retryMessage"
 > {
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  /** 確定メッセージで楽観バブルを差し替え、チャット一覧のプレビューも更新する */
+  const applyConfirmedMessage = (tempId: string, mapped: Message) => {
+    set((st) => ({
+      messages: st.messages.map((m) => (m.id === tempId ? mapped : m)),
+      chats: st.chats.map((c) =>
+        c.id === mapped.chatId
+          ? {
+              ...c,
+              lastMessagePreview: messagePreview(mapped),
+              lastMessageTime: Math.max(c.lastMessageTime ?? 0, mapped.createdAt),
+            }
+          : c,
+      ),
+    }));
+  };
+
+  /**
+   * 送信結果が不明（応答タイムアウト・切断）なとき、履歴に自分のメッセージが
+   * 現れるかをポーリングして確認する。見つかれば楽観バブルを確定メッセージへ
+   * 差し替える。見つからなければ何もせず、バブルは "uncertain" のまま残る
+   * （手動の再送・履歴確認に委ねる）。
+   *
+   * 経路の使い分け（2026-12-07 の実測に基づく）:
+   * - force fetch はサーバー側で getMessageBoxes + RPC(45s) + 復号まで走り、
+   *   混雑時は 1 回 ~50s かかったうえタイムアウト時は古いキャッシュしか
+   *   返らないため、毎回の主経路には使わない（数回に一度の保険に留める）。
+   * - 主経路は local（サーバー保存済みなら即時）と delta（軽量 RPC・上限 12s）。
+   *   サーバー側で送信が遅れて完了した場合も、保存された時点で local/delta
+   *   のどちらかで拾える。
+   * - 試行は間隔を広げながら約 2 分半まで続ける。サーバー側の送信 RPC は
+   *   応答打ち切り後も最大 30s 継続し、さらに履歴への反映が遅れるため、
+   *   短いホライズンでは「届いていたのに確認できなかった」が起きる。
+   */
+  const confirmDeliveryByHistory = async (args: {
+    accountId: string;
+    chatId: string;
+    tempId: string;
+    match: (m: Message) => boolean;
+    adjust?: (m: Message) => Message;
+  }): Promise<void> => {
+    const { accountId, chatId, tempId, match, adjust } = args;
+    const delaysMs = [0, 5_000, 5_000, 10_000, 10_000, 15_000, 15_000, 20_000, 20_000, 25_000];
+    const tryMessages = (raw: LineMessage[] | undefined): boolean => {
+      if (!raw) return false;
+      const contactCache = buildContactCache(get().chats);
+      const hit = raw
+        .map((m) =>
+          mapMessage(m, chatId, accountId, contactCache, get().settings.mediaAutoSave ?? true),
+        )
+        .find(match);
+      if (!hit) return false;
+      applyConfirmedMessage(tempId, adjust ? adjust(hit) : hit);
+      return true;
+    };
+    for (let attempt = 0; attempt < delaysMs.length; attempt++) {
+      if (delaysMs[attempt]! > 0) await sleep(delaysMs[attempt]!);
+      if (get().accountId !== accountId) return;
+      const bubble = get().messages.find((m) => m.id === tempId);
+      if (!bubble || bubble.status !== "uncertain") return;
+      // 1) ローカル保存分（RPC なし・即時）
+      try {
+        const res = await api.line.getPreviousMessagesV2WithRequest(accountId, chatId, 50, {
+          local: true,
+        });
+        if (get().accountId !== accountId) return;
+        if (res.ok && tryMessages(res.messages)) return;
+      } catch {
+        /* 次の経路へ */
+      }
+      // 2) delta（最後に確定しているメッセージ以降だけ・軽量）
+      const confirmed = get().messages.filter(
+        (m) => m.chatId === chatId && m.id && !m.id.startsWith("pending_"),
+      );
+      const afterId = confirmed.length > 0 ? confirmed[confirmed.length - 1]!.id : undefined;
+      if (afterId) {
+        try {
+          const res = await api.line.getMessageDelta(accountId, chatId, afterId, 25);
+          if (get().accountId !== accountId) return;
+          if (res.ok && tryMessages(res.messages)) return;
+        } catch {
+          /* 次の経路へ */
+        }
+      }
+      // 3) force fetch（重量・数回に一度の保険）
+      if (attempt % 3 === 2) {
+        try {
+          const res = await api.line.getPreviousMessagesV2WithRequest(accountId, chatId, 50, {
+            force: true,
+          });
+          if (get().accountId !== accountId) return;
+          if (res.ok && tryMessages(res.messages)) return;
+        } catch {
+          /* 次の試行へ */
+        }
+      }
+    }
+  };
+
   return {
     sendMessage: async (chatId, text, opts) => {
       const { accountId, demoMode, replyToId, blockedMids } = get();
@@ -110,6 +210,14 @@ export function createSendSlice(
         replyToId: null,
       }));
 
+      // 結果不明時に履歴で到着を確認するための照合条件（同一テキストの自分の
+      // メッセージが送信直後の時間窓に現れたら、その送信が届いたとみなす）
+      const matchSentText = (m: Message) =>
+        m.authorId === "me" &&
+        m.kind === "text" &&
+        m.text === trimmed &&
+        m.createdAt >= optimistic.createdAt - 15_000;
+
       void (async () => {
         let res: Awaited<ReturnType<typeof api.line.sendMessage>>;
         try {
@@ -132,21 +240,39 @@ export function createSendSlice(
                 : m,
             ),
           }));
+          void confirmDeliveryByHistory({
+            accountId: accountId!,
+            chatId,
+            tempId,
+            match: matchSentText,
+          });
           return;
         }
         if (get().accountId !== accountId) return;
         if (!res.ok) {
+          const status = sendFailureStatus(res);
           set((st) => ({
             messages: st.messages.map((m) =>
               m.id === tempId
                 ? {
                     ...m,
-                    status: sendFailureStatus(res),
-                    deliveryError: res.error || "送信に失敗しました。通信状態を確認してください。",
+                    status,
+                    deliveryError:
+                      status === "uncertain"
+                        ? "送信結果を確認できません。トーク履歴を確認してください。"
+                        : res.error || "送信に失敗しました。通信状態を確認してください。",
                   }
                 : m,
             ),
           }));
+          if (status === "uncertain") {
+            void confirmDeliveryByHistory({
+              accountId: accountId!,
+              chatId,
+              tempId,
+              match: matchSentText,
+            });
+          }
           return;
         }
         if (res.message) {
@@ -228,6 +354,21 @@ export function createSendSlice(
       };
       set((st) => ({ messages: [...st.messages, optimistic] }));
 
+      // 結果不明時に履歴で到着を確認するための照合条件と、確定時の整形
+      const matchSentSticker = (m: Message) =>
+        m.authorId === "me" &&
+        m.kind === "sticker" &&
+        m.createdAt >= optimistic.createdAt - 15_000 &&
+        ((m.sticker ?? "").includes(stickerId) || m.sticker === lineStickerUrl(stickerId));
+      const adjustConfirmedSticker = (m: Message): Message => ({
+        ...m,
+        kind: "sticker",
+        sticker:
+          m.sticker?.startsWith("http") || m.sticker?.startsWith("/api/")
+            ? m.sticker
+            : lineStickerUrl(stickerId),
+      });
+
       void (async () => {
         try {
           const res = await api.line.sendSticker(accountId!, chatId, {
@@ -237,11 +378,32 @@ export function createSendSlice(
           });
           if (get().accountId !== accountId) return;
           if (!res.ok) {
+            const status = sendFailureStatus(res);
             set((st) => ({
               messages: st.messages.map((m) =>
-                m.id === tempId ? { ...m, status: sendFailureStatus(res) } : m,
+                m.id === tempId
+                  ? {
+                      ...m,
+                      status,
+                      ...(status === "uncertain"
+                        ? {
+                            deliveryError:
+                              "送信結果を確認できません。トーク履歴を確認してください。",
+                          }
+                        : {}),
+                    }
+                  : m,
               ),
             }));
+            if (status === "uncertain") {
+              void confirmDeliveryByHistory({
+                accountId: accountId!,
+                chatId,
+                tempId,
+                match: matchSentSticker,
+                adjust: adjustConfirmedSticker,
+              });
+            }
             return;
           }
           if (res.message) {
@@ -289,8 +451,23 @@ export function createSendSlice(
         } catch {
           if (get().accountId !== accountId) return;
           set((st) => ({
-            messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m)),
+            messages: st.messages.map((m) =>
+              m.id === tempId
+                ? {
+                    ...m,
+                    status: "uncertain",
+                    deliveryError: "送信結果を確認できません。トーク履歴を確認してください。",
+                  }
+                : m,
+            ),
           }));
+          void confirmDeliveryByHistory({
+            accountId: accountId!,
+            chatId,
+            tempId,
+            match: matchSentSticker,
+            adjust: adjustConfirmedSticker,
+          });
         }
       })();
     },
@@ -465,6 +642,12 @@ export function createSendSlice(
       };
       set((st) => ({ messages: [...st.messages, optimistic] }));
 
+      // 結果不明時に履歴で到着を確認するための照合条件（同じ sticon の自分の発言）
+      const matchSentEmoji = (m: Message) =>
+        m.authorId === "me" &&
+        m.createdAt >= optimistic.createdAt - 15_000 &&
+        (m.sticons ?? []).some((s) => s.sticonId === sticonId && s.productId === packageId);
+
       void (async () => {
         try {
           const res = await api.line.sendEmoji(accountId!, chatId, {
@@ -485,17 +668,30 @@ export function createSendSlice(
               },
             );
           } else {
+            const status = sendFailureStatus(res);
             set((st) => ({
-              messages: st.messages.map((m) =>
-                m.id === tempId ? { ...m, status: sendFailureStatus(res) } : m,
-              ),
+              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status } : m)),
             }));
+            if (status === "uncertain") {
+              void confirmDeliveryByHistory({
+                accountId: accountId!,
+                chatId,
+                tempId,
+                match: matchSentEmoji,
+              });
+            }
           }
         } catch {
           if (get().accountId !== accountId) return;
           set((st) => ({
             messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m)),
           }));
+          void confirmDeliveryByHistory({
+            accountId: accountId!,
+            chatId,
+            tempId,
+            match: matchSentEmoji,
+          });
         }
       })();
     },

@@ -286,10 +286,14 @@ export function runTalkRpcImmediate<T>(accountId: string, work: () => Promise<T>
 /**
  * 送信の直列化。連続送信で共有 H2 セッション上に同時リクエストが乗り
  * 1 通目が ECONNRESET で落ちる問題を防ぐ（Desktop も送信は直列化する）。
- * 固まった送信が「送信中…」のまま残らないよう 15s で打ち切る。
+ * 固まった送信が「送信中…」のまま残らないよう打ち切る。打ち切りは応答を
+ * 504 (deliveryStatus: unknown) に変えるだけで、実 RPC は protocol 側の
+ * AbortSignal (30s) まで継続する。回線混雑時は RPC が 15s を超えて完了
+ * することも実測されたため、応答の打ち切りは 25s に広げて「結果不明」の
+ * 誤判定を減らす。
  */
 const sendQueue = new Map<string, Promise<unknown>>();
-const SEND_TIMEOUT_MS = 15_000;
+const SEND_TIMEOUT_MS = Number(process.env.VYLINE_SEND_TIMEOUT_MS ?? 25_000);
 
 function withSendTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -321,10 +325,32 @@ export function runSendRpc<T>(
   // 次の送信が並行すると ECONNRESET 等で連続失敗するのを防ぐ。
   const started = prev.catch(() => undefined).then(() => work());
   sendQueue.set(accountId, started);
+  let responseTimedOut = false;
+  // race に負けた後も work は継続する。その最終結果（遅れて届いた/失敗した）
+  // を必ずログに残す。以前はここが無音で、504 の後に実際に届いたかどうかを
+  // サーバー側から追跡できなかった。
+  started.then(
+    () => {
+      if (responseTimedOut) {
+        log.info({ accountId }, "send rpc settled after response timeout (delivered)");
+      }
+    },
+    (err) => {
+      if (responseTimedOut) {
+        log.warn(
+          { accountId, err: err instanceof Error ? err.message : String(err) },
+          "send rpc failed after response timeout (not delivered)",
+        );
+      }
+    },
+  );
   const raced = Promise.race([
     started,
     new Promise<T>((_, reject) => {
-      setTimeout(() => reject(new Error(`send timed out after ${timeoutMs}ms`)), timeoutMs);
+      setTimeout(() => {
+        responseTimedOut = true;
+        reject(new Error(`send timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
     }),
   ]);
   return raced.finally(() => {
