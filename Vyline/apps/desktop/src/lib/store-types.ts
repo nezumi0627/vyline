@@ -188,7 +188,6 @@ export type Chat = {
   avatarUrl?: string;
   color: string;
   status: string;
-  online?: boolean;
   /** 公式アカウント（userType=BOT） */
   isOfficial?: boolean;
   /** ステータスメッセージ（直接トーク相手） */

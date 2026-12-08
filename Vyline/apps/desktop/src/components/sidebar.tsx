@@ -1248,7 +1248,6 @@ const ChatRow = memo(function ChatRow({
           glyph={shouldMaskStreamerAvatars(streamerMode) ? "•" : chat.avatar}
           color={chat.color}
           size={48}
-          online={chat.online}
           imageUrl={shouldMaskStreamerAvatars(streamerMode) ? undefined : chat.avatarUrl}
           icon={!streamerMode && chat.isSelf ? <IconMemo size={24} /> : undefined}
         />

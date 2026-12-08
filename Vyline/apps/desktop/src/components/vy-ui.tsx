@@ -116,7 +116,6 @@ export function Avatar({
   glyph,
   color,
   size = 44,
-  online,
   ring,
   imageUrl,
   icon,
@@ -124,7 +123,6 @@ export function Avatar({
   glyph: string;
   color: string;
   size?: number;
-  online?: boolean;
   ring?: boolean;
   imageUrl?: string;
   /** 文字の代わりに表示するアイコン（Keepメモ など） */
@@ -160,17 +158,6 @@ export function Avatar({
         >
           {icon ?? glyph}
         </span>
-      )}
-      {online && (
-        <span
-          className="absolute right-0 bottom-0 rounded-full border-2"
-          style={{
-            width: size * 0.28,
-            height: size * 0.28,
-            background: "#3fd07d",
-            borderColor: "var(--vy-surface)",
-          }}
-        />
       )}
     </span>
   );

@@ -760,7 +760,6 @@ function ChatAreaBase() {
               glyph={shouldMaskStreamerAvatars(streamerMode) ? "•" : chat.avatar}
               color={chat.color}
               size={40}
-              online={chat.online}
               imageUrl={shouldMaskStreamerAvatars(streamerMode) ? undefined : chat.avatarUrl}
               icon={!streamerMode && chat.isSelf ? <IconMemo size={22} /> : undefined}
             />
@@ -780,7 +779,7 @@ function ChatAreaBase() {
               </span>
               <span
                 className="block truncate text-xs"
-                style={{ color: chat.online ? "#3fd07d" : "var(--vy-text-dim)" }}
+                style={{ color: "var(--vy-text-dim)" }}
               >
                 {chat.status}
               </span>

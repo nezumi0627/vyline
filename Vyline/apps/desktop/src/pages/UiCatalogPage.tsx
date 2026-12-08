@@ -149,7 +149,7 @@ export function UiCatalogPage() {
               <div className="flex flex-wrap items-end gap-5">
                 <Avatar glyph="ね" color="var(--vy-accent)" size={36} />
                 <Avatar glyph="V" color="#6d7cf6" size={48} ring />
-                <Avatar glyph="A" color="#3f8f6f" size={56} online />
+                <Avatar glyph="A" color="#3f8f6f" size={56} />
               </div>
             </CatalogCard>
           </div>
