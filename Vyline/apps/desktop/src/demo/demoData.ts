@@ -17,7 +17,6 @@ export const demoChats: Chat[] = [
     avatar: "V",
     color: "#6d5dfc",
     status: "3人のメンバー",
-    online: true,
     members: [
       { id: "demo-alice", name: "あおい", avatar: "A", color: "#f59e0b" },
       { id: "demo-bob", name: "れん", avatar: "R", color: "#10b981" },
@@ -35,7 +34,6 @@ export const demoChats: Chat[] = [
     avatar: "G",
     color: "#8b5cf6",
     status: "メディア・Flex・通話履歴",
-    online: true,
     members: [
       { id: "demo-alice", name: "あおい", avatar: "A", color: "#f59e0b" },
       { id: "demo-self", name: "デモユーザー", avatar: "D", color: "#6d5dfc" },
@@ -51,7 +49,6 @@ export const demoChats: Chat[] = [
     avatar: "S",
     color: "#0ea5e9",
     status: "いつでもどうぞ",
-    online: true,
     unread: 0,
     lastMessagePreview: "ヘルプを表示できます",
     lastMessageTime: now - 60_000,
