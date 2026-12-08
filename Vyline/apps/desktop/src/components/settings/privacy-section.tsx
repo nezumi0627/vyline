@@ -164,27 +164,22 @@ export function PrivacySection() {
             label={uiText("プロキシを使う")}
           />
         </Row>
-      </Card>
-
-      <div className="mt-4">
-        <Card>
-          <div className="py-3.5">
-            <p className="text-sm font-medium">{uiText("プロキシ URL")}</p>
-            <div className="mt-2 flex gap-2">
-              <TextField
-                value={proxyUrl}
-                onChange={(e) => setProxyUrl(e.target.value)}
-                placeholder={uiText("http://127.0.0.1:7890")}
-                className="flex-1"
-              />
-              <Button variant="primary" onClick={() => void applyProxy()}>
-                {uiText("適用")}{" "}
-              </Button>
-            </div>
-            {proxyMsg && <p className="mt-2 text-xs text-[var(--vy-text-dim)]">{proxyMsg}</p>}
+        <div className="py-3.5">
+          <p className="text-sm font-medium">{uiText("プロキシ URL")}</p>
+          <div className="mt-2 flex gap-2">
+            <TextField
+              value={proxyUrl}
+              onChange={(e) => setProxyUrl(e.target.value)}
+              placeholder={uiText("http://127.0.0.1:7890")}
+              className="flex-1"
+            />
+            <Button variant="primary" onClick={() => void applyProxy()}>
+              {uiText("適用")}{" "}
+            </Button>
           </div>
-        </Card>
-      </div>
+          {proxyMsg && <p className="mt-2 text-xs text-[var(--vy-text-dim)]">{proxyMsg}</p>}
+        </div>
+      </Card>
 
       {!settings.streamerMode && (
         <div className="mt-4">

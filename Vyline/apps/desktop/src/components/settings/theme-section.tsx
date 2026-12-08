@@ -51,7 +51,7 @@ export function ThemeSectionWithPreview() {
                 {theme.name}
               </p>
               <p className="truncate text-[11px]" style={{ color: theme.textDim }}>
-                {uiText("オンライン · 角丸")} {theme.radius.toFixed(2)}
+                {uiText("角丸")} {theme.radius.toFixed(2)}
               </p>
             </div>
           </div>
