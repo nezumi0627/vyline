@@ -50,8 +50,8 @@ export function ThemeSectionWithPreview() {
               <p className="truncate text-sm font-semibold" style={{ color: theme.text }}>
                 {theme.name}
               </p>
-              <p className="truncate text-[0.65rem]" style={{ color: theme.textDim }}>
-                {uiText("オンライン · 角丸")} {theme.radius.toFixed(2)}
+              <p className="truncate text-[11px]" style={{ color: theme.textDim }}>
+                {uiText("角丸")} {theme.radius.toFixed(2)}
               </p>
             </div>
           </div>
@@ -87,18 +87,18 @@ export function ThemeSectionWithPreview() {
             >
               {uiText("すごくいい感じ！")}{" "}
             </div>
-            <p className="text-right text-[0.7rem] font-medium" style={{ color: theme.accent }}>
+            <p className="text-right text-[11px] font-medium" style={{ color: theme.accent }}>
               {uiText("既読")}{" "}
             </p>
             <div
               className="mt-1 flex items-center gap-2 rounded-full border px-3 py-1.5"
               style={{ background: theme.surface, borderColor: theme.border }}
             >
-              <span className="flex-1 text-[0.7rem]" style={{ color: theme.textDim }}>
+              <span className="flex-1 text-[11px]" style={{ color: theme.textDim }}>
                 {uiText("メッセージを入力")}{" "}
               </span>
               <span
-                className="rounded-full px-2 py-0.5 text-[0.65rem] font-semibold"
+                className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                 style={{ background: theme.accent, color: theme.accentContrast }}
               >
                 {uiText("送信")}{" "}

@@ -159,12 +159,12 @@ export function AdvancedSection() {
   };
 
   return (
-    <Section title={uiText("詳細・復元")} desc={uiText("同期、Desktop データの復元やデバッグ導線")}>
+    <Section title={uiText("高度な設定")} desc={uiText("同期、Desktop データの復元やデバッグ導線")}>
       <Card>
         <Row title={uiText("最新を同期")} desc={uiText("新着メッセージを差分で取得します（手動）")}>
           <div className="flex items-center gap-2">
             {lastSyncAt && (
-              <span className="text-[0.65rem] text-[var(--vy-text-dim)]">
+              <span className="text-[11px] text-[var(--vy-text-dim)]">
                 {formatRelativeTime(lastSyncAt)}
               </span>
             )}
@@ -172,7 +172,9 @@ export function AdvancedSection() {
               type="button"
               onClick={handleSync}
               disabled={syncing || (!accountId && !demoMode)}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {syncing ? uiText("同期中…") : uiText("同期")}
             </button>
@@ -191,7 +193,9 @@ export function AdvancedSection() {
             type="button"
             onClick={handleRestore}
             disabled={restoring || (!accountId && !demoMode)}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"
+            data-variant="secondary"
+            data-size="sm"
+            className="vy-button"
           >
             {restoring ? uiText("復元中…") : uiText("復元")}
           </button>
@@ -210,7 +214,9 @@ export function AdvancedSection() {
               type="button"
               onClick={() => void loadDesktopHistoryOptions()}
               disabled={!accountId || desktopHistoryBusy}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--vy-surface-2)] disabled:opacity-50"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("再読み込み")}
             </button>
@@ -338,174 +344,183 @@ export function AdvancedSection() {
             status={desktopHistoryBusy ? uiText("履歴を確認・取り込み中…") : null}
           />
         </div>
-        <Row
-          title={uiText("設定をエクスポート")}
-          desc={uiText(
-            "テーマ・表示・チャット整理設定をJSONファイルに書き出します（認証情報・履歴は含みません）",
-          )}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              const state = useStore.getState();
-              const visualTheme = useThemeStore.getState();
-              const exportData = createSettingsBackup({
-                theme: state.theme,
-                settings: state.settings,
-                visualTheme: { themeId: visualTheme.themeId, custom: visualTheme.custom },
-                hiddenChats: state.chats.filter((c) => c.hidden).map((c) => c.id),
-                pinnedChats: state.chats.filter((c) => c.pinned).map((c) => c.id),
-                customOrder: state.customOrder,
-                localNames: Object.fromEntries(
-                  state.chats.filter((c) => c.localName).map((c) => [c.id, c.localName!]),
-                ),
-                mutedChats: state.chats.filter((c) => c.muted).map((c) => c.id),
-                sidebarWidth: state.sidebarWidth,
-              });
-              const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-                type: "application/json",
-              });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `vyline-backup-${new Date().toISOString().slice(0, 10)}.json`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)]"
-          >
-            {uiText("エクスポート")}{" "}
-          </button>
-        </Row>
-        <Row
-          title={uiText("設定をインポート")}
-          desc={uiText("形式と適用内容を確認してから、画面設定だけを復元します")}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              const input = document.createElement("input");
-              input.type = "file";
-              input.accept = ".json";
-              input.onchange = async () => {
-                const file = input.files?.[0];
-                if (!file) return;
-                try {
-                  if (file.size > 15_000_000) throw new Error("設定バックアップは15MBまでです");
-                  const state = useStore.getState();
-                  const visualTheme = useThemeStore.getState();
-                  const data = parseSettingsBackup(await file.text(), {
-                    settings: state.settings,
-                    theme: state.theme,
-                    visualTheme: { themeId: visualTheme.themeId, custom: visualTheme.custom },
-                  });
-                  if (
-                    !window.confirm(
-                      uiText(
-                        "設定、テーマ、チャット一覧の表示状態をバックアップの内容に置き換えます。認証情報とトーク履歴は変更しません。",
-                      ),
-                    )
-                  )
-                    return;
-                  const disabledBetaFeatureIds = new Set(data.disabledBetaFeatureIds ?? []);
-                  for (const [key, value] of Object.entries(state.settings)) {
-                    if (/^beta[A-Z]/.test(key) && value === true) {
-                      disabledBetaFeatureIds.add(betaFeatureIdForSetting(key));
-                    }
-                    if (/^beta[A-Z]/.test(key)) state.updateSetting(key as never, false as never);
-                  }
-                  for (const featureId of disabledBetaFeatureIds) {
-                    await recordBetaFeatureDecision(featureId, "disabled_by_restore", {
-                      appVersion: UPDATE_NOTES.version,
-                    });
-                  }
-                  // テーマ
-                  if (data.theme) state.setTheme(data.theme);
-                  if (data.visualTheme) {
-                    useThemeStore.setState(data.visualTheme);
-                    useThemeStore.getState().applyActive();
-                  }
-                  // 設定
-                  if (data.settings) {
-                    for (const [k, v] of Object.entries(data.settings)) {
-                      state.updateSetting(k as never, v as never);
-                    }
-                    await changeUiLanguage(data.settings.uiLanguage ?? "system");
-                  }
-                  // 非表示チャット
-                  if (data.hiddenChats) {
-                    for (const id of data.hiddenChats) state.setHidden(id, true);
-                  }
-                  // ピン留め
-                  if (data.pinnedChats) {
-                    for (const id of data.pinnedChats) {
-                      if (!state.chats.find((c) => c.id === id)?.pinned) state.togglePin(id);
-                    }
-                  }
-                  // カスタム順序
-                  if (data.customOrder) state.setCustomOrder(data.customOrder);
-                  // ローカル名
-                  if (data.localNames) {
-                    for (const [id, name] of Object.entries(data.localNames)) {
-                      state.setLocalName(id, name);
-                    }
-                  }
-                  // ミュート
-                  if (data.mutedChats) {
-                    for (const id of data.mutedChats) {
-                      if (!state.chats.find((c) => c.id === id)?.muted) state.toggleMute(id);
-                    }
-                  }
-                  // サイドバー幅
-                  if (typeof data.sidebarWidth === "number")
-                    state.setSidebarWidth(data.sidebarWidth);
-                  alert("設定をインポートしました");
-                } catch {
-                  alert("インポートに失敗しました。ファイルが破損している可能性があります。");
-                }
-              };
-              input.click();
-            }}
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)]"
-          >
-            {uiText("インポート")}{" "}
-          </button>
-        </Row>
-        <Row
-          title={uiText("デバッグログを表示")}
-          desc={uiText("接続状態や送受信ログを確認します（開発者向け）")}
-        >
-          <button
-            type="button"
-            className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--vy-surface-2)]"
-          >
-            {uiText("開く")}{" "}
-          </button>
-        </Row>
-        <Row
-          title={uiText("設定を初期化")}
-          desc={uiText("テーマ・設定・表示を初期値に戻します（ログイン状態・トーク履歴は保持）")}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              if (
-                !window.confirm(
-                  uiText(
-                    "テーマ・設定・表示状態を初期値に戻します。\nログイン状態とトーク履歴はそのまま残ります。よろしいですか？",
-                  ),
-                )
-              )
-                return;
-              useStore.getState().resetSettings();
-              void changeUiLanguage("system");
-            }}
-            className="rounded-lg border border-[var(--vy-danger)] px-3 py-1.5 text-xs font-medium text-[var(--vy-danger)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-danger)_12%,transparent)]"
-          >
-            {uiText("初期化")}{" "}
-          </button>
-        </Row>
       </Card>
+      <div className="mt-4">
+        <Card>
+          <Row
+            title={uiText("設定をエクスポート")}
+            desc={uiText(
+              "テーマ・表示・チャット整理設定をJSONファイルに書き出します（認証情報・履歴は含みません）",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const state = useStore.getState();
+                const visualTheme = useThemeStore.getState();
+                const exportData = createSettingsBackup({
+                  theme: state.theme,
+                  settings: state.settings,
+                  visualTheme: { themeId: visualTheme.themeId, custom: visualTheme.custom },
+                  hiddenChats: state.chats.filter((c) => c.hidden).map((c) => c.id),
+                  pinnedChats: state.chats.filter((c) => c.pinned).map((c) => c.id),
+                  customOrder: state.customOrder,
+                  localNames: Object.fromEntries(
+                    state.chats.filter((c) => c.localName).map((c) => [c.id, c.localName!]),
+                  ),
+                  mutedChats: state.chats.filter((c) => c.muted).map((c) => c.id),
+                  sidebarWidth: state.sidebarWidth,
+                });
+                const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+                  type: "application/json",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `vyline-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
+            >
+              {uiText("エクスポート")}{" "}
+            </button>
+          </Row>
+          <Row
+            title={uiText("設定をインポート")}
+            desc={uiText("形式と適用内容を確認してから、画面設定だけを復元します")}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const input = document.createElement("input");
+                input.type = "file";
+                input.accept = ".json";
+                input.onchange = async () => {
+                  const file = input.files?.[0];
+                  if (!file) return;
+                  try {
+                    if (file.size > 15_000_000) throw new Error("設定バックアップは15MBまでです");
+                    const state = useStore.getState();
+                    const visualTheme = useThemeStore.getState();
+                    const data = parseSettingsBackup(await file.text(), {
+                      settings: state.settings,
+                      theme: state.theme,
+                      visualTheme: { themeId: visualTheme.themeId, custom: visualTheme.custom },
+                    });
+                    if (
+                      !window.confirm(
+                        uiText(
+                          "設定、テーマ、チャット一覧の表示状態をバックアップの内容に置き換えます。認証情報とトーク履歴は変更しません。",
+                        ),
+                      )
+                    )
+                      return;
+                    const disabledBetaFeatureIds = new Set(data.disabledBetaFeatureIds ?? []);
+                    for (const [key, value] of Object.entries(state.settings)) {
+                      if (/^beta[A-Z]/.test(key) && value === true) {
+                        disabledBetaFeatureIds.add(betaFeatureIdForSetting(key));
+                      }
+                      if (/^beta[A-Z]/.test(key)) state.updateSetting(key as never, false as never);
+                    }
+                    for (const featureId of disabledBetaFeatureIds) {
+                      await recordBetaFeatureDecision(featureId, "disabled_by_restore", {
+                        appVersion: UPDATE_NOTES.version,
+                      });
+                    }
+                    // テーマ
+                    if (data.theme) state.setTheme(data.theme);
+                    if (data.visualTheme) {
+                      useThemeStore.setState(data.visualTheme);
+                      useThemeStore.getState().applyActive();
+                    }
+                    // 設定
+                    if (data.settings) {
+                      for (const [k, v] of Object.entries(data.settings)) {
+                        state.updateSetting(k as never, v as never);
+                      }
+                      await changeUiLanguage(data.settings.uiLanguage ?? "system");
+                    }
+                    // 非表示チャット
+                    if (data.hiddenChats) {
+                      for (const id of data.hiddenChats) state.setHidden(id, true);
+                    }
+                    // ピン留め
+                    if (data.pinnedChats) {
+                      for (const id of data.pinnedChats) {
+                        if (!state.chats.find((c) => c.id === id)?.pinned) state.togglePin(id);
+                      }
+                    }
+                    // カスタム順序
+                    if (data.customOrder) state.setCustomOrder(data.customOrder);
+                    // ローカル名
+                    if (data.localNames) {
+                      for (const [id, name] of Object.entries(data.localNames)) {
+                        state.setLocalName(id, name);
+                      }
+                    }
+                    // ミュート
+                    if (data.mutedChats) {
+                      for (const id of data.mutedChats) {
+                        if (!state.chats.find((c) => c.id === id)?.muted) state.toggleMute(id);
+                      }
+                    }
+                    // サイドバー幅
+                    if (typeof data.sidebarWidth === "number")
+                      state.setSidebarWidth(data.sidebarWidth);
+                    alert("設定をインポートしました");
+                  } catch {
+                    alert("インポートに失敗しました。ファイルが破損している可能性があります。");
+                  }
+                };
+                input.click();
+              }}
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
+            >
+              {uiText("インポート")}{" "}
+            </button>
+          </Row>
+        </Card>
+      </div>
+      <div className="mt-4">
+        <Card>
+          <Row
+            title={uiText("デバッグログを表示")}
+            desc={uiText("接続状態や送受信ログを確認します（開発者向け）")}
+          >
+            <button type="button" data-variant="secondary" data-size="sm" className="vy-button">
+              {uiText("開く")}{" "}
+            </button>
+          </Row>
+          <Row
+            title={uiText("設定を初期化")}
+            desc={uiText("テーマ・設定・表示を初期値に戻します（ログイン状態・トーク履歴は保持）")}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    uiText(
+                      "テーマ・設定・表示状態を初期値に戻します。\nログイン状態とトーク履歴はそのまま残ります。よろしいですか？",
+                    ),
+                  )
+                )
+                  return;
+                useStore.getState().resetSettings();
+                void changeUiLanguage("system");
+              }}
+              className="rounded-xl border border-[var(--vy-danger)] px-3.5 py-2 text-[13px] font-medium text-[var(--vy-danger)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-danger)_12%,transparent)]"
+            >
+              {uiText("初期化")}{" "}
+            </button>
+          </Row>
+        </Card>
+      </div>
 
       {restoreResult && (
         <div

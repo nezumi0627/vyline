@@ -68,9 +68,9 @@ export function SettingsRow({
   return (
     <div className={cn("vy-settings-row", className)}>
       <div className="min-w-0">
-        <div className="text-sm font-medium text-[var(--vy-text)]">{title}</div>
+        <div className="text-[15px] font-medium text-[var(--vy-text)]">{title}</div>
         {description && (
-          <div className="mt-0.5 text-xs leading-relaxed text-[var(--vy-text-dim)]">
+          <div className="mt-1 text-[13px] leading-normal text-[var(--vy-text-dim)]">
             {description}
           </div>
         )}
@@ -153,8 +153,8 @@ export function Avatar({
           style={{
             width: size,
             height: size,
-            background: `linear-gradient(145deg, ${color}, color-mix(in oklab, ${color} 55%, #000))`,
-            fontSize: size * 0.5,
+            background: `linear-gradient(145deg, ${color}, color-mix(in oklab, ${color} 68%, #000))`,
+            fontSize: size * 0.42,
           }}
           aria-hidden
         >

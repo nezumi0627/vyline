@@ -120,7 +120,7 @@ export function SessionSection() {
                 disabled={saving || !accountSettings}
                 onClick={() => void saveRefreshLead(seconds)}
                 className={cn(
-                  "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  "rounded-xl border px-3.5 py-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                   leadSeconds === seconds
                     ? "border-[var(--vy-accent)] bg-[color-mix(in_oklab,var(--vy-accent)_14%,transparent)] text-[var(--vy-accent)]"
                     : "border-[var(--vy-border)] hover:bg-[var(--vy-surface-2)]",

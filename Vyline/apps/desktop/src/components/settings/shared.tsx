@@ -37,10 +37,12 @@ export function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3.5">
+    <div className="flex min-h-[52px] items-center justify-between gap-4 py-3">
       <div className="min-w-0">
-        <p className="text-sm font-medium">{title}</p>
-        {desc && <p className="mt-0.5 text-xs leading-relaxed text-[var(--vy-text-dim)]">{desc}</p>}
+        <p className="text-[15px] font-medium">{title}</p>
+        {desc && (
+          <p className="mt-1 text-[13px] leading-normal text-[var(--vy-text-dim)]">{desc}</p>
+        )}
       </div>
       <div className="shrink-0">{children}</div>
     </div>

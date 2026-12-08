@@ -124,7 +124,9 @@ export function SubdevicesSection() {
             <button
               type="button"
               onClick={() => void startPairing()}
-              className="rounded-lg bg-[var(--vy-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+              data-variant="primary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("QRを表示")}{" "}
             </button>
@@ -158,12 +160,9 @@ export function SubdevicesSection() {
                   {device.blocked ? uiText("（ブロック中）") : ""}
                 </p>
                 <p className="text-xs text-[var(--vy-text-dim)]">
-                  {device.platform} {uiText("·")}{" "}
                   {device.lastSeenAt
-                    ? Date.now() - Date.parse(device.lastSeenAt) < 90_000
-                      ? uiText("オンライン")
-                      : `オフライン · 最終接続 ${formatRelativeTime(Date.parse(device.lastSeenAt))}`
-                    : uiText("オフライン")}
+                    ? `${device.platform} · 最終接続 ${formatRelativeTime(Date.parse(device.lastSeenAt))}`
+                    : device.platform}
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">

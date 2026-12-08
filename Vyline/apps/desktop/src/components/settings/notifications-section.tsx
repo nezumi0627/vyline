@@ -64,62 +64,52 @@ export function NotificationsSection() {
             disabled={saving || (!accountId && !demoMode)}
           />
         </Row>
+        <Row title={uiText("Web通知")} desc={uiText("ブラウザの通知で新着メッセージを知らせます")}>
+          <Toggle
+            checked={settings.webNotificationsEnabled ?? false}
+            onChange={(v) => {
+              updateSetting("webNotificationsEnabled", v);
+              // Demo mode shares the browser's single push subscription:
+              // never subscribe/unsubscribe the real account from here.
+              if (!accountId || demoMode) return;
+              if (v) {
+                void enableWebPush(accountId, {
+                  hideContent: settings.hideNotificationContent ?? true,
+                  mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                }).then((result) => {
+                  if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
+                });
+              } else {
+                void disableWebPush(accountId);
+              }
+            }}
+            label={uiText("Web通知")}
+          />
+        </Row>
+        <Row title={uiText("通知の内容を隠す")} desc={uiText("通知にメッセージ本文を表示しません")}>
+          <Toggle
+            checked={settings.hideNotificationContent ?? true}
+            onChange={(v) => {
+              updateSetting("hideNotificationContent", v);
+              // Keep the server-side subscription flag in sync so Web Push
+              // payloads honour the same privacy choice as in-page ones.
+              if (
+                settings.webNotificationsEnabled &&
+                accountId &&
+                !demoMode &&
+                typeof Notification !== "undefined" &&
+                Notification.permission === "granted"
+              ) {
+                void enableWebPush(accountId, {
+                  hideContent: v,
+                  mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                });
+              }
+            }}
+            label={uiText("通知の内容を隠す")}
+          />
+        </Row>
       </Card>
-      <div className="mt-4">
-        <Card>
-          <Row
-            title={uiText("Web通知")}
-            desc={uiText("ブラウザの通知で新着メッセージを知らせます")}
-          >
-            <Toggle
-              checked={settings.webNotificationsEnabled ?? false}
-              onChange={(v) => {
-                updateSetting("webNotificationsEnabled", v);
-                // Demo mode shares the browser's single push subscription:
-                // never subscribe/unsubscribe the real account from here.
-                if (!accountId || demoMode) return;
-                if (v) {
-                  void enableWebPush(accountId, {
-                    hideContent: settings.hideNotificationContent ?? true,
-                    mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
-                  }).then((result) => {
-                    if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
-                  });
-                } else {
-                  void disableWebPush(accountId);
-                }
-              }}
-              label={uiText("Web通知")}
-            />
-          </Row>
-          <Row
-            title={uiText("通知の内容を隠す")}
-            desc={uiText("通知にメッセージ本文を表示しません")}
-          >
-            <Toggle
-              checked={settings.hideNotificationContent ?? true}
-              onChange={(v) => {
-                updateSetting("hideNotificationContent", v);
-                // Keep the server-side subscription flag in sync so Web Push
-                // payloads honour the same privacy choice as in-page ones.
-                if (
-                  settings.webNotificationsEnabled &&
-                  accountId &&
-                  !demoMode &&
-                  typeof Notification !== "undefined" &&
-                  Notification.permission === "granted"
-                ) {
-                  void enableWebPush(accountId, {
-                    hideContent: v,
-                    mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
-                  });
-                }
-              }}
-              label={uiText("通知の内容を隠す")}
-            />
-          </Row>
-        </Card>
-      </div>
       {msg && <p className="mt-3 text-xs text-[var(--vy-text-dim)]">{msg}</p>}
     </Section>
   );

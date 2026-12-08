@@ -227,7 +227,9 @@ export function DiagnosticsSection() {
             <button
               type="button"
               onClick={() => void exportLogs()}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("保存")}{" "}
             </button>
@@ -236,7 +238,9 @@ export function DiagnosticsSection() {
             <button
               type="button"
               onClick={() => void loadLogs()}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("確認")}{" "}
             </button>
@@ -248,7 +252,9 @@ export function DiagnosticsSection() {
             <button
               type="button"
               onClick={() => void reportIssue()}
-              className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs"
+              data-variant="secondary"
+              data-size="sm"
+              className="vy-button"
             >
               {uiText("Issue作成")}{" "}
             </button>
@@ -271,7 +277,7 @@ export function DiagnosticsSection() {
                     setMessage(error instanceof Error ? error.message : "ログ削除に失敗しました"),
                   )
               }
-              className="rounded-lg border border-red-400/50 px-3 py-1.5 text-xs text-red-300"
+              className="rounded-xl border border-red-400/50 px-3.5 py-2 text-[13px] text-red-300"
             >
               {uiText("削除")}{" "}
             </button>
@@ -308,7 +314,7 @@ export function DiagnosticsSection() {
           </button>
         )}
         {entries.length > 0 && (
-          <pre className="mt-3 max-h-56 overflow-auto rounded-xl bg-[var(--vy-bg)] p-3 text-[0.65rem] text-[var(--vy-text-dim)]">
+          <pre className="mt-3 max-h-56 overflow-auto rounded-xl bg-[var(--vy-bg)] p-3 text-[11px] text-[var(--vy-text-dim)]">
             {JSON.stringify(entries, null, 2)}
           </pre>
         )}
@@ -324,7 +330,7 @@ export function DiagnosticsSection() {
                 {uiText("閉じる")}{" "}
               </button>
             </div>
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--vy-bg)] p-3 text-[0.65rem] text-[var(--vy-text-dim)]">
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--vy-bg)] p-3 text-[11px] text-[var(--vy-text-dim)]">
               {issuePreview.report}
             </pre>
             <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -336,7 +342,9 @@ export function DiagnosticsSection() {
                     .then(() => setMessage("Issue本文をコピーしました"))
                     .catch(() => setMessage("コピーに失敗しました"))
                 }
-                className="rounded-lg border border-[var(--vy-border)] px-3 py-1.5 text-xs"
+                data-variant="secondary"
+                data-size="sm"
+                className="vy-button"
               >
                 {uiText("本文をコピー")}{" "}
               </button>
@@ -346,14 +354,16 @@ export function DiagnosticsSection() {
                   onClick={() =>
                     window.open(issuePreview.issueUrl, "_blank", "noopener,noreferrer")
                   }
-                  className="rounded-lg bg-[var(--vy-accent)] px-3 py-1.5 text-xs font-medium text-white"
+                  data-variant="primary"
+                  data-size="sm"
+                  className="vy-button"
                 >
                   {uiText("GitHubを開く")}{" "}
                 </button>
               )}
             </div>
             {issuePreview.delivery === "copy" && (
-              <p className="mt-2 text-[0.65rem] text-[var(--vy-text-dim)]">
+              <p className="mt-2 text-[11px] text-[var(--vy-text-dim)]">
                 {uiText(
                   "内容が長いためURLには埋め込まず、本文をコピーしてGitHubへ貼り付けます。",
                 )}{" "}

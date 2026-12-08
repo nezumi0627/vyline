@@ -1038,5 +1038,10 @@
   "作成日": "Erstellungsdatum",
   "プラグイン管理はこの端末では利用できません": "Die Plugin-Verwaltung ist auf diesem Gerät nicht verfügbar",
   "プラグインの管理はバックエンドを実行している端末でのみ行えます": "Die Plugin-Verwaltung kann nur auf dem Gerät erfolgen, auf dem das Backend ausgeführt wird",
-  "未稼働": "Nicht in Betrieb"
+  "未稼働": "Nicht in Betrieb",
+  "ボタンを表示": "ボタンを表示",
+  "表示とトーク": "表示とトーク",
+  "プライバシーとデータ": "プライバシーとデータ",
+  "拡張と詳細": "拡張と詳細",
+  "設定に戻る": "設定に戻る"
 }
