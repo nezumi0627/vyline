@@ -22,6 +22,7 @@ import {
   IconDownload,
   IconUpdate,
   IconPhone,
+  IconChevron,
   IconCopy,
   IconCopyCode,
   IconPanelLeft,
@@ -132,6 +133,8 @@ export function SettingsSections() {
     if (items.length > 0) navGroups.push({ ...group, items });
   }
   const navItems = navGroups.flatMap((group) => group.items);
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const currentItem = navItems.find((n) => n.key === section);
   const [nameDraft, setNameDraft] = useState(self.name);
   const [statusDraft, setStatusDraft] = useState(self.status);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -294,18 +297,49 @@ export function SettingsSections() {
       <header className="flex items-center gap-3 border-b border-[var(--vy-border)] bg-[var(--vy-surface)] px-4 py-3">
         <button
           type="button"
-          onClick={() => setScreen("chat")}
-          aria-label={uiText("チャットに戻る")}
+          onClick={() => {
+            if (mobileDetail && window.matchMedia("(max-width: 767px)").matches) {
+              setMobileDetail(false);
+            } else {
+              setScreen("chat");
+            }
+          }}
+          aria-label={mobileDetail ? uiText("設定に戻る") : uiText("チャットに戻る")}
           className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
         >
           <IconArrowLeft size={20} />
         </button>
-        <h1 className="text-xl font-semibold">{uiText("設定")}</h1>
+        <h1 className="text-xl font-semibold">
+          <span className="md:hidden">
+            {mobileDetail && currentItem ? uiText(currentItem.label) : uiText("設定")}
+          </span>
+          <span className="hidden md:inline">{uiText("設定")}</span>
+        </h1>
       </header>
 
       <div className="mx-auto flex w-full max-w-5xl flex-1 overflow-hidden">
-        {/* nav */}
-        <nav className="vy-scroll hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--vy-border)] px-4 py-3 md:block md:px-6">
+        {/* desktop nav */}
+        <nav className="vy-scroll hidden w-64 shrink-0 overflow-y-auto border-r border-[var(--vy-border)] px-4 py-4 md:block">
+          <button
+            type="button"
+            onClick={() => setSection("profile")}
+            className="mb-2 flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+          >
+            <Avatar
+              glyph={self.avatar}
+              color="var(--vy-accent)"
+              size={44}
+              imageUrl={self.avatarUrl}
+            />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-[var(--vy-text)]">
+                {self.name}
+              </span>
+              <span className="block truncate text-xs text-[var(--vy-text-dim)]">
+                {self.status || uiText("プロフィール")}
+              </span>
+            </span>
+          </button>
           {navGroups.map((group) => (
             <div key={group.title} className="mb-3">
               <p className="break-words px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--vy-text-dim)]">
@@ -332,27 +366,67 @@ export function SettingsSections() {
           ))}
         </nav>
 
-        {/* mobile section chips */}
-        <div className="flex w-full flex-col overflow-hidden">
-          <div className="vy-scroll flex gap-2 overflow-x-auto border-b border-[var(--vy-border)] px-4 py-2 md:hidden">
-            {navItems.map((n) => (
-              <button
-                key={n.key}
-                type="button"
-                onClick={() => setSection(n.key)}
-                className={cn(
-                  "shrink-0 rounded-full px-3.5 py-2.5 text-xs font-medium transition-colors",
-                  section === n.key
-                    ? "text-[var(--vy-accent-contrast)]"
-                    : "bg-[var(--vy-surface-2)] text-[var(--vy-text-dim)]",
-                )}
-                style={section === n.key ? { background: "var(--vy-accent)" } : undefined}
-              >
-                {uiText(n.label)}
-              </button>
-            ))}
-          </div>
+        {/* mobile index */}
+        <div
+          className={cn(
+            "vy-scroll flex-1 overflow-y-auto px-4 py-4 md:hidden",
+            mobileDetail && "hidden",
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setSection("profile");
+              setMobileDetail(true);
+            }}
+            className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface)] px-4 py-3.5 text-left transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+          >
+            <Avatar
+              glyph={self.avatar}
+              color="var(--vy-accent)"
+              size={48}
+              imageUrl={self.avatarUrl}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-[var(--vy-text)]">
+                {self.name}
+              </span>
+              <span className="block truncate text-xs text-[var(--vy-text-dim)]">
+                {self.status || uiText("プロフィール")}
+              </span>
+            </span>
+            <IconChevron size={18} />
+          </button>
+          {navGroups.map((group) => (
+            <div key={group.title} className="mb-5">
+              <p className="px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--vy-text-dim)]">
+                {uiText(group.title)}
+              </p>
+              <div className="divide-y divide-[var(--vy-border)] overflow-hidden rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface)]">
+                {group.items.map((n) => (
+                  <button
+                    key={n.key}
+                    type="button"
+                    onClick={() => {
+                      setSection(n.key);
+                      setMobileDetail(true);
+                    }}
+                    className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-[var(--vy-text)] transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+                  >
+                    <span className="text-[var(--vy-text-dim)]">{n.icon}</span>
+                    <span className="min-w-0 flex-1 break-words">{uiText(n.label)}</span>
+                    <IconChevron size={16} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
 
+        {/* content */}
+        <div
+          className={cn("flex w-full flex-col overflow-hidden", !mobileDetail && "hidden md:flex")}
+        >
           <div className="vy-scroll flex-1 overflow-y-auto px-4 py-6 md:px-6">
             <div key={section} className="vy-section-enter mx-auto max-w-2xl">
               {section === "profile" && (
