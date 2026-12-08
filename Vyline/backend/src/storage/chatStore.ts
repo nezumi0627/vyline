@@ -860,6 +860,18 @@ function mergeIncomingStoredMessage(
     next.contentType = prev ? prev.contentType : message.contentType;
     next.text = prev ? prev.text : message.text;
   }
+  // 未復号のプレースホルダ行で、復号済みの既存本文を上書きしない。
+  // 復号予算の超過やリトライポイズンで未復号のまま返った行が保存されると、
+  // 以前読めていた本文が null に置き換わってしまうため、既存の本文を残す。
+  if (
+    prev?.text &&
+    !message.text &&
+    String(message.contentType).toUpperCase() === "E2EE_UNAVAILABLE"
+  ) {
+    next.text = prev.text;
+    next.contentType = prev.contentType;
+    if (prev.contentMetadata !== undefined) next.contentMetadata = prev.contentMetadata;
+  }
   return next;
 }
 

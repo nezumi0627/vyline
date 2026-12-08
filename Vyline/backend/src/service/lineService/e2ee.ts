@@ -43,6 +43,45 @@ const groupKeyWarmInflight = new InflightCache<void>();
 /** DM 公開鍵キャッシュ掃除を msg ごとに繰り返さない */
 const dmPubKeyCleared = new KeyedSet();
 
+/**
+ * フルリトライ（鍵キャッシュ掃除＋再取得＋再復号）まで失敗した鍵ペア。
+ * セッション内に秘密鍵が無いメッセージ（セカンダリ端末で他端末の鍵宛に
+ * 暗号化された履歴など）はリトライしても復号できず、バッチ全件で繰り返すと
+ * 鍵再取得 RPC が Talk の background キューと回線を占有し、送信など無関係な
+ * 処理までタイムアウトさせる。初回の復号試行は常に行うため、鍵が後から
+ * 取り込まれれば TTL 経過を待たずに復号できる。
+ */
+const DECRYPT_RETRY_POISON_TTL_MS = 10 * 60_000;
+export const decryptRetryPoisoned = new TtlCache<true>({
+  ttlMs: DECRYPT_RETRY_POISON_TTL_MS,
+  maxSize: 512,
+});
+
+function decryptRetryPoisonKey(
+  accountId: string,
+  chatMid: string,
+  groupKeyId: number | null,
+  senderKeyId: number | null,
+  receiverKeyId: number | null,
+): string {
+  return `${accountId}:${chatMid}|${groupKeyId ?? ""}|${senderKeyId ?? ""}|${receiverKeyId ?? ""}`;
+}
+
+/** バッチ側の事前判定用: このメッセージの鍵ペアがポイズン済みか（鍵取得を伴わない） */
+export function isDecryptRetryPoisoned(accountId: string, chatMid: string, msg: any): boolean {
+  if (!Array.isArray(msg?.chunks) || msg.chunks.length === 0) return false;
+  const isGroupLike = chatMid.startsWith("c") || chatMid.startsWith("r");
+  return decryptRetryPoisoned.has(
+    decryptRetryPoisonKey(
+      accountId,
+      chatMid,
+      isGroupLike ? groupKeyIdFromMessage(msg) : null,
+      chunkKeyId(msg.chunks[3]),
+      chunkKeyId(msg.chunks[4]),
+    ),
+  );
+}
+
 export function e2eeChatCacheKey(accountId: string, chatMid: string): string {
   return `${accountId}:${chatMid}`;
 }
@@ -210,6 +249,22 @@ export async function decryptE2EEMessageSafe(
   }
 
   const isGroupLike = chatMid.startsWith("c") || chatMid.startsWith("r");
+  // 鍵ペア単位のポイズンチェックは鍵取得（RPC を伴う）より前に行う。
+  // 一度フルリトライまで失敗した鍵ペアは、初回試行ごと鍵取得を繰り返しても
+  // 復号できず、回線とキューを占有するだけになる。
+  const senderKeyId = chunkKeyId(msg.chunks?.[3]);
+  const receiverKeyId = chunkKeyId(msg.chunks?.[4]);
+  const groupKeyId = isGroupLike ? groupKeyIdFromMessage(msg) : null;
+  const poisonKey = decryptRetryPoisonKey(
+    accountId,
+    chatMid,
+    groupKeyId,
+    senderKeyId,
+    receiverKeyId,
+  );
+  if (decryptRetryPoisoned.has(poisonKey)) {
+    return msg;
+  }
   if (isGroupLike) {
     await ensureGroupE2EEKey(client, accountId, chatMid);
   }
@@ -231,7 +286,9 @@ export async function decryptE2EEMessageSafe(
       firstMsg.includes("unable to authenticate") ||
       firstMsg.includes("Unsupported state");
     if (isMissingKey) {
-      // 秘密鍵が無いメッセージはリトライしても復旧しない（dump 再抽出が必要）
+      // 秘密鍵が無いメッセージはリトライしても復旧しない（dump 再抽出が必要）。
+      // この鍵ペアは後続メッセージでも即座に諦める。
+      decryptRetryPoisoned.set(poisonKey, true);
       log.warn(
         { accountId, chatMid, msgId: String(msg.id), err: firstMsg },
         "E2EE missing self key — skip retry",
@@ -240,16 +297,14 @@ export async function decryptE2EEMessageSafe(
     }
     if (!isAuthFail) throw firstErr;
 
+    const peerMid = isSelf ? String(msg.to ?? chatMid) : String(msg.from ?? chatMid);
+    const peerKeyId = isSelf ? receiverKeyId : senderKeyId;
+
     log.warn(
       { accountId, chatMid, msgId: String(msg.id) },
       "E2EE auth fail — clearing key cache and retrying",
     );
 
-    const senderKeyId = chunkKeyId(msg.chunks?.[3]);
-    const receiverKeyId = chunkKeyId(msg.chunks?.[4]);
-    const peerMid = isSelf ? String(msg.to ?? chatMid) : String(msg.from ?? chatMid);
-    const peerKeyId = isSelf ? receiverKeyId : senderKeyId;
-    const groupKeyId = isGroupLike ? groupKeyIdFromMessage(msg) : null;
     try {
       if (!isGroupLike) {
         const clearKey = e2eeChatCacheKey(accountId, chatMid);
@@ -306,6 +361,8 @@ export async function decryptE2EEMessageSafe(
           { accountId, chatMid, msgId: String(msg.id), retryErr: retryMsg, protoErr: protoMsg },
           "E2EE decrypt retry failed — returning raw msg",
         );
+        // この鍵ペアは当面復号できない。後続メッセージでリトライを打ち切る。
+        decryptRetryPoisoned.set(poisonKey, true);
         return msg;
       }
     }

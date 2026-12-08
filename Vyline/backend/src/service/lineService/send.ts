@@ -38,7 +38,7 @@ import {
 import { chatsCache, invalidateBoxCursorCache, invalidateMessageBoxesCache } from "./chatCache.js";
 import { fetchPremiumStatus } from "./contacts.js";
 import { fetchMessagesInner, logMessageAsync, mapDecodedRawToMessage } from "./messages.js";
-import { getBlockedContactIds } from "./groups.js";
+import { getBlockedContactIdsForSend } from "./groups.js";
 
 type CombinationStickerLayoutInfo = {
   width: number;
@@ -121,7 +121,7 @@ export async function sendMessage(
   await assertChatUnlocked(accountId, chatMid);
   // ブロック中の友だちには送信しない（サーバ側でも防ぐ）
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIds(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId);
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "send blocked: user is blocked");
       return null;
@@ -397,7 +397,7 @@ export async function sendMedia(
 ): Promise<void> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIds(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId);
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendMedia blocked: user is blocked");
       return;
@@ -576,7 +576,7 @@ export async function sendMediaBatch(
 ): Promise<number> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIds(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId);
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendMediaBatch blocked: user is blocked");
       return 0;
@@ -876,7 +876,7 @@ export async function sendSticker(
 ): Promise<Message | null> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIds(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId);
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendSticker blocked: user is blocked");
       return null;
@@ -1174,7 +1174,7 @@ export async function sendCombinationSticker(
 ): Promise<Message | null> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIds(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId);
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendCombinationSticker blocked: user is blocked");
       return null;
@@ -1212,7 +1212,7 @@ export async function sendLineEmoji(
 ): Promise<void> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIds(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId);
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendLineEmoji blocked: user is blocked");
       return;

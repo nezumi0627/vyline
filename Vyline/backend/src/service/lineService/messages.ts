@@ -24,7 +24,12 @@ import type { MessageLogEntry } from "../../storage/messageLog.js";
 import { appendMessageLog } from "../../storage/messageLog.js";
 import { isTimeoutError, log, requireClient, resolveMyMid, withTimeout } from "./runtime.js";
 import { TtlCache } from "./cache.js";
-import { decryptE2EEMessageSafe, ensureE2EEIdentityCached, ensureGroupE2EEKey } from "./e2ee.js";
+import {
+  decryptE2EEMessageSafe,
+  ensureE2EEIdentityCached,
+  ensureGroupE2EEKey,
+  isDecryptRetryPoisoned,
+} from "./e2ee.js";
 import {
   DELTA_RPC_TIMEOUT_MS,
   MESSAGE_BOXES_TIMEOUT_MS,
@@ -213,37 +218,62 @@ export async function decryptMessageBatchWithKeys(
     /* decryption reports the per-message failure */
   }
 
+  // 復号は同時実行数を絞り、バッチ全体に時間上限を設ける。復号できない履歴
+  // （他端末の鍵宛など）が大量にあるチャットで無制限に並行実行すると、鍵取得
+  // RPC が回線を占有し、取得全体が数分単位で詰まって送信まで巻き込む。
+  // 上限超過分は未復号のまま返し、次回取得（ポイズン TTL 経過後など）に委ねる。
+  const DECRYPT_BATCH_CONCURRENCY = 4;
+  const DECRYPT_BATCH_BUDGET_MS = 25_000;
   let failedCount = 0;
-  const decoded = await Promise.all(
-    rawMessages.map(async (message) => {
-      if (!Array.isArray(message.chunks) || message.chunks.length === 0) return message;
-      try {
-        const groupKeyId = groupKeyIdFromMessage(message);
-        if (groupKeyId != null && isGroupChat) {
-          await ensureGroupKeyById(client, chatMid, groupKeyId);
+  const decoded = [...rawMessages];
+  const batchStartedAt = Date.now();
+  let cursor = 0;
+  const workers = Array.from(
+    { length: Math.min(DECRYPT_BATCH_CONCURRENCY, rawMessages.length) },
+    async () => {
+      for (;;) {
+        const index = cursor++;
+        if (index >= rawMessages.length) return;
+        const message = rawMessages[index];
+        if (!message) continue;
+        if (!Array.isArray(message.chunks) || message.chunks.length === 0) continue;
+        if (isDecryptRetryPoisoned(accountId, chatMid, message)) {
+          // フルリトライまで失敗した鍵ペア。鍵取得ごと即座に諦める。
+          failedCount++;
+          continue;
         }
-      } catch {
-        /* the decrypt path can still use a cached key */
+        if (Date.now() - batchStartedAt > DECRYPT_BATCH_BUDGET_MS) {
+          failedCount++;
+          continue;
+        }
+        try {
+          const groupKeyId = groupKeyIdFromMessage(message);
+          if (groupKeyId != null && isGroupChat) {
+            await ensureGroupKeyById(client, chatMid, groupKeyId);
+          }
+        } catch {
+          /* the decrypt path can still use a cached key */
+        }
+        try {
+          const result = await decryptE2EEMessageSafe(client, accountId, chatMid, message);
+          if (result === message) failedCount++;
+          else decoded[index] = result;
+        } catch (err) {
+          failedCount++;
+          log.debug(
+            {
+              accountId,
+              chatMid,
+              messageId: String(message.id ?? ""),
+              errorType: err instanceof Error ? err.name : "unknown",
+            },
+            "message batch decrypt failed",
+          );
+        }
       }
-      try {
-        const result = await decryptE2EEMessageSafe(client, accountId, chatMid, message);
-        if (result === message) failedCount++;
-        return result;
-      } catch (err) {
-        failedCount++;
-        log.debug(
-          {
-            accountId,
-            chatMid,
-            messageId: String(message.id ?? ""),
-            errorType: err instanceof Error ? err.name : "unknown",
-          },
-          "message batch decrypt failed",
-        );
-        return message;
-      }
-    }),
+    },
   );
+  await Promise.all(workers);
   if (failedCount > 0) {
     log.warn({ accountId, chatMid, count: failedCount }, "messages could not be decrypted");
   }
