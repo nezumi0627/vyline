@@ -501,7 +501,7 @@ export function StickerEmojiPanel({
             type="button"
             onClick={() => setTab(id)}
             className={cn(
-              "rounded-t-lg px-2.5 py-1 text-[0.72rem] font-semibold transition-colors",
+              "rounded-t-lg px-2.5 py-1 text-[11px] font-semibold transition-colors",
               tab === id
                 ? "bg-[var(--vy-surface-2)] text-[var(--vy-text)]"
                 : "text-[var(--vy-text-dim)] hover:text-[var(--vy-text)]",
@@ -510,7 +510,7 @@ export function StickerEmojiPanel({
             {label}
           </button>
         ))}
-        <span className="ml-auto flex items-center gap-1 px-1.5 text-[0.6rem] text-[var(--vy-text-dim)]">
+        <span className="ml-auto flex items-center gap-1 px-1.5 text-[11px] text-[var(--vy-text-dim)]">
           {catalog?.premium.active && <PremiumBadge size={12} compact />}
           <span>
             {catalog?.premium.active
@@ -555,20 +555,20 @@ export function StickerEmojiPanel({
           <div className="mb-2 rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-1.5">
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[0.72rem] font-semibold text-[var(--vy-text)]">
+                <p className="text-[11px] font-semibold text-[var(--vy-text)]">
                   {uiText("ドラッグで組み合わせ")}{" "}
                 </p>
-                <p className="mt-0.5 text-[0.62rem] text-[var(--vy-text-dim)]">
+                <p className="mt-0.5 text-[11px] text-[var(--vy-text-dim)]">
                   {uiText("長押しで開き、ここにスタンプを落として自由に配置できます。")}{" "}
                 </p>
               </div>
-              <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-2 py-0.5 text-[0.6rem] text-[var(--vy-text-dim)]">
+              <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-2 py-0.5 text-[11px] text-[var(--vy-text-dim)]">
                 {comboItems.length} {uiText("枚")}{" "}
               </span>
               <button
                 type="button"
                 onClick={clearCombo}
-                className="rounded-full border border-[var(--vy-border)] px-2.5 py-1 text-[0.68rem] text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface)]"
+                className="rounded-full border border-[var(--vy-border)] px-2.5 py-1 text-[11px] text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface)]"
               >
                 {uiText("クリア")}{" "}
               </button>
@@ -576,7 +576,7 @@ export function StickerEmojiPanel({
                 type="button"
                 onClick={() => void sendCombo()}
                 disabled={comboBusy || comboItems.length === 0}
-                className="rounded-full bg-[var(--vy-accent)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--vy-accent-contrast)] transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full bg-[var(--vy-accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--vy-accent-contrast)] transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {comboBusy ? "送信中…" : "送信"}
               </button>
@@ -595,10 +595,10 @@ export function StickerEmojiPanel({
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,color-mix(in_oklab,var(--vy-accent)_12%,transparent),transparent_38%),radial-gradient(circle_at_bottom_right,color-mix(in_oklab,var(--vy-text)_8%,transparent),transparent_42%)]" />
               {comboItems.length === 0 ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
-                  <div className="rounded-full border border-dashed border-[var(--vy-border)] px-3 py-1.5 text-[0.68rem] text-[var(--vy-text-dim)]">
+                  <div className="rounded-full border border-dashed border-[var(--vy-border)] px-3 py-1.5 text-[11px] text-[var(--vy-text-dim)]">
                     {uiText("スタンプをここへドラッグ")}{" "}
                   </div>
-                  <p className="max-w-[16rem] text-[0.62rem] text-[var(--vy-text-dim)]">
+                  <p className="max-w-[16rem] text-[11px] text-[var(--vy-text-dim)]">
                     {uiText(
                       "対応しているスタンプだけが入ります。置いたあとも掴んで動かせます。",
                     )}{" "}
@@ -643,7 +643,7 @@ export function StickerEmojiPanel({
                     </button>
                     <button
                       type="button"
-                      className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--vy-border)] bg-[var(--vy-surface-2)] text-[0.6rem] text-[var(--vy-text-dim)] shadow-lg"
+                      className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--vy-border)] bg-[var(--vy-surface-2)] text-[11px] text-[var(--vy-text-dim)] shadow-lg"
                       onClick={() => {
                         setComboItems((prev) => prev.filter((x) => x.uid !== item.uid));
                         if (comboItems.length <= 1) setComboMode(false);
@@ -749,7 +749,7 @@ export function StickerEmojiPanel({
                     <div key={item.id} className="relative">
                       {renderGridItem(item, activePack)}
                       {isFav && (
-                        <span className="pointer-events-none absolute right-0.5 top-0.5 text-[0.6rem] text-[var(--vy-accent)]">
+                        <span className="pointer-events-none absolute right-0.5 top-0.5 text-[11px] text-[var(--vy-accent)]">
                           {uiText("★")}{" "}
                         </span>
                       )}

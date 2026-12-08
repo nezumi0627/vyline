@@ -142,7 +142,7 @@ export function AndroidBackupPanel({ accountId }: { accountId: string | null }) 
       <div className="mt-4 space-y-3 rounded-xl border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-3">
         <label className="block cursor-pointer rounded-lg border border-dashed border-[var(--vy-border)] bg-[var(--vy-surface)] p-3 transition hover:border-[var(--vy-accent)]">
           <span className="block text-xs font-medium">{uiText("DB / バックアップZIPを選択")}</span>
-          <span className="mt-1 block text-[0.65rem] text-[var(--vy-text-dim)]">
+          <span className="mt-1 block text-[11px] text-[var(--vy-text-dim)]">
             {uiText("拡張子なしの naver_line、.db、SQLite、.zip に対応")}{" "}
           </span>
           <input
@@ -175,7 +175,7 @@ export function AndroidBackupPanel({ accountId }: { accountId: string | null }) 
           />
           <span>
             {uiText("ZIP 内の保存済み画像・動画・音声・ファイルも復元する")}{" "}
-            <span className="mt-0.5 block text-[0.65rem] opacity-80">
+            <span className="mt-0.5 block text-[11px] opacity-80">
               {uiText(
                 "生のDBだけを選んだ場合は無視されます。ZIPが大きい場合は容量を多く使用します。",
               )}{" "}
@@ -183,7 +183,7 @@ export function AndroidBackupPanel({ accountId }: { accountId: string | null }) 
           </span>
         </label>
 
-        <div className="flex items-start gap-2 rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface)] px-3 py-2 text-[0.65rem] leading-relaxed text-[var(--vy-text-dim)]">
+        <div className="flex items-start gap-2 rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface)] px-3 py-2 text-[11px] leading-relaxed text-[var(--vy-text-dim)]">
           <IconShield size={14} className="mt-0.5 shrink-0" />
           <span>
             {uiText(
@@ -277,7 +277,7 @@ export function AndroidBackupPanel({ accountId }: { accountId: string | null }) 
             {session.result.parsed.totalMessages.toLocaleString(getIntlLocale())}{" "}
             {uiText("メッセージ")}{" "}
           </p>
-          <p className="mt-1 text-[0.65rem] leading-relaxed text-[var(--vy-text-dim)]">
+          <p className="mt-1 text-[11px] leading-relaxed text-[var(--vy-text-dim)]">
             {uiText("DB v")}
             {session.result.databaseVersion} {uiText("· 新規メッセージ")}{" "}
             {session.result.merged.importedMessages.toLocaleString(getIntlLocale())}

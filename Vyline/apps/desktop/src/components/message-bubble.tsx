@@ -389,7 +389,7 @@ function AudioBubble({ src, seconds }: { src: string; seconds?: number }) {
             />
           ))}
         </div>
-        <p className="mt-1 text-[0.7rem] tabular-nums opacity-80">
+        <p className="mt-1 text-[11px] tabular-nums opacity-80">
           {error
             ? "再生できません"
             : `${formatAudioTime(current)} / ${formatAudioTime(duration || seconds || 0)}`}
@@ -1275,7 +1275,7 @@ export const MessageBubble = memo(
     if (message.kind === "system" && !isRevoked) {
       return (
         <div className="my-1 flex w-full justify-center px-1">
-          <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[0.7rem] text-[var(--vy-text-dim)]">
+          <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[11px] text-[var(--vy-text-dim)]">
             {message.text || "システムメッセージ"}
           </span>
         </div>
@@ -1285,7 +1285,7 @@ export const MessageBubble = memo(
     const metaLine = !isRevoked && (
       <div
         className={cn(
-          "mt-1 flex items-center gap-1.5 px-1 text-[0.7rem] text-[var(--vy-text-dim)]",
+          "mt-1 flex items-center gap-1.5 px-1 text-[11px] text-[var(--vy-text-dim)]",
           isMe ? "flex-row-reverse" : "flex-row",
         )}
       >
@@ -1293,7 +1293,7 @@ export const MessageBubble = memo(
         {readReceipt}
         {isMessageEdited && (
           <span
-            className="flex items-center gap-0.5 text-[0.65rem] opacity-80"
+            className="flex items-center gap-0.5 text-[11px] opacity-80"
             title={
               message.originalText
                 ? `クリックで${showOriginal ? "編集後" : "編集前"}を表示`
@@ -1343,7 +1343,7 @@ export const MessageBubble = memo(
               key={r.id}
               type="button"
               onClick={() => openMemberProfile(chat.id, r.id)}
-              className="flex items-center gap-1 rounded-full bg-[var(--vy-surface-2)] px-2 py-0.5 text-[0.7rem] text-[var(--vy-text-dim)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-accent)_20%,var(--vy-surface-2))] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+              className="flex items-center gap-1 rounded-full bg-[var(--vy-surface-2)] px-2 py-0.5 text-[11px] text-[var(--vy-text-dim)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-accent)_20%,var(--vy-surface-2))] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
             >
               <Avatar
                 glyph={memberGlyph(mem?.avatar ?? "•", streamerMode)}
@@ -1376,7 +1376,7 @@ export const MessageBubble = memo(
       if (target.kind === "system") {
         return (
           <div className="my-1 flex w-full justify-center px-1">
-            <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[0.7rem] text-[var(--vy-text-dim)]">
+            <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[11px] text-[var(--vy-text-dim)]">
               {target.text || "システムメッセージ"}
             </span>
           </div>
@@ -1393,7 +1393,7 @@ export const MessageBubble = memo(
             aria-label={uiText("スタンプ")}
           >
             {target.stickerSticky && (
-              <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[0.6rem] text-[var(--vy-text-dim)]">
+              <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--vy-text-dim)]">
                 {uiText("くっつき")}{" "}
               </span>
             )}
@@ -1511,7 +1511,7 @@ export const MessageBubble = memo(
               )}
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{target.contact?.name || "連絡先"}</p>
-                <p className="text-[0.65rem] text-[var(--vy-text-dim)]">
+                <p className="text-[11px] text-[var(--vy-text-dim)]">
                   {uiText("連絡先が共有されました")}
                 </p>
               </div>
@@ -1574,7 +1574,7 @@ export const MessageBubble = memo(
           {target.kind === "text" && (
             <div>
               {showOriginal && target.originalText && (
-                <div className="mb-1 flex items-center justify-between border-b border-current/15 pb-1 text-[0.65rem] opacity-70">
+                <div className="mb-1 flex items-center justify-between border-b border-current/15 pb-1 text-[11px] opacity-70">
                   <span>{uiText("編集前のメッセージ")}</span>
                   <button
                     type="button"
@@ -1645,7 +1645,7 @@ export const MessageBubble = memo(
             "flex min-w-0 max-w-full flex-col",
             message.kind === "flex" || message.kind === "rich"
               ? "max-w-[min(100%,360px)]"
-              : "max-w-[74%]",
+              : "max-w-[min(74%,560px)]",
             isMe ? "items-end" : "items-start",
           )}
         >
@@ -1653,7 +1653,7 @@ export const MessageBubble = memo(
             <button
               type="button"
               onClick={() => openMemberProfile(chat.id, author.id)}
-              className="mb-1 px-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
+              className="mb-1 px-1 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
               style={{ color: streamerMode ? "var(--vy-text-dim)" : author.color }}
             >
               {memberDisplayName(author.name, streamerMode)}
@@ -1663,7 +1663,7 @@ export const MessageBubble = memo(
           {isRevoked ? (
             <div {...pressHandlers} className="max-w-[min(74%,560px)]">
               {renderBubbleContent(revokedDisplayMessage)}
-              <div className="mt-1 flex items-center gap-1.5 px-1 text-[0.7rem] text-[var(--vy-text-dim)]">
+              <div className="mt-1 flex items-center gap-1.5 px-1 text-[11px] text-[var(--vy-text-dim)]">
                 <IconTrash className="h-3.5 w-3.5 shrink-0 opacity-80" />
                 <span>{formatTime(message.createdAt)}</span>
                 <span className="opacity-70">
@@ -1685,7 +1685,7 @@ export const MessageBubble = memo(
             >
               {replyQuote}
               {message.stickerSticky && (
-                <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[0.6rem] text-[var(--vy-text-dim)]">
+                <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--vy-text-dim)]">
                   {uiText("くっつき")}{" "}
                 </span>
               )}
@@ -1808,7 +1808,7 @@ export const MessageBubble = memo(
                     {message.file?.name || "ファイル"}
                   </p>
                   {message.file?.size != null && (
-                    <p className="text-[0.65rem] text-[var(--vy-text-dim)]">
+                    <p className="text-[11px] text-[var(--vy-text-dim)]">
                       {message.file.size > 1024 * 1024
                         ? `${(message.file.size / 1024 / 1024).toFixed(1)} MB`
                         : `${Math.max(1, Math.round(message.file.size / 1024))} KB`}
@@ -1852,7 +1852,7 @@ export const MessageBubble = memo(
                   <p className="truncate text-sm font-semibold">
                     {message.contact?.name || "連絡先"}
                   </p>
-                  <p className="text-[0.65rem] text-[var(--vy-text-dim)]">
+                  <p className="text-[11px] text-[var(--vy-text-dim)]">
                     {uiText("連絡先が共有されました")}
                   </p>
                 </div>
@@ -1967,7 +1967,7 @@ export const MessageBubble = memo(
               {mediaItems.length <= 1 && message.kind === "text" && (
                 <div>
                   {showOriginal && message.originalText && (
-                    <div className="mb-1 flex items-center justify-between border-b border-current/15 pb-1 text-[0.65rem] opacity-70">
+                    <div className="mb-1 flex items-center justify-between border-b border-current/15 pb-1 text-[11px] opacity-70">
                       <span>{uiText("編集前のメッセージ")}</span>
                       <button
                         type="button"
@@ -2078,7 +2078,7 @@ export const MessageBubble = memo(
                     key={i}
                     className="mb-2 rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-2.5"
                   >
-                    <div className="mb-1 flex items-center gap-2 text-[0.65rem] text-[var(--vy-text-dim)]">
+                    <div className="mb-1 flex items-center gap-2 text-[11px] text-[var(--vy-text-dim)]">
                       <span className="rounded bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-1.5 py-0.5">
                         {entry.state === "normal"
                           ? "通常"

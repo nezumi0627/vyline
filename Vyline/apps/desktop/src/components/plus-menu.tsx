@@ -275,7 +275,7 @@ export function AlbumModal({
                 onClick={() => id && void openAlbum(id)}
               >
                 <span className="block truncate text-sm">{title}</span>
-                <span className="block truncate text-[10px] text-[var(--vy-text-dim)]">{id}</span>
+                <span className="block truncate text-[11px] text-[var(--vy-text-dim)]">{id}</span>
               </button>
             );
           })
@@ -378,7 +378,7 @@ export function AlbumModal({
                     )}
                     <button
                       type="button"
-                      className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white"
+                      className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white"
                       onClick={() =>
                         void runAlbum(
                           () =>
@@ -817,7 +817,7 @@ export function NoteModal({
       <div className="rounded-2xl border border-[var(--vy-border)] bg-[var(--vy-surface-2)] p-4">
         <NoteBody item={selectedSummary} />
         {selectedSummary.createdTime > 0 && (
-          <p className="mt-3 text-[10px] text-[var(--vy-text-dim)]">
+          <p className="mt-3 text-[11px] text-[var(--vy-text-dim)]">
             {new Date(selectedSummary.createdTime).toLocaleString(getIntlLocale())}
           </p>
         )}
@@ -1020,7 +1020,7 @@ export function NoteModal({
           </button>
         </div>
         {likeInfo && (
-          <p className="mt-2 break-all text-[10px] text-[var(--vy-text-dim)]">{likeInfo}</p>
+          <p className="mt-2 break-all text-[11px] text-[var(--vy-text-dim)]">{likeInfo}</p>
         )}
       </details>
       <button
@@ -1092,11 +1092,11 @@ export function NoteModal({
               >
                 <NoteBody item={item} compact />
                 {item.createdTime > 0 && (
-                  <span className="mt-2 block text-[10px] text-[var(--vy-text-dim)]">
+                  <span className="mt-2 block text-[11px] text-[var(--vy-text-dim)]">
                     {new Date(item.createdTime).toLocaleString(getIntlLocale())}
                   </span>
                 )}
-                <span className="mt-2 block text-[10px] text-[var(--vy-text-dim)]">
+                <span className="mt-2 block text-[11px] text-[var(--vy-text-dim)]">
                   {uiText("詳細を見る →")}{" "}
                 </span>
               </button>
@@ -1624,7 +1624,7 @@ export function PlusMenu({ chatId }: { chatId: string }) {
                 <span className="text-base">{item.icon}</span>
                 {item.label}
                 {item.disabled && (
-                  <span className="ml-auto text-[10px] text-[var(--vy-text-dim)]">
+                  <span className="ml-auto text-[11px] text-[var(--vy-text-dim)]">
                     {uiText("グループのみ")}{" "}
                   </span>
                 )}

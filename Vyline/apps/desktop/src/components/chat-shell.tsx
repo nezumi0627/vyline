@@ -152,7 +152,7 @@ function ChatShellBase() {
                 <p className="text-sm font-medium text-[var(--vy-text-dim)]">
                   {uiText("チャットを選択してください")}{" "}
                 </p>
-                <p className="mt-1 text-xs text-[var(--vy-text-dim)] opacity-60">
+                <p className="mt-1 text-xs text-[var(--vy-text-dim)]">
                   {uiText("左のリストからトークを開くか、新しい会話を始めましょう")}{" "}
                 </p>
               </div>

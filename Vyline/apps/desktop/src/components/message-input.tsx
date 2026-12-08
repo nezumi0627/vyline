@@ -581,7 +581,7 @@ export function MessageInput({ chatId }: { chatId: string }) {
 
   return (
     <div
-      className="relative px-3 pb-3 pt-1 md:px-5 md:pb-5"
+      className="relative px-4 pb-4 pt-2"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         // スタンプ画像等のドロップでブラウザがナビゲート/URL挿入するのを防ぐ
@@ -763,7 +763,7 @@ export function MessageInput({ chatId }: { chatId: string }) {
           )}
           {mentionPicker && mentionOptions.length > 0 && (
             <div className="mb-1.5 max-h-52 overflow-y-auto rounded-xl border border-[var(--vy-border)] bg-[var(--vy-surface)] py-1 shadow-lg">
-              <p className="px-3 py-1.5 text-[0.65rem] font-medium text-[var(--vy-text-dim)]">
+              <p className="px-3 py-1.5 text-[11px] font-medium text-[var(--vy-text-dim)]">
                 {uiText("@でメンション")}{" "}
               </p>
               {mentionOptions.map((o, i) => (
@@ -780,7 +780,7 @@ export function MessageInput({ chatId }: { chatId: string }) {
                   )}
                 >
                   <span
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.6rem] font-bold"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
                     style={{
                       background: o.all ? "#f5a623" : "#2aabee",
                       color: "#fff",
@@ -890,7 +890,7 @@ export function MessageInput({ chatId }: { chatId: string }) {
                     ? uiText("ミュートメッセージとして送信（相手に通知されません）")
                     : undefined
                 }
-                className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--vy-accent-contrast)] transition-transform hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+                className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--vy-accent-contrast)] transition-transform hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
                 style={{
                   background: muteNext
                     ? "color-mix(in oklab, var(--vy-accent) 80%, #6366f1)"
@@ -899,7 +899,7 @@ export function MessageInput({ chatId }: { chatId: string }) {
               >
                 <IconSend size={18} />
                 {muteNext && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[9px] text-white shadow">
+                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[11px] text-white shadow">
                     {uiText("✕")}{" "}
                   </span>
                 )}
@@ -921,7 +921,7 @@ export function MessageInput({ chatId }: { chatId: string }) {
           onApply={(text) => setDraft(chatId, text)}
         />
       )}
-      <div className="mt-1 flex flex-wrap items-center gap-2 px-1 text-[0.65rem] text-[var(--vy-text-dim)]">
+      <div className="mt-1 flex flex-wrap items-center gap-2 px-1 text-[11px] text-[var(--vy-text-dim)]">
         {muteNext && (
           <span className="flex items-center gap-1 rounded-md bg-[color-mix(in_oklab,var(--vy-accent)_15%,transparent)] px-1.5 py-0.5 font-medium text-[var(--vy-accent)]">
             <IconBellOff size={12} />
@@ -956,7 +956,7 @@ function IconButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none",
         active
           ? "text-[var(--vy-accent)]"
           : "text-[var(--vy-text-dim)] hover:bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] hover:text-[var(--vy-text)]",

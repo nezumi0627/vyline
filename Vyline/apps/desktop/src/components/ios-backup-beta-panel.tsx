@@ -177,7 +177,7 @@ export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) 
                     <IconCheck size={16} className="text-[var(--vy-accent)]" />
                   )}
                 </div>
-                <span className="mt-1 block truncate font-mono text-[0.65rem] text-[var(--vy-text-dim)]">
+                <span className="mt-1 block truncate font-mono text-[11px] text-[var(--vy-text-dim)]">
                   {device.udid}
                 </span>
                 {session?.status === "completed" && session.result?.deviceId === device.udid && (
@@ -262,7 +262,7 @@ export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) 
       <ActionFeedback
         error={session?.status === "failed" ? (session.error ?? "復元に失敗しました") : message}
       />
-      <p className="mt-3 text-[0.65rem] text-[var(--vy-text-dim)]">
+      <p className="mt-3 text-[11px] text-[var(--vy-text-dim)]">
         {uiText(
           "Beta：復元処理は既存のiOSバックアップAPIを使用します。元のバックアップは変更しません。",
         )}{" "}

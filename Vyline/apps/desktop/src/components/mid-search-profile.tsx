@@ -84,7 +84,7 @@ export function MidSearchProfileDrawer({
             >
               {profile.displayName || "名前未設定"}
             </h2>
-            <p className="mt-1 max-w-full break-all font-mono text-[0.68rem] text-white/70">
+            <p className="mt-1 max-w-full break-all font-mono text-[11px] text-white/70">
               {profile.mid}
             </p>
           </div>
