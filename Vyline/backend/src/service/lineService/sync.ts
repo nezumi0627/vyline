@@ -49,6 +49,31 @@ import {
   mapDecodedRawToMessage,
 } from "./messages.js";
 
+const reactionRefetchPending = new Set<string>();
+
+/**
+ * リアクション op は保存へ直接書き込まれないため、対象チャットを履歴取得し直して
+ * リアクション集合ごと upsert する（raw が集合の完全性を保証する）。
+ * 連続する op はチャット単位で1回の再取得にまとめる。
+ */
+function scheduleReactionRefetch(accountId: string, chatMid: string): void {
+  const key = `${accountId}:${chatMid}`;
+  if (reactionRefetchPending.has(key)) return;
+  reactionRefetchPending.add(key);
+  const timer = setTimeout(() => {
+    void (async () => {
+      try {
+        await fetchMessages(accountId, chatMid, 50, { force: true });
+      } catch (err) {
+        log.warn({ accountId, chatMid, err }, "reaction refetch failed");
+      } finally {
+        reactionRefetchPending.delete(key);
+      }
+    })();
+  }, 1500);
+  timer.unref?.();
+}
+
 /** fetchOps で取得した Operation を全て処理してバッファへ流す */
 export async function processFetchedOperations(
   accountId: string,
@@ -218,6 +243,7 @@ async function processSingleOperation(
     const chatMid = String(op.param2 ?? "");
     if (messageId && /^[ucr]/.test(chatMid)) {
       emitEvent({ kind: "reaction", chatMid, messageId });
+      scheduleReactionRefetch(accountId, chatMid);
     }
     return;
   }
