@@ -11,6 +11,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { childLogger } from "../logger.js";
+import { writeBinaryAtomic } from "./safeFile.js";
 
 const log = childLogger("cdn-cache");
 
@@ -47,6 +48,65 @@ const MEMORY_MAX = 80;
 const MEMORY_MAX_BYTES = 32 * 1024 * 1024;
 const MEMORY_TTL_MS = 30 * 60_000;
 let memoryBytes = 0;
+/** ディスクキャッシュの上限（超過時は古いものから間引く） */
+const DISK_MAX_BYTES = Number(process.env.VYLINE_CDN_DISK_MAX_BYTES ?? 512 * 1024 * 1024);
+const ICON_DISK_MAX_BYTES = Number(process.env.VYLINE_ICON_DISK_MAX_BYTES ?? 128 * 1024 * 1024);
+let lastEvictAt = 0;
+
+async function collectFiles(
+  root: string,
+): Promise<Array<{ path: string; size: number; mtimeMs: number }>> {
+  const out: Array<{ path: string; size: number; mtimeMs: number }> = [];
+  let entries;
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    const p = join(root, e.name);
+    if (e.isDirectory()) {
+      out.push(...(await collectFiles(p)));
+    } else {
+      try {
+        const st = await stat(p);
+        out.push({ path: p, size: st.size, mtimeMs: st.mtimeMs });
+      } catch {
+        /* ignore files that disappear during the scan */
+      }
+    }
+  }
+  return out;
+}
+
+/** 書き込み後に最大1分に1回だけ走る、ディスクキャッシュの上限管理 */
+async function evictDiskCacheIfNeeded(): Promise<void> {
+  const now = Date.now();
+  if (now - lastEvictAt < 60_000) return;
+  lastEvictAt = now;
+  for (const [root, cap] of [
+    [CACHE_ROOT, DISK_MAX_BYTES],
+    [ICON_ROOT, ICON_DISK_MAX_BYTES],
+  ] as const) {
+    try {
+      const files = await collectFiles(root);
+      let total = files.reduce((sum, f) => sum + f.size, 0);
+      if (total <= cap) continue;
+      const target = Math.floor(cap * 0.9);
+      files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      const { rm } = await import("node:fs/promises");
+      for (const f of files) {
+        if (total <= target) break;
+        await rm(f.path, { force: true }).catch(() => undefined);
+        total -= f.size;
+      }
+      log.info({ root, cap }, "cdn disk cache evicted to cap");
+    } catch (err) {
+      log.debug({ err, root }, "cdn disk evict failed");
+    }
+  }
+}
+
 /** CDN から取得するレスポンスの最大サイズ（不正/巨大レスポンスからの保護） */
 const MAX_CDN_RESPONSE_BYTES = 10 * 1024 * 1024;
 
@@ -206,8 +266,9 @@ async function readDisk(url: string): Promise<{ buf: Uint8Array; contentType: st
 
 async function writeDisk(url: string, buf: Uint8Array, contentType: string): Promise<void> {
   const path = diskPath(url, contentType);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, buf);
+  // 書き込み途中のファイルを読み側が掴むと画像が壊れるため、tmp + rename で原子的に置く。
+  await writeBinaryAtomic(path, buf);
+  void evictDiskCacheIfNeeded();
 }
 
 function remember(url: string, buf: Uint8Array, contentType: string): void {
@@ -303,6 +364,17 @@ export async function clearCdnCache(): Promise<number> {
 }
 
 export async function clearIconCache(): Promise<number> {
+  // ディスクだけ消すとメモリに残ったアイコンが最大30分返され続けるため、両方消す。
+  for (const [url, entry] of memory) {
+    try {
+      if (ICON_HOSTS.has(new URL(url).hostname)) {
+        memoryBytes -= entry.buf.byteLength;
+        memory.delete(url);
+      }
+    } catch {
+      /* ignore malformed keys */
+    }
+  }
   return clearDir(ICON_ROOT);
 }
 

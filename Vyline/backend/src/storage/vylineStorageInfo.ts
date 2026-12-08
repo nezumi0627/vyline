@@ -43,15 +43,44 @@ const MEDIA_TYPE_DIRS = {
   file: join(VYLINE_SAVED_MEDIA_DIR, "files"),
 } as const;
 
+/**
+ * ツリー全体のサイズを測る。ファイル数が多いキャッシュでも遅くならないよう、
+ * ディレクトリ走査を最大16並列に制限して実行する。
+ */
 async function dirSize(target: string): Promise<number> {
   if (!existsSync(target)) return 0;
   let total = 0;
-  try {
-    const entries = await readdir(target, { withFileTypes: true });
+  let active = 0;
+  const waiters: Array<() => void> = [];
+  const acquire = async (): Promise<void> => {
+    if (active < 16) {
+      active += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => waiters.push(resolve));
+    active += 1;
+  };
+  const release = (): void => {
+    active -= 1;
+    const next = waiters.shift();
+    if (next) next();
+  };
+  const walk = async (dir: string): Promise<void> => {
+    await acquire();
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (err) {
+      log.debug({ err, target: dir }, "dirSize failed");
+      release();
+      return;
+    }
+    release();
+    const subdirs: string[] = [];
     for (const e of entries) {
-      const p = join(target, e.name);
+      const p = join(dir, e.name);
       if (e.isDirectory()) {
-        total += await dirSize(p);
+        subdirs.push(p);
       } else {
         try {
           const s = await stat(p);
@@ -61,9 +90,9 @@ async function dirSize(target: string): Promise<number> {
         }
       }
     }
-  } catch (err) {
-    log.debug({ err, target }, "dirSize failed");
-  }
+    await Promise.all(subdirs.map((d) => walk(d)));
+  };
+  await walk(target);
   return total;
 }
 

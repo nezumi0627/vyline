@@ -157,7 +157,7 @@ export function StorageSection() {
                   {formatBytes(storage.vylineTotal)} {uiText("合計")}
                 </span>
               </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-[var(--vy-surface-2)]">
+              <div className="flex h-2.5 overflow-hidden rounded-full bg-[var(--vy-surface-2)]">
                 {segments.map((s) => {
                   const pct = storage.vylineTotal > 0 ? (s.size / storage.vylineTotal) * 100 : 0;
                   return (
