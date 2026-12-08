@@ -10,7 +10,7 @@
   list-style: none;
   line-height: 1.4;
   color: #444;
-  font-family: -apple-system, "BlinkMacSystemFont", Helvetica, Roboto, Sans-Serif;
+  font-family: var(--vy-font-family);
 }
 .vfx b,
 .vfx em,
