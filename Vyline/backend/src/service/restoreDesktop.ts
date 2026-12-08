@@ -19,6 +19,7 @@ import {
 } from "@vyline/protocol";
 import { childLogger } from "../logger.js";
 import { getClient } from "../line/clientManager.js";
+import { decryptRetryPoisoned } from "./lineService/e2ee.js";
 import { refreshVylineProfile } from "../vyline/profileBridge.js";
 import { accountFile } from "../storage/accountDirs.js";
 import { writeJsonAtomic } from "../storage/safeFile.js";
@@ -192,6 +193,11 @@ export async function restoreFromDesktop(accountId: string) {
   }
 
   const imported = await importDesktopE2EEKeys(client, dump);
+  if (imported.imported > 0) {
+    // 取り込んだ鍵で復号できるようになるため、復号リトライのポイズンを消す。
+    // 消さないと TTL（10分）が切れるまで、復元後も未復号のままになる。
+    decryptRetryPoisoned.clearAccount(accountId);
+  }
   const seeded = await seedSelfPublicKeyCache(client);
   const identity = await ensureValidE2EEIdentity(client, { forceNewSenderKey: false });
 

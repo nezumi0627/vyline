@@ -133,29 +133,38 @@ export async function getBlockedContactIds(accountId: string): Promise<string[]>
     // 並ばせると、復号できない履歴の処理に巻き込まれて送信ごと 8s で
     // タイムアウトする。結果は TTL キャッシュ＋inflight dedup で保護される
     // 単発 RPC なので、送信系と同じ即時実行にする。
-    try {
-      const ids = await withTimeout(
-        runTalkRpcImmediate(accountId, async () =>
-          client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
-        ),
-        BLOCKED_RPC_TIMEOUT_MS,
-        "getBlockedContactIds",
-      );
-      const out = (ids ?? []).map(String);
-      blockedCache.set(accountId, out);
-      return out;
-    } catch (err) {
-      // 回線混雑でチェック自体がタイムアウトしても、送信を巻き込まない。
-      // 前回取得できたリスト（TTL 切れでも）で代替し、キャッシュが一度も
-      // 無ければ空リストで通す。ブロック判定は次回取得成功時に復帰する。
-      const stale = blockedCache.peek(accountId);
-      log.warn(
-        { accountId, err: err instanceof Error ? err.message : String(err), stale: Boolean(stale) },
-        "getBlockedContactIds failed — continuing with stale/empty list",
-      );
-      return stale ?? [];
-    }
+    const ids = await withTimeout(
+      runTalkRpcImmediate(accountId, async () =>
+        client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
+      ),
+      BLOCKED_RPC_TIMEOUT_MS,
+      "getBlockedContactIds",
+    );
+    const out = (ids ?? []).map(String);
+    blockedCache.set(accountId, out);
+    return out;
   });
+}
+
+/**
+ * 送信専用: 取得に失敗しても送信を巻き込まない。
+ * 前回取得できたリスト（TTL 切れでも）で代替し、キャッシュが一度も無ければ
+ * 空リストで通す。ブロック判定は次回取得成功時に復帰する。
+ * この fallback を通常の取得と共用すると、失敗が「空リストの取得成功」に
+ * 化けて SQLite 差分同期が保存済みブロック情報を全削除してしまうため、
+ * 送信パス以外からは使わないこと。
+ */
+export async function getBlockedContactIdsForSend(accountId: string): Promise<string[]> {
+  try {
+    return await getBlockedContactIds(accountId);
+  } catch (err) {
+    const stale = blockedCache.peek(accountId);
+    log.warn(
+      { accountId, err: err instanceof Error ? err.message : String(err), stale: Boolean(stale) },
+      "getBlockedContactIds failed — send continues with stale/empty list",
+    );
+    return stale ?? [];
+  }
 }
 
 type BlockVerificationStatus = "blocked" | "not_blocked" | "skipped" | "unknown";
