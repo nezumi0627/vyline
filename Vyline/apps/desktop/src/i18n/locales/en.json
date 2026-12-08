@@ -1040,5 +1040,6 @@
   "作成日": "Created",
   "プラグイン管理はこの端末では利用できません": "Plugin management is not available on this device",
   "プラグインの管理はバックエンドを実行している端末でのみ行えます": "Plugins can only be managed on the device running the backend",
-  "未稼働": "Not running"
+  "未稼働": "Not running",
+  "ボタンを表示": "ボタンを表示"
 }
