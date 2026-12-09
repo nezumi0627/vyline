@@ -105,6 +105,15 @@ async function rememberSentRaw(
 }
 
 /**
+ * 送信前のブロックチェックに使う RPC タイムアウト。
+ * 通常の取得（8s）と同じだと、回線混雑時にチェックだけで送信全体の
+ * 待ち時間を食い潰す（実測: blocked 8s + 送信 race 15s = 23s で 504）。
+ * チェックは失敗しても stale/空リストで送信を続行できるため、送信パスでは
+ * 短く打ち切り、本体の送信 RPC に予算を残す。
+ */
+const SEND_BLOCKED_CHECK_TIMEOUT_MS = Number(process.env.VYLINE_SEND_BLOCKED_TIMEOUT_MS ?? 2_000);
+
+/**
  * メッセージ送信 (Letter Sealing E2EE 対応)。
  *
  * @vyline/protocol の encryptLetterSealingMessage で自前に暗号化した chunks を
@@ -121,7 +130,9 @@ export async function sendMessage(
   await assertChatUnlocked(accountId, chatMid);
   // ブロック中の友だちには送信しない（サーバ側でも防ぐ）
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIdsForSend(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId, {
+      timeoutMs: SEND_BLOCKED_CHECK_TIMEOUT_MS,
+    });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "send blocked: user is blocked");
       return null;
@@ -413,7 +424,9 @@ export async function sendMedia(
 ): Promise<void> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIdsForSend(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId, {
+      timeoutMs: SEND_BLOCKED_CHECK_TIMEOUT_MS,
+    });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendMedia blocked: user is blocked");
       return;
@@ -592,7 +605,9 @@ export async function sendMediaBatch(
 ): Promise<number> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIdsForSend(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId, {
+      timeoutMs: SEND_BLOCKED_CHECK_TIMEOUT_MS,
+    });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendMediaBatch blocked: user is blocked");
       return 0;
@@ -892,7 +907,9 @@ export async function sendSticker(
 ): Promise<Message | null> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIdsForSend(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId, {
+      timeoutMs: SEND_BLOCKED_CHECK_TIMEOUT_MS,
+    });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendSticker blocked: user is blocked");
       return null;
@@ -1190,7 +1207,9 @@ export async function sendCombinationSticker(
 ): Promise<Message | null> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIdsForSend(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId, {
+      timeoutMs: SEND_BLOCKED_CHECK_TIMEOUT_MS,
+    });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendCombinationSticker blocked: user is blocked");
       return null;
@@ -1228,7 +1247,9 @@ export async function sendLineEmoji(
 ): Promise<void> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
-    const blocked = await getBlockedContactIdsForSend(accountId);
+    const blocked = await getBlockedContactIdsForSend(accountId, {
+      timeoutMs: SEND_BLOCKED_CHECK_TIMEOUT_MS,
+    });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendLineEmoji blocked: user is blocked");
       return;
