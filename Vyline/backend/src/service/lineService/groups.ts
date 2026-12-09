@@ -131,7 +131,10 @@ const blockedCache = new TtlCache<string[]>({ ttlMs: BLOCKED_CACHE_TTL_MS, maxSi
 
 const blockedInflight = new InflightCache<string[]>();
 
-export async function getBlockedContactIds(accountId: string): Promise<string[]> {
+export async function getBlockedContactIds(
+  accountId: string,
+  opts?: { timeoutMs?: number },
+): Promise<string[]> {
   const cached = blockedCache.get(accountId);
   if (cached) return cached;
   return blockedInflight.dedup(accountId, async () => {
@@ -140,11 +143,16 @@ export async function getBlockedContactIds(accountId: string): Promise<string[]>
     // 並ばせると、復号できない履歴の処理に巻き込まれて送信ごと 8s で
     // タイムアウトする。結果は TTL キャッシュ＋inflight dedup で保護される
     // 単発 RPC なので、送信系と同じ即時実行にする。
+    // 送信パスからは短い timeoutMs が渡される: 回線混雑時にこのチェックが
+    // 送信全体の予算を食い潰し、実際に送る RPC が始まる前にクライアント側の
+    // 待ちが尽きてしまうため。失敗時の stale/空リストでの継続は送信専用
+    // ラッパー getBlockedContactIdsForSend 側の責務（#496 の分離を維持し、
+    // 通常取得・差分同期では失敗を throw する）。
     const ids = await withTimeout(
       runTalkRpcImmediate(accountId, async () =>
         client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
       ),
-      BLOCKED_RPC_TIMEOUT_MS,
+      opts?.timeoutMs ?? BLOCKED_RPC_TIMEOUT_MS,
       "getBlockedContactIds",
     );
     const out = (ids ?? []).map(String);
@@ -166,7 +174,10 @@ const blockedSendFallbackCache = new TtlCache<string[]>({
   maxSize: 32,
 });
 
-export async function getBlockedContactIdsForSend(accountId: string): Promise<string[]> {
+export async function getBlockedContactIdsForSend(
+  accountId: string,
+  opts?: { timeoutMs?: number },
+): Promise<string[]> {
   // 直近の失敗を negative-cache している間は、RPC タイムアウトを繰り返さず
   // 前回のフォールバック結果を即座に返す（ブロック判定の復帰は最大で
   // BLOCKED_NEGCACHE_MS だけ遅れる）。このキャッシュは送信専用で、通常の
@@ -174,7 +185,7 @@ export async function getBlockedContactIdsForSend(accountId: string): Promise<st
   const negcached = blockedSendFallbackCache.get(accountId);
   if (negcached) return negcached;
   try {
-    const ids = await getBlockedContactIds(accountId);
+    const ids = await getBlockedContactIds(accountId, opts);
     blockedSendFallbackCache.delete(accountId);
     return ids;
   } catch (err) {
