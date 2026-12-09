@@ -131,7 +131,10 @@ export function mapDecodedRawToMessage(msg: Record<string, unknown>, myMid: stri
   }
 
   // 絵文字リアクション（Thrift Reaction[] → 簡略形）
-  if (Array.isArray(msg.reactions) && msg.reactions.length) {
+  // raw に reactions 配列がある場合は集合そのものが提供された意味になるため、
+  // 空配列も明示して返す。空をキーごと落とすと #497 のマージガードが「未提供」と
+  // 判断して古いリアクションを残し続ける。キー欠落は未提供のままにする。
+  if (Array.isArray(msg.reactions)) {
     const reactions: MessageReaction[] = [];
     for (const r of msg.reactions as Array<Record<string, unknown>>) {
       const fromMid = String(r.fromUserMid ?? "");
@@ -146,7 +149,7 @@ export function mapDecodedRawToMessage(msg: Record<string, unknown>, myMid: stri
         type,
       });
     }
-    if (reactions.length) out.reactions = reactions;
+    out.reactions = reactions;
   }
   return out;
 }

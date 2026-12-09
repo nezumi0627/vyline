@@ -49,29 +49,105 @@ import {
   mapDecodedRawToMessage,
 } from "./messages.js";
 
-const reactionRefetchPending = new Set<string>();
+type ReactionRefetchState = {
+  /** 再取得の対象メッセージ ID（op の param1）。取得開始時にスナップショットする。 */
+  messageIds: Set<string>;
+  /** デバウンス待機中のタイマー。 */
+  timer: ReturnType<typeof setTimeout> | undefined;
+  /** 再取得の RPC が実行中かどうか。 */
+  fetching: boolean;
+  /** 実行中に新しいリアクション op が届いたかどうか。 */
+  dirty: boolean;
+};
+
+const reactionRefetchStates = new Map<string, ReactionRefetchState>();
+
+/** 1 回の再取得で読む件数（最新ページ）。対象が古い場合はページを遡る。 */
+const REACTION_REFETCH_PAGE_SIZE = 50;
+/** 対象メッセージを探して遡る追加ページ数の上限。 */
+const REACTION_REFETCH_MAX_EXTRA_PAGES = 4;
 
 /**
  * リアクション op は保存へ直接書き込まれないため、対象チャットを履歴取得し直して
  * リアクション集合ごと upsert する（raw が集合の完全性を保証する）。
- * 連続する op はチャット単位で1回の再取得にまとめる。
+ * 連続する op はチャット単位で1回の再取得にまとめる（1.5s デバウンス）。
+ * 対象メッセージが最新ページに無い場合は、そのメッセージを含むページまで遡る。
+ * 取得中に届いた op は捨てず、完了後に再取得する。
  */
-function scheduleReactionRefetch(accountId: string, chatMid: string): void {
+function scheduleReactionRefetch(accountId: string, chatMid: string, messageId?: string): void {
   const key = `${accountId}:${chatMid}`;
-  if (reactionRefetchPending.has(key)) return;
-  reactionRefetchPending.add(key);
-  const timer = setTimeout(() => {
-    void (async () => {
-      try {
-        await fetchMessages(accountId, chatMid, 50, { force: true });
-      } catch (err) {
-        log.warn({ accountId, chatMid, err }, "reaction refetch failed");
-      } finally {
-        reactionRefetchPending.delete(key);
-      }
-    })();
+  let state = reactionRefetchStates.get(key);
+  if (!state) {
+    state = { messageIds: new Set(), timer: undefined, fetching: false, dirty: false };
+    reactionRefetchStates.set(key, state);
+  }
+  if (messageId) state.messageIds.add(messageId);
+  if (state.fetching) {
+    // 取得中の op は今回の取得に間に合わない可能性があるため、完了後に再取得する。
+    state.dirty = true;
+    return;
+  }
+  if (state.timer) return;
+  state.timer = setTimeout(() => {
+    const current = reactionRefetchStates.get(key);
+    if (current) current.timer = undefined;
+    void runReactionRefetch(accountId, chatMid);
   }, 1500);
-  timer.unref?.();
+  state.timer.unref?.();
+}
+
+async function runReactionRefetch(accountId: string, chatMid: string): Promise<void> {
+  const key = `${accountId}:${chatMid}`;
+  const state = reactionRefetchStates.get(key);
+  if (!state) return;
+  state.fetching = true;
+  const targets = new Set(state.messageIds);
+  state.messageIds.clear();
+  try {
+    await refetchReactionsForMessages(accountId, chatMid, targets);
+  } catch (err) {
+    log.warn({ accountId, chatMid, err }, "reaction refetch failed");
+  } finally {
+    state.fetching = false;
+    if (state.dirty || state.messageIds.size > 0) {
+      // 取得中に届いた op がある: 蓄積された対象 ID で再取得を予約する。
+      state.dirty = false;
+      scheduleReactionRefetch(accountId, chatMid);
+    } else {
+      reactionRefetchStates.delete(key);
+    }
+  }
+}
+
+/** 最新ページを取得し、対象メッセージが含まれなければ古いページへ遡る。 */
+async function refetchReactionsForMessages(
+  accountId: string,
+  chatMid: string,
+  targets: Set<string>,
+): Promise<void> {
+  let page = await fetchMessages(accountId, chatMid, REACTION_REFETCH_PAGE_SIZE, {
+    force: true,
+  });
+  let missing = [...targets].filter((id) => !page.some((m) => m.id === id));
+  let anchor = page.at(-1);
+  let extraPages = 0;
+  while (missing.length > 0 && anchor && extraPages < REACTION_REFETCH_MAX_EXTRA_PAGES) {
+    const next = await fetchMessages(accountId, chatMid, REACTION_REFETCH_PAGE_SIZE, {
+      force: true,
+      beforeMessageId: anchor.id,
+      beforeDeliveredTime: anchor.createdTime,
+    });
+    if (next.length === 0) break;
+    missing = missing.filter((id) => !next.some((m) => m.id === id));
+    anchor = next.at(-1);
+    extraPages += 1;
+  }
+  if (missing.length > 0) {
+    log.debug(
+      { accountId, chatMid, messageIds: missing },
+      "reaction refetch did not reach target messages",
+    );
+  }
 }
 
 /** fetchOps で取得した Operation を全て処理してバッファへ流す */
@@ -243,7 +319,7 @@ async function processSingleOperation(
     const chatMid = String(op.param2 ?? "");
     if (messageId && /^[ucr]/.test(chatMid)) {
       emitEvent({ kind: "reaction", chatMid, messageId });
-      scheduleReactionRefetch(accountId, chatMid);
+      scheduleReactionRefetch(accountId, chatMid, messageId);
     }
     return;
   }
