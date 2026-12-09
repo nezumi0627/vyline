@@ -119,6 +119,13 @@ const BLOCKED_CACHE_TTL_MS = Number(process.env.VYLINE_BLOCKED_CACHE_TTL_MS ?? 5
 
 const BLOCKED_RPC_TIMEOUT_MS = Number(process.env.VYLINE_BLOCKED_RPC_TIMEOUT_MS ?? 8_000);
 
+/**
+ * 取得失敗時のフォールバック結果（stale または空）を短時間だけキャッシュする間隔。
+ * 回線が恒常的にタイムアウトする環境では、失敗がキャッシュされないと
+ * DM 送信のたびに RPC タイムアウト分（最大 8s）を丸ごと消費してしまう。
+ */
+const BLOCKED_NEGCACHE_MS = Number(process.env.VYLINE_BLOCKED_NEGCACHE_MS ?? 60_000);
+
 /** ブロックリスト — Desktop: TalkService_getBlockedContactIds */
 const blockedCache = new TtlCache<string[]>({ ttlMs: BLOCKED_CACHE_TTL_MS, maxSize: 32 });
 
@@ -154,16 +161,31 @@ export async function getBlockedContactIds(accountId: string): Promise<string[]>
  * 化けて SQLite 差分同期が保存済みブロック情報を全削除してしまうため、
  * 送信パス以外からは使わないこと。
  */
+const blockedSendFallbackCache = new TtlCache<string[]>({
+  ttlMs: BLOCKED_NEGCACHE_MS,
+  maxSize: 32,
+});
+
 export async function getBlockedContactIdsForSend(accountId: string): Promise<string[]> {
+  // 直近の失敗を negative-cache している間は、RPC タイムアウトを繰り返さず
+  // 前回のフォールバック結果を即座に返す（ブロック判定の復帰は最大で
+  // BLOCKED_NEGCACHE_MS だけ遅れる）。このキャッシュは送信専用で、通常の
+  // 取得や SQLite 差分同期には影響しない。
+  const negcached = blockedSendFallbackCache.get(accountId);
+  if (negcached) return negcached;
   try {
-    return await getBlockedContactIds(accountId);
+    const ids = await getBlockedContactIds(accountId);
+    blockedSendFallbackCache.delete(accountId);
+    return ids;
   } catch (err) {
     const stale = blockedCache.peek(accountId);
     log.warn(
       { accountId, err: err instanceof Error ? err.message : String(err), stale: Boolean(stale) },
       "getBlockedContactIds failed — send continues with stale/empty list",
     );
-    return stale ?? [];
+    const fallback = stale ?? [];
+    blockedSendFallbackCache.set(accountId, fallback);
+    return fallback;
   }
 }
 
