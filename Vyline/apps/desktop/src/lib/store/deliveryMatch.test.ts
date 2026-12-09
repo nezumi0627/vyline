@@ -83,14 +83,135 @@ test("unicode emoji-only text matches the emoji-kind history entry", () => {
   expect(pickDeliveryMatch([fresh], textCriteria({ text: "😊" }))?.id).toBe("106");
 });
 
-test("sticon-only text matches the emoji-kind history entry with placeholders", () => {
+test("sticon-only text matches when the sticon identity agrees", () => {
   const fresh = msg({
     id: "107",
     kind: "emoji",
     text: "￼",
     sticons: [{ productId: "p1", sticonId: "s1" }],
   });
-  expect(pickDeliveryMatch([fresh], textCriteria({ text: "￼" }))?.id).toBe("107");
+  const hit = pickDeliveryMatch(
+    [fresh],
+    textCriteria({ text: "￼", sticons: [{ productId: "p1", sticonId: "s1" }] }),
+  );
+  expect(hit?.id).toBe("107");
+});
+
+test("a different LINE emoji in history does not confirm an uncertain send", () => {
+  // 絵文字 A が結果不明のまま、続けて送った絵文字 B だけが履歴に載るケース。
+  // 本文はどちらも同じ置換文字だが、識別情報が違うので確定しない。
+  const emojiB = msg({
+    id: "120",
+    kind: "emoji",
+    text: "￼",
+    sticons: [{ productId: "p1", sticonId: "sB" }],
+  });
+  const criteria = textCriteria({
+    text: "￼",
+    sticons: [{ productId: "p1", sticonId: "sA" }],
+  });
+  expect(pickDeliveryMatch([emojiB], criteria)).toBeUndefined();
+});
+
+test("a LINE emoji send without identity on either side is not confirmed", () => {
+  const hist = msg({
+    id: "121",
+    kind: "emoji",
+    text: "￼",
+    sticons: [{ productId: "p1", sticonId: "s1" }],
+  });
+  // 送信側に識別情報が無い
+  expect(pickDeliveryMatch([hist], textCriteria({ text: "￼" }))).toBeUndefined();
+  // 履歴側に識別情報が無い
+  const bare = msg({ id: "122", kind: "emoji", text: "￼" });
+  const criteria = textCriteria({
+    text: "￼",
+    sticons: [{ productId: "p1", sticonId: "s1" }],
+  });
+  expect(pickDeliveryMatch([bare], criteria)).toBeUndefined();
+});
+
+test("sticon order and positions must agree, not just the set of emojis", () => {
+  const criteria = textCriteria({
+    text: "￼と￼",
+    sticons: [
+      { productId: "p1", sticonId: "s1" },
+      { productId: "p1", sticonId: "s2" },
+    ],
+  });
+  const swapped = msg({
+    id: "123",
+    kind: "text",
+    text: "￼と￼",
+    sticons: [
+      { productId: "p1", sticonId: "s2" },
+      { productId: "p1", sticonId: "s1" },
+    ],
+  });
+  expect(pickDeliveryMatch([swapped], criteria)).toBeUndefined();
+  const same = msg({
+    id: "124",
+    kind: "text",
+    text: "￼と￼",
+    sticons: [
+      { productId: "p1", sticonId: "s1" },
+      { productId: "p1", sticonId: "s2" },
+    ],
+  });
+  expect(pickDeliveryMatch([same], criteria)?.id).toBe("124");
+  // 同じ絵文字の組でも並び（レイアウト）が違えば別のメッセージ
+  const moved = msg({
+    id: "125",
+    kind: "text",
+    text: "と￼￼",
+    sticons: [
+      { productId: "p1", sticonId: "s1" },
+      { productId: "p1", sticonId: "s2" },
+    ],
+  });
+  expect(pickDeliveryMatch([moved], criteria)).toBeUndefined();
+  // メタデータの絵文字数と本文のプレースホルダ数が食い違う候補は確定しない
+  const inconsistent = msg({
+    id: "128",
+    kind: "text",
+    text: "￼と",
+    sticons: [
+      { productId: "p1", sticonId: "s1" },
+      { productId: "p1", sticonId: "s2" },
+    ],
+  });
+  expect(pickDeliveryMatch([inconsistent], criteria)).toBeUndefined();
+});
+
+test("sticon positions are normalized against the trimmed text", () => {
+  // 送信側は前後空白付き、履歴側は trim 済み。位置はずらさず一致する。
+  const hist = msg({
+    id: "126",
+    kind: "emoji",
+    text: "￼",
+    sticons: [{ productId: "p1", sticonId: "s1" }],
+  });
+  const criteria = textCriteria({
+    text: "  ￼  ",
+    sticons: [{ productId: "p1", sticonId: "s1" }],
+  });
+  expect(pickDeliveryMatch([hist], criteria)?.id).toBe("126");
+});
+
+test("history that differs only in the emoji is rejected even with same text and reply target", () => {
+  const other = msg({
+    id: "127",
+    kind: "emoji",
+    text: "￼",
+    replyToId: "555",
+    sticons: [{ productId: "p1", sticonId: "sB" }],
+  });
+  const criteria = textCriteria({
+    text: "￼",
+    relatedMessageId: "555",
+    sticons: [{ productId: "p1", sticonId: "sA" }],
+  });
+  expect(pickDeliveryMatch([other], criteria)).toBeUndefined();
 });
 
 test("a candidate with a different reply target is not a match", () => {

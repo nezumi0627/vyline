@@ -224,6 +224,9 @@ export function createSendSlice(
       const textCriteria: DeliveryCriteria = {
         type: "text",
         text: trimmed,
+        // LINE 絵文字は本文が同じ置換文字になるため、識別情報も渡して
+        // 別の絵文字の履歴で誤確定しないようにする（#502 レビュー対応）。
+        sticons: optimisticSticons,
         relatedMessageId,
         sentAt: optimistic.createdAt,
         excludeIds: knownIds,
