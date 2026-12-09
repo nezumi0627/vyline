@@ -19,6 +19,11 @@ import {
   sendFailureStatus,
   snapshotFromMessage,
 } from "./messageUtils.js";
+import {
+  pickDeliveryMatch,
+  snapshotKnownMessageIds,
+  type DeliveryCriteria,
+} from "./deliveryMatch.js";
 import { accountDraftKey } from "./runtime.js";
 import { canUnsendMessage, type Message as LineMessage } from "@vyline/types";
 
@@ -43,7 +48,10 @@ export function createSendSlice(
   /** 確定メッセージで楽観バブルを差し替え、チャット一覧のプレビューも更新する */
   const applyConfirmedMessage = (tempId: string, mapped: Message) => {
     set((st) => ({
-      messages: st.messages.map((m) => (m.id === tempId ? mapped : m)),
+      // 同じサーバー ID のメッセージが既に履歴側に載っている場合は重複させない
+      messages: st.messages
+        .filter((m) => m.id === tempId || m.id !== mapped.id)
+        .map((m) => (m.id === tempId ? mapped : m)),
       chats: st.chats.map((c) =>
         c.id === mapped.chatId
           ? {
@@ -77,19 +85,18 @@ export function createSendSlice(
     accountId: string;
     chatId: string;
     tempId: string;
-    match: (m: Message) => boolean;
+    criteria: DeliveryCriteria;
     adjust?: (m: Message) => Message;
   }): Promise<void> => {
-    const { accountId, chatId, tempId, match, adjust } = args;
+    const { accountId, chatId, tempId, criteria, adjust } = args;
     const delaysMs = [0, 5_000, 5_000, 10_000, 10_000, 15_000, 15_000, 20_000, 20_000, 25_000];
     const tryMessages = (raw: LineMessage[] | undefined): boolean => {
       if (!raw) return false;
       const contactCache = buildContactCache(get().chats);
-      const hit = raw
-        .map((m) =>
-          mapMessage(m, chatId, accountId, contactCache, get().settings.mediaAutoSave ?? true),
-        )
-        .find(match);
+      const mapped = raw.map((m) =>
+        mapMessage(m, chatId, accountId, contactCache, get().settings.mediaAutoSave ?? true),
+      );
+      const hit = pickDeliveryMatch(mapped, criteria);
       if (!hit) return false;
       applyConfirmedMessage(tempId, adjust ? adjust(hit) : hit);
       return true;
@@ -169,6 +176,8 @@ export function createSendSlice(
       if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
       const trimmed = text; // 文中 sticon の前後空白を落とさない
       const relatedMessageId = replyToId ?? undefined;
+      // 到達確認用: 送信開始時点で既知の履歴 ID（これらは今回の到達分ではない）
+      const knownIds = snapshotKnownMessageIds(get().messages, chatId);
       const tempId = createPendingMessageId();
       let optimisticSticons: import("../../utils/lineSticon.js").SticonResource[] | undefined;
       let optimisticMentions: import("../../utils/mention.js").MentionInfo[] | undefined;
@@ -210,13 +219,15 @@ export function createSendSlice(
         replyToId: null,
       }));
 
-      // 結果不明時に履歴で到着を確認するための照合条件（同一テキストの自分の
-      // メッセージが送信直後の時間窓に現れたら、その送信が届いたとみなす）
-      const matchSentText = (m: Message) =>
-        m.authorId === "me" &&
-        m.kind === "text" &&
-        m.text === trimmed &&
-        m.createdAt >= optimistic.createdAt - 15_000;
+      // 結果不明時に履歴で到着を確認するための照合条件。
+      // 送信開始前から存在した履歴は候補から外し、別送信の履歴で誤確定しない。
+      const textCriteria: DeliveryCriteria = {
+        type: "text",
+        text: trimmed,
+        relatedMessageId,
+        sentAt: optimistic.createdAt,
+        excludeIds: knownIds,
+      };
 
       void (async () => {
         let res: Awaited<ReturnType<typeof api.line.sendMessage>>;
@@ -244,7 +255,7 @@ export function createSendSlice(
             accountId: accountId!,
             chatId,
             tempId,
-            match: matchSentText,
+            criteria: textCriteria,
           });
           return;
         }
@@ -270,7 +281,7 @@ export function createSendSlice(
               accountId: accountId!,
               chatId,
               tempId,
-              match: matchSentText,
+              criteria: textCriteria,
             });
           }
           return;
@@ -339,6 +350,8 @@ export function createSendSlice(
       }
       if (!accountId || !packageId || !stickerId) return;
       if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
+      // 到達確認用: 送信開始時点で既知の履歴 ID
+      const knownIds = snapshotKnownMessageIds(get().messages, chatId);
       const tempId = createPendingMessageId("sticker");
       const optimistic: Message = {
         id: tempId,
@@ -354,12 +367,14 @@ export function createSendSlice(
       };
       set((st) => ({ messages: [...st.messages, optimistic] }));
 
-      // 結果不明時に履歴で到着を確認するための照合条件と、確定時の整形
-      const matchSentSticker = (m: Message) =>
-        m.authorId === "me" &&
-        m.kind === "sticker" &&
-        m.createdAt >= optimistic.createdAt - 15_000 &&
-        ((m.sticker ?? "").includes(stickerId) || m.sticker === lineStickerUrl(stickerId));
+      // 結果不明時に履歴で到着を確認するための照合条件と、確定時の整形。
+      // スタンプ ID は URL からの正確な抽出で比較する（部分一致はしない）。
+      const stickerCriteria: DeliveryCriteria = {
+        type: "sticker",
+        stickerId,
+        sentAt: optimistic.createdAt,
+        excludeIds: knownIds,
+      };
       const adjustConfirmedSticker = (m: Message): Message => ({
         ...m,
         kind: "sticker",
@@ -400,7 +415,7 @@ export function createSendSlice(
                 accountId: accountId!,
                 chatId,
                 tempId,
-                match: matchSentSticker,
+                criteria: stickerCriteria,
                 adjust: adjustConfirmedSticker,
               });
             }
@@ -465,7 +480,7 @@ export function createSendSlice(
             accountId: accountId!,
             chatId,
             tempId,
-            match: matchSentSticker,
+            criteria: stickerCriteria,
             adjust: adjustConfirmedSticker,
           });
         }
@@ -618,6 +633,8 @@ export function createSendSlice(
       if (!accountId || !packageId || !sticonId) return;
       if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
 
+      // 到達確認用: 送信開始時点で既知の履歴 ID
+      const knownIds = snapshotKnownMessageIds(get().messages, chatId);
       const tempId = createPendingMessageId("emoji");
       const optimistic: Message = {
         id: tempId,
@@ -643,10 +660,13 @@ export function createSendSlice(
       set((st) => ({ messages: [...st.messages, optimistic] }));
 
       // 結果不明時に履歴で到着を確認するための照合条件（同じ sticon の自分の発言）
-      const matchSentEmoji = (m: Message) =>
-        m.authorId === "me" &&
-        m.createdAt >= optimistic.createdAt - 15_000 &&
-        (m.sticons ?? []).some((s) => s.sticonId === sticonId && s.productId === packageId);
+      const emojiCriteria: DeliveryCriteria = {
+        type: "emoji",
+        packageId,
+        sticonId,
+        sentAt: optimistic.createdAt,
+        excludeIds: knownIds,
+      };
 
       void (async () => {
         try {
@@ -677,7 +697,7 @@ export function createSendSlice(
                 accountId: accountId!,
                 chatId,
                 tempId,
-                match: matchSentEmoji,
+                criteria: emojiCriteria,
               });
             }
           }
@@ -690,7 +710,7 @@ export function createSendSlice(
             accountId: accountId!,
             chatId,
             tempId,
-            match: matchSentEmoji,
+            criteria: emojiCriteria,
           });
         }
       })();
