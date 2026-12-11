@@ -137,28 +137,36 @@ export async function getBlockedContactIds(
 ): Promise<string[]> {
   const cached = blockedCache.get(accountId);
   if (cached) return cached;
-  return blockedInflight.dedup(accountId, async () => {
+  // 共有 Promise は常に既定の上限で走らせる。以前は最初に来た呼び出しの
+  // timeoutMs が共有 Promise ごと打ち切っていたため、送信パス（2s）が
+  // 先行すると通常取得（8s）まで失敗し、遅れて届いた成功結果も
+  // blockedCache に書かれず捨てられていた（#500 Devin Review）。
+  // 呼び出し側の timeoutMs は「待つ時間」の制限としてだけ外側で適用し、
+  // 共有側は成功すれば必ずキャッシュへ反映する。
+  const shared = blockedInflight.dedup(accountId, async () => {
     const client = requireClient(accountId);
     // 送信前の必須チェック。poll や復号バッチが詰まる background キューに
     // 並ばせると、復号できない履歴の処理に巻き込まれて送信ごと 8s で
     // タイムアウトする。結果は TTL キャッシュ＋inflight dedup で保護される
     // 単発 RPC なので、送信系と同じ即時実行にする。
-    // 送信パスからは短い timeoutMs が渡される: 回線混雑時にこのチェックが
-    // 送信全体の予算を食い潰し、実際に送る RPC が始まる前にクライアント側の
-    // 待ちが尽きてしまうため。失敗時の stale/空リストでの継続は送信専用
-    // ラッパー getBlockedContactIdsForSend 側の責務（#496 の分離を維持し、
+    // 失敗時の stale/空リストでの継続は送信専用ラッパー
+    // getBlockedContactIdsForSend 側の責務（#496 の分離を維持し、
     // 通常取得・差分同期では失敗を throw する）。
     const ids = await withTimeout(
       runTalkRpcImmediate(accountId, async () =>
         client.base.talk.getBlockedContactIds({ syncReason: "INTERNAL" }),
       ),
-      opts?.timeoutMs ?? BLOCKED_RPC_TIMEOUT_MS,
+      BLOCKED_RPC_TIMEOUT_MS,
       "getBlockedContactIds",
     );
     const out = (ids ?? []).map(String);
     blockedCache.set(accountId, out);
     return out;
   });
+  const timeoutMs = opts?.timeoutMs ?? BLOCKED_RPC_TIMEOUT_MS;
+  if (timeoutMs === BLOCKED_RPC_TIMEOUT_MS) return shared;
+  // 待ちだけを打ち切る。共有 Promise は走り続け、成功結果はキャッシュに入る。
+  return withTimeout(shared, timeoutMs, "getBlockedContactIds");
 }
 
 /**
