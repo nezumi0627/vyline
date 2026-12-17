@@ -126,6 +126,19 @@ export function WhatsNewView({ mode }: WhatsNewViewProps) {
           </p>
         </section>
 
+        <section className="mt-7 overflow-hidden rounded-3xl border-2 border-[var(--vy-danger)] bg-[var(--vy-surface)]">
+          <div className="px-5 py-5 md:px-6">
+            <h3 className="text-lg font-bold text-[var(--vy-danger)]">
+              {uiText("オープンチャットは現在サポート対象外です")}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed">
+              {uiText(
+                "オープンチャットを使うのは、何をしているか理解できる人、または適切に修正できる人のみにしてください。現在は放置しており、対応予定はありません。",
+              )}
+            </p>
+          </div>
+        </section>
+
         <section className="mt-7 overflow-hidden rounded-3xl border border-[var(--vy-border)] bg-[var(--vy-surface)] shadow-xl">
           <div className="flex items-center gap-3 px-5 py-4 md:px-6">
             <span
