@@ -156,7 +156,7 @@ export function WhatsNewView({ mode }: WhatsNewViewProps) {
             {UPDATE_NOTES.items.map((item, index) => (
               <li key={`${index}-${item}`} className="flex gap-3 text-sm leading-relaxed">
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--vy-accent)]" />
-                <span>{item}</span>
+                <span>{uiText(item)}</span>
               </li>
             ))}
           </ul>
