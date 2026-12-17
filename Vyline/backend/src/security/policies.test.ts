@@ -91,6 +91,23 @@ test("LAN subdevice access is limited to its own account and heartbeat", () => {
   expect(authorizeSubdeviceRoute("/line/a/chats", "GET", null)).toBe("unauthorized");
 });
 
+test("LAN subdevice access allows the #432 pairing-init lists but no auth mutation", () => {
+  // ペアリング直後の画面初期化で必要な一覧だけ開く（中身はルーター側で自アカウント分に絞る）。
+  expect(authorizeSubdeviceRoute("/auth/accounts", "GET", "a")).toBe("allow");
+  expect(authorizeSubdeviceRoute("/api/auth/accounts", "GET", "a")).toBe("allow");
+  expect(authorizeSubdeviceRoute("/auth/sessions", "GET", "a")).toBe("allow");
+  expect(authorizeSubdeviceRoute("/api/auth/sessions", "GET", "a")).toBe("allow");
+  // 一覧以外は開かない。
+  expect(authorizeSubdeviceRoute("/auth/accounts", "DELETE", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/auth/accounts/a", "DELETE", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/auth/sessions/a", "DELETE", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/auth/login/email", "POST", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/api/auth/login/qr", "POST", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/auth/subdevices", "GET", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/auth/subdevices", "DELETE", "a")).toBe("forbidden");
+  expect(authorizeSubdeviceRoute("/api/auth/subdevices/heartbeat", "POST", "a")).toBe("allow");
+});
+
 test("admin secrets are compared by bytes without early content mismatch", () => {
   expect(secretsEqual("secret", "secret")).toBe(true);
   expect(secretsEqual("secret", "secreT")).toBe(false);

@@ -29,7 +29,7 @@ import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
 import { tailscaleApi } from "./api/tailscale.js";
-import { isPublicPairingRequest } from "./security/policies.js";
+import { isPublicPairingRequest, authorizeSubdeviceRoute } from "./security/policies.js";
 import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { LAN_ACCESS, subdeviceBearer, subdeviceInstallationId } from "./api/lanSubdeviceAuth.js";
@@ -140,6 +140,19 @@ async function requireLanSubdevice(c: Context, next: () => Promise<void>) {
       return c.json({ ok: false, error: "subdevice account mismatch" }, 403);
     }
   }
+  // /auth・/line 配下は authorizeSubdeviceRoute で経路ごとの可否も見る。
+  // それ以外の /api/* は各ルーターの守り（plugins・updater・subdevice 管理の
+  // local-only、diagnostics/handoff/settings の mid-scope、/v1 独自 Bearer）に任せる。
+  // /api/cdn はサブデバイス側のメディア表示が使うため、ここでは弾かない。
+  if (/^\/(?:api\/)?(?:auth|line)(?:\/|$)/.test(c.req.path)) {
+    const verdict = authorizeSubdeviceRoute(c.req.path, c.req.method, device.accountId);
+    if (verdict === "unauthorized") {
+      return c.json({ ok: false, error: "subdevice authentication required" }, 401);
+    }
+    if (verdict === "forbidden") {
+      return c.json({ ok: false, error: "subdevice route forbidden" }, 403);
+    }
+  }
   return next();
 }
 
@@ -148,10 +161,6 @@ async function requireLocalOnLan(c: Context, next: () => Promise<void>) {
   return c.json({ ok: false, error: "local request required" }, 403);
 }
 
-app.use("/line/*", requireLanSubdevice);
-app.use("/line/:accountId/proxy", requireLocalOnLan);
-app.use("/beta/agent-i/*", requireLanSubdevice);
-app.use("/debug/*", requireLocalOnLan);
 app.use("/metrics", requireLocalOnLan);
 app.use("/api/line/:accountId/proxy", requireLocalOnLan);
 app.use("/api/tailscale/*", requireLocalOnLan);
@@ -164,12 +173,6 @@ app.use("/api/*", async (c, next) => {
     if (!isSubdeviceAuthRequest(c.req.path, c.req.method)) return requireLocalOnLan(c, next);
     return requireLanSubdevice(c, next);
   }
-  return requireLanSubdevice(c, next);
-});
-app.use("/auth/*", async (c, next) => {
-  if (!LAN_ACCESS || c.req.header("x-vyline-local-request") === "1") return next();
-  if (isPublicPairingRequest(c.req.path, c.req.method)) return next();
-  if (!isSubdeviceAuthRequest(c.req.path, c.req.method)) return requireLocalOnLan(c, next);
   return requireLanSubdevice(c, next);
 });
 
@@ -240,16 +243,10 @@ app.get("/metrics", (c) => {
     headers: { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" },
   });
 });
-app.route("/auth", authRouter);
-app.route("/line", lineRouter);
-app.route("/beta/agent-i", agentIRouter);
-app.route("/debug", debugRouter);
-app.route("/cdn", cdnRouter);
-
-// セルフホスト用: /api プレフィックス付きでも同じルーターへ届ける
-// （フロントは dev では Vite proxy、本番では同オリジンの /api を使う）
+// BFF・管理系は /api プレフィックスのみで提供する（フロントは BASE="/api"）。
+// 素の /auth・/line・/beta/agent-i・/debug・/cdn マウントは廃止した。
+// 通話 WebSocket だけは例外で、Hono の外で /line/:accountId/call/ws を受ける。
 app.route("/api/auth", authRouter);
-app.route("/auth/subdevices", subdeviceRouter);
 app.route("/api/auth/subdevices", subdeviceRouter);
 app.route("/api/line", lineRouter);
 app.route("/api/beta/agent-i", agentIRouter);
@@ -308,10 +305,10 @@ function docsHtml(c: Context): Response {
       window.onload = () =>
         SwaggerUIBundle({
           urls: [
-            { name: "BFF API (/line)", url: "/openapi.json" },
+            { name: "BFF API (/api/line)", url: "/openapi.json" },
             { name: "Public API (/v1)", url: "/openapi.yaml" },
           ],
-          "urls.primaryName": "BFF API (/line)",
+          "urls.primaryName": "BFF API (/api/line)",
           dom_id: "#swagger",
           deepLinking: true,
           presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],

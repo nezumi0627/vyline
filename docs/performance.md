@@ -24,13 +24,13 @@ Windows 11 / Bun 1.4.0 / Vite 6.4.2 で測定。
 Vite 単体では 9.5 秒を再現しなかった一方、アプリ起動ロジックには実際の重複処理が見つかった。
 保存済みセッションがある場合、session restore・cache warm・履歴 index が重複し、LINE RPC / CPU / disk I/O を起動直後に不要に増やす構造だった。
 
-ログイン済み状態で最適化後の `/auth/accounts` 完了までを 3 回測定した結果は 878.9 / 916.8 / 991.7 ms、平均約 0.93 秒。backend health-ready は約 0.41〜0.54 秒だった。
+ログイン済み状態で最適化後の `/api/auth/accounts` 完了までを 3 回測定した結果は 878.9 / 916.8 / 991.7 ms、平均約 0.93 秒。backend health-ready は約 0.41〜0.54 秒だった。
 
 ## 現在採用している最適化
 
 ### 1. session restore の所有者を backend に一本化する
 
-起動時の保存済みセッション復元は backend の `restoreAllSessions()` だけが担当する。frontend の `refreshAccounts()` は `/auth/accounts` から復元完了後の状態を読むだけで、追加の `/auth/restore` を自動実行しない。
+起動時の保存済みセッション復元は backend の `restoreAllSessions()` だけが担当する。frontend の `refreshAccounts()` は `/api/auth/accounts` から復元完了後の状態を読むだけで、追加の `/api/auth/restore` を自動実行しない。
 
 さらに `loginWithToken()` は account ごとの in-flight Promise を共有する。同じ account に restore 要求が同時到着しても LINE session の生成は 1 回だけ行う。
 
