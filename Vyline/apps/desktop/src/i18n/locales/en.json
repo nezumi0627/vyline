@@ -1045,5 +1045,6 @@
   "表示とトーク": "表示とトーク",
   "プライバシーとデータ": "プライバシーとデータ",
   "拡張と詳細": "拡張と詳細",
-  "設定に戻る": "設定に戻る"
+  "設定に戻る": "設定に戻る",
+  "LAN接続を使う場合、通信は平文 HTTP です。同じネットワーク上の誰でもセッションやメッセージ内容を読み取れる可能性があります。外出先からの利用は Tailscale などのプライベートネットワークを使い、ポートをインターネットへ直接公開しないでください。": "When using a LAN connection, traffic is plaintext HTTP. Anyone on the same network may be able to read sessions and message content. For use away from home, use a private network such as Tailscale, and do not expose the port directly to the internet."
 }

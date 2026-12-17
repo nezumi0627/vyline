@@ -132,6 +132,13 @@ export function SubdevicesSection() {
             </button>
           </Row>
         </Card>
+        <Card>
+          <p className="py-1 text-xs leading-relaxed text-[var(--vy-text-dim)]">
+            {uiText(
+              "LAN接続を使う場合、通信は平文 HTTP です。同じネットワーク上の誰でもセッションやメッセージ内容を読み取れる可能性があります。外出先からの利用は Tailscale などのプライベートネットワークを使い、ポートをインターネットへ直接公開しないでください。",
+            )}
+          </p>
+        </Card>
         {pairingUrl && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--vy-border)] bg-white p-5 text-center">
             <QRCodeSVG value={pairingUrl} size={220} includeMargin />
