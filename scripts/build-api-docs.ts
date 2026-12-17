@@ -3,7 +3,7 @@
  *
  * 出力先: <outdir>/
  *   index.html     Swagger UI（2 spec 切替）
- *   openapi.json   BFF (/line) spec — openapi.line.ts から生成
+ *   openapi.json   BFF (/api/line) spec — openapi.line.ts から生成
  *   openapi.yaml   公開 REST API (/v1) spec — リポジトリルートからコピー
  */
 

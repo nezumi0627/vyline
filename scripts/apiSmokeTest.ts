@@ -99,25 +99,25 @@ console.log(`== Vyline API smoke test (${BASE}, account=${account}) ==\n`);
 // ── session / chats ──
 let profileMid = "";
 {
-  const { status, body } = await json(`/line/${account}/getProfile`);
+  const { status, body } = await json(`/api/line/${account}/getProfile`);
   const b = body as { profile?: { mid?: string; displayName?: string } };
   profileMid = b.profile?.mid ?? "";
-  check("GET /line/:accountId/getProfile", status === 200 && Boolean(profileMid));
+  check("GET /api/line/:accountId/getProfile", status === 200 && Boolean(profileMid));
 }
 {
-  const { status, body } = await json("/auth/accounts");
+  const { status, body } = await json("/api/auth/accounts");
   const b = body as { ok?: boolean };
-  check("GET /auth/accounts", status === 200 && b.ok === true);
+  check("GET /api/auth/accounts", status === 200 && b.ok === true);
 }
 {
-  const { status, body } = await json(`/line/${account}/bootstrap`);
+  const { status, body } = await json(`/api/line/${account}/bootstrap`);
   const b = body as { chats?: unknown[] };
-  check("GET /line/:accountId/bootstrap", status === 200 && Array.isArray(b.chats));
+  check("GET /api/line/:accountId/bootstrap", status === 200 && Array.isArray(b.chats));
 }
 {
-  const { status, body } = await json(`/line/${account}/getMessageBoxes`);
+  const { status, body } = await json(`/api/line/${account}/getMessageBoxes`);
   const b = body as { chats?: unknown[] };
-  check("GET /line/:accountId/getMessageBoxes", status === 200 && Array.isArray(b.chats));
+  check("GET /api/line/:accountId/getMessageBoxes", status === 200 && Array.isArray(b.chats));
 }
 {
   const { status, body } = await json(
@@ -162,18 +162,18 @@ let profileMid = "";
 
 // ── plugins ──
 {
-  const { status, body } = await json(`/line/${account}/plugins`);
+  const { status, body } = await json(`/api/line/${account}/plugins`);
   const b = body as { plugins?: unknown[] };
-  check("GET /line/:accountId/plugins", status === 200 && Array.isArray(b.plugins));
+  check("GET /api/line/:accountId/plugins", status === 200 && Array.isArray(b.plugins));
 }
 
 // ── storage / misc ──
 {
-  const { status } = await json(`/line/${account}/vyline/cache`);
+  const { status } = await json(`/api/line/${account}/vyline/cache`);
   check("GET /vyline/cache", status === 200 || status === 404);
 }
 {
-  const { status } = await json(`/line/${account}/feature-locks`);
+  const { status } = await json(`/api/line/${account}/feature-locks`);
   check("GET /feature-locks", status === 200 || status === 404);
 }
 {

@@ -4,16 +4,16 @@ import { lineOpenApiSpec } from "./openapi.line.js";
 test("BFF OpenAPI documents implemented binary upload and restore routes", () => {
   const paths = lineOpenApiSpec.paths as Record<string, Record<string, any>>;
   expect(
-    paths["/line/{accountId}/profile/image"]?.post.requestBody.content["image/*"],
+    paths["/api/line/{accountId}/profile/image"]?.post.requestBody.content["image/*"],
   ).toBeDefined();
   expect(
-    paths["/line/{accountId}/profile/background"]?.post.requestBody.content["image/*"],
+    paths["/api/line/{accountId}/profile/background"]?.post.requestBody.content["image/*"],
   ).toBeDefined();
   expect(
-    paths["/line/{accountId}/chats/{chatMid}/picture"]?.post.requestBody.content["image/*"],
+    paths["/api/line/{accountId}/chats/{chatMid}/picture"]?.post.requestBody.content["image/*"],
   ).toBeDefined();
   expect(
-    paths["/line/{accountId}/vyline/saved-media/{chatMid}/{messageId}/restore"]?.post,
+    paths["/api/line/{accountId}/vyline/saved-media/{chatMid}/{messageId}/restore"]?.post,
   ).toBeDefined();
 
   const batch = (lineOpenApiSpec.components as any).schemas.MediaBatchRequest;
