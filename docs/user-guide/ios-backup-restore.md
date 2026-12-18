@@ -1,6 +1,6 @@
 # iOS バックアップから LINE 履歴を復元する
 
-最終更新: 2026-11-03
+最終更新: 2026-12-18
 
 ---
 
@@ -12,8 +12,10 @@ Vyline では、**iPhone（プライマリデバイス）で作成した暗号�
 > 暗号化したローカルバックアップを読み取り、選択中の Vyline アカウントへ履歴を追加します。
 > バックアップの検出・復元は Windows と macOS の既定保存先を確認します。見つからない場合は `IOS_BACKUP_ROOT` を設定してください。
 
-> ⚠️ **重要**: **必ずプライマリデバイス（メインの iPhone）で操作してください。**  
-> サブデバイス（iPad、セカンダリ iPhone、LINE Desktop 等）では **トークのバックアップ作成ができません**。
+> **重要**: **必ずプライマリデバイス（メインの iPhone）のバックアップを使ってください。**
+> この手順はプライマリデバイスのバックアップを対象としています。サブデバイス（iPad、セカンダリ iPhone、LINE Desktop 等）のバックアップは対象外です。
+
+> **注意**: Vyline が読み取るのは、PC に作成した**ローカル暗号化バックアップ**のみです。LINE アプリ内の「トークのバックアップ」（iCloud 保存）は Vyline の取り込み対象ではなく、この手順では不要です。
 
 > 画像・動画・音声・ファイル・スタンプの実体も取り込みます。
 > ただし、バックアップ内のファイルとメッセージを照合できない場合、そのメディアはスキップされます。
@@ -41,15 +43,16 @@ bun run vyl snapshot restore snapshots/xxx.tar.gz --force
 
 - **iPhone（プライマリデバイス）**
 - **USB ケーブル**（iPhone と PC を接続する用）
-- **PC（Windows）**：iTunes または Apple Devices アプリがインストール済み
+- **PC（Windows または macOS）**：Windows は iTunes または Apple Devices アプリがインストール済み。macOS は Finder（標準搭載）を使います
 - **バックアップ時の暗号化パスワード**（忘れると復元不可）
 
 ### PC 側のソフトウェア
 
 | ソフト | 入手先 |
 | -------- | -------- |
-| **Apple Devices**（推奨） | [Microsoft Store](https://apps.microsoft.com/detail/9ng5wzg8w2d4) |
-| **iTunes（Microsoft Store 版）** | [Microsoft Store](https://apps.microsoft.com/detail/9PB2MZ1ZMB1S) |
+| **Apple Devices**（推奨・Windows） | [Microsoft Store](https://apps.microsoft.com/detail/9ng5wzg8w2d4) |
+| **iTunes（Microsoft Store 版・Windows）** | [Microsoft Store](https://apps.microsoft.com/detail/9PB2MZ1ZMB1S) |
+| **Finder（macOS）** | 標準搭載のため追加インストール不要 |
 
 > **注意**: 旧来の Win32 版 iTunes（Apple サイトからダウンロードするもの）も動作しますが、バックアップ保存先が `%APPDATA%\Apple Computer\MobileSync\Backup` になるため、Apple Devices / Store 版 iTunes（`%USERPROFILE%\Apple\MobileSync\Backup`）と異なります。どちらを使うかで保存先が変わる点に注意してください。
 
@@ -57,45 +60,42 @@ bun run vyl snapshot restore snapshots/xxx.tar.gz --force
 
 ## 手順
 
-### Step 1: iPhone 側（プライマリデバイスのみ）
+### Step 1: ローカル暗号化バックアップを作成する
 
-1. **LINE アプリを開く**
-2. **設定**（歯車アイコン）→ **トーク**
-3. **トークのバックアップ** をタップ
-4. **「今すぐバックアップ」** をタップ
-5. プログレスバーが完了するまで待つ（数分〜数十分）
-
-> 💡 このバックアップは **iCloud** に保存されます。PC 側で取り出すのは **ローカル暗号化バックアップ** です。
-
----
-
-### Step 2: PC 側（Windows）
-
-#### 2-1. ソフトウェア準備
-
-- Apple Devices または iTunes（Microsoft Store 版推奨）をインストール
-- 初回セットアップで iPhone を信頼・ペアリング
-
-#### 2-2. 暗号化バックアップ作成
+#### Windows の場合
 
 1. iPhone を USB ケーブルで PC に接続
 2. Apple Devices / iTunes を起動 → デバイスアイコン選択
-3. **「バックアップを暗号化」** にチェック ✅
+3. **「バックアップを暗号化」** にチェック
    - **必須**: チェックしないとアプリ内データ（LINE の SQLite 等）が含まれません
 4. パスワードを設定（**忘れないこと**。後で Vyline で入力します）
 5. **「今すぐバックアップ」** をクリック
 6. 完了まで待つ（初回は 10〜30 分程度）
 7. **Apple Devices / iTunes を完全終了**（タスクマネージャでプロセスキル推奨）
 
-> 📂 バックアップ保存先（参考）
+> バックアップ保存先（参考）
 >
 > - Apple Devices: `%USERPROFILE%\Apple\MobileSync\Backup\`
 > - iTunes (Store 版): `%USERPROFILE%\Apple\MobileSync\Backup\`
 > - iTunes (Win32 版): `%APPDATA%\Apple Computer\MobileSync\Backup\`
 
+#### macOS の場合
+
+1. iPhone を USB ケーブルで Mac に接続
+2. Finder を開き、サイドバーで iPhone を選択（初回は iPhone を「信頼」する）
+3. 「一般」タブで **「ローカルバックアップを暗号化」** にチェック
+   - **必須**: チェックしないとアプリ内データ（LINE の SQLite 等）が含まれません
+4. パスワードを設定（**忘れないこと**。後で Vyline で入力します）
+5. **「今すぐバックアップ」** をクリック
+6. 完了まで待つ（初回は 10〜30 分程度）
+
+> バックアップ保存先（参考）
+>
+> - Finder: `~/Library/Application Support/MobileSync/Backup/`
+
 ---
 
-### Step 3: Vyline で履歴を取り込む
+### Step 2: Vyline で履歴を取り込む
 
 1. Vyline を起動
 2. LINE にログインし、設定 → **詳細・復元** を開く
@@ -120,7 +120,11 @@ bun run vyl snapshot restore snapshots/xxx.tar.gz --force
 
 ### Q. サブデバイス（iPad など）でバックアップ作成できる？
 
-**できません**。LINE の仕様で「トークのバックアップ」はプライマリデバイス（メインの iPhone）でのみ実行可能です。
+**できません**。この手順はプライマリデバイス（メインの iPhone）のバックアップを対象としています。
+
+### Q. LINE アプリ内の「トークのバックアップ」（iCloud）は必要？
+
+**不要です**。Vyline が読むのは PC に作成したローカル暗号化バックアップのみで、iCloud に保存される LINE アプリ内のバックアップは取り込み対象ではありません。
 
 ### Q. メディア（画像・動画など）も復元される？
 
