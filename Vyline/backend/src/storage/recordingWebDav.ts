@@ -13,6 +13,18 @@ export type WebDavConnection = {
   allowPrivateNetwork?: boolean;
   allowInsecureHttp?: boolean;
 };
+// First two 16-bit groups of a canonical IPv6 literal, expanding "::"
+// (missing groups are zero).
+function ipv6FirstGroups(canonical: string): [number, number] {
+  const [head = "", tail = ""] = canonical.split("::");
+  const headGroups = head ? head.split(":") : [];
+  const tailGroups = tail ? tail.split(":") : [];
+  const missing = Math.max(0, 8 - headGroups.length - tailGroups.length);
+  const groups = [...headGroups, ...Array.from({ length: missing }, () => "0"), ...tailGroups].map(
+    (group) => Number.parseInt(group, 16),
+  );
+  return [groups[0] ?? 0, groups[1] ?? 0];
+}
 function addressKind(ip: string): "public" | "private" | "blocked" {
   if (isIP(ip) === 4) {
     const [a, b] = ip.split(".").map(Number) as [number, number];
@@ -32,12 +44,15 @@ function addressKind(ip: string): "public" | "private" | "blocked" {
   if (isIP(ip) !== 6) return "blocked";
   // Reject mapped/translated IPv4 and reserved IPv6 ranges, not just their textual aliases.
   const canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1).toLowerCase();
-  const first = Number.parseInt(canonical.split(":")[0] || "0", 16);
+  const [first, second] = ipv6FirstGroups(canonical);
   if (
     canonical.includes(".") ||
     first < 0x2000 ||
     first >= 0xfe00 ||
-    (first >= 0x2000 && first <= 0x2002)
+    (first >= 0x2000 && first <= 0x2002) ||
+    // 3fff::/20 is reserved for documentation (RFC 9637), not global unicast:
+    // first hextet 0x3fff and the top 4 bits of the second hextet are zero.
+    (first === 0x3fff && second < 0x1000)
   )
     return "blocked";
   if (first >= 0xfc00 && first <= 0xfdff) return "private";

@@ -73,6 +73,15 @@ describe("isNewerVersion", () => {
     expect(isNewerVersion("1.2.0+build.2", "1.2.0+build.1")).toBe(false);
   });
 
+  test("a shorter prerelease list is older per SemVer (T3-02)", () => {
+    expect(isNewerVersion("1.0.0-alpha", "1.0.0-alpha.1")).toBe(false);
+    expect(isNewerVersion("1.0.0-alpha.1", "1.0.0-alpha")).toBe(true);
+    expect(isNewerVersion("1.2.0-beta", "1.2.0-beta.1")).toBe(false);
+    expect(isNewerVersion("1.2.0-beta.1", "1.2.0-beta")).toBe(true);
+    expect(isNewerVersion("1.2.0-beta.1.2", "1.2.0-beta.1")).toBe(true);
+    expect(isNewerVersion("1.2.0-beta.1", "1.2.0-beta.1.2")).toBe(false);
+  });
+
   test("rejects invalid SemVer including numeric identifier leading zeroes", () => {
     expect(isNewerVersion("01.2.0", "1.2.0")).toBe(false);
     expect(isNewerVersion("1.2.0-beta.01", "1.2.0-beta.1")).toBe(false);
