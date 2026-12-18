@@ -11,9 +11,9 @@ Vyline本体と、プロトコル、テーマ、プラグイン、調査ツー�
 
 | リポジトリ | 役割 | Vyline本体との関係 |
 | --- | --- | --- |
-| [vyline](https://github.com/nezumi0627/vyline) | Web、Windows、macOS、Linuxで動くLINEクライアント | アプリ本体。安定版は1.1.0 |
+| [vyline](https://github.com/nezumi0627/vyline) | Web、Windows、macOS、Linuxで動くLINEクライアント | アプリ本体。安定版は1.2.3 |
 | [vyline-api](https://github.com/nezumi0627/vyline-api) | LINEの認証、プロトコル、暗号化通信を担う `@vyline/protocol` | `Vyline/packages/protocol` のsubmodule |
-| [vyline-plugin](https://github.com/nezumi0627/vyline-plugin) | `@vyline/plugin-sdk` とサンプルプラグイン | `Vyline/packages/plugin` のsubmodule |
+| [vyline-plugin](https://github.com/nezumi0627/vyline-plugin) | `@vyline/plugin-sdk` とサンプルプラグイン | `Vyline/packages/plugin-sdk/`（workspace パッケージ。vyline-plugin リポジトリが元で、submodule ではない） |
 | [vyline-theme](https://github.com/nezumi0627/vyline-theme) | `@vyline/themes` とVyThemeプリセット | `Vyline/packages/themes` のsubmodule |
 | [vyline-search](https://github.com/nezumi0627/vyline-search) | Windows版LINEの調査、unpack、ネイティブシンボル検索 | `tools/` のsubmodule。Vylineの実行時には使わない |
 | [vyline-cli](https://github.com/nezumi0627/vyline-cli) | Bunで動く独立したターミナル版LINEクライアント | `vyl` CLIを含むvyline本体とは別repo |
@@ -27,6 +27,6 @@ Vyline本体と、プロトコル、テーマ、プラグイン、調査ツー�
 - テーマやプラグインを作る：[vyline-theme](https://github.com/nezumi0627/vyline-theme) / [vyline-plugin](https://github.com/nezumi0627/vyline-plugin)
 - Windows版LINEの調査ツールを見る：[vyline-search](https://github.com/nezumi0627/vyline-search)
 
-`vyline-api`、`vyline-plugin`、`vyline-theme`、`vyline-search` は本体repoのsubmoduleとして固定したcommitを参照します。
+`vyline-api`、`vyline-theme`、`vyline-search` は本体repoのsubmoduleとして固定したcommitを参照します。`vyline-plugin` は submodule ではなく、`Vyline/packages/plugin-sdk/` の元となる独立リポジトリです。
 `vyline-cli` と `Vyline-Desktop` は別々に更新・配布するrepoです。
 `@vyline/line-types` は本体workspace内のパッケージで、独立repoではありません。

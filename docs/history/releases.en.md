@@ -1,8 +1,16 @@
 # Release History and Baseline
 
-Last updated: 2026-11-05
+Last updated: 2026-12-18
 
-The current stable baseline is **v1.2.1**. Future fixes and features are developed on main from this stable release. Published tags are not overwritten; new releases use new version numbers.
+The current stable baseline is **v1.2.3**. Future fixes and features are developed on main from this stable release. Published tags are not overwritten; new releases use new version numbers.
+
+## v1.2.3 — Error display and recovery guidance improvements
+
+Desktop history import now shows which step failed — process detection, decryption key, SQLite validation, or account matching — with a safe error code. Startup, login, send, backup, support, and updater results are shown on screen, and raw transport exceptions and response bodies are excluded from error displays. The macOS distribution is now ad-hoc signed, with signature verification and a launch check added to CI. See the [changelog](../../CHANGELOG.md) and [GitHub Release](https://github.com/nezumi0627/vyline/releases/tag/v1.2.3).
+
+## v1.2.2 — OpenChat trial feature expansion
+
+Adds fetching and copying OpenChat room invite links, and listing, creating from text messages, and deleting (with confirmation) announcements, cached in Square SQLite. Updates the OpenChat Beta description as a trial implementation derived from the primary device, and turns the old consent version 1 off until re-confirmed. Sub-device compatibility is unverified, and OpenChat Beta use is not recommended. See the [changelog](../../CHANGELOG.md) and [GitHub Release](https://github.com/nezumi0627/vyline/releases/tag/v1.2.2).
 
 ## v1.2.1 — OpenChat and chat improvements
 

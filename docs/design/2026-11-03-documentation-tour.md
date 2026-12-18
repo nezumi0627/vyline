@@ -2,6 +2,8 @@
 
 最終更新: 2026-11-23
 
+> **注記（2026-12-18）:** この文書は 2026-11-03 時点の設計記録です。本文中の「stable 1.0.3」は当時の安定版を指し、現行安定版は 1.2.3 です。数値は当時の記録として残しています。
+
 ## Intent
 
 Rebuild the GitHub Pages documentation without opening or reading the old website or its rendering source. The user requests an expressive guided installation and product tour, a consolidated documentation library, and clearer Japanese and English repository READMEs advertising stable 1.0.3.

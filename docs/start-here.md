@@ -1,6 +1,6 @@
 # Vyline を使い始める
 
-最終更新: 2026-11-03
+最終更新: 2026-12-18
 
 このページは、Vylineを初めて使う人向けの入口です。
 現在の安定版は **1.2.3** です。
@@ -13,7 +13,7 @@ VylineはLINE非公式のクライアントです。利用前に[プライバシ
 | --- | --- | --- |
 | Windows x64 | SetupまたはポータブルZIP。Bun不要 | [Windows](./install/windows.md) |
 | Linux x64 | tar.gzを展開しinstall.shを実行。Bun不要 | [Linux](./install/linux.md) |
-| macOS | ソース起動またはブラウザ接続。専用インストーラーなし | [macOS](./install/macos.md) |
+| macOS | ローカルアプリ ZIP（arm64 / x64）。ソース起動またはブラウザ接続も可 | [macOS](./install/macos.md) |
 | Docker / Web | amd64またはarm64サーバーで起動 | [Docker](./install/docker.md) |
 
 ## ログインと初回設定
