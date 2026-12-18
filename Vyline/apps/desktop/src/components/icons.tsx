@@ -165,13 +165,6 @@ export const IconSmile = (p: IconProps) => (
   </svg>
 );
 
-export const IconSticker = (p: IconProps) => (
-  <svg {...base(p)}>
-    <path d="M4 5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2Z" />
-    <path d="M11 19v-4a2 2 0 0 1 2-2h4" />
-  </svg>
-);
-
 export const IconPlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M12 5v14M5 12h14" />

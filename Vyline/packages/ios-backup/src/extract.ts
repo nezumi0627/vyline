@@ -1,13 +1,12 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { createDecipheriv } from "node:crypto";
-import { join, dirname, basename } from "node:path";
-import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
 import { openBackup, closeBackup, type BackupManifest } from "./manifest.js";
-import { parseBplist, parseContentMetadata } from "./bplist.js";
+import { parseBplist } from "./bplist.js";
 import { unwrapKeyForClass } from "./keybag.js";
 
-export interface FileManifestEntry {
+interface FileManifestEntry {
   fileID: string;
   domain: string;
   relativePath: string;
@@ -306,20 +305,4 @@ function decryptAesCbc(data: Uint8Array, key: Uint8Array): Uint8Array {
   const decipher = createDecipheriv("aes-256-cbc", key, new Uint8Array(16));
   decipher.setAutoPadding(false);
   return new Uint8Array(Buffer.concat([decipher.update(data), decipher.final()]));
-}
-
-function readUInt64BE(buf: Uint8Array, offset: number): number {
-  let result = 0;
-  for (let i = 0; i < 8; i++) {
-    result = (result << 8) | (buf[offset + i] ?? 0);
-  }
-  return result;
-}
-
-function readUIntBE(buf: Uint8Array, offset: number, size: number): number {
-  let result = 0;
-  for (let i = 0; i < size; i++) {
-    result = (result << 8) | (buf[offset + i] ?? 0);
-  }
-  return result;
 }

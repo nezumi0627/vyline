@@ -545,17 +545,6 @@ export function createSendSlice(
             return;
           }
           if (res.message) {
-            // 送信レスポンスの実証用ログ（ID・キー名のみ。トークン等は出さない）
-            try {
-              const meta = (res.message.contentMetadata ?? null) as Record<string, unknown> | null;
-              console.debug("[vyline] combination sticker sent", {
-                messageId: res.message.id,
-                metaKeys: meta ? Object.keys(meta) : null,
-                csstkId: typeof meta?.CSSTKID === "string" ? meta.CSSTKID : null,
-              });
-            } catch {
-              /* ignore */
-            }
             const contactCache = buildContactCache(get().chats);
             const mapped = mapMessage(
               res.message,

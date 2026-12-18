@@ -63,7 +63,7 @@ export function sendFailureStatus(result: { deliveryStatus?: string }): Message[
   return "failed";
 }
 
-export function isDataUrl(value?: string): boolean {
+function isDataUrl(value?: string): boolean {
   return typeof value === "string" && value.startsWith("data:");
 }
 

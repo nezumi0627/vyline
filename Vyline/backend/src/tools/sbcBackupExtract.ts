@@ -227,12 +227,12 @@ async function main(): Promise<void> {
   }
   try {
     if (lkbsClaim) {
-      const hdr = (await backupRpc(
+      await backupRpc(
         base,
         "restoreLifetimeKeyBackupHeader",
         { request: { restoreClaim: Buffer.from(lkbsClaim) } },
         "/LKBS4",
-      )) as { recoveryKey?: unknown } | undefined;
+      );
       console.log("[lkbs] header restored (recovery key value redacted)");
     }
 

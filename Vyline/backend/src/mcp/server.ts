@@ -21,7 +21,7 @@ import {
 
 export { closeVylineMcpSessions };
 
-export interface VylineMcpServerOptions {
+interface VylineMcpServerOptions {
   /** 指定時はこのアカウント ID 以外を拒否する (HTTP 経由のトークン制限用)。 */
   allowedAccountIds?: readonly string[] | undefined;
   /** stdio 用: サーバー終了時に LINE セッションを片付ける。 */

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { getDataDir } from "../storage/dataDir.js";
 import { generateVapidKeys, type VapidKeys } from "./webPush.js";
 
-export interface PushSubscriptionRecord {
+interface PushSubscriptionRecord {
   accountId: string;
   endpoint: string;
   keys: { p256dh: string; auth: string };

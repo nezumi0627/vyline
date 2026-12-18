@@ -38,10 +38,6 @@ export class VylineStorage<T extends object> {
     return join(dataDir(), `vyline-${this.namespace}-${accountId}.json`);
   }
 
-  peek(accountId: string): T | undefined {
-    return this.memory.get(accountId);
-  }
-
   async load(accountId: string): Promise<T> {
     const cached = this.memory.get(accountId);
     if (cached) return cached;
@@ -96,11 +92,6 @@ export class VylineStorage<T extends object> {
     this.memory.set(accountId, data);
     this.scheduleSave(accountId);
     return data;
-  }
-
-  async replace(accountId: string, data: T): Promise<void> {
-    this.memory.set(accountId, data);
-    this.scheduleSave(accountId);
   }
 
   private scheduleSave(accountId: string): void {

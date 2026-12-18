@@ -6,7 +6,7 @@
  */
 import { captureBackendFetch } from "@/api/client";
 
-export type WebPushEnableResult =
+type WebPushEnableResult =
   | { ok: true }
   | { ok: false; reason: "unsupported" | "denied" | "server" };
 
@@ -30,7 +30,7 @@ export function registerServiceWorker(): void {
   });
 }
 
-export function isWebPushSupported(): boolean {
+function isWebPushSupported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 

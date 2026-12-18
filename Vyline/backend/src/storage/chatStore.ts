@@ -11,13 +11,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { Database } from "bun:sqlite";
 import { dirname, join } from "node:path";
-import type {
-  Chat,
-  Message,
-  MessageContentMeta,
-  MessageReaction,
-  MessageSnapshot,
-} from "@vyline/types";
+import type { Chat, Message, MessageSnapshot } from "@vyline/types";
 import { childLogger } from "../logger.js";
 import { accountFile, ensureAccount } from "./accountDirs.js";
 import type { StoredChat, StoredMessage } from "./chatStoreTypes.js";
@@ -29,7 +23,6 @@ import {
   isStoredMessageDeleted,
   markMessagesReadThrough,
   readChatMeta,
-  readStoredChat,
   readStoredChatById,
   readStoredChats,
   readLatestStoredMessage,

@@ -13,7 +13,7 @@
 import { ensureSubdeviceAuthCookies } from "../api/client.js";
 
 /** server heartbeat (20s) の 3 倍。これを超えて無言なら半開きとみなす。 */
-export const EVENTS_STREAM_HEARTBEAT_TIMEOUT_MS = 60_000;
+const EVENTS_STREAM_HEARTBEAT_TIMEOUT_MS = 60_000;
 const RECONNECT_MIN_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 const EVENTSOURCE_CLOSED = 2;
@@ -43,7 +43,7 @@ type EventSourceLike = {
   addEventListener(type: string, listener: (ev: { data?: unknown }) => void): void;
 };
 
-export interface EventsStreamDeps {
+interface EventsStreamDeps {
   accountId: string;
   /** drain 済みカーソル（store runtime の eventPollCursor） */
   getCursor: () => number;
@@ -61,7 +61,7 @@ export interface EventsStreamDeps {
   heartbeatTimeoutMs?: number;
 }
 
-export interface EventsStreamController {
+interface EventsStreamController {
   close(): void;
   isLive(): boolean;
 }

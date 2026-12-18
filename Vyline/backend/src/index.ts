@@ -215,7 +215,7 @@ app.use("*", async (c, next) => {
   }
   if (thrown) throw thrown;
 });
-app.get("/metrics", (c) => {
+app.get("/metrics", (_c) => {
   const mem = process.memoryUsage();
   const cpu = process.cpuUsage(cpuBaseline);
   const body = [
@@ -289,7 +289,7 @@ app.get("/openapi.json", (c) => c.json(lineOpenApiSpec));
 app.get("/docs", (c) => docsHtml(c));
 app.get("/swagger", (c) => docsHtml(c));
 
-function docsHtml(c: Context): Response {
+function docsHtml(_c: Context): Response {
   const html = `<!doctype html>
 <html lang="ja">
   <head>

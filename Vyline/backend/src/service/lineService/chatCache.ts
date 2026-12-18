@@ -38,7 +38,7 @@ const messageBoxesCache = new TtlCache<any[]>({ ttlMs: null, maxSize: 64 });
 
 const MESSAGE_BOXES_CACHE_MS = Number(process.env.VYLINE_MESSAGE_BOXES_CACHE_MS ?? 20_000);
 
-export type IncomingWatermarkState = {
+type IncomingWatermarkState = {
   head: string;
   headCursor: any;
   id: string | null;
@@ -191,13 +191,6 @@ export async function fetchIncomingWatermarkFromHistory(
   );
   return incomingWatermarkPageResult(messages, selfMid);
 }
-
-/** チャット一覧の送信連投より前にある受信IDも取得できるよう、直近10件を要求する。 */
-const DESKTOP_MESSAGE_BOX_LIST_REQUEST = {
-  activeOnly: true,
-  withUnreadCount: true,
-  lastMessagesPerMessageBoxCount: 10,
-} as const;
 
 /**
  * Desktop 準拠: 全メッセージボックスを取得（activeOnly=false）。
