@@ -11,7 +11,7 @@ export function isSubdeviceAuthRequest(path: string, method: string): boolean {
   return method === "GET" && /^\/(?:api\/)?auth\/(?:accounts|sessions)$/.test(path);
 }
 
-export type AccountScope = { kind: "accountId" | "mid"; value: string };
+type AccountScope = { kind: "accountId" | "mid"; value: string };
 
 export function scopedAccount(path: string): AccountScope | null {
   const accountMatch = path.match(/^\/(?:api\/)?(?:line|beta\/agent-i|push)\/([^/]+)(?:\/|$)/);

@@ -22,7 +22,7 @@ export interface VapidKeys {
   privateJwk: JsonWebKey;
 }
 
-export interface PushSubscriptionLike {
+interface PushSubscriptionLike {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }

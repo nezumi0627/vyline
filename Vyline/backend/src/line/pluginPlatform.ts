@@ -253,7 +253,7 @@ export async function removeInstalledPlugin(id: string): Promise<void> {
   });
 }
 
-export async function verifyPluginIntegrity(record: InstalledPluginRecord): Promise<boolean> {
+async function verifyPluginIntegrity(record: InstalledPluginRecord): Promise<boolean> {
   try {
     const zip = await readFile(join(pluginDir(record.id), "plugin.zip"));
     return createHash("sha256").update(zip).digest("hex") === record.sha256;

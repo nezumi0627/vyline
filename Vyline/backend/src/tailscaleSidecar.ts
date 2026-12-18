@@ -20,7 +20,7 @@ type SidecarProcess = ChildProcess & {
 const CONTROL_ADDR = process.env.VYLINE_TAILSCALE_CONTROL_ADDR ?? "127.0.0.1:48157";
 const MAX_RESTARTS = 5;
 
-export type SidecarState = "running" | "stopped" | "unavailable" | "disabled";
+type SidecarState = "running" | "stopped" | "unavailable" | "disabled";
 
 let child: ChildProcess | null = null;
 let state: SidecarState = "unavailable";
@@ -41,7 +41,7 @@ function resolveSidecarBinary(): string | null {
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
-export function tailscaleSidecarState(): SidecarState {
+function tailscaleSidecarState(): SidecarState {
   if (process.env.VYLINE_TAILSCALE_SIDECAR === "off") return "disabled";
   return state;
 }

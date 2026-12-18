@@ -40,12 +40,7 @@ import {
   fetchPreviousMessagesRpc,
 } from "./chatCache.js";
 import { fetchChatMemberMids, fetchContactProfile } from "./contacts.js";
-import {
-  READ_RANGE_BG_MS,
-  applyReadReceiptsToMessages,
-  fetchReadRanges,
-  readRangeBgAt,
-} from "./readReceipts.js";
+import { applyReadReceiptsToMessages, fetchReadRanges, readRangeBgAt } from "./readReceipts.js";
 
 /** contentMetadata を string map に正規化（FLEX_JSON が object のとき stringify） */
 function normalizeContentMetadata(meta: unknown): MessageContentMeta | null {
@@ -522,7 +517,6 @@ export async function fetchMessagesInner(
     };
   } else {
     const cacheKey = `${accountId}:${chatMid}`;
-    const now = Date.now();
     const missAt = boxCursorMiss.has(cacheKey);
     if (missAt) {
       // 最近空ボックスだった — getMessageBoxes をスキップして chatMid で合成カーソル

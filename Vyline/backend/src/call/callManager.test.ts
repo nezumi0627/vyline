@@ -96,7 +96,7 @@ test("video websocket validates and relays VP8 packets without buffering them", 
   } as never);
   const accountId = `video-call-${crypto.randomUUID()}`;
   const messages: unknown[][] = [[], []];
-  const sockets = messages.map((received, index) => ({
+  const sockets = messages.map((received) => ({
     data: { accountId, sessionId: "", media: "video" as const },
     send(value: unknown) {
       received.push(value);

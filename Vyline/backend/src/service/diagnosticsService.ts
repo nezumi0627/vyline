@@ -144,7 +144,7 @@ export async function configureDiagnostics(
     1,
     Math.min(30, Math.round(patch.retentionDays ?? current.debug.retentionDays)),
   );
-  const settings = await saveAccountSettings(mid, {
+  await saveAccountSettings(mid, {
     debug: {
       ...current.debug,
       ...patch,

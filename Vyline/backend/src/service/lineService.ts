@@ -19,11 +19,7 @@ import { loadLockedChats, setChatLocked } from "../storage/chatLockStore.js";
 
 export { loadLockedChats, setChatLocked };
 
-export {
-  ChatLockedError,
-  assertChatUnlocked,
-  NotLoggedInError,
-} from "./lineService/runtime.js";
+export { ChatLockedError, NotLoggedInError } from "./lineService/runtime.js";
 export {
   incomingWatermarkHead,
   incomingIdFromRawMessages,

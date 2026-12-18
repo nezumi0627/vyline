@@ -10,7 +10,7 @@
  */
 
 /** アカウント単位で解放できるキャッシュの最小インターフェース */
-export interface AccountClearableCache {
+interface AccountClearableCache {
   clearAccount(accountId: string): void;
 }
 
@@ -89,11 +89,6 @@ export class TtlCache<V> implements AccountClearableCache {
     return this.freshEntry(key, now) !== undefined;
   }
 
-  /** 記録時刻。TTL 切れでも返す（throttle 間隔の判定用） */
-  lastAt(key: string): number | undefined {
-    return this.map.get(key)?.at;
-  }
-
   set(key: string, value: V, opts?: { at?: number; ttlMs?: number | null }): void {
     this.map.delete(key);
     this.map.set(key, {
@@ -110,14 +105,6 @@ export class TtlCache<V> implements AccountClearableCache {
 
   delete(key: string): boolean {
     return this.map.delete(key);
-  }
-
-  clear(): void {
-    this.map.clear();
-  }
-
-  keys(): IterableIterator<string> {
-    return this.map.keys();
   }
 
   get size(): number {
@@ -150,10 +137,6 @@ export class KeyedSet implements AccountClearableCache {
 
   delete(key: string): boolean {
     return this.set.delete(key);
-  }
-
-  clear(): void {
-    this.set.clear();
   }
 
   get size(): number {
@@ -191,10 +174,6 @@ export class InflightCache<T> implements AccountClearableCache {
     };
     task.then(cleanup, cleanup);
     return task;
-  }
-
-  delete(key: string): boolean {
-    return this.map.delete(key);
   }
 
   get size(): number {

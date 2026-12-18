@@ -117,7 +117,7 @@ export function withRestoredPrefs<T extends { id: string; pinned?: boolean; loca
   };
 }
 
-export function indexReadIntervalsV4(
+function indexReadIntervalsV4(
   intervals: Array<{ readerMid: string; startMessageId: string; endMessageId: string }>,
 ) {
   const byReader = new Map<string, Array<{ start: bigint; end: bigint }>>();
@@ -143,7 +143,7 @@ export function indexReadIntervalsV4(
   return index;
 }
 
-export function readersAtMessageV4(
+function readersAtMessageV4(
   index: Map<string, { starts: bigint[]; prefixEnds: bigint[] }>,
   messageId: bigint,
 ): string[] {

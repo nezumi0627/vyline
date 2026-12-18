@@ -14,7 +14,7 @@ import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");
 
-export type LiffError = { statusCode: number | string; statusMessage: string };
+type LiffError = { statusCode: number | string; statusMessage: string };
 
 export function isLiffError(res: unknown): LiffError | null {
   if (!res || typeof res !== "object" || !("statusCode" in res) || !("statusMessage" in res)) {
@@ -50,7 +50,7 @@ export function handleError(err: unknown, c: Context<any, any, any>) {
     return c.json({ ok: false, error: err.message }, 403);
   }
   if (err instanceof ChatLockedError) {
-    return c.json({ ok: false, error: err.message, code: "CHAT_LOCKED" }, 423);
+    return c.json({ ok: false, error: err.message, code: err.code }, 423);
   }
   const message = err instanceof Error ? err.message : String(err);
   const code =

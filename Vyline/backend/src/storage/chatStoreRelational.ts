@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { MessageContentMeta, MessageReaction, MessageSnapshot } from "@vyline/types";
+import type { MessageReaction, MessageSnapshot } from "@vyline/types";
 import type { StoredChat, StoredMessage } from "./chatStoreTypes.js";
 import { migrateOnce, sqlite } from "./sqlite.js";
 import { ensureReadEngineV4Schema } from "./readEngineV4.js";

@@ -1,5 +1,4 @@
 import { getClient } from "../line/clientManager.js";
-import type { VylineClient } from "@vyline/protocol";
 
 export class AuthService {
   /**

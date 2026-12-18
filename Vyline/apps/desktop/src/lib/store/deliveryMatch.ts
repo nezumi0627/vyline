@@ -28,7 +28,7 @@ const STICON_PLACEHOLDER = "\uFFFC";
  * 以前は 15 秒許していたが、それだけだと直前の別送信まで候補に入る。
  * 送信開始時点の既知 ID 除外と併用しつつ 3 秒まで絞る。
  */
-export const DELIVERY_MATCH_TIME_TOLERANCE_MS = 3_000;
+const DELIVERY_MATCH_TIME_TOLERANCE_MS = 3_000;
 
 /**
  * 送信開始時点で画面に確定済みだったメッセージ ID を集める。
@@ -96,7 +96,7 @@ export function stickerIdFromUrl(url: string | undefined): string | null {
 }
 
 /** 本文中の sticon プレースホルダの出現位置（UTF-16 code units）を返す */
-export function sticonPlaceholderPositions(text: string): number[] {
+function sticonPlaceholderPositions(text: string): number[] {
   const positions: number[] = [];
   let idx = text.indexOf(STICON_PLACEHOLDER);
   while (idx !== -1) {
@@ -139,7 +139,7 @@ function matchesSticons(m: Message, c: TextDeliveryCriteria): boolean {
   return true;
 }
 
-export function matchesDelivery(m: Message, c: DeliveryCriteria): boolean {
+function matchesDelivery(m: Message, c: DeliveryCriteria): boolean {
   if (!matchesBase(m, c)) return false;
   switch (c.type) {
     case "text": {

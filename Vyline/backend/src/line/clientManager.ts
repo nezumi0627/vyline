@@ -272,11 +272,6 @@ export function enqueueTalkRpcBackground<T>(accountId: string, work: () => Promi
   });
 }
 
-/** @deprecated 送信などユーザー操作には使わない */
-export function enqueueTalkRpc<T>(accountId: string, work: () => Promise<T>): Promise<T> {
-  return enqueueTalkRpcBackground(accountId, work);
-}
-
 /** 送信など — Desktop 同様 Push を維持したまま即実行 */
 export function runTalkRpcImmediate<T>(accountId: string, work: () => Promise<T>): Promise<T> {
   void accountId;
@@ -294,24 +289,6 @@ export function runTalkRpcImmediate<T>(accountId: string, work: () => Promise<T>
  */
 const sendQueue = new Map<string, Promise<unknown>>();
 const SEND_TIMEOUT_MS = Number(process.env.VYLINE_SEND_TIMEOUT_MS ?? 25_000);
-
-function withSendTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timeoutId = setTimeout(() => {
-      reject(new Error(`send timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-    p.then(
-      (value) => {
-        clearTimeout(timeoutId);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timeoutId);
-        reject(error);
-      },
-    );
-  });
-}
 
 export function runSendRpc<T>(
   accountId: string,
@@ -380,19 +357,6 @@ export function runTalkFetchUrgent<T>(accountId: string, work: () => Promise<T>)
   const next = gate.chain.catch(() => undefined).then(run);
   gate.chain = next;
   return next;
-}
-
-/** @deprecated 送信には runTalkRpcImmediate、取得には runTalkFetchUrgent */
-export function runTalkRpcUrgent<T>(accountId: string, work: () => Promise<T>): Promise<T> {
-  return runTalkFetchUrgent(accountId, work);
-}
-
-/** @deprecated */
-export async function withTalkChannelIdle<T>(
-  accountId: string,
-  work: () => Promise<T>,
-): Promise<T> {
-  return enqueueTalkRpcBackground(accountId, work);
 }
 
 function loginInit(accountId: string) {

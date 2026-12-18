@@ -32,7 +32,7 @@ export const OPS_POISON_THRESHOLD = parseOpsPoisonThreshold(
   process.env.VYLINE_OPS_POISON_THRESHOLD,
 );
 
-export type TrackedOperation = {
+type TrackedOperation = {
   type?: string | number;
   param1?: string;
   param2?: string;
@@ -75,7 +75,7 @@ export function noteOpSuccess(accountId: string, opKey: string): void {
   failureCounts.delete(`${accountId}:${opKey}`);
 }
 
-export type OpFailureVerdict = { attempts: number; quarantined: boolean };
+type OpFailureVerdict = { attempts: number; quarantined: boolean };
 
 /**
  * op の失敗を記録する。連続失敗が閾値に達したら退避し、ops-quarantine.jsonl に

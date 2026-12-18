@@ -11,8 +11,8 @@ export const LAN_ACCESS = process.env.VYLINE_LAN_ACCESS === "true";
 // EventSource (events/stream) はブラウザからカスタムヘッダを送れない。
 // query param はプロキシのアクセスログに残るため、そのパスに限って専用 cookie を受け付ける。
 // 他ルートは従来どおりヘッダのみ。
-export const SUBDEVICE_TOKEN_COOKIE = "vyline-sd-token";
-export const SUBDEVICE_INSTALLATION_COOKIE = "vyline-sd-installation";
+const SUBDEVICE_TOKEN_COOKIE = "vyline-sd-token";
+const SUBDEVICE_INSTALLATION_COOKIE = "vyline-sd-installation";
 
 function isEventsStreamRequest(path: string) {
   return /^\/(?:api\/)?line\/[^/]+\/events\/stream$/.test(path);
