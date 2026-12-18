@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { calculateVisibleRange } from "./useVirtualList.js";
+import { calculateVisibleRange, maxScrollTop } from "./useVirtualList.js";
+
+test("maxScrollTop is the bottom scroll position, clamped at zero", () => {
+  const el = (scrollHeight: number, clientHeight: number) =>
+    ({ scrollHeight, clientHeight }) as HTMLElement;
+  expect(maxScrollTop(el(1000, 400))).toBe(600);
+  expect(maxScrollTop(el(300, 400))).toBe(0);
+  expect(maxScrollTop(el(400, 400))).toBe(0);
+});
 
 test("virtualized window includes more rows when the viewport grows without scrolling", () => {
   const offsets = Array.from({ length: 100 }, (_, index) => index * 10);
