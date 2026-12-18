@@ -46,7 +46,7 @@ bun run test:api   # 全エンドポイント smoke test
 
 ## Step 3: 拡張資料を確認する
 
-プラグインの実行基盤と SDK は削除済みで、現行版には管理 API と設定 UI がありません。
+旧プラグイン基盤（vyline-plugin サブモジュール）は削除済みですが、現行版には管理 API（`GET /api/plugins` など）と設定画面（プラグイン）があります。現行仕様は[プラグインシステム](./plugin-system.md)を参照してください。
 
 ## Step 4: プロトコルに触れる（必要になったら）
 
@@ -71,7 +71,7 @@ bun run test:api   # backend 起動中
 A. AGENTS.md の「テスト環境」参照。許可されたテスト先のみ。
 
 **Q: プラグインが動かない**
-A. `loadable: true` になっているか GET plugins で確認。activate 失敗は backend ログ
+A. `GET /api/plugins` で対象プラグインの `enabled` と `active` を確認してください。`enabled: true` なのに `active: false` の場合は有効化に失敗しています。activate 失敗は backend ログ
 (`plugin:<id>` サブシステム) を見る。
 
 **Q: AI エージェントに作業させたい**

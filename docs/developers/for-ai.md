@@ -87,7 +87,7 @@ docs/
 
 ### プラグイン関連
 
-- 旧プラグイン基盤（vyline-plugin サブモジュール / pluginRuntime / pluginManager）は削除済み。新基盤は別途構築する。
+- 旧プラグイン基盤（vyline-plugin サブモジュール / pluginRuntime / pluginManager）は削除済み。現行のプラグイン管理 API（`GET /api/plugins` など）と設定画面（プラグイン）は存在し、仕様は [plugin-system.md](./plugin-system.md) を参照すること。
 
 ### プロトコル変更
 
