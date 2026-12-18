@@ -174,7 +174,3 @@ export function messagePreview(m: Message): string {
     }
   }
 }
-export function initial(name: string): string {
-  const t = (name || "?").trim();
-  return t ? t.charAt(0).toUpperCase() : "?";
-}

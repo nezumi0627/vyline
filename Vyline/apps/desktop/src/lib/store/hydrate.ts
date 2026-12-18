@@ -4,13 +4,19 @@
 
 import type { State, StoreGet, StoreSet } from "./state.js";
 import { getDismissedChatMids, getRestoredChatMids } from "../../utils/dismissedChats.js";
-import { buildMembersFromMessages, looksLikeMid, mapChat, mapMessage } from "../mappers.js";
+import {
+  buildMembersFromMessages,
+  initial,
+  mapChat,
+  mapMessage,
+  mergeGroupMembers,
+  resolveDisplayName,
+} from "../mappers.js";
 import {
   countReceivedMessages,
   resolveInitialUnreadScrollTarget,
 } from "../readReceiptSelection.js";
 import type { Message } from "../store-types.js";
-import { initial } from "./messageUtils.js";
 import {
   applyReadWatermarkLocal,
   resolveDeferredPeerMessages,
@@ -60,23 +66,13 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
           const base = mapChat(c, hiddenMids.has(c.mid), contactCache);
           const previous = previousChats.get(c.mid);
           const cached = contactCache.get(c.mid);
+          const resolvedName = resolveDisplayName(base.name, cached?.name);
           const mapped = {
             ...base,
             lastIncomingMessageId: base.lastIncomingMessageId ?? previous?.lastIncomingMessageId,
             avatarUrl: base.avatarUrl || cached?.thumbnailUrl,
-            name:
-              base.name && !looksLikeMid(base.name)
-                ? base.name
-                : cached?.name && !looksLikeMid(cached.name)
-                  ? cached.name
-                  : base.name,
-            avatar: initial(
-              base.name && !looksLikeMid(base.name)
-                ? base.name
-                : cached?.name && !looksLikeMid(cached.name)
-                  ? cached.name
-                  : base.name,
-            ),
+            name: resolvedName,
+            avatar: initial(resolvedName),
           };
           const deferred = deferredPeerMessagesByChat.get(c.mid);
           if (deferred && (mapped.lastIncomingMessageId || activeChatId === c.mid)) {
@@ -194,12 +190,7 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
           .filter((c) => !dismissed.has(c.id) || restored.has(c.id))
           .map((c) => {
             const prev = previousChats.get(c.id);
-            const mergedName =
-              c.name && !looksLikeMid(c.name)
-                ? c.name
-                : prev?.name && !looksLikeMid(prev.name)
-                  ? prev.name
-                  : c.name;
+            const mergedName = resolveDisplayName(c.name, prev?.name);
             const hiddenFromPrev = hiddenByPrev.get(c.id);
             return prev
               ? {
@@ -283,21 +274,7 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
             c.id === chatId && c.type === "group"
               ? {
                   ...c,
-                  members: members.map((m) => {
-                    const prev = c.members?.find((p) => p.id === m.id);
-                    const name =
-                      m.name && !looksLikeMid(m.name)
-                        ? m.name
-                        : prev?.name && !looksLikeMid(prev.name)
-                          ? prev.name
-                          : m.name;
-                    return {
-                      ...m,
-                      name,
-                      avatar: initial(name),
-                      avatarUrl: m.avatarUrl || prev?.avatarUrl,
-                    };
-                  }),
+                  members: mergeGroupMembers(members, c.members),
                 }
               : c,
           ),

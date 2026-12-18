@@ -1,3 +1,5 @@
+import { compareStringIds } from "./compareIds.js";
+
 type ReadReceiptCandidate = {
   id: string;
   chatId: string;
@@ -5,22 +7,12 @@ type ReadReceiptCandidate = {
   createdAt: number;
 };
 
-function compareIdsDescending(left: string, right: string): number {
-  try {
-    const leftId = BigInt(left);
-    const rightId = BigInt(right);
-    return leftId === rightId ? 0 : leftId > rightId ? 1 : -1;
-  } catch {
-    return left.localeCompare(right);
-  }
-}
-
 export function isAtOrBeforeReadPosition(
   message: Pick<ReadReceiptCandidate, "id" | "createdAt">,
   position: Pick<ReadReceiptCandidate, "id" | "createdAt">,
 ): boolean {
   if (message.createdAt !== position.createdAt) return message.createdAt < position.createdAt;
-  return compareIdsDescending(message.id, position.id) <= 0;
+  return compareStringIds(message.id, position.id) <= 0;
 }
 
 export function findLatestReceivedMessage<T extends ReadReceiptCandidate>(
@@ -34,7 +26,7 @@ export function findLatestReceivedMessage<T extends ReadReceiptCandidate>(
     if (
       !latest ||
       message.createdAt > latest.createdAt ||
-      (message.createdAt === latest.createdAt && compareIdsDescending(message.id, latest.id) > 0)
+      (message.createdAt === latest.createdAt && compareStringIds(message.id, latest.id) > 0)
     ) {
       latest = message;
     }
@@ -77,7 +69,7 @@ export function findUnreadAnchorByCount<T extends ReadReceiptCandidate>(
     )
     .sort((left, right) => {
       if (left.createdAt !== right.createdAt) return left.createdAt - right.createdAt;
-      return compareIdsDescending(left.id, right.id);
+      return compareStringIds(left.id, right.id);
     });
   if (received.length === 0) return undefined;
   return received[Math.max(0, received.length - Math.floor(unreadCount))];

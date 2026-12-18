@@ -7,13 +7,15 @@ import { api } from "../../api/client.js";
 import { getDismissedChatMids, getRestoredChatMids } from "../../utils/dismissedChats.js";
 import {
   buildMembersFromMessages,
-  looksLikeMid,
+  initial,
   mapChat,
   mapMessage,
+  mergeGroupMembers,
+  resolveDisplayName,
   type ContactInfo,
 } from "../mappers.js";
 import type { Message, MessageState } from "../store-types.js";
-import { initial, mergePreservingComboStickerPreview } from "./messageUtils.js";
+import { mergePreservingComboStickerPreview } from "./messageUtils.js";
 import { withRestoredPrefs } from "./readWatermarks.js";
 import {
   RECENTLY_READ_WINDOW_MS,
@@ -61,12 +63,7 @@ export function createRefreshSlice(
               .map((c) => {
                 const base = mapChat(c, hidden.has(c.mid));
                 const prev = st.chats.find((p) => p.id === c.mid);
-                const name =
-                  base.name && !looksLikeMid(base.name)
-                    ? base.name
-                    : prev?.name && !looksLikeMid(prev.name)
-                      ? prev.name
-                      : base.name;
+                const name = resolveDisplayName(base.name, prev?.name);
                 const recentlyKey = accountChatKey(accountId, c.mid);
                 const recentAt = recentlyReadAt.get(recentlyKey);
                 const isRecentlyRead =
@@ -293,21 +290,7 @@ export function createRefreshSlice(
                 c.id === chatId && c.type === "group"
                   ? {
                       ...c,
-                      members: members.map((m) => {
-                        const prev = c.members?.find((p) => p.id === m.id);
-                        const name =
-                          m.name && !looksLikeMid(m.name)
-                            ? m.name
-                            : prev?.name && !looksLikeMid(prev.name)
-                              ? prev.name
-                              : m.name;
-                        return {
-                          ...m,
-                          name,
-                          avatar: initial(name),
-                          avatarUrl: m.avatarUrl || prev?.avatarUrl,
-                        };
-                      }),
+                      members: mergeGroupMembers(members, c.members),
                     }
                   : c,
               ),

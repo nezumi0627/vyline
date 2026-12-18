@@ -1,57 +1,20 @@
 import { tr as uiText } from "@/i18n";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { api } from "@/api/client";
-import { useStore } from "@/lib/store";
-import { resolveDiagnosticsMid } from "@/lib/diagnosticsMid";
+import { useResolvedDiagnosticsMid } from "@/lib/diagnosticsMid";
+import { downloadBlob } from "@/utils/clipboard";
 import { Row, Card, Section } from "@/components/settings/shared";
 
 export function HandoffSection() {
-  const mid = useStore((s) => s.self.mid);
-  const accountId = useStore((s) => s.accountId);
-  const updateSelf = useStore((s) => s.updateSelf);
-  const [resolvedProfile, setResolvedProfile] = useState<{
-    accountId: string;
-    mid: string;
-  } | null>(null);
+  const diagnosticMid = useResolvedDiagnosticsMid();
   const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => {
-    if (resolveDiagnosticsMid(mid ?? undefined, accountId ?? undefined)) {
-      return;
-    }
-    if (!accountId) return;
-    setResolvedProfile(null);
-    let cancelled = false;
-    void api.line
-      .getProfile(accountId)
-      .then((result) => {
-        if (cancelled || !result.ok || !result.profile?.mid) return;
-        setResolvedProfile({ accountId, mid: result.profile.mid });
-        updateSelf({ mid: result.profile.mid });
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [accountId, mid, updateSelf]);
-  const diagnosticMid = resolveDiagnosticsMid(
-    mid ?? (resolvedProfile?.accountId === accountId ? resolvedProfile.mid : undefined),
-    accountId ?? undefined,
-  );
-  const download = (name: string, content: BlobPart, type: string) => {
-    const url = URL.createObjectURL(new Blob([content], { type }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = name;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
   const exportHandoff = async () => {
     if (!diagnosticMid)
       return setMessage("MIDを取得できていません。同期完了後に再試行してください");
     try {
       const result = await api.handoff.export(diagnosticMid);
       const bytes = Uint8Array.from(atob(result.archiveBase64), (char) => char.charCodeAt(0));
-      download(result.filename, bytes, "application/zip");
+      downloadBlob(new Blob([bytes], { type: "application/zip" }), result.filename);
       setMessage("引継ぎZIPを作成しました");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "引継ぎZIPの作成に失敗しました");

@@ -46,10 +46,37 @@ function colorForId(id: string): string {
   return COLORS[h % COLORS.length]!;
 }
 
-function initial(name: string): string {
+export function initial(name: string): string {
   const t = (name || "?").trim();
   if (!t || looksLikeMid(t)) return "?";
   return t.charAt(0).toUpperCase();
+}
+
+/**
+ * 表示名の解決: current が MID でなければ current、だめなら prev が MID でなければ prev、
+ * どちらも使えなければ current を返す（hydrate / refresh の 5 箇所で共通）。
+ */
+export function resolveDisplayName(
+  current: string | null | undefined,
+  prev: string | null | undefined,
+): string {
+  if (current && !looksLikeMid(current)) return current;
+  if (prev && !looksLikeMid(prev)) return prev;
+  return current ?? "";
+}
+
+/** グループメンバーの表示名マージ: 新しい名前を優先し、MID なら旧名を残す。 */
+export function mergeGroupMembers(members: Member[], prevMembers?: Member[]): Member[] {
+  return members.map((m) => {
+    const prev = prevMembers?.find((p) => p.id === m.id);
+    const name = resolveDisplayName(m.name, prev?.name);
+    return {
+      ...m,
+      name,
+      avatar: initial(name),
+      avatarUrl: m.avatarUrl || prev?.avatarUrl,
+    };
+  });
 }
 
 function sanitizeText(text: string | null | undefined): string | undefined {
@@ -130,7 +157,7 @@ function parsePostNotification(meta: Record<string, unknown> | null) {
   return { kind: "unknown" as const, homeId };
 }
 
-function resolveDisplayName(
+function resolveChatDisplayName(
   raw: string | null | undefined,
   fallbackMid: string,
   contact?: ContactInfo,
@@ -149,7 +176,7 @@ export function mapChat(
 ): Chat {
   const isGroup = c.kind === "group" || c.kind === "room";
   const contact = contactCache?.get(c.mid);
-  const name = resolveDisplayName(c.name, c.mid, contact);
+  const name = resolveChatDisplayName(c.name, c.mid, contact);
   const avatarUrl = c.thumbnailUrl || contact?.thumbnailUrl;
   const left = Boolean(c.left);
   return {
@@ -647,12 +674,12 @@ export function mapCommonGroups(groups: CommonGroupSummary[], chats: Chat[]): Ch
   return groups.map((g) => {
     const local = byId.get(g.chatMid);
     const name = local?.name && !looksLikeMid(local.name) ? local.name : g.name;
-    const initial = (name || "G").trim().charAt(0).toUpperCase();
+    const firstChar = (name || "G").trim().charAt(0).toUpperCase();
     return {
       id: g.chatMid,
       type: "group",
       name,
-      avatar: looksLikeMid(initial) ? "G" : initial,
+      avatar: looksLikeMid(firstChar) ? "G" : firstChar,
       avatarUrl: g.thumbnailUrl || local?.avatarUrl,
       color: local?.color ?? "#7c5cff",
       status: "グループ",

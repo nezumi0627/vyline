@@ -1,4 +1,5 @@
 import type { Message } from "../types/index.js";
+import { compareStringIds } from "./compareIds.js";
 
 export const HISTORY_PAGE_SIZE = 100;
 export const MAX_LOCAL_HISTORY_LIMIT = 10_000;
@@ -10,20 +11,9 @@ export type ChatHistoryWindow = {
   touchedAt: number;
 };
 
-function compareMessageIds(left: string, right: string): number {
-  if (left === right) return 0;
-  try {
-    const a = BigInt(left);
-    const b = BigInt(right);
-    return a < b ? -1 : 1;
-  } catch {
-    return left.localeCompare(right);
-  }
-}
-
 function compareHistoryMessagesOldestFirst(left: Message, right: Message): number {
   const byTime = left.createdTime - right.createdTime;
-  return byTime || compareMessageIds(left.id, right.id);
+  return byTime || compareStringIds(left.id, right.id);
 }
 
 /**
