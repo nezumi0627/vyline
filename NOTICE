@@ -1,0 +1,18 @@
+Vyline — Notices
+
+tqmane/vyline 由来のコードについて
+-----------------------------------
+
+Vyline には、tqmane（GitHub: tqmane）のフォーク tqmane/vyline で同氏が実装し、
+Vyline へ移植したコードが含まれています。対象は Android 版 LINE のデータベース
+インポート対応と、2026-09-19 の同期 PR #173〜#228 で移植した改善の一部です。
+詳細な出所は CONTRIBUTORS.md の「Ported contributions from tqmane/vyline」節を
+参照してください。
+
+tqmane のフォークでは、同氏の追加コードに PolyForm Noncommercial 1.0.0 が
+掲げられています。Vyline は MIT License のままとし、PolyForm の条件は
+Vyline の配布物には追加しません。
+
+2026-12-19、tqmane 本人（Discord）から DM で、次バージョン（1.2.4）の
+リリース許可と MIT 保持の確認を得ました（PolyForm の追加は不要とのこと）。
+この許諾は DM のみでの確認であり、GitHub 上の公開記録はまだありません。
