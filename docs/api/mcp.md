@@ -1,8 +1,8 @@
 # Vyline MCP Server
 
-最終更新: 2026-11-23
+最終更新: 2026-12-18
 
-Vyline can run as a local Model Context Protocol server over stdio. MCP clients launch the process; Vyline does not open a network listener.
+Vyline can run as a local Model Context Protocol server over stdio. MCP clients launch the process; the stdio server itself does not open a network listener. The same tools are also served over Streamable HTTP at `/mcp` by the backend — see [Public API](./public-api.md#mcp-over-http).
 
 ## Start
 
@@ -45,7 +45,7 @@ History page sizes are capped at 100 messages and receipt lookups at 100. Histor
 
 - stdio grants the connected MCP host the same local account access as the Vyline process. Connect only MCP clients you trust.
 - LINE data tools do not send messages, revoke messages, mark chats read, or change settings. Online tools may establish a session and save a refreshed local session token when the MCP process exits.
-- The server does not bind to a network interface. Remote HTTP MCP is not enabled.
+- The stdio server does not bind to a network interface. Remote HTTP MCP is served separately by the backend at `/mcp`, authenticated with a `/v1` bearer token (see [Public API](./public-api.md#mcp-over-http)).
 - MCP protocol output uses stdout; application logs go to stderr.
 - Online tools use only the explicitly selected saved account and disable background session watchers.
 
