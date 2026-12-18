@@ -44,6 +44,7 @@ The Worker sends all paths, including the UI and WebSocket endpoints, to the sam
 - Cloudflare preview: `npm run dev`; it builds the same container and requires Docker plus R2 credentials in `.dev.vars`.
 - Cloudflare deployment: `npm run deploy`; the running backend and frontend are served from the container.
 - Cloudflare SQLite runs on the container's local disk with the default WAL journaling and is replicated to R2 by Litestream; the JSON stores, media, and caches stay on the FUSE mount under `/mnt/vyline`.
+- Sleep behavior: the container sleeps after 30 minutes without requests (`sleepAfter = "30m"` in `worker.ts`). While asleep the backend stops and the LINE session is disconnected, so incoming messages and polling pause until the next request wakes the container (a cold start takes a few seconds). This deployment therefore does not provide the always-on single instance that `docs/deployment/paas.md` assumes for other PaaS targets; use it only when an occasional wake-up delay is acceptable.
 
 Do not use a public Worker hostname without Cloudflare Access. Vyline stores LINE session tokens and message/media data in the configured R2 bucket.
 
