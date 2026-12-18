@@ -48,6 +48,10 @@ bun run dev   # backend :3001 + frontend :5173
 
 詳細: [development.md](./development.md)
 
+### Git フック（pre-push）
+
+`bun install` 時にルート `package.json` の `postinstall` が `git config core.hooksPath .githooks` を実行し、push 前に `.githooks/pre-push` が `typecheck` → `lint` → `build` を走らせる。フックが動かない場合は `git config core.hooksPath` が `.githooks` を指しているか確認すること。`scripts/hooks/pre-push` は以前の導入先の残存で、現在は配線されていないため使わないこと。
+
 ### 並行開発は Git worktree を使う
 
 Vyline の推奨開発方式は **`1 task = 1 branch = 1 git worktree`** です。複数のAIエージェント、人間、IDEが同時に作業する場合も、repository全体をコピーせずタスクごとにworktreeを分離してください。

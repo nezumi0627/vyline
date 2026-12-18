@@ -1,5 +1,7 @@
 // Rebrand Nezu* → Vyline* across tracked source files.
 // Run: bun scripts/rebrand.ts  (or bun run file)
+// 注意: リブランドは終了済みの一過性スクリプト。再実行するとソースを書き換えるため実行しないこと。
+// 歴史的経緯として残置。
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 
