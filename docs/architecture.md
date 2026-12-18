@@ -81,9 +81,9 @@
 </section>
 <section class="directory-group directory-backend" aria-labelledby="directory-backend-title">
 <h3 id="directory-backend-title">アプリケーション層</h3>
-<div class="directory-entry"><code>backend/api/</code><span>Hono routers</span></div>
-<div class="directory-entry"><code>backend/service/</code><span>lineService などの業務処理</span></div>
-<div class="directory-entry"><code>backend/line/</code><span>clientManager とセッション</span></div>
+<div class="directory-entry"><code>backend/src/api/</code><span>Hono routers</span></div>
+<div class="directory-entry"><code>backend/src/service/</code><span>lineService などの業務処理</span></div>
+<div class="directory-entry"><code>backend/src/line/</code><span>clientManager とセッション</span></div>
 </section>
 <section class="directory-group directory-protocol" aria-labelledby="directory-protocol-title">
 <h3 id="directory-protocol-title">LINE通信</h3>

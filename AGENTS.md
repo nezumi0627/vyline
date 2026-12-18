@@ -32,7 +32,7 @@ README はユーザー向け入口。実装判断の正本にしない。
 
 ### AI が手間取りやすい点
 
-- `Vyline/packages/protocol`、`Vyline/packages/plugin`、`Vyline/packages/themes`、`tools` は submodule/workspace の境界が見えにくい。まず `bun run vyl:doctor` で状態を確認する。
+- `Vyline/packages/protocol`、`Vyline/packages/themes`、`tools` は Submodule、`Vyline/packages/plugin-sdk` は workspace パッケージで、境界が見えにくい。まず `bun run vyl:doctor` で状態を確認する。
 - docs整理では既存docsをテンプレートへ機械的に当て直さない。新規docsや大改修だけ `docs/templates/` を使い、既存docsは必要箇所だけ直す。
 - ドキュメントサイトは `docs/` の Markdown を `Vyline/website/site-data.js` の `documents` に登録して生成する。掲載済みページの本文は元の Markdown から毎回生成されるため、サイト用に本文を複製しない。掲載ページを追加・削除・改名したときは `documents` の登録も同じ変更に含め、タイトル・カテゴリ・概要を更新する。
 - ドキュメントを変更したら `bun run docs:site` で生成できることを確認する。生成物 `dist-landing/` はコミットせず、`main` への反映後は `.github/workflows/pages.yml` がサイトを自動ビルド・デプロイする。サイトのビルド・デプロイ設定を変える場合は、同workflowのPRチェックも通す。
@@ -45,6 +45,8 @@ README はユーザー向け入口。実装判断の正本にしない。
 ---
 
 ## 参照元・検索ツール
+
+> `Vyline/packages/protocol` / `Vyline/packages/themes` / `tools` は Submodule です。`git submodule update --init --recursive` で取得していない場合、この節やドキュメント索引でリンクしている先のファイルはローカルに存在しません。
 
 ### 検索ツール: RPC_DICTIONARY
 
@@ -72,7 +74,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 - `bun run vyline:find-native -- <name>` — Desktop LINE.exe 内シンボル検索 (unpack → string scan → Ghidra)
 - `bun run vyline:focus-recovered` — 逆コンパイル結果のキーワード分類
 - `tools/` — スタンドアロンツール (Git Submodule として [vyline-search](https://github.com/nezumi0627/vyline-search) リポジトリをリンク)
-- `Vyline/packages/plugin` — plugin-sdk + examples ([vyline-plugin](https://github.com/nezumi0627/vyline-plugin) を Submodule リンク)
+- `Vyline/packages/plugin-sdk` — plugin-sdk（workspace パッケージ。`vyline-plugin` リポジトリは Submodule ではない）
 - `Vyline/packages/themes` — VyTheme プリセット ([vyline-theme](https://github.com/nezumi0627/vyline-theme) を Submodule リンク)
 - `source/desktop/` — 解析データ (gitignore)
 - `docs/tools/` — ツール使用ガイド

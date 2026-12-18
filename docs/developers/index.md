@@ -17,7 +17,7 @@ git submodule update --init --recursive
 ```
 
 - `Vyline/packages/protocol` → [vyline-api](https://github.com/nezumi0627/vyline-api)（LINE プロトコルスタック）
-- `Vyline/packages/plugin` → [vyline-plugin](https://github.com/nezumi0627/vyline-plugin)（plugin-sdk + examples）
+- `Vyline/packages/plugin-sdk` → plugin-sdk（workspace パッケージ。`vyline-plugin` リポジトリは Submodule ではない）
 - `Vyline/packages/themes` → [vyline-theme](https://github.com/nezumi0627/vyline-theme)（VyTheme プリセット）
 - `tools/` → vyline-search ツールキット
 
