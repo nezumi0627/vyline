@@ -7,6 +7,11 @@ import type { MessageContentMeta } from "../types/index.js";
 const STICKER_TYPES = new Set(["STICKER", "7", "STICKER_IMAGE"]);
 const SYSTEM_TYPES = new Set(["CHATEVENT", "SERVICE", "INFO", "POSTNOTIFICATION", "16"]);
 
+/** Date を UTC の YYYY-MM-DD にする（toISOString ベース） */
+export function formatDateYYYYMMDD(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 export function isStickerContent(contentType: string): boolean {
   return STICKER_TYPES.has(contentType) || contentType.toUpperCase().includes("STICKER");
 }

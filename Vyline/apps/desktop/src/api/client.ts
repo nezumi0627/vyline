@@ -32,6 +32,8 @@ import type {
   AccountSettings,
 } from "@vyline/types";
 
+import { downloadBlob } from "../utils/clipboard.js";
+
 export interface Announcement {
   announcementSeq: string;
   text: string;
@@ -763,12 +765,7 @@ export const api = {
       const disposition = res.headers.get("Content-Disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);
       const filename = match?.[1] ?? `vyline-export.${format}`;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, filename);
     },
 
     sendMessage: (

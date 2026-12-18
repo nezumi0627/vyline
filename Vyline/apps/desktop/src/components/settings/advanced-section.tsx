@@ -7,6 +7,8 @@ import { IosBackupBetaPanel } from "@/components/ios-backup-beta-panel";
 import { AndroidBackupPanel } from "@/components/android-backup-panel";
 import { useThemeStore } from "@/stores/themeStore";
 import { createSettingsBackup, parseSettingsBackup } from "@/lib/settingsBackup";
+import { formatDateYYYYMMDD } from "@/utils/format";
+import { downloadBlob } from "@/utils/clipboard";
 import { betaFeatureIdForSetting, recordBetaFeatureDecision } from "@/lib/betaConsent";
 import { ActionFeedback } from "@/components/action-feedback";
 import { Row, Card, Section, formatRelativeTime, formatBytes } from "@/components/settings/shared";
@@ -374,12 +376,7 @@ export function AdvancedSection() {
                 const blob = new Blob([JSON.stringify(exportData, null, 2)], {
                   type: "application/json",
                 });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `vyline-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                a.click();
-                URL.revokeObjectURL(url);
+                downloadBlob(blob, `vyline-backup-${formatDateYYYYMMDD(new Date())}.json`);
               }}
               data-variant="secondary"
               data-size="sm"

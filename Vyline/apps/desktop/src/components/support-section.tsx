@@ -5,6 +5,8 @@ import { api } from "@/api/client";
 import { IconArrowLeft, IconDownload, IconSpark, IconUsers } from "@/components/icons";
 import { useStore, UPDATE_NOTES } from "@/lib/store";
 import { createSupportZip, redactSupportValue } from "@/lib/supportBundle";
+import { formatDateYYYYMMDD } from "@/utils/format";
+import { downloadBlob } from "@/utils/clipboard";
 import { getBetaFeatureConsentHistory } from "@/lib/betaConsent";
 import { useThemeStore } from "@/stores/themeStore";
 import { SupportBot } from "./support-bot";
@@ -138,12 +140,7 @@ export function SupportSection() {
         });
       }
       const blob = createSupportZip(entries);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `vyline-support-${new Date().toISOString().slice(0, 10)}.zip`;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, `vyline-support-${formatDateYYYYMMDD(new Date())}.zip`);
       setNotice("サポートZIPを保存しました。添付前に内容を確認してください。");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "サポートZIPを作成できませんでした");
