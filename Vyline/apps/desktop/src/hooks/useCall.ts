@@ -13,6 +13,15 @@ const WS_BASE =
 
 const PCM_FRAME_BYTES = 1920; // 960 samples × 2 @ 48kHz mono 20ms
 
+/**
+ * PCM frames are 16-bit samples, so an odd byte length cannot be decoded:
+ * `new Int16Array` throws RangeError on it. Short or truncated frames are
+ * dropped instead of crashing the call WebSocket handler.
+ */
+export function isPlayablePcm(byteLength: number): boolean {
+  return byteLength >= PCM_FRAME_BYTES / 4 && byteLength % 2 === 0;
+}
+
 function friendlyCallError(msg: string): string {
   if (msg.includes("PLANET reply timeout")) return "応答がありませんでした";
   if (msg.includes("SIP")) return `通話サーバー応答エラー: ${msg}`;
@@ -161,7 +170,7 @@ export function useCall(accountId: string | null) {
           }
           return;
         }
-        if (ev.data instanceof ArrayBuffer && ev.data.byteLength >= PCM_FRAME_BYTES / 4) {
+        if (ev.data instanceof ArrayBuffer && isPlayablePcm(ev.data.byteLength)) {
           playRemotePcm(ev.data);
         }
       };

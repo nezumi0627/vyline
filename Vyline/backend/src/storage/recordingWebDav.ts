@@ -37,7 +37,9 @@ function addressKind(ip: string): "public" | "private" | "blocked" {
     canonical.includes(".") ||
     first < 0x2000 ||
     first >= 0xfe00 ||
-    (first >= 0x2000 && first <= 0x2002)
+    (first >= 0x2000 && first <= 0x2002) ||
+    // 3fff::/20 is reserved for documentation (RFC 9637), not global unicast.
+    first === 0x3fff
   )
     return "blocked";
   if (first >= 0xfc00 && first <= 0xfdff) return "private";

@@ -159,8 +159,8 @@ export function isNewerVersion(latest: string, current: string): boolean {
   for (let i = 0; i < Math.max(left.pre.length, right.pre.length); i++) {
     const a = left.pre[i];
     const b = right.pre[i];
-    if (a === undefined) return true;
-    if (b === undefined) return false;
+    if (a === undefined) return false;
+    if (b === undefined) return true;
     if (a === b) continue;
     const aNum = /^\d+$/.test(a);
     const bNum = /^\d+$/.test(b);
