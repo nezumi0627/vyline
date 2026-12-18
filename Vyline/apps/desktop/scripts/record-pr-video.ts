@@ -1,3 +1,5 @@
+// 注意: 旧 PR 動画スクリプト。npm script 未登録で、openscreen / live 版に置き換え済み。
+// 歴史的経緯として残置。
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";

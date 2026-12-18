@@ -1,3 +1,5 @@
+// 注意: どこからも参照されていない Windows 専用ユーティリティ（2026-11-04 から未更新）。
+// トラブルシュート時の手動実行用として残置。不要になれば削除してよい。
 const { execSync } = require("node:child_process");
 
 function findVylineProcesses() {

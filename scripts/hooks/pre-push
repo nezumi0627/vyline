@@ -1,6 +1,10 @@
 #!/usr/bin/env sh
 # pre-push hook: biome lint + format check before every git push
-# Installed via: git config core.hooksPath scripts/hooks
+# 注意: このファイルは旧版で、現在は配線されていない。以前は
+# `git config core.hooksPath scripts/hooks` で導入していたが、ルート
+# package.json の `postinstall` が `git config core.hooksPath .githooks` を
+# 実行するようになり、実際に動くのは `.githooks/pre-push`
+# （typecheck + lint + build）の方。互換のため残置するが、直接使わないこと。
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"

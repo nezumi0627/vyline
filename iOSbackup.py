@@ -1,3 +1,6 @@
+# 注意: 旧来の調査用スクリプト。`NSKeyedUnArchiver` はリポジトリ内に存在せず、依存関係の
+# 定義（requirements.txt 等）もないため、このままでは実行できない可能性がある。現行の実装は
+# TypeScript 版（Vyline/packages/ios-backup/）。歴史的経緯として残置。
 import struct
 import os
 import sys
