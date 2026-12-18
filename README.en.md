@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/nezumi0627/vyline/releases/tag/v1.2.3"><img alt="Stable 1.2.3" src="https://img.shields.io/badge/version-1.2.3-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
   <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-eeeeee?style=flat-square&amp;labelColor=181818" />
-  <a href="https://技術者倫理.com"><img alt="技術者倫理 遵守済み" src="https://img.shields.io/badge/%E6%8A%80%E8%A1%93%E8%80%85%E5%80%AB%E7%90%86-%E9%81%B5%E5%AE%88%E6%B8%88%E3%81%BF-0a0a0a?style=for-the-badge&amp;labelColor=ffffff" /></a>
+  <a href="https://技術者倫理.com"><img alt="Engineering ethics observed" src="https://img.shields.io/badge/%E6%8A%80%E8%A1%93%E8%80%85%E5%80%AB%E7%90%86-%E9%81%B5%E5%AE%88%E6%B8%88%E3%81%BF-0a0a0a?style=for-the-badge&amp;labelColor=ffffff" /></a>
   <img alt="runtime Bun" src="https://img.shields.io/badge/runtime-Bun-000000?style=flat-square" />
   <img alt="frontend React" src="https://img.shields.io/badge/frontend-React-61DAFB?style=flat-square" />
   <img alt="backend Hono" src="https://img.shields.io/badge/backend-Hono-E36002?style=flat-square" />
@@ -26,13 +26,13 @@
   <img alt="database SQLite" src="https://img.shields.io/badge/database-SQLite-003B57?style=flat-square" />
 </p>
 
-<p align="center"><a href="https://nezumi0627.github.io/vyline/#start">Installation tour</a> · <a href="docs/features.en.md">Explore features</a> · <a href="https://nezumi0627.github.io/vyline/#docs">Find documentation by task</a> · <a href="links/">Related repositories</a></p>
+<p align="center"><a href="https://nezumi0627.github.io/vyline/#start">Installation tour</a> · <a href="docs/features.en.md">Explore features</a> · <a href="https://nezumi0627.github.io/vyline/#docs">Find documentation by task</a> · <a href="links/">Related repositories</a> (Japanese only)</p>
 
 > [!CAUTION]
 > Vyline is an unofficial client and is not affiliated with LINE Corporation or LY Corporation. Understand the risks to your account and data, as well as LINE's terms, before using it. See [Privacy and Data](docs/user-guide/privacy-and-data.en.md).
 
 > [!NOTE]
-> **v1.2.3 is the current stable release and development baseline.** Improves Desktop history-import diagnostics and actionable error messages, and fixes macOS release signing verification. [Release](https://github.com/nezumi0627/vyline/releases/tag/v1.2.3) · [Changelog](CHANGELOG.md)
+> **v1.2.3 is the current stable release and development baseline.** Improves Desktop history-import diagnostics and actionable error messages, and fixes macOS release signing verification. [Release](https://github.com/nezumi0627/vyline/releases/tag/v1.2.3) · [Changelog](CHANGELOG.md) (Japanese only)
 
 ## About Vyline
 
@@ -47,7 +47,7 @@ Vyline is an open-source client for sending, receiving, and managing LINE chats.
 - **Data and support**: VylineBackup, Snapshots, history import, diagnostic logs, Agent I support
 - **Operations and extensions**: Multiple accounts, subdevices, public API, CLI, and Docker self-hosting
 
-See the [Feature Guide](docs/features.en.md) for descriptions and limitations and the [Capability Matrix](docs/feature-capabilities.md) for verification evidence. Implemented code and live LINE verification are tracked separately.
+See the [Feature Guide](docs/features.en.md) for descriptions and limitations and the [Capability Matrix](docs/feature-capabilities.md) (Japanese only) for verification evidence. Implemented code and live LINE verification are tracked separately.
 
 ## Get started
 
@@ -55,14 +55,14 @@ See the [Feature Guide](docs/features.en.md) for descriptions and limitations an
 
 | Environment | Download or method | Installation guide |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/VylineSetup-1.2.3.exe) / [Portable ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-portable-1.2.3.zip). No Bun installation required | [Windows](docs/install/windows.md) |
-| Linux x64 | [tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-linux-x64-1.2.3.tar.gz). No Bun installation required | [Linux](docs/install/linux.md) |
-| macOS | [Apple Silicon ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-macos-arm64-1.2.3.zip) / [Intel ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-macos-x64-1.2.3.zip) | [macOS](docs/install/macos.md) |
-| Docker / Web | Run on an amd64 or arm64 server | [Docker](docs/install/docker.md) |
+| Windows x64 | [Setup.exe](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/VylineSetup-1.2.3.exe) / [Portable ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-portable-1.2.3.zip). No Bun installation required | [Windows](docs/install/windows.md) (Japanese only) |
+| Linux x64 | [tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-linux-x64-1.2.3.tar.gz). No Bun installation required | [Linux](docs/install/linux.md) (Japanese only) |
+| macOS | [Apple Silicon ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-macos-arm64-1.2.3.zip) / [Intel ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/Vyline-macos-x64-1.2.3.zip) | [macOS](docs/install/macos.md) (Japanese only) |
+| Docker / Web | Run on an amd64 or arm64 server | [Docker](docs/install/docker.md) (Japanese only) |
 
-For a command-first setup, the **Bun + vyl CLI** works the same on Windows, macOS, and Linux. [Register and start vyl](docs/install/cli.md)
+For a command-first setup, the **Bun + vyl CLI** works the same on Windows, macOS, and Linux. [Register and start vyl](docs/install/cli.md) (Japanese only)
 
-Continue with [Login and initial setup](docs/start-here.md#ログインと初回設定). Read the [Update Guide](docs/user-guide/update.md) before updating.
+Continue with [Login and initial setup](docs/start-here.md#ログインと初回設定) (Japanese only). Read the [Update Guide](docs/user-guide/update.md) (Japanese only) before updating.
 Verify downloads against [SHA256SUMS.txt](https://github.com/nezumi0627/vyline/releases/download/v1.2.3/SHA256SUMS.txt).
 
 ## Before you use Vyline
@@ -74,17 +74,17 @@ Vyline is not an official LINE app. When using an external server, verify where 
 | Topic | Document |
 | --- | --- |
 | Features | [Feature Guide](docs/features.en.md) |
-| Setup and FAQ | [Getting Started](docs/start-here.md) |
-| Windows, macOS, Linux, and Docker | [Distribution Guide](docs/distribution.md) |
-| Register and launch with Bun and vyl | [CLI installation guide](docs/install/cli.md) |
-| API | [OpenAPI and Public API](docs/api/openapi.md) |
-| Contributions and maintainers | [Contribution Guide](docs/CONTRIBUTING.md) · [Maintainers](docs/maintainers.en.md) |
+| Setup and FAQ | [Getting Started](docs/start-here.md) (Japanese only) |
+| Windows, macOS, Linux, and Docker | [Distribution Guide](docs/distribution.md) (Japanese only) |
+| Register and launch with Bun and vyl | [CLI installation guide](docs/install/cli.md) (Japanese only) |
+| API | [OpenAPI and Public API](docs/api/openapi.md) (Japanese only) |
+| Contributions and maintainers | [Contribution Guide](docs/CONTRIBUTING.md) (Japanese only) · [Maintainers](docs/maintainers.en.md) |
 | Historical behavior such as v0.5.0 | [Release History](docs/history/releases.en.md) |
-| All documentation | [Documentation Index](docs/README.md) |
+| All documentation | [Documentation Index](docs/README.md) (Japanese only) |
 
 ## Contribute
 
-Bug reports, feature proposals, and help with code, research, or translation are welcome. See the [Contribution Guide](docs/CONTRIBUTING.md).
+Bug reports, feature proposals, and help with code, research, or translation are welcome. See the [Contribution Guide](docs/CONTRIBUTING.md) (Japanese only).
 
 ## Acknowledgements
 
@@ -105,5 +105,7 @@ You can deploy to a PaaS using the presets bundled in this repository.
   <a href="Vyline/cloudflare/README.md"><img alt="Deploy to Cloudflare" src="https://img.shields.io/badge/Deploy-Cloudflare-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
 </p>
 
+(Deploy guides are in Japanese only, except Cloudflare.)
+
 > [!WARNING]
-> Do not expose the backend directly on a public URL. See [Deploying to a PaaS](docs/deployment/paas.md) for each preset's assumptions and security requirements.
+> Do not expose the backend directly on a public URL. See [Deploying to a PaaS](docs/deployment/paas.md) (Japanese only) for each preset's assumptions and security requirements.

@@ -49,7 +49,6 @@
 | パス                                  | 理由                                                |
 | ------------------------------------- | --------------------------------------------------- |
 | `Vyline/apps/desktop/src/components/` | Desktop UI（対象タスクに含まれる場合は編集可）      |
-| `archive/`                            | 旧実装・参考のみ                                    |
 | `Vyline/backend/data/`                | 秘密・gitignore                                     |
 | `source/desktop/`                     | 巨大アーティファクト（読むのは OK、コミットしない） |
 

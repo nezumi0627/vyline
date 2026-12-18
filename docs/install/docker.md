@@ -1,6 +1,6 @@
 # Dockerとブラウザで使い始める
 
-最終更新: 2026-11-23
+最終更新: 2026-12-18
 
 Docker EngineまたはDocker Desktopと、Docker Composeを使います。
 公開イメージはamd64とarm64に対応しています。
@@ -9,17 +9,16 @@ Docker EngineまたはDocker Desktopと、Docker Composeを使います。
 ## 起動する
 
 ```bash
-git clone --branch v1.2.3 https://github.com/nezumi0627/vyline.git
+git clone --recurse-submodules --branch v1.2.3 https://github.com/nezumi0627/vyline.git
 cd vyline
+export VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:v1.2.3
 docker compose pull
 docker compose up -d
 ```
 
 `http://localhost:3000` を開き、[ログインと初回設定](../start-here.md#ログインと初回設定)へ進みます。
 Composeの公開ポートは **3000** です。ソース起動時のバックエンドの3001番とは異なります。
-既定の `VYLINE_IMAGE` は `ghcr.io/nezumi0627/vyline:latest` を指します。
-上のコマンドは1.2.3のCompose定義を使いますが、イメージはpullした時点のlatestです。
-特定のイメージへ固定する場合は、公開されたタグまたはdigestを確認して `VYLINE_IMAGE` を指定してください。
+上のコマンドは1.2.3のイメージを使います。最新版を使う場合は `VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:latest` を指定してください。
 
 ## データを残す
 
