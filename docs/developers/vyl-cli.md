@@ -1,6 +1,6 @@
 # vyl CLI
 
-最終更新: 2026-12-02
+最終更新: 2026-12-18
 
 `vyl` is the lightweight command entrypoint for Vyline setup, repair, and Snapshots.
 
@@ -10,14 +10,26 @@ The goal is to make Vyline easier to try without forcing users to understand the
 
 ### New users
 
-Use the future npm/Bun package entrypoint:
+Clone the repository and run `vyl` from inside the checkout:
 
 ```bash
-bunx vyl init
-bunx vyl install
+git clone --recurse-submodules https://github.com/nezumi0627/vyline.git
+cd vyline
+bun install
+bun run vyl init
 ```
 
 `vyl install` performs a shallow clone including the required submodules. Source archives are not used because GitHub source archives omit submodule contents required to run Vyline.
+
+To use the short `vyl` command from any folder, register this checkout once:
+
+```bash
+bun run vyl register
+```
+
+See [Bunとvyl CLIで起動する](../install/cli.md) for the full steps.
+
+> Note: `bunx vyl` does not work. The `vyl` and `@vyline/cli` packages are not published to npm, so there is nothing for `bunx` to fetch. Run `vyl` from a checkout as shown above.
 
 ### Existing repository checkout
 
@@ -31,15 +43,13 @@ bun run vyl:fix
 bun run vyl:snapshot -- create manual
 ```
 
-The package exposes both `vyl` and `vyline` bin names for npm/Bun publishing, but the preferred short command is `vyl`.
+The package exposes both `vyl` and `vyline` bin names; the preferred short command is `vyl`.
 
 ## Commands
 
 ### Interactive setup
 
 ```bash
-bunx vyl init
-# or inside this repository
 bun run vyl init
 ```
 
@@ -54,9 +64,9 @@ Starts a small interactive setup menu for common actions:
 ### Install without a full manual clone
 
 ```bash
-bunx vyl install
-# or inside this repository
 bun run vyl install
+# or, once the command is registered, from any folder
+vyl install
 ```
 
 The installer shallow-clones the repository and its submodules. The target must not already exist. Git is required.
@@ -136,16 +146,7 @@ On Linux/macOS it prints a command that can be wired into cron or a systemd time
 
 ## Current package shape
 
-This PR adds the foundation without the Control Center.
+The CLI provides the setup and diagnostics foundation; the Control Center is intentionally not part of it.
 
 - `Vyline/packages/cli` provides `vyl` / `vyline`.
 - Root scripts expose convenient wrappers: `vyl`, `vyl:init`, `vyl:doctor`, `vyl:fix`, `vyl:snapshot`.
-
-## Future npm shape
-
-Recommended public package split:
-
-- `@vyline/cli` / `vyl`
-- `@vyline/theme-sdk`
-
-Control Center is intentionally not part of this PR.
