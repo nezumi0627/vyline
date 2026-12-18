@@ -5,7 +5,7 @@
 ## エンドポイント
 
 ```text
-POST /line/{accountId}/send-media-batch
+POST /api/line/{accountId}/send-media-batch
 ```
 
 OpenAPI 仕様: `GET /openapi.json`（Swagger UI: `GET /docs`）

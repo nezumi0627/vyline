@@ -75,10 +75,10 @@ dictionary の canonical RPC 名は Desktop/stack evidence に合わせ `getChat
 古い docs に profile/contact の BFF path が残っていた。現 route は以下。
 
 ```text
-GET   /line/:accountId/getProfile
-PATCH /line/:accountId/updateProfileAttributes
-GET   /line/:accountId/getContact/:targetMid
-PATCH /line/:accountId/updateContactSetting/:mid
+GET   /api/line/:accountId/getProfile
+PATCH /api/line/:accountId/updateProfileAttributes
+GET   /api/line/:accountId/getContact/:targetMid
+PATCH /api/line/:accountId/updateContactSetting/:mid
 ```
 
 ### 4. Calls documentation contradiction
@@ -88,7 +88,7 @@ PATCH /line/:accountId/updateContactSetting/:mid
 ```text
 apps/desktop/src/hooks/useCall.ts
   → api.line.callStart
-  → POST /line/:accountId/call/start
+  → POST /api/line/:accountId/call/start
   → backend/src/call/callManager.ts managed session
   → /line/:accountId/call/ws?sessionId=...
   → binary PCM microphone / remote playback

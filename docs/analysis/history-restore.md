@@ -12,4 +12,4 @@ LINE Desktop は過去の自己鍵を keychain に保持している。稼働中
 
 詳細な経路・失敗モード・ファイル対応は **[e2ee-decrypt-journey.md](./e2ee-decrypt-journey.md)** を参照。
 
-エクスポート API（`GET /line/:accountId/export/:chatMid`）も同じ `fetchMessages` 経路のため、Desktop 鍵 import 済みなら復号済み本文が含まれる。
+エクスポート API（`GET /api/line/:accountId/export/:chatMid`）も同じ `fetchMessages` 経路のため、Desktop 鍵 import 済みなら復号済み本文が含まれる。

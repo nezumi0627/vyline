@@ -125,7 +125,7 @@ LKBS4 lifetime backup の payload 復号と合わせ、今後の解析課題。
     履歴取り出しは通常のメッセージ取得 + ローカル復号経路で行う
 - SBC 復元 16 鍵は既存 Desktop dump (`desktop-e2ee-keys.json`, 23本) の部分集合だった
   （sbc only = 0件）。Vyline storage の `e2eeKeys:<keyId>` は 23本すべて import 済み
-- 復号動作確認: BFF `GET /line/main/messages/:chatMid` でテストグループ 50 件取得、
+- 復号動作確認: BFF `GET /api/line/main/messages/:chatMid` でテストグループ 50 件取得、
   テキスト正常復号・E2EE エラーフラグなし
 
 ### iOS のトーク履歴バックアップは iCloud 行き（HAR 検証）

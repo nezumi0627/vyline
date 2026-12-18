@@ -37,14 +37,14 @@
 bun Vyline/backend/src/index.ts *> backend.log
 
 # 3枚送信
-POST http://127.0.0.1:3001/line/main/send-media-batch
+POST http://127.0.0.1:3001/api/line/main/send-media-batch
 { "chatMid": "c1efe9d6cf1848350bc91848a8a29963e",
   "items": [ { "dataBase64": "...", "mimeType": "image/png", "mediaType": "image" } x3 ] }
 
 # 履歴確認（force でサーバ取得）
-GET http://127.0.0.1:3001/line/main/messages/c1efe9d6cf1848350bc91848a8a29963e?limit=15&force=1
+GET http://127.0.0.1:3001/api/line/main/messages/c1efe9d6cf1848350bc91848a8a29963e?limit=15&force=1
 # → contentType IMAGE が連続してればOK。media は
-# GET /line/main/media/<chatMid>/<messageId> で保存メディアの HIT（互換ヘッダー `X-Vyline-Media-Cache: HIT`）を確認
+# GET /api/line/main/media/<chatMid>/<messageId> で保存メディアの HIT（互換ヘッダー `X-Vyline-Media-Cache: HIT`）を確認
 ```
 
 ---
@@ -207,7 +207,7 @@ Vyline はまだ **「本当の複数画像送信」** を実現できていな�
 
 また、テスト API 呼び出しで以下は通った:
 
-- `POST http://127.0.0.1:3001/line/main/send-media-batch`
+- `POST http://127.0.0.1:3001/api/line/main/send-media-batch`
 - 結果: `{ "ok": true, "count": 3 }`
 
 この `count: 3` 自体が、未解決の本質でもある。

@@ -50,7 +50,7 @@ LINE Desktop クライアントでサポートされている「メッセージ�
 
 ### データフローとDB同期
 
-1. フロントエンドまたはスクリプトが `/line/:accountId/edit` に対して `{ chatMid, messageId, text }` を送信。
+1. フロントエンドまたはスクリプトが `/api/line/:accountId/edit` に対して `{ chatMid, messageId, text }` を送信。
 2. BFF `lineService.editMessage` が `client.base.talk.editMessage` RPC を呼ぶ。
 3. 取得した `LINETypes.Message` (生 Thrift 構造) を `mapDecodedRawToMessage` にて Vyline 標準の `Message` 型にマッピング。
 4. マッピング済みのメッセージをローカルの SQLite DB (`upsertMessages`) に即時保存。これにより、チャット画面をリロードした際にも編集後の内容が保持されます。

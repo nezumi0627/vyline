@@ -17,7 +17,7 @@ OpenChat 対応は Beta です。設定 > ベータ機能で「OpenChatを有効
 ```mermaid
 flowchart LR
   B[Beta opt-in: account-scoped] -->|enabled only| UI[OpenChat sidebar and panel]
-  UI -->|/line/:accountId/square/*| API[Hono Square routes]
+  UI -->|/api/line/:accountId/square/*| API[Hono Square routes]
   API --> G{square.sqlite enabled?}
   G -->|no| STOP[403; no Square RPC]
   G -->|yes| S[Square service]
@@ -41,7 +41,7 @@ flowchart LR
 
 | 機能 | 実装 | 現在の動作 |
 | --- | --- | --- |
-| 有効状態 | 実装 | `GET /line/:accountId/square/status` はローカル設定のみ参照 |
+| 有効状態 | 実装 | `GET /api/line/:accountId/square/status` はローカル設定のみ参照 |
 | 有効化 / 無効化 | 実装 | ローカル SQLite のフラグを更新。無効化時は世代番号で処理中応答を破棄 |
 | OpenChat 作成 | 実装 | HARに1回記録された `/SQ1` `createSquare` を使用。検索非表示・参加コード方式に限定し、`createSquare` 応答から返る既定ルームを同じアカウントの `square.sqlite` へ保存 |
 | 招待リンク | 試験実装 | HARで観測した`getInvitationTicketUrl`をキャッシュ済みSquare IDで呼び出し、ユーザー操作でクリップボードへコピー |

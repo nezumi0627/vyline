@@ -238,9 +238,9 @@ backend/data/
 
 内部 API:
 
-- `POST /line/:accountId/credentials/handoff/export`
-- `POST /line/:accountId/credentials/handoff/import`
-- `POST /line/:accountId/credentials/channel/:channelId/reissue`
+- `POST /api/line/:accountId/credentials/handoff/export`
+- `POST /api/line/:accountId/credentials/handoff/import`
+- `POST /api/line/:accountId/credentials/channel/:channelId/reissue`
 
 ## Credential storage security notes
 
