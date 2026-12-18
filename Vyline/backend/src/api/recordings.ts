@@ -11,6 +11,11 @@ import { getRecordingSettings } from "../storage/recordingSettings.js";
 import { readWebDavRecording, testWebDavConnection } from "../storage/recordingWebDav.js";
 import { parseMediaByteRange } from "./mediaByteRange.js";
 
+/** UTC の YYYY-MM-DD（ファイル名用）。引数の日時を変換し、現在時刻は使わない。 */
+function formatDateYYYYMMDD(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 async function boundedBody(request: Request, limit: number): Promise<Uint8Array> {
   const declared = request.headers.get("content-length");
   if (declared && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
@@ -233,7 +238,7 @@ function createRecordingRouter() {
       "Cache-Control": "private, no-store",
       "Accept-Ranges": "bytes",
       "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": `${c.req.query("download") === "1" ? "attachment" : "inline"}; filename="vyline-call-${new Date(row.createdAt).toISOString().slice(0, 10)}-${id}.${extension}"`,
+      "Content-Disposition": `${c.req.query("download") === "1" ? "attachment" : "inline"}; filename="vyline-call-${formatDateYYYYMMDD(new Date(row.createdAt))}-${id}.${extension}"`,
     };
     if (typeof range === "string")
       return new Response(null, {

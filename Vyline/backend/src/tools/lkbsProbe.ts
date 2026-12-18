@@ -9,25 +9,7 @@ import { loginWithToken } from "../line/clientManager.js";
 // Registers the session hooks clientManager uses to process fetched operations.
 import "../service/lineService.js";
 import { RestoreClaim } from "@vyline/protocol/sbc";
-import { LINEStruct } from "@vyline/protocol/stack/thrift";
-
-async function backupRpc(
-  base: unknown,
-  method: string,
-  args: unknown,
-  path: string,
-): Promise<unknown> {
-  const structFn = (LINEStruct as unknown as Record<string, (p: unknown) => unknown>)[
-    `${method}_args`
-  ];
-  if (!structFn) throw new Error(`unknown rpc: ${method}`);
-  const req = base as {
-    request: {
-      request(a: unknown, n: string, p: number, f: boolean, path: string): Promise<unknown>;
-    };
-  };
-  return await req.request.request(structFn(args), method, 4, true, path);
-}
+import { backupRpc } from "./backupRpc.js";
 
 const accountId = process.argv[2] ?? "main";
 const pin = process.argv[3] ?? "";
