@@ -30,9 +30,9 @@ import { loginWithToken } from "../line/clientManager.js";
 import "../service/lineService.js";
 import { getToken } from "../storage/tokenStore.js";
 import { initVylineProfile } from "../vyline/profileBridge.js";
-import { LINEStruct } from "@vyline/protocol/stack/thrift";
 import { RestoreClaim, type RestoreClaimV3, createFromPassword } from "@vyline/protocol/sbc";
 import { getDataDir } from "../storage/dataDir.js";
+import { backupRpc } from "./backupRpc.js";
 
 const _dir = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = getDataDir();
@@ -49,25 +49,6 @@ const { values } = parseArgs({
     "skip-lkbs": { type: "boolean", default: false },
   },
 });
-
-/** protocolType=4 の Thrift RPC 汎用呼び出し（extraFeaturesService.ekbsRpc と同型） */
-async function backupRpc(
-  base: unknown,
-  method: string,
-  args: unknown,
-  path: string,
-): Promise<unknown> {
-  const structFn = (LINEStruct as unknown as Record<string, (p: unknown) => unknown>)[
-    `${method}_args`
-  ];
-  if (!structFn) throw new Error(`unknown rpc: ${method}`);
-  const req = base as {
-    request: {
-      request(a: unknown, n: string, p: number, flag: boolean, path: string): Promise<unknown>;
-    };
-  };
-  return await req.request.request(structFn(args), method, 4, true, path);
-}
 
 function toBuf(v: unknown): Buffer {
   if (v instanceof Uint8Array) return Buffer.from(v);
