@@ -40,12 +40,12 @@ const BASE = "http://127.0.0.1:3001";
 const TOKEN = "vyl_..."; // /v1 を使う場合
 
 // チャット一覧（BFF）
-const chats = await fetch(`${BASE}/line/main/chats`).then((r) => r.json());
+const chats = await fetch(`${BASE}/api/line/main/chats`).then((r) => r.json());
 
 // 新着ポーリング（2〜8 秒間隔を推奨。長ポールなので負荷は低い）
 setInterval(async () => {
   const { messages } = await fetch(
-    `${BASE}/line/main/messages/${chats.chats[0].mid}?limit=5&force=1`,
+    `${BASE}/api/line/main/messages/${chats.chats[0].mid}?limit=5&force=1`,
   ).then((r) => r.json());
   console.log(messages.slice(0, 3));
 }, 8000);
@@ -57,14 +57,14 @@ Public API (/v1) を使う場合は `Authorization: Bearer vyl_...` ヘッダー
 
 | 操作 | エンドポイント |
 | --- | --- |
-| プロフィール | `GET /line/:accountId/getProfile` |
-| チャット一覧 | `GET /line/:accountId/getMessageBoxes` |
-| メッセージ取得 | `GET /line/:accountId/getPreviousMessagesV2WithRequest/:chatMid?limit=30` |
-| テキスト送信 | `POST /line/:accountId/sendMessage` `{chatMid, text}` |
-| 画像送信(複数) | `POST /line/:accountId/send-media-batch` |
-| スタンプ送信 | `POST /line/:accountId/send-sticker` |
-| 既読 | `POST /line/:accountId/sendChatChecked` |
-| 新着待機 | `GET /line/:accountId/fetchOperations` |
+| プロフィール | `GET /api/line/:accountId/getProfile` |
+| チャット一覧 | `GET /api/line/:accountId/getMessageBoxes` |
+| メッセージ取得 | `GET /api/line/:accountId/getPreviousMessagesV2WithRequest/:chatMid?limit=30` |
+| テキスト送信 | `POST /api/line/:accountId/sendMessage` `{chatMid, text}` |
+| 画像送信(複数) | `POST /api/line/:accountId/send-media-batch` |
+| スタンプ送信 | `POST /api/line/:accountId/send-sticker` |
+| 既読 | `POST /api/line/:accountId/sendChatChecked` |
+| 新着待機 | `GET /api/line/:accountId/fetchOperations` |
 
 完全な一覧は `/openapi.json`、サンプルコードは
 [examples/api](../../examples/api/) を参照してください。
@@ -73,7 +73,7 @@ Public API (/v1) を使う場合は `Authorization: Bearer vyl_...` ヘッダー
 
 - **ポーリングより長ポール**: `/fetchOperations` はサーバー側で最大 60 秒待つため、
   短いインターバルの再試行より効率的です
-- **メディアは URL で受ける**: 画像は `GET /line/:a/media/:chatMid/:messageId`
+- **メディアは URL で受ける**: 画像は `GET /api/line/:a/media/:chatMid/:messageId`
   （キャッシュ付き）。base64 で受けないこと
 - **アカウントスコープを明示**: すべてのエンドポイントは accountId ごとに分離。
   マルチアカウントでは切り替え時に state を初期化する

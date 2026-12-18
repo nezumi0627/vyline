@@ -31,11 +31,11 @@ backend/sessionFactory → pickCallTransportForClient (protocol/call/context)
 
 | メソッド | パス                               | 用途                                   |
 | -------- | ---------------------------------- | -------------------------------------- |
-| POST     | `/line/:id/call/start`             | フルセッション開始 `{ to, callType? }` |
-| POST     | `/line/:id/call/end`               | `{ sessionId }`                        |
-| GET      | `/line/:id/call/status?sessionId=` | 状態                                   |
-| GET      | `/line/:id/call/active`            | アカウントのアクティブ通話             |
-| POST     | `/line/:id/call`                   | route のみ（デバッグ）                 |
+| POST     | `/api/line/:id/call/start`             | フルセッション開始 `{ to, callType? }` |
+| POST     | `/api/line/:id/call/end`               | `{ sessionId }`                        |
+| GET      | `/api/line/:id/call/status?sessionId=` | 状態                                   |
+| GET      | `/api/line/:id/call/active`            | アカウントのアクティブ通話             |
+| POST     | `/api/line/:id/call`                   | route のみ（デバッグ）                 |
 | WS       | `/line/:id/call/ws?sessionId=`     | PCM Int16LE @48kHz                     |
 
 ---

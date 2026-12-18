@@ -57,33 +57,33 @@ Desktop バイナリの SHA-256 は、インストール実体と解析/unpack �
 
 | 操作             | domain                             | backend HTTP                        |
 | ---------------- | ---------------------------------- | ----------------------------------- |
-| 取得             | `session.profile.getMine`          | `GET /line/:id/getProfile`          |
-| 表示名・ステメ等 | `session.profile.update`           | `PATCH /line/:id/updateProfileAttributes` |
-| アバター         | `session.profile.uploadAvatar`     | `POST /line/:id/profile/image`      |
-| 背景             | `session.profile.uploadBackground` | `POST /line/:id/profile/background` |
+| 取得             | `session.profile.getMine`          | `GET /api/line/:id/getProfile`          |
+| 表示名・ステメ等 | `session.profile.update`           | `PATCH /api/line/:id/updateProfileAttributes` |
+| アバター         | `session.profile.uploadAvatar`     | `POST /api/line/:id/profile/image`      |
+| 背景             | `session.profile.uploadBackground` | `POST /api/line/:id/profile/background` |
 
 ### 他人
 
 | 操作            | domain                    | backend HTTP                    |
 | --------------- | ------------------------- | ------------------------------- |
-| 取得            | `session.contacts.get`    | `GET /line/:id/getContact/:targetMid` |
-| 表示名 override | `session.contacts.rename` | `PATCH /line/:id/updateContactSetting/:mid` |
+| 取得            | `session.contacts.get`    | `GET /api/line/:id/getContact/:targetMid` |
+| 表示名 override | `session.contacts.rename` | `PATCH /api/line/:id/updateContactSetting/:mid` |
 
 ### グループ
 
 | 操作 | domain                             | backend HTTP                            |
 | ---- | ---------------------------------- | --------------------------------------- |
-| 名前 | `session.chat.updateName`          | `PATCH /line/:id/chats/:chatMid`        |
-| 画像 | `session.chat.uploadAndSetPicture` | `POST /line/:id/chats/:chatMid/picture` |
+| 名前 | `session.chat.updateName`          | `PATCH /api/line/:id/chats/:chatMid`        |
+| 画像 | `session.chat.uploadAndSetPicture` | `POST /api/line/:id/chats/:chatMid/picture` |
 
 ### トーク（既存）
 
 | 操作 | backend                           |
 | ---- | --------------------------------- |
-| 送信 | `POST /line/:id/sendMessage`                         |
-| 取消 | `POST /line/:id/unsendMessage`                       |
-| 既読 | `POST /line/:id/sendChatChecked`                     |
-| 履歴 | `GET /line/:id/getPreviousMessagesV2WithRequest/:chatMid` |
+| 送信 | `POST /api/line/:id/sendMessage`                         |
+| 取消 | `POST /api/line/:id/unsendMessage`                       |
+| 既読 | `POST /api/line/:id/sendChatChecked`                     |
+| 履歴 | `GET /api/line/:id/getPreviousMessagesV2WithRequest/:chatMid` |
 
 ---
 
