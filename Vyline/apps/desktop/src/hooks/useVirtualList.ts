@@ -116,28 +116,16 @@ export function useVirtualList<T>({
   }, []);
 
   // 可視ウィンドウを二分探索で算出
-  const visible = useMemo(() => {
-    const el = containerRef.current;
-    const viewportH = el?.clientHeight ?? 600;
-    const buffer = overscan * 60;
-    const start = scrollTop - buffer;
-    const end = scrollTop + viewportH + buffer;
-
-    let lo = 0;
-    let hi = offsets.offsets.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (offsets.offsets[mid]! < start) lo = mid + 1;
-      else hi = mid;
-    }
-    const startIdx = lo;
-
-    let endIdx = startIdx;
-    while (endIdx < offsets.offsets.length && offsets.offsets[endIdx]! < end) endIdx++;
-    endIdx = Math.min(endIdx + 1, offsets.offsets.length);
-
-    return { startIdx, endIdx };
-  }, [scrollTop, offsets, overscan]);
+  const visible = useMemo(
+    () =>
+      calculateVisibleRange(
+        offsets.offsets,
+        scrollTop,
+        containerRef.current?.clientHeight ?? 600,
+        overscan,
+      ),
+    [scrollTop, offsets, overscan],
+  );
 
   const measure = useCallback(
     (key: string, el: HTMLElement | null) => {
