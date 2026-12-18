@@ -3,7 +3,7 @@
 最終更新: 2026-11-03
 
 [github.com/nezumi0627/vyline-search](https://github.com/nezumi0627/vyline-search) は、LINE Desktop の解析を支援するツールキットです。  
-このリポジトリ内の `Vyline/tools/` ディレクトリにツール本体が同梱されており、`package.json` の `vyline:*` スクリプトから実行できます。
+このリポジトリ内の `tools/` ディレクトリにツール本体が同梱されており、`package.json` の `vyline:*` スクリプトから実行できます。
 
 > **教育・実験目的のみ。** 対象は自分の環境・自分のインストールに限定し、解析結果の再配布はしないでください。  
 > 詳細: [DISCLAIMER.md](./DISCLAIMER.md)
@@ -12,18 +12,18 @@
 
 | コマンド                         | スクリプト                                                     | 説明                                                       |
 | -------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| `bun run vyline:check`           | `Vyline/tools/src/checkVersion.ts`                             | インストール版 / 実行中版 / 最新版の比較                   |
-| `bun run vyline:latest`          | `Vyline/tools/src/cli.ts latest`                               | Desktop 最新版バージョンの取得                             |
-| `bun run vyline:update`          | `Vyline/tools/src/updateLine.ts`                               | LINE Desktop を最新版へ更新（`--unpack` で unpack も実施） |
-| `bun run vyline:versions`        | `Vyline/tools/src/versions.ts`                                 | インストール済みバージョン一覧                            |
-| `bun run vyline:unpack`          | `Vyline/tools/src/unpackLine.ts`                               | Themida 保護された `LINE.exe` を unpack                    |
-| `bun run vyline:find-native`     | `Vyline/tools/src/findNativeSymbol.ts`                         | 文字列・関数名からネイティブシンボルを自動特定し decompile |
-| `bun run vyline:focus-recovered` | `Vyline/tools/src/focusRecoveredSource.ts`                     | 大量 decompile 済みソースをキーワード別に分類              |
+| `bun run vyline:check`           | `tools/src/checkVersion.ts`                             | インストール版 / 実行中版 / 最新版の比較                   |
+| `bun run vyline:latest`          | `tools/src/cli.ts latest`                               | Desktop 最新版バージョンの取得                             |
+| `bun run vyline:update`          | `tools/src/updateLine.ts`                               | LINE Desktop を最新版へ更新（`--unpack` で unpack も実施） |
+| `bun run vyline:versions`        | `tools/src/versions.ts`                                 | インストール済みバージョン一覧                            |
+| `bun run vyline:unpack`          | `tools/src/unpackLine.ts`                               | Themida 保護された `LINE.exe` を unpack                    |
+| `bun run vyline:find-native`     | `tools/src/findNativeSymbol.ts`                         | 文字列・関数名からネイティブシンボルを自動特定し decompile |
+| `bun run vyline:focus-recovered` | `tools/src/focusRecoveredSource.ts`                     | 大量 decompile 済みソースをキーワード別に分類              |
 | `bun run vyline:delta`           | `Vyline/packages/protocol/src/tools/reportDesktopDelta.ts`     | Desktop LINE 更新 vs キャッシュプロファイルの差分レポート  |
 | `bun run vyline:extract-e2ee`    | `Vyline/packages/protocol/src/tools/extractDesktopE2EEKeys.ts` | Desktop LINE プロセスから E2EE 鍵を抽出                    |
 | `bun run vyline:decrypt-edb`     | `Vyline/packages/protocol/src/tools/decryptDesktopEdb.ts`      | 同意後にメモリ内の鍵候補を検証し、ローカル EDB を復号     |
 
-> ツール本体は `Vyline/tools/` に同梱（src: [Vyline-Search](https://github.com/nezumi0627/vyline-search)）。
+> ツール本体は `tools/` に同梱（src: [Vyline-Search](https://github.com/nezumi0627/vyline-search)）。
 > `VYLINE_SEARCH_DATA` でデータルートを切り替え可（既定 `tools/data/`）。
 
 ## ワークフロー

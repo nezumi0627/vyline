@@ -20,7 +20,7 @@ Vyline はログインセッションの `accountId` と、設定・引継ぎ・
 | 保存メディア | `storage/saved-media/{type}/...`（accountId + chatMid + messageId をハッシュ化） | ✅ キー単位 |
 | メッセージ詳細ログ | `data/logs/message-log-{accountId}.jsonl` | ✅ |
 | バックアップ | `data/backups/` (スナップショットに accountId を記録) | ✅ メタで分離 |
-| プラグイン有効状態 | `data/plugin-states.json` (`{ [accountId]: ... }`) | ✅ key 単位 |
+| プラグイン有効状態 | `data/plugins/installs.json`（プラグインごとの `enabled`） | ❌ アカウント単位ではない。プラグイン全体で有効/無効を切り替える |
 
 バックエンドの全ストレージ API は第一引数に `accountId` を受け、
 クライアント管理 (`clientManager`) もアカウントごとに client / ops loop / token watcher を持つ。

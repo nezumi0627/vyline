@@ -24,8 +24,8 @@ Docker Compose の bind mount（`./data` → `/app/data`、`./storage` → `/app
 
 | データ                       | 場所                                |
 | ---------------------------- | ----------------------------------- |
-| セッション / トークン        | `/app/data/tokens.json`                 |
-| E2EE 鍵 / storage            | `/app/data/storage-<account>.json`      |
+| セッション / トークン        | `/app/data/accounts/<accountId>/credentials.json`（旧 `data/tokens.json` は読み込み・移行互換のみ） |
+| E2EE 鍵 / protocol storage   | `/app/data/accounts/<accountId>/protocol.json`      |
 | チャット履歴                 | `/app/data/accounts/<safe-id>/chatdb.sqlite`（旧 JSON は移行後も保持） |
 | プロフィールキャッシュ       | `/app/data/vyline-cache-<account>.json` |
 | スタンプ / sticon キャッシュ | `/app/data/cdn-cache/`                  |
@@ -163,7 +163,7 @@ Cloudflare Access（OTP 認証）
 ## 5. 複数端末の扱い
 
 - **LINE 側の仕様**: LINE のログインセッション数には制限があります。Vyline は `IOSIPAD` 相当のセッションで動くため、公式アプリとの併用状況によっては古いセッションが失効する場合があります。
-- Vyline は複数アカウント対応です。アカウントごとに `./data/tokens.json` に保存され、ログイン画面から切り替えできます。
+- Vyline は複数アカウント対応です。アカウントごとに `./data/accounts/<accountId>/credentials.json` に保存され、ログイン画面から切り替えできます。（旧 `./data/tokens.json` は読み込み・移行互換のみ）
 - セッションが失効した場合は Vyline のログイン画面から再度 QR / Email ログインしてください（過去の履歴は `./data` に残っています）。
 
 ---

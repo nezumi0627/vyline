@@ -10,6 +10,8 @@ Vyline のテーマは `@vyline/themes` が定義する `VyTheme` オブジェ�
 
 正本は [`Vyline/packages/themes/src/index.ts`](../Vyline/packages/themes/src/index.ts) です。
 
+※ `@vyline/themes` はサブモジュール（[vyline-theme](https://github.com/nezumi0627/vyline-theme)）です。`git submodule update --init --recursive` で取得していない場合、リンク先はローカルに存在しません。
+
 ```ts
 export type VyTheme = {
   id: string;
