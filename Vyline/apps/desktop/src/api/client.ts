@@ -1061,7 +1061,7 @@ export const api = {
         error?: string;
       }>("GET", `/line/${accountId}/vyline/cache`),
 
-    getVylineStorageInfo: (accountId: string) =>
+    getVylineStorageInfo: () =>
       request<{
         ok: boolean;
         driveLetter?: string;
@@ -1080,7 +1080,7 @@ export const api = {
           file: number;
         };
         error?: string;
-      }>("GET", `/line/${accountId}/vyline/storage`),
+      }>("GET", "/line/vyline/storage"),
 
     clearCache: (accountId: string) =>
       request<{ ok: boolean; removed?: number; error?: string }>(
@@ -1088,16 +1088,16 @@ export const api = {
         `/line/${accountId}/vyline/cache`,
       ),
 
-    clearCdnCache: (accountId: string) =>
+    clearCdnCache: () =>
       request<{ ok: boolean; removed?: number; error?: string }>(
         "DELETE",
-        `/line/${accountId}/vyline/cache/cdn`,
+        "/line/vyline/cache/cdn",
       ),
 
-    clearIconCache: (accountId: string) =>
+    clearIconCache: () =>
       request<{ ok: boolean; removed?: number; error?: string }>(
         "DELETE",
-        `/line/${accountId}/vyline/cache/icons`,
+        "/line/vyline/cache/icons",
       ),
 
     clearSavedMedia: (accountId: string) =>

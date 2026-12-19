@@ -370,11 +370,14 @@ function loginInit(accountId: string) {
 }
 
 function startTalkListeners(client: VylineClient, accountId: string): void {
-  if (process.env.VYLINE_TALK_LISTEN === "0") {
-    log.info({ accountId }, "ops loop disabled (VYLINE_TALK_LISTEN=0)");
+  const opsListen = process.env.VYLINE_OPS_LISTEN ?? process.env.VYLINE_TALK_LISTEN;
+  if (opsListen === "0") {
+    log.info({ accountId }, "ops loop disabled (VYLINE_OPS_LISTEN=0)");
     return;
   }
-  const delayMs = Number(process.env.VYLINE_TALK_LISTEN_DELAY_MS ?? 5_000);
+  const delayMs = Number(
+    process.env.VYLINE_OPS_LISTEN_DELAY_MS ?? process.env.VYLINE_TALK_LISTEN_DELAY_MS ?? 5_000,
+  );
   const previous = opsListenerStartTimers.get(accountId);
   if (previous) clearTimeout(previous);
   const timer = setTimeout(() => {

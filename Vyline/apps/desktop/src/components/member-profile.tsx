@@ -383,7 +383,7 @@ function MiniAction({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex flex-col items-center gap-1.5 rounded-xl bg-[var(--vy-surface-2)] py-2.5 text-xs font-medium transition-colors hover:bg-[color-mix(in_oklab,var(--vy-accent)_16%,var(--vy-surface-2))] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex flex-col items-center gap-1.5 rounded-xl bg-[var(--vy-surface-2)] py-3 text-xs font-medium transition-colors hover:bg-[color-mix(in_oklab,var(--vy-accent)_16%,var(--vy-surface-2))] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
     >
       <span style={{ color: "var(--vy-accent)" }}>{icon}</span>
       {label}

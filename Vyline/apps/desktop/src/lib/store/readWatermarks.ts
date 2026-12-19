@@ -4,6 +4,7 @@
 
 import type { Chat, Message } from "../store-types.js";
 import { deferredPeerMessagesByChat, getRestoredChatPrefs } from "./runtime.js";
+import { indexReadIntervalsV4, readersAtMessageV4 } from "@vyline/types";
 
 export function isMessageIdAtOrAfter(candidate: string, target: string): boolean {
   try {
@@ -115,50 +116,6 @@ export function withRestoredPrefs<T extends { id: string; pinned?: boolean; loca
     pinned: prefs.pinned ?? chat.pinned,
     localName: prefs.localName ?? chat.localName,
   };
-}
-
-function indexReadIntervalsV4(
-  intervals: Array<{ readerMid: string; startMessageId: string; endMessageId: string }>,
-) {
-  const byReader = new Map<string, Array<{ start: bigint; end: bigint }>>();
-  for (const interval of intervals) {
-    try {
-      const rows = byReader.get(interval.readerMid) ?? [];
-      rows.push({ start: BigInt(interval.startMessageId), end: BigInt(interval.endMessageId) });
-      byReader.set(interval.readerMid, rows);
-    } catch {
-      /* malformed range */
-    }
-  }
-  const index = new Map<string, { starts: bigint[]; prefixEnds: bigint[] }>();
-  for (const [mid, rows] of byReader) {
-    rows.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
-    let maxEnd = -1n;
-    const prefixEnds = rows.map((row) => {
-      if (row.end > maxEnd) maxEnd = row.end;
-      return maxEnd;
-    });
-    index.set(mid, { starts: rows.map((row) => row.start), prefixEnds });
-  }
-  return index;
-}
-
-function readersAtMessageV4(
-  index: Map<string, { starts: bigint[]; prefixEnds: bigint[] }>,
-  messageId: bigint,
-): string[] {
-  const readers: string[] = [];
-  for (const [mid, ranges] of index) {
-    let low = 0;
-    let high = ranges.starts.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (ranges.starts[middle]! <= messageId) low = middle + 1;
-      else high = middle;
-    }
-    if (low > 0 && ranges.prefixEnds[low - 1]! >= messageId) readers.push(mid);
-  }
-  return readers;
 }
 
 /**

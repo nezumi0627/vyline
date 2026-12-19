@@ -221,7 +221,7 @@ async function liffFetch(
     // 一時的なソケット切断 (ECONNRESET 等) はリトライ
     if (retries > 0) {
       log.warn({ err, retries }, "liff fetch failed, retrying");
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, LIFF_FETCH_BASE_DELAY));
       return liffFetch(url, creds, opts, retries - 1);
     }
     throw err;

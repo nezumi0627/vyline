@@ -51,7 +51,7 @@ export function StorageSection() {
     setMsg(null);
     const reportError = (error: string) => setMsg(success ? `${success} · ${error}` : error);
     try {
-      const res = await api.line.getVylineStorageInfo(accountId);
+      const res = await api.line.getVylineStorageInfo();
       if (res.ok) {
         setStorage(res);
         setMsg(success ?? null);
@@ -211,7 +211,7 @@ export function StorageSection() {
           ratio={storage && storage.vylineTotal > 0 ? storage.cache.cdn / storage.vylineTotal : 0}
           icon={<IconDownload size={20} className="text-[var(--vy-accent)]" />}
           iconBg="bg-[color-mix(in_oklab,var(--vy-accent)_18%,var(--vy-surface-2))]"
-          onDelete={() => clearType("CDN キャッシュ", () => api.line.clearCdnCache(accountId!))}
+          onDelete={() => clearType("CDN キャッシュ", () => api.line.clearCdnCache())}
           disabled={loading || (!accountId && !demoMode)}
           accent="var(--vy-accent)"
         />
@@ -222,9 +222,7 @@ export function StorageSection() {
           ratio={storage && storage.vylineTotal > 0 ? storage.cache.icons / storage.vylineTotal : 0}
           icon={<IconDownload size={20} className="text-[var(--vy-accent)]" />}
           iconBg="bg-[color-mix(in_oklab,var(--vy-accent)_18%,var(--vy-surface-2))]"
-          onDelete={() =>
-            clearType("アイコンキャッシュ", () => api.line.clearIconCache(accountId!))
-          }
+          onDelete={() => clearType("アイコンキャッシュ", () => api.line.clearIconCache())}
           disabled={loading || (!accountId && !demoMode)}
           accent="var(--vy-accent)"
         />
