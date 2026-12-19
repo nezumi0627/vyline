@@ -4,6 +4,7 @@
  */
 
 import type { Chat } from "@vyline/types";
+import { normalizeContentType } from "@vyline/types";
 import { AuthService } from "../../auth/mod.js";
 import { recordPreviewDecryptFailure, shouldSkipPreviewDecrypt } from "../previewDecryptBackoff.js";
 import { getClient, enqueueTalkRpcBackground } from "../../line/clientManager.js";
@@ -158,44 +159,37 @@ function previewFromBoxMessage(msg: any | undefined): string {
   const stripped = text.replace(/[￼�$]/g, "");
   if (text && stripped) return text.length > 60 ? `${text.slice(0, 60)}…` : text;
   if (text && !stripped) return "絵文字";
-  const ct = String(msg.contentType ?? "NONE");
+  const ct = normalizeContentType(msg.contentType ?? "NONE");
   const hasChunks = Array.isArray(msg.chunks) && msg.chunks.length > 0;
   switch (ct) {
     case "IMAGE":
-    case "1":
       return "写真";
     case "VIDEO":
-    case "2":
       return "動画";
     case "AUDIO":
-    case "3":
       return "音声";
     case "STICKER":
-    case "7":
       return "スタンプ";
     case "FILE":
-    case "14":
       return "ファイル";
     case "LOCATION":
-    case "15":
       return "位置情報";
     case "CALL":
-    case "6":
       return "通話";
     case "CONTACT":
-    case "13":
       return "連絡先";
     case "RICH":
-    case "17":
       return "リッチメッセージ";
     case "FLEX":
-    case "22":
       return "Flexメッセージ";
     case "E2EE_UNAVAILABLE":
-      return "暗号化メッセージ";
+      return "メッセージを表示できません";
     case "NONE":
-    case "0":
-      return hasChunks ? "暗号化メッセージ" : "";
+      return hasChunks ? "暗号化メッセージ" : "(空メッセージ)";
+    case "UNSENT":
+      return "取り消し";
+    case "POSTNOTIFICATION":
+      return "通知";
     default:
       return hasChunks ? "暗号化メッセージ" : ct ? `(${ct})` : "";
   }
