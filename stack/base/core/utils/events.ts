@@ -1,7 +1,6 @@
 import type * as LINETypes from "@vyline/line-types";
 import type { SyncData } from "../../polling/mod.ts";
 import type { LooseType } from "@vyline/loose-types";
-// import type { Operation, SquareMessage, TalkMessage } from "../../event/mod.ts";
 // deno-lint-ignore ban-types
 type LogType = "login" | "request" | "response" | (string & {});
 

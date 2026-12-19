@@ -131,3 +131,28 @@ test("TalkMessage decorations do not add reversed text for overlapping ranges", 
 
   expect(message.getTextDecorations().map((part) => part.text)).toEqual(["a", "bcd", "c", "ef"]);
 });
+
+test("SquareMessage uses the shared text decoration parser", () => {
+  const { client } = createClient();
+  const message = new SquareMessage({
+    client,
+    raw: {
+      message: {
+        id: "message",
+        to: "square",
+        toType: "SQUARE",
+        from: "other",
+        text: "abcdef",
+        contentType: "NONE",
+        contentMetadata: {
+          MENTION: JSON.stringify({ MENTIONEES: [{ S: "1", E: "4", M: "u123" }] }),
+          REPLACE: JSON.stringify({
+            sticon: { resources: [{ S: 2, E: 3, productId: "p", sticonId: "s" }] },
+          }),
+        },
+      },
+    } as never,
+  });
+
+  expect(message.getTextDecorations().map((part) => part.text)).toEqual(["a", "bcd", "c", "ef"]);
+});

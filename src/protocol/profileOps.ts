@@ -9,12 +9,16 @@ import type * as line from "@vyline/line-types";
 import type { Client } from "@vyline/protocol/stack";
 
 const ProfileAttribute = {
+  EMAIL: 1,
   DISPLAY_NAME: 2,
   PHONETIC_NAME: 4,
+  PICTURE: 8,
   STATUS_MESSAGE: 16,
   ALLOW_SEARCH_BY_USERID: 32,
   ALLOW_SEARCH_BY_EMAIL: 64,
+  BUDDY_STATUS: 128,
   MUSIC_PROFILE: 256,
+  AVATAR_PROFILE: 512,
   HIDDEN_FROM_LIST: 1024,
 } as const;
 

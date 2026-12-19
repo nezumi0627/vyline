@@ -9,6 +9,7 @@ import type {
   StickerMetadata,
 } from "./internal-types.ts";
 import type { DecorationsData, MentionTarget, Mid } from "./types.ts";
+import { getTextDecorations, sticonUrl, stickerUrl } from "./messageHelpers.ts";
 import { InternalError } from "../../../base/core/mod.js";
 
 export interface TalkMessageInit {
@@ -31,7 +32,7 @@ export class TalkMessage {
   }
 
   /**
-   * Replys to message.
+   * Replies to the message.
    */
   async reply(
     input:
@@ -167,11 +168,7 @@ export class TalkMessage {
     if (!stickerId) {
       throw new TypeError("The sticker ID is missing.");
     }
-    if (stickerMetadata.STKOPT === "A") {
-      return `https://stickershop.line-scdn.net/stickershop/v1/sticker/${stickerId}/android/sticker_animation.png`;
-    } else {
-      return `https://stickershop.line-scdn.net/stickershop/v1/sticker/${stickerId}/android/sticker.png`;
-    }
+    return stickerUrl(stickerId, stickerMetadata.STKOPT === "A");
   }
 
   /**
@@ -189,9 +186,7 @@ export class TalkMessage {
       : undefined;
     const emojiResources = replace?.sticon?.resources ?? [];
     for (const emoji of emojiResources) {
-      emojiUrls.push(
-        `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${emoji.productId}/android/${emoji.sticonId}.png`,
-      );
+      emojiUrls.push(sticonUrl(emoji.productId, emoji.sticonId));
     }
     return emojiUrls;
   }
@@ -229,72 +224,11 @@ export class TalkMessage {
    * Gets text decorations (emoji, mention)
    */
   getTextDecorations(): DecorationsData[] {
-    // TODO: refeactering is needed
     const content = this.#content;
     if (content.type !== "NONE") {
       throw new TypeError("Message has no text.");
     }
-    const texts: DecorationsData[] = [];
-    const splits: {
-      start: number;
-      end: number;
-      mention?: number;
-      emoji?: number;
-    }[] = [];
-    const mentionData = content.metadata;
-    const emojiData = content.metadata;
-    const mention = mentionData?.MENTION
-      ? (JSON.parse(mentionData.MENTION) as MentionMeta["MENTION"])
-      : undefined;
-    const mentions = mention?.MENTIONEES ?? [];
-    mentions.forEach((e, i) => {
-      splits.push({
-        start: parseInt(e.S),
-        end: parseInt(e.E),
-        mention: i,
-      });
-    });
-    const replace = emojiData?.REPLACE
-      ? (JSON.parse(emojiData?.REPLACE) as EmojiMeta["REPLACE"])
-      : undefined;
-    const emojiResources = replace?.sticon?.resources ?? [];
-    emojiResources.forEach((e, i) => {
-      splits.push({ start: e.S, end: e.E, emoji: i });
-    });
-    let lastSplit = 0;
-    splits
-      .sort((a, b) => a.start - b.start)
-      .forEach((e) => {
-        if (e.start > lastSplit) {
-          texts.push({
-            text: this.raw.text?.substring(lastSplit, e.start) as string,
-          });
-        }
-        const content: DecorationsData = {
-          text: this.raw.text?.substring(e.start, e.end),
-        };
-        if (typeof e.emoji === "number") {
-          const emoji = emojiResources[e.emoji];
-          const url = `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${emoji.productId}/android/${emoji.sticonId}.png`;
-          content.emoji = {
-            ...emoji,
-            url,
-          };
-        } else if (typeof e.mention === "number") {
-          const _mention = mentionData?.MENTION
-            ? (JSON.parse(mentionData.MENTION) as MentionMeta["MENTION"])
-            : undefined;
-          const mentions = _mention?.MENTIONEES ?? [];
-          const mention = mentions[e.mention];
-          content.mention = mention.M ? { mid: mention.M } : { all: !!mention.A };
-        }
-        texts.push(content);
-        lastSplit = Math.max(lastSplit, e.end);
-      });
-    texts.push({
-      text: this.raw.text?.substring(lastSplit) as string,
-    });
-    return texts;
+    return getTextDecorations(this.raw.text, content.metadata);
   }
 
   /**

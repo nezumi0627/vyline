@@ -35,7 +35,6 @@ export class Conn {
     enqueue(chunk: string | Uint8Array): void;
     close(): void;
     error(err: LooseType): void;
-    renew(): void;
   } {
     let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
 
@@ -80,29 +79,6 @@ export class Conn {
       error(err: LooseType) {
         controller?.error(err);
         controller = null;
-      },
-      renew() {
-        new ReadableStream<Uint8Array>(
-          {
-            start(c) {
-              controller = c;
-            },
-            pull(c) {
-              if (chunks.length) {
-                c.enqueue(chunks.shift()!);
-              }
-            },
-            cancel() {
-              controller = null;
-            },
-          },
-          {
-            highWaterMark: 200,
-            size() {
-              return 1;
-            },
-          },
-        );
       },
     };
   }
