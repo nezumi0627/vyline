@@ -3,8 +3,8 @@
 
 ## ダウンロード / Downloads
 
-配布ファイルはこのリリースページ下部の **Assets** に添付されています。ファイル名にはバージョン番号が含まれます（`X.Y.Z` の部分をこのリリースのバージョンに読み替えてください）。
-The release files are attached below in **Assets** on this release page. File names include the version number (read `X.Y.Z` as this release's version).
+配布ファイルはこのリリースページ下部の **Assets** に添付されています。ファイル名にはこのリリースのバージョン番号が含まれます。
+The release files are attached below in **Assets** on this release page. File names include this release's version number.
 
 | 配布物 / Asset | 対象 / Platform |
 | --- | --- |
