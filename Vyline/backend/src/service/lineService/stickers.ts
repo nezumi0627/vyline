@@ -7,6 +7,12 @@ import { LINEStruct } from "@vyline/protocol/stack/thrift";
 import type { getClient } from "../../line/clientManager.js";
 import { log, requireClient } from "./runtime.js";
 import { TtlCache } from "./cache.js";
+import {
+  stickerAssetUrl,
+  stickerPackMetadataUrl,
+  sticonAssetUrl,
+  sticonPackMetadataUrl,
+} from "./lineAssetUrls.js";
 import { fetchPremiumStatus } from "./contacts.js";
 
 // ─── Stickers / LINE emoji (sticon) catalog ───────────────────────────────
@@ -80,9 +86,7 @@ const packMetaCache = new TtlCache<CatalogPack | null>({ ttlMs: PACK_META_TTL, m
 async function loadStickerPack(packageId: string): Promise<CatalogPack | null> {
   const cached = packMetaCache.freshEntry(`stk:${packageId}`);
   if (cached) return cached.value;
-  const meta = await fetchJsonSafe<StickerMeta>(
-    `https://stickershop.line-scdn.net/stickershop/v1/product/${packageId}/android/productInfo.meta`,
-  );
+  const meta = await fetchJsonSafe<StickerMeta>(stickerPackMetadataUrl(packageId));
   if (!meta?.stickers?.length) {
     packMetaCache.set(`stk:${packageId}`, null);
     return null;
@@ -92,14 +96,12 @@ async function loadStickerPack(packageId: string): Promise<CatalogPack | null> {
     packageId: String(meta.packageId ?? packageId),
     name: packTitle(meta.title, `スタンプ ${packageId}`),
     type: "sticker",
-    tabUrl: `https://stickershop.line-scdn.net/stickershop/v1/sticker/${meta.stickers[0]!.id}/android/sticker.png`,
+    tabUrl: stickerAssetUrl(String(meta.stickers[0]!.id)),
     items: meta.stickers.map((s) => {
       const id = String(s.id);
       return {
         id,
-        url: animated
-          ? `https://stickershop.line-scdn.net/stickershop/v1/sticker/${id}/ANDROID/sticker_animation.png`
-          : `https://stickershop.line-scdn.net/stickershop/v1/sticker/${id}/android/sticker.png`,
+        url: stickerAssetUrl(id, animated),
         animated,
       };
     }),
@@ -111,9 +113,7 @@ async function loadStickerPack(packageId: string): Promise<CatalogPack | null> {
 async function loadEmojiPack(packageId: string): Promise<CatalogPack | null> {
   const cached = packMetaCache.freshEntry(`emoji:${packageId}`);
   if (cached) return cached.value;
-  const meta = await fetchJsonSafe<SticonMeta>(
-    `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${packageId}/ANDROID/meta.json`,
-  );
+  const meta = await fetchJsonSafe<SticonMeta>(sticonPackMetadataUrl(packageId));
   if (!meta?.orders?.length) {
     packMetaCache.set(`emoji:${packageId}`, null);
     return null;
@@ -123,13 +123,13 @@ async function loadEmojiPack(packageId: string): Promise<CatalogPack | null> {
     packageId: String(meta.productId ?? packageId),
     name: `絵文字 ${String(meta.productId ?? packageId).slice(0, 8)}`,
     type: "emoji",
-    tabUrl: `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${packageId}/android/${first}.png`,
+    tabUrl: sticonAssetUrl(packageId, first),
     items: meta.orders.map((oid) => {
       const id = String(oid);
       const alt = meta.altTexts?.[id];
       const item: CatalogStickerItem = {
         id,
-        url: `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${packageId}/android/${id}.png`,
+        url: sticonAssetUrl(packageId, id),
       };
       if (alt) item.alt = alt;
       return item;
