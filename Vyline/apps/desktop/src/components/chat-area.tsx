@@ -777,10 +777,7 @@ function ChatAreaBase() {
                   </span>
                 )}
               </span>
-              <span
-                className="block truncate text-xs"
-                style={{ color: "var(--vy-text-dim)" }}
-              >
+              <span className="block truncate text-xs" style={{ color: "var(--vy-text-dim)" }}>
                 {chat.status}
               </span>
             </span>

@@ -492,7 +492,7 @@ export function ProfileDrawer({
                     glyph={streamerMode ? "•" : chat.avatar}
                     color={chat.color}
                     size={88}
-                              imageUrl={streamerMode ? undefined : chat.avatarUrl}
+                    imageUrl={streamerMode ? undefined : chat.avatarUrl}
                     icon={!streamerMode && chat.isSelf ? <IconMemo size={44} /> : undefined}
                   />
                   {editing ? (
