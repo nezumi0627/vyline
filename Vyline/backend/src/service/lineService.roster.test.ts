@@ -14,6 +14,7 @@ let joinedMids: string[] = [];
 let rosterFails = false;
 let boxesFail = false;
 let emptyBoxes = false;
+let previousMessageCalls = 0;
 const client = {
   fetchJoinedChats: async () => {
     if (rosterFails) throw new Error("temporary roster outage");
@@ -31,7 +32,26 @@ const client = {
       getChats: async () => ({ chats: [] }), // A missing profile is not evidence of exit.
       getMessageBoxes: async () => {
         if (boxesFail) throw new Error("temporary message box outage");
-        return { messageBoxes: emptyBoxes ? [] : [{ id: mid }], hasNext: false };
+        return {
+          messageBoxes: emptyBoxes
+            ? []
+            : [
+                {
+                  id: mid,
+                  unreadCount: 1,
+                  lastDeliveredMessageId: { messageId: "123", deliveredTime: "1" },
+                },
+              ],
+          hasNext: false,
+        };
+      },
+      client: {
+        request: {
+          request: async () => {
+            previousMessageCalls += 1;
+            return [];
+          },
+        },
       },
     },
   },
@@ -60,6 +80,12 @@ test("joined MID remains active when group details are missing", async () => {
   joinedMids = [mid];
   const chats = await fetchChats("offline-joined", { force: true, light: true });
   expect(chats.find((c) => c.mid === mid)?.left).not.toBe(true);
+});
+
+test("light chat fetch skips incoming-history pagination calls", async () => {
+  previousMessageCalls = 0;
+  await fetchChats("offline-light-watermark", { force: true, light: true });
+  expect(previousMessageCalls).toBe(0);
 });
 
 test("a roster RPC failure preserves stored membership instead of marking all groups left", async () => {
