@@ -144,7 +144,7 @@ export class SquareMessage {
    * Unsends the message.
    */
   async unsend(): Promise<void> {
-    if (!this.isMyMessage) {
+    if (!(await this.isMyMessage())) {
       throw new TypeError("Cannot unsend the message which is not yours.");
     }
     await this.#client.base.square.unsendMessage({
@@ -274,7 +274,7 @@ export class SquareMessage {
     splits
       .sort((a, b) => a.start - b.start)
       .forEach((e) => {
-        if (lastSplit - e.start) {
+        if (e.start > lastSplit) {
           texts.push({
             text: this.raw.message.text?.substring(lastSplit, e.start) as string,
           });
@@ -298,7 +298,7 @@ export class SquareMessage {
           content.mention = mention.M ? { mid: mention.M } : { all: !!mention.A };
         }
         texts.push(content);
-        lastSplit = e.end;
+        lastSplit = Math.max(lastSplit, e.end);
       });
     texts.push({
       text: this.raw.message.text?.substring(lastSplit) as string,
@@ -558,25 +558,23 @@ export class SquareThreadMessage extends SquareMessage {
    * Pins the message.
    */
   override async announce() {
-    await 0;
-    throw new Error("Method not implemented.");
-    // if (!this.raw.squareMessage.message.text) {
-    // 	throw new TypeError("The message is not text message.");
-    // }
-    // await this.#client.base.square.createSquareChatAnnouncement({
-    // 	squareChatMid: this.to.id,
-    // 	senderMid: this.from.id,
-    // 	messageId: this.raw.squareMessage.message.id,
-    // 	text: this.raw.squareMessage.message.text,
-    // 	createdAt: this.raw.squareMessage.message.createdTime,
-    // });
+    if (!this.raw.squareMessage.message.text) {
+      throw new TypeError("The message is not text message.");
+    }
+    await this.#client.base.square.createSquareChatAnnouncement({
+      squareChatMid: this.to.id,
+      senderMid: this.from.id,
+      messageId: this.raw.squareMessage.message.id,
+      text: this.raw.squareMessage.message.text,
+      createdAt: this.raw.squareMessage.message.createdTime,
+    });
   }
 
   /**
    * Unsends the message.
    */
   override async unsend() {
-    if (!this.isMyMessage) {
+    if (!(await this.isMyMessage())) {
       throw new TypeError("Cannot unsend the message which is not yours.");
     }
     await this.#client.base.square.unsendMessage({

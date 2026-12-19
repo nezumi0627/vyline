@@ -61,6 +61,7 @@ export class TalkMessage {
       text: input.text,
       to,
       e2ee: input.e2ee || Boolean(this.raw.chunks),
+      contentType: input.contentType,
       contentMetadata: input.contentMetadata,
     });
   }
@@ -81,7 +82,7 @@ export class TalkMessage {
         },
   ): Promise<void> {
     if (typeof input === "string") {
-      return this.reply({
+      return this.send({
         text: input,
       });
     }
@@ -94,6 +95,7 @@ export class TalkMessage {
       to = this.isMyMessage ? this.to.id : this.from.id;
     }
     await this.#client.base.talk.sendMessage({
+      ...input,
       to,
       e2ee: input.e2ee || Boolean(this.raw.chunks),
     });
@@ -263,7 +265,7 @@ export class TalkMessage {
     splits
       .sort((a, b) => a.start - b.start)
       .forEach((e) => {
-        if (lastSplit - e.start) {
+        if (e.start > lastSplit) {
           texts.push({
             text: this.raw.text?.substring(lastSplit, e.start) as string,
           });
@@ -287,7 +289,7 @@ export class TalkMessage {
           content.mention = mention.M ? { mid: mention.M } : { all: !!mention.A };
         }
         texts.push(content);
-        lastSplit = e.end;
+        lastSplit = Math.max(lastSplit, e.end);
       });
     texts.push({
       text: this.raw.text?.substring(lastSplit) as string,

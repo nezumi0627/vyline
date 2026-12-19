@@ -214,10 +214,10 @@ export class TMoreCompactProtocol {
         value = this.stringTable[temp as number];
         typeId = 11;
       } else {
-        console.log(`mid not found: ${temp}`);
+        throw new RangeError(`String table index out of bounds: ${temp}`);
       }
     } else {
-      throw new Error(`cAN't rEad TyPE: ${typeId}`);
+      throw new Error(`Can't read type: ${typeId}`);
     }
 
     if (valData === null) {
