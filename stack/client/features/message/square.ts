@@ -492,15 +492,15 @@ export class SquareThreadMessage extends SquareMessage {
    * Pins the message.
    */
   override async announce() {
-    if (!this.raw.squareMessage.message.text) {
+    if (!this.raw.message.text) {
       throw new TypeError("The message is not text message.");
     }
     await this.#client.base.square.createSquareChatAnnouncement({
       squareChatMid: this.to.id,
       senderMid: this.from.id,
-      messageId: this.raw.squareMessage.message.id,
-      text: this.raw.squareMessage.message.text,
-      createdAt: this.raw.squareMessage.message.createdTime,
+      messageId: this.raw.message.id,
+      text: this.raw.message.text,
+      createdAt: this.raw.message.createdTime,
     });
   }
 

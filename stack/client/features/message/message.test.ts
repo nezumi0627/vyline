@@ -90,8 +90,14 @@ test("Square unsend guards evaluate the async author check", async () => {
 test("SquareThreadMessage.announce calls the Square announcement RPC", async () => {
   const { client, announcements } = createClient();
   const raw = {
-    message: { id: "message", to: "square", toType: "SQUARE", from: "author" },
-    squareMessage: { message: { id: "message", text: "pin me", createdTime: 1 } },
+    message: {
+      id: "message",
+      to: "square",
+      toType: "SQUARE",
+      from: "author",
+      text: "pin me",
+      createdTime: 1,
+    },
   } as never;
 
   await new SquareThreadMessage({ client, raw }).announce();

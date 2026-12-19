@@ -17,7 +17,7 @@ export class Conn {
   isNotFinished = false;
   cacheData: Uint8Array = new Uint8Array(0);
   notFinPayloads: Record<number, Uint8Array> = {};
-  reqStream?: ReadableStreamWriter<Uint8Array> & { abort: AbortController };
+  reqStream?: Omit<ReadableStreamWriter<Uint8Array>, "renew"> & { abort: AbortController };
   resStream?: ReadableStream<Uint8Array>;
   private _lastSendTime = 0;
   private _closed = false;
