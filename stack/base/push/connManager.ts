@@ -24,6 +24,7 @@ import type { ParsedThrift } from "../thrift/mod.ts";
 import { Buffer } from "node:buffer";
 import type { LooseType } from "@vyline/loose-types";
 
+// These are the service IDs subscribed by default on the push connection.
 function buildPushServiceMask(serviceIds = [1, 3, 5, 6, 8, 9, 10]) {
   let i = 0;
   for (const serviceId of serviceIds) i |= 1 << (serviceId - 1);
