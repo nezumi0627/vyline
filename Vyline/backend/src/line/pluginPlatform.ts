@@ -300,13 +300,20 @@ export function isPluginActive(id: string): boolean {
   return active.has(id);
 }
 
-function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} timed out`)), LIFECYCLE_TIMEOUT_MS),
-    ),
-  ]);
+function withLifecycleTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), LIFECYCLE_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 export function activatePlugin(id: string): Promise<void> {
@@ -323,7 +330,7 @@ async function activatePluginLocked(id: string): Promise<void> {
   const entryPath = safeJoin(pluginFilesDir(id, record.sha256), record.manifest.main);
   if (!entryPath) throw new Error(`invalid entry path: ${record.manifest.main}`);
   const moduleUrl = pathToFileURL(entryPath).href;
-  const loaded = (await withTimeout(import(moduleUrl), `plugin import ${id}`)) as {
+  const loaded = (await withLifecycleTimeout(import(moduleUrl), `plugin import ${id}`)) as {
     default?: unknown;
     plugin?: unknown;
   };
@@ -361,13 +368,16 @@ async function activatePluginLocked(id: string): Promise<void> {
       },
     },
   };
-  await withTimeout(Promise.resolve(candidate.activate(ctx)), `plugin activate ${id}`);
+  await withLifecycleTimeout(Promise.resolve(candidate.activate(ctx)), `plugin activate ${id}`);
   // 有効化の進行中に無効化・削除されていたら、登録せずに後片付けする。
   const fresh = await getInstalledPlugin(id);
   if (!fresh || !fresh.enabled) {
     try {
       if (candidate.deactivate) {
-        await withTimeout(Promise.resolve(candidate.deactivate()), `plugin deactivate ${id}`);
+        await withLifecycleTimeout(
+          Promise.resolve(candidate.deactivate()),
+          `plugin deactivate ${id}`,
+        );
       }
     } catch {
       /* ignore */
@@ -388,7 +398,10 @@ async function deactivatePluginLocked(id: string): Promise<void> {
   active.delete(id);
   try {
     if (entry.plugin.deactivate) {
-      await withTimeout(Promise.resolve(entry.plugin.deactivate()), `plugin deactivate ${id}`);
+      await withLifecycleTimeout(
+        Promise.resolve(entry.plugin.deactivate()),
+        `plugin deactivate ${id}`,
+      );
     }
   } catch (error) {
     log.warn({ pluginId: id, error }, "plugin deactivation failed (isolated)");

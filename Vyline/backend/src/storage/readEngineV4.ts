@@ -1,9 +1,14 @@
 import { migrateOnce, sqlite } from "./sqlite.js";
+import {
+  indexReadIntervalsV4,
+  readersAtMessageV4,
+  type IndexedReadIntervalsV4,
+  type ReadIntervalV4 as SharedReadIntervalV4,
+} from "@vyline/types";
 
-type ReadIntervalV4 = {
-  readerMid: string;
-  startMessageId: string;
-  endMessageId: string;
+export { indexReadIntervalsV4, readersAtMessageV4 } from "@vyline/types";
+
+type ReadIntervalV4 = SharedReadIntervalV4 & {
   startTime?: string;
   endTime?: string | undefined;
 };
@@ -19,7 +24,7 @@ type ReadSnapshotV4 = {
 };
 
 type ReadIntervalRow = ReadIntervalV4 & { startOrderKey: string; endOrderKey: string };
-type IndexedReaderRanges = Map<string, { starts: bigint[]; prefixMaxEnds: bigint[] }>;
+type IndexedReaderRanges = IndexedReadIntervalsV4;
 
 const MAX_INT64 = 9_223_372_036_854_775_807n;
 
@@ -136,52 +141,6 @@ export function normalizeReadIntervalsV4(
     merged.push({ ...item });
   }
   return merged;
-}
-
-export function indexReadIntervalsV4(intervals: ReadIntervalV4[]): IndexedReaderRanges {
-  const rows = new Map<string, Array<{ start: bigint; end: bigint }>>();
-  for (const interval of intervals) {
-    try {
-      const list = rows.get(interval.readerMid) ?? [];
-      list.push({ start: BigInt(interval.startMessageId), end: BigInt(interval.endMessageId) });
-      rows.set(interval.readerMid, list);
-    } catch {
-      /* ignore malformed intervals */
-    }
-  }
-  const indexed: IndexedReaderRanges = new Map();
-  for (const [mid, list] of rows) {
-    list.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
-    let maxEnd = -1n;
-    const prefixMaxEnds: bigint[] = [];
-    for (const item of list) {
-      if (item.end > maxEnd) maxEnd = item.end;
-      prefixMaxEnds.push(maxEnd);
-    }
-    indexed.set(mid, { starts: list.map((item) => item.start), prefixMaxEnds });
-  }
-  return indexed;
-}
-
-export function readersAtMessageV4(index: IndexedReaderRanges, messageId: string): string[] {
-  let id: bigint;
-  try {
-    id = BigInt(messageId);
-  } catch {
-    return [];
-  }
-  const readers: string[] = [];
-  for (const [mid, ranges] of index) {
-    let low = 0;
-    let high = ranges.starts.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (ranges.starts[middle]! <= id) low = middle + 1;
-      else high = middle;
-    }
-    if (low > 0 && ranges.prefixMaxEnds[low - 1]! >= id) readers.push(mid);
-  }
-  return readers;
 }
 
 export function ensureReadEngineV4Schema(): void {

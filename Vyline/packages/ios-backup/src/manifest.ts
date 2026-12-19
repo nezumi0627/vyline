@@ -117,7 +117,7 @@ export async function openBackup(
 
   unlockClassKeys(keybag.classKeys, decryptionKey);
 
-  const manifestDbPath = await decryptManifestDb(backupRoot, udid, manifest, keybag, decryptionKey);
+  const manifestDbPath = await decryptManifestDb(backupRoot, udid, manifest, keybag);
 
   return {
     manifest,
@@ -134,7 +134,6 @@ async function decryptManifestDb(
   udid: string,
   manifest: ManifestPlist,
   keybag: ParsedKeybag,
-  decryptionKey: Uint8Array,
 ): Promise<string> {
   const manifestDbPath = join(backupRoot, udid, "Manifest.db");
   const encryptedDb = readFileSync(manifestDbPath);

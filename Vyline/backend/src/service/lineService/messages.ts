@@ -555,6 +555,17 @@ export async function fetchMessages(
     return getStoredMessages(accountId, chatMid, limit, localOptions);
   }
 
+  if (opts?.beforeMessageId && !/^\d+$/.test(opts.beforeMessageId)) {
+    // LINE message IDs are numeric for server pagination. Keep locally stored pending
+    // messages usable as anchors without passing an invalid cursor to BigInt().
+    return getStoredMessages(accountId, chatMid, limit, {
+      beforeMessageId: opts.beforeMessageId,
+      ...(opts.beforeDeliveredTime != null
+        ? { beforeDeliveredTime: opts.beforeDeliveredTime }
+        : {}),
+    });
+  }
+
   if (!opts?.force && !isPagination && !isSpecial) {
     const local = await getStoredMessages(accountId, chatMid, limit);
     if (local.length > 0) {
@@ -592,6 +603,7 @@ export async function fetchMessagesInner(
   if (opts?.deltaAfterId) {
     // delta は「最新 N 件」を取得して after でフィルタするため、
     // getMessageBoxes によるカーソル解決を省略して合成カーソルで即座に取る（リアクション高速化）
+    // LINE messageId は時刻由来の数値（ミリ秒 × 1000）である前提。
     boxId = chatMid;
     endMessageId = {
       messageId: BigInt(Date.now()) * 1000n,
@@ -611,6 +623,7 @@ export async function fetchMessagesInner(
     const missAt = boxCursorMiss.has(cacheKey);
     if (missAt) {
       // 最近空ボックスだった — getMessageBoxes をスキップして chatMid で合成カーソル
+      // LINE messageId は時刻由来の数値（ミリ秒 × 1000）である前提。
       boxId = chatMid;
       endMessageId = {
         messageId: BigInt(Date.now()) * 1000n,
