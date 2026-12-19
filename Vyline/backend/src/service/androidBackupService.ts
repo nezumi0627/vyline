@@ -13,6 +13,7 @@ import {
   type ChatDbRecords,
 } from "../storage/chatStore.js";
 import type { StoredChat, StoredMessage } from "../storage/chatStoreTypes.js";
+import { normalizeContentType } from "@vyline/types";
 import { writeMediaStorage } from "../storage/mediaStorage.js";
 import { getToken } from "../storage/tokenStore.js";
 import { pruneSessions } from "./backupSessions.js";
@@ -1133,9 +1134,9 @@ function androidChatKind(chatMid: string, type: number): StoredChat["kind"] {
 function previewForStoredMessage(message: StoredMessage): string {
   const text = message.text?.trim();
   if (text) return text.slice(0, 120);
-  switch (message.contentType) {
+  switch (normalizeContentType(message.contentType)) {
     case "IMAGE":
-      return "画像";
+      return "写真";
     case "VIDEO":
       return "動画";
     case "AUDIO":
@@ -1145,11 +1146,17 @@ function previewForStoredMessage(message: StoredMessage): string {
     case "STICKER":
       return "スタンプ";
     case "UNSENT":
-      return "送信を取り消したメッセージ";
+      return "取り消し";
     case "CHATEVENT":
       return "チャットイベント";
     case "CALL":
       return "通話";
+    case "NONE":
+      return "(空メッセージ)";
+    case "E2EE_UNAVAILABLE":
+      return "メッセージを表示できません";
+    case "POSTNOTIFICATION":
+      return "通知";
     default:
       return message.contentType || "メッセージ";
   }
