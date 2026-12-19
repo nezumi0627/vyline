@@ -119,7 +119,7 @@ test("TalkMessage decorations do not add reversed text for overlapping ranges", 
       toType: "GROUP",
       from: "other",
       text: "abcdef",
-      contentType: "TEXT",
+      contentType: "NONE",
       contentMetadata: {
         MENTION: JSON.stringify({ MENTIONEES: [{ S: "1", E: "4", M: "u123" }] }),
         REPLACE: JSON.stringify({
