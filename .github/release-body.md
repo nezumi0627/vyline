@@ -1,3 +1,6 @@
+> **オープンチャットは現在サポート対象外です。** オープンチャットを使うのは、何をしているか理解できる人、または適切に修正できる人のみにしてください。現在は放置しており、対応予定はありません。
+> **OpenChat is currently unsupported.** Only use OpenChat if you understand what you are doing or can fix it yourself. It is currently left as-is with no support planned.
+
 ## ダウンロード / Downloads
 
 配布ファイルはこのリリースページ下部の **Assets** に添付されています。ファイル名にはバージョン番号が含まれます（`X.Y.Z` の部分をこのリリースのバージョンに読み替えてください）。

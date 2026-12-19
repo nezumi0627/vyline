@@ -4,21 +4,21 @@
 
 Docker EngineまたはDocker Desktopと、Docker Composeを使います。
 公開イメージはamd64とarm64に対応しています。
-安定版のソース基準は **1.2.3** です。
+安定版のソース基準は **1.2.4** です。
 
 ## 起動する
 
 ```bash
-git clone --recurse-submodules --branch v1.2.3 https://github.com/nezumi0627/vyline.git
+git clone --recurse-submodules --branch v1.2.4 https://github.com/nezumi0627/vyline.git
 cd vyline
-export VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:v1.2.3
+export VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:v1.2.4
 docker compose pull
 docker compose up -d
 ```
 
 `http://localhost:3000` を開き、[ログインと初回設定](../start-here.md#ログインと初回設定)へ進みます。
 Composeの公開ポートは **3000** です。ソース起動時のバックエンドの3001番とは異なります。
-上のコマンドは1.2.3のイメージを使います。最新版を使う場合は `VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:latest` を指定してください。
+上のコマンドは1.2.4のイメージを使います。最新版を使う場合は `VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:latest` を指定してください。
 
 ## データを残す
 
