@@ -2,7 +2,7 @@
  * utils/format.ts — 表示用フォーマット
  */
 
-import type { MessageContentMeta } from "../types/index.js";
+import { normalizeContentType, type MessageContentMeta } from "@vyline/types";
 
 const STICKER_TYPES = new Set(["STICKER", "7", "STICKER_IMAGE"]);
 const SYSTEM_TYPES = new Set(["CHATEVENT", "SERVICE", "INFO", "POSTNOTIFICATION", "16"]);
@@ -94,47 +94,34 @@ export function systemEventLabel(contentType: string, meta?: MessageContentMeta 
 
 /** contentType を人間が読める文字列に変換 */
 export function contentTypeLabel(contentType: string): string {
-  switch (String(contentType)) {
+  switch (normalizeContentType(contentType)) {
     case "UNSENT":
-    case "UNSEND":
       return "取り消し";
     case "NONE":
-    case "0":
       return "(空メッセージ)";
     case "E2EE_UNAVAILABLE":
       return "メッセージを表示できません";
     case "POSTNOTIFICATION":
-    case "16":
       return "通知";
     case "IMAGE":
-    case "1":
       return "写真";
     case "VIDEO":
-    case "2":
       return "動画";
     case "AUDIO":
-    case "3":
       return "音声";
     case "STICKER":
-    case "7":
       return "スタンプ";
     case "CALL":
-    case "6":
       return "通話";
     case "CONTACT":
-    case "13":
       return "連絡先";
     case "FILE":
-    case "14":
       return "ファイル";
     case "LOCATION":
-    case "15":
       return "位置情報";
     case "RICH":
-    case "17":
       return "リッチメッセージ";
     case "FLEX":
-    case "22":
       return "Flexメッセージ";
     default:
       return `(${contentType})`;
