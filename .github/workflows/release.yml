@@ -238,6 +238,10 @@ jobs:
         run: |
           cd dist
           sha256sum VylineSetup-*.exe Vyline-portable-*.zip Vyline-linux-x64-*.tar.gz Vyline-macos-*.zip > SHA256SUMS.txt
+      - name: Fill version in release notes
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          sed -i "s/X\.Y\.Z/${VERSION}/g" .github/release-body.md
       - uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
