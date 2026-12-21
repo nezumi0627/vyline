@@ -89,6 +89,64 @@ export function createSendSlice(
     return true;
   };
 
+  /**
+   * 平文送信の確認済みチャット（セッション内のみ。リロードで消える）。
+   * backend は E2EE が使えないとき fail-closed で 409 を返すため、確認済みの
+   * チャットでは allowPlain: true で再送する。
+   */
+  const plainConfirmedChats = new Set<string>();
+
+  /** 409 確認要求の reason 別確認文言 */
+  const plainConfirmReasonText = (reason?: string): string => {
+    switch (reason) {
+      case "peer-no-e2ee":
+        return "この相手は暗号化（E2EE）に対応していません。暗号化なし（平文）で送信しますか？";
+      case "server-disabled":
+        return "このチャットはサーバー側で暗号化が無効になっています。暗号化なし（平文）で送信しますか？";
+      case "multi-image":
+        return "複数画像は暗号化なし（平文）で送信されます。このまま送信しますか？";
+      default:
+        return "暗号化に失敗しました。暗号化なし（平文）で送信しますか？";
+    }
+  };
+
+  /** 409 確認要求なら reason を返す（それ以外は undefined） */
+  const plainConfirmReason = (res: unknown): string | undefined => {
+    if (!res || typeof res !== "object") return undefined;
+    const r = res as { plainSendRequiresConfirmation?: unknown; reason?: unknown };
+    if (r.plainSendRequiresConfirmation !== true) return undefined;
+    return typeof r.reason === "string" ? r.reason : "encrypt-failed";
+  };
+
+  /** 平文送信の確認。確認済みチャットならダイアログなしで true。 */
+  const requestPlainConfirmation = (chatId: string, reason?: string): boolean => {
+    if (plainConfirmedChats.has(chatId)) return true;
+    const ok = window.confirm(plainConfirmReasonText(reason));
+    if (ok) plainConfirmedChats.add(chatId);
+    return ok;
+  };
+
+  /** 確認キャンセル時: 楽観バブルを失敗にし、送信しなかった旨を知らせる */
+  const markPlainDeclined = (tempId: string) => {
+    set((st) => ({
+      messages: st.messages.map((m) =>
+        m.id === tempId
+          ? {
+              ...m,
+              status: "failed",
+              deliveryError: "暗号化できなかったため送信しませんでした",
+            }
+          : m,
+      ),
+    }));
+    get().showNotice("暗号化できなかったため送信しませんでした");
+  };
+
+  /** 平文で送信された場合の通知（e2ee: false の応答時） */
+  const notifyPlainSent = (e2ee: boolean | undefined) => {
+    if (e2ee === false) get().showNotice("暗号化なし（平文）で送信しました");
+  };
+
   /** 確定メッセージで楽観バブルを差し替え、チャット一覧のプレビューも更新する */
   const applyConfirmedMessage = (tempId: string, mapped: Message) => {
     set((st) => ({
@@ -280,12 +338,15 @@ export function createSendSlice(
 
       void (async () => {
         let res: Awaited<ReturnType<typeof api.line.sendMessage>>;
-        try {
-          res = await api.line.sendMessage(accountId!, chatId, trimmed, {
+        const doSend = (allowPlain: boolean) =>
+          api.line.sendMessage(accountId!, chatId, trimmed, {
             relatedMessageId,
             contentMetadata: opts?.contentMetadata,
             mute: opts?.mute,
+            ...(allowPlain ? { allowPlain: true } : {}),
           });
+        try {
+          res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
         } catch {
           if (get().accountId !== accountId) return;
@@ -309,6 +370,38 @@ export function createSendSlice(
           return;
         }
         if (get().accountId !== accountId) return;
+        // fail-closed: 平文フォールバックには確認が必要（409）。
+        const confirmReason = plainConfirmReason(res);
+        if (!res.ok && confirmReason !== undefined) {
+          if (!requestPlainConfirmation(chatId, confirmReason)) {
+            markPlainDeclined(tempId);
+            return;
+          }
+          try {
+            res = await doSend(true);
+          } catch {
+            if (get().accountId !== accountId) return;
+            set((st) => ({
+              messages: st.messages.map((m) =>
+                m.id === tempId
+                  ? {
+                      ...m,
+                      status: "uncertain",
+                      deliveryError: "送信結果を確認できません。トーク履歴を確認してください。",
+                    }
+                  : m,
+              ),
+            }));
+            void confirmDeliveryByHistory({
+              accountId: accountId!,
+              chatId,
+              tempId,
+              criteria: textCriteria,
+            });
+            return;
+          }
+          if (get().accountId !== accountId) return;
+        }
         if (!res.ok) {
           if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
           const status = sendFailureStatus(res);
@@ -336,6 +429,7 @@ export function createSendSlice(
           }
           return;
         }
+        notifyPlainSent(res.e2ee);
         if (res.message) {
           const contactCache = buildContactCache(get().chats);
           const mapped = mapMessage(
@@ -345,21 +439,25 @@ export function createSendSlice(
             contactCache,
             get().settings.mediaAutoSave ?? true,
           );
+          // e2ee: false のときバブルに「暗号化なし」マーカーを出す（履歴リフレッシュで消える）
+          const finalMsg: Message = { ...mapped, e2ee: res.e2ee };
           set((st) => ({
-            messages: st.messages.map((m) => (m.id === tempId ? mapped : m)),
+            messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),
             chats: st.chats.map((c) =>
               c.id === chatId
                 ? {
                     ...c,
-                    lastMessagePreview: messagePreview(mapped),
-                    lastMessageTime: Math.max(c.lastMessageTime ?? 0, mapped.createdAt),
+                    lastMessagePreview: messagePreview(finalMsg),
+                    lastMessageTime: Math.max(c.lastMessageTime ?? 0, finalMsg.createdAt),
                   }
                 : c,
             ),
           }));
         } else {
           set((st) => ({
-            messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+            messages: st.messages.map((m) =>
+              m.id === tempId ? { ...m, status: "sent", e2ee: res.e2ee } : m,
+            ),
           }));
         }
         scheduleMessageRefresh(
@@ -435,13 +533,26 @@ export function createSendSlice(
       });
 
       void (async () => {
-        try {
-          const res = await api.line.sendSticker(accountId!, chatId, {
+        const doSend = (allowPlain: boolean) =>
+          api.line.sendSticker(accountId!, chatId, {
             packageId,
             stickerId,
             ...(isPremium ? { isPremium: true } : {}),
+            ...(allowPlain ? { allowPlain: true } : {}),
           });
+        try {
+          let res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
+          // fail-closed: 平文フォールバックには確認が必要（409）。
+          const confirmReason = plainConfirmReason(res);
+          if (!res.ok && confirmReason !== undefined) {
+            if (!requestPlainConfirmation(chatId, confirmReason)) {
+              markPlainDeclined(tempId);
+              return;
+            }
+            res = await doSend(true);
+            if (get().accountId !== accountId) return;
+          }
           if (!res.ok) {
             if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             const status = sendFailureStatus(res);
@@ -472,6 +583,7 @@ export function createSendSlice(
             }
             return;
           }
+          notifyPlainSent(res.e2ee);
           if (res.message) {
             const contactCache = buildContactCache(get().chats);
             const mapped = mapMessage(
@@ -488,6 +600,7 @@ export function createSendSlice(
                 mapped.sticker?.startsWith("http") || mapped.sticker?.startsWith("/api/")
                   ? mapped.sticker
                   : lineStickerUrl(stickerId),
+              e2ee: res.e2ee,
             };
             set((st) => ({
               messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),
@@ -503,7 +616,9 @@ export function createSendSlice(
             }));
           } else {
             set((st) => ({
-              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+              messages: st.messages.map((m) =>
+                m.id === tempId ? { ...m, status: "sent", e2ee: res.e2ee } : m,
+              ),
             }));
           }
           scheduleMessageRefresh(
@@ -581,9 +696,26 @@ export function createSendSlice(
       set((st) => ({ messages: [...st.messages, optimistic] }));
 
       void (async () => {
+        const doSend = (allowPlain: boolean) =>
+          api.line.sendCombinationSticker(
+            accountId!,
+            chatId,
+            items,
+            allowPlain ? { allowPlain: true } : undefined,
+          );
         try {
-          const res = await api.line.sendCombinationSticker(accountId!, chatId, items);
+          let res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
+          // fail-closed: 平文フォールバックには確認が必要（409）。
+          const confirmReason = plainConfirmReason(res);
+          if (!res.ok && confirmReason !== undefined) {
+            if (!requestPlainConfirmation(chatId, confirmReason)) {
+              markPlainDeclined(tempId);
+              return;
+            }
+            res = await doSend(true);
+            if (get().accountId !== accountId) return;
+          }
           if (!res.ok) {
             if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             set((st) => ({
@@ -593,6 +725,7 @@ export function createSendSlice(
             }));
             return;
           }
+          notifyPlainSent(res.e2ee);
           if (res.message) {
             const contactCache = buildContactCache(get().chats);
             const mapped = mapMessage(
@@ -613,6 +746,7 @@ export function createSendSlice(
               ...mapped,
               kind: "sticker",
               sticker: preview || mapped.sticker || "🧩",
+              e2ee: res.e2ee,
             };
             set((st) => ({
               messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),
@@ -628,7 +762,9 @@ export function createSendSlice(
             }));
           } else {
             set((st) => ({
-              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+              messages: st.messages.map((m) =>
+                m.id === tempId ? { ...m, status: "sent", e2ee: res.e2ee } : m,
+              ),
             }));
           }
           scheduleMessageRefresh(
@@ -710,15 +846,31 @@ export function createSendSlice(
       };
 
       void (async () => {
-        try {
-          const res = await api.line.sendEmoji(accountId!, chatId, {
+        const doSend = (allowPlain: boolean) =>
+          api.line.sendEmoji(accountId!, chatId, {
             packageId,
             sticonId,
+            ...(allowPlain ? { allowPlain: true } : {}),
           });
+        try {
+          let res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
+          // fail-closed: 平文フォールバックには確認が必要（409）。
+          const confirmReason = plainConfirmReason(res);
+          if (!res.ok && confirmReason !== undefined) {
+            if (!requestPlainConfirmation(chatId, confirmReason)) {
+              markPlainDeclined(tempId);
+              return;
+            }
+            res = await doSend(true);
+            if (get().accountId !== accountId) return;
+          }
           if (res.ok) {
+            notifyPlainSent(res.e2ee);
             set((st) => ({
-              messages: st.messages.map((m) => (m.id === tempId ? { ...m, status: "sent" } : m)),
+              messages: st.messages.map((m) =>
+                m.id === tempId ? { ...m, status: "sent", e2ee: res.e2ee } : m,
+              ),
             }));
             scheduleMessageRefresh(
               accountId,
@@ -827,13 +979,28 @@ export function createSendSlice(
           !isVideo && mime === "image/jpeg" && blob !== file
             ? `${(file.name || "image").replace(/\.[^.]+$/, "")}.jpg`
             : file.name || (isVideo ? "video.mp4" : "image.jpg");
-        const res = await api.line.sendMedia(accountId!, chatId, dataBase64, {
-          mimeType: mime,
-          filename,
-          mediaType: isVideo ? "video" : "image",
-        });
+        const doSend = (allowPlain: boolean) =>
+          api.line.sendMedia(accountId!, chatId, dataBase64, {
+            mimeType: mime,
+            filename,
+            mediaType: isVideo ? "video" : "image",
+            ...(allowPlain ? { allowPlain: true } : {}),
+          });
+        let res = await doSend(plainConfirmedChats.has(chatId));
         if (get().accountId !== accountId) return;
+        // fail-closed: 平文フォールバックには確認が必要（409）。
+        const confirmReason = plainConfirmReason(res);
+        if (!res.ok && confirmReason !== undefined) {
+          if (!requestPlainConfirmation(chatId, confirmReason)) {
+            set((st) => ({ messages: st.messages.filter((m) => m.id !== tempId) }));
+            get().showNotice("暗号化できなかったため送信しませんでした");
+            return;
+          }
+          res = await doSend(true);
+          if (get().accountId !== accountId) return;
+        }
         if (res.ok) {
+          notifyPlainSent(res.e2ee);
           scheduleMessageRefresh(
             accountId,
             chatId,
@@ -903,12 +1070,25 @@ export function createSendSlice(
           const mime = blob.type || "audio/webm";
           const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
           requestStarted = true;
-          const res = await api.line.sendMedia(accountId!, chatId, dataBase64, {
-            mimeType: mime,
-            filename: `voice-${seconds}s.${ext}`,
-            mediaType: "audio",
-          });
+          const doSend = (allowPlain: boolean) =>
+            api.line.sendMedia(accountId!, chatId, dataBase64, {
+              mimeType: mime,
+              filename: `voice-${seconds}s.${ext}`,
+              mediaType: "audio",
+              ...(allowPlain ? { allowPlain: true } : {}),
+            });
+          let res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
+          // fail-closed: 平文フォールバックには確認が必要（409）。
+          const confirmReason = plainConfirmReason(res);
+          if (!res.ok && confirmReason !== undefined) {
+            if (!requestPlainConfirmation(chatId, confirmReason)) {
+              window.alert("暗号化できなかったため送信しませんでした");
+              return;
+            }
+            res = await doSend(true);
+            if (get().accountId !== accountId) return;
+          }
           if (!res.ok) {
             window.alert(
               res.deliveryStatus === "unknown"
@@ -917,6 +1097,7 @@ export function createSendSlice(
             );
             return;
           }
+          notifyPlainSent(res.e2ee);
           scheduleMessageRefresh(
             accountId,
             chatId,
@@ -1118,39 +1299,64 @@ export function createSendSlice(
             peerKeyChange = res.peerKeyChange;
           }
         };
+        // fail-closed: 平文フォールバックには確認が必要（409）。
+        // 確認済みチャットでは allowPlain を付け、未確認なら確認後に再送する。
+        const wasPlainConfirmed = plainConfirmedChats.has(chatId);
+        let confirmReason: string | undefined;
+        let plainE2ee: boolean | undefined;
+        const noteResult = (res: { ok: boolean; e2ee?: boolean }) => {
+          if (res.ok) {
+            plainE2ee = res.e2ee;
+          } else {
+            const r = plainConfirmReason(res);
+            if (r !== undefined) confirmReason = r;
+          }
+        };
         if (intent.kind === "text") {
           const res = await api.line.sendMessage(accountId, chatId, intent.text, {
             relatedMessageId: intent.relatedMessageId,
             contentMetadata: intent.contentMetadata,
+            ...(wasPlainConfirmed ? { allowPlain: true } : {}),
           });
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
           capturePeerKeyChange(res);
           confirmed = res.ok ? (res.message ?? null) : null;
+          noteResult(res);
         } else if (intent.kind === "sticker") {
           const res = await api.line.sendSticker(accountId, chatId, {
             packageId: intent.packageId,
             stickerId: intent.stickerId,
             isPremium: intent.isPremium,
+            ...(wasPlainConfirmed ? { allowPlain: true } : {}),
           });
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
           capturePeerKeyChange(res);
           confirmed = res.ok ? (res.message ?? null) : null;
+          noteResult(res);
         } else if (intent.kind === "emoji") {
           const res = await api.line.sendEmoji(accountId, chatId, {
             packageId: intent.packageId,
             sticonId: intent.sticonId,
+            ...(wasPlainConfirmed ? { allowPlain: true } : {}),
           });
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
           capturePeerKeyChange(res);
+          noteResult(res);
         } else if (intent.kind === "combinationSticker") {
-          const res = await api.line.sendCombinationSticker(accountId, chatId, intent.items);
+          const res = await api.line.sendCombinationSticker(
+            accountId,
+            chatId,
+            intent.items,
+            wasPlainConfirmed ? { allowPlain: true } : undefined,
+          );
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
           capturePeerKeyChange(res);
           confirmed = res.ok ? (res.message ?? null) : null;
+          noteResult(res);
         }
         if (get().accountId !== accountId) return;
         if (ok && confirmed && intent.kind === "combinationSticker") {
@@ -1173,8 +1379,16 @@ export function createSendSlice(
             return;
           }
           markFailed(failureStatus);
+          if (confirmReason !== undefined && !wasPlainConfirmed) {
+            if (requestPlainConfirmation(chatId, confirmReason)) {
+              await get().retryMessage(id);
+            } else {
+              get().showNotice("暗号化できなかったため送信しませんでした");
+            }
+          }
           return;
         }
+        notifyPlainSent(plainE2ee);
         if (confirmed) {
           const contactCache = buildContactCache(get().chats);
           const mapped = mapMessage(
@@ -1187,7 +1401,7 @@ export function createSendSlice(
           // 重い refreshMessages(force) は同期を止め得るため、確認済みメッセージで直接反映
           set((st) => ({
             messages: st.messages.map((m) =>
-              m.id === id ? { ...m, ...mapped, id: mapped.id } : m,
+              m.id === id ? { ...m, ...mapped, id: mapped.id, e2ee: plainE2ee } : m,
             ),
             chats: st.chats.map((c) =>
               c.id === chatId
@@ -1201,7 +1415,9 @@ export function createSendSlice(
           }));
         } else {
           set((st) => ({
-            messages: st.messages.map((m) => (m.id === id ? { ...m, status: "sent" } : m)),
+            messages: st.messages.map((m) =>
+              m.id === id ? { ...m, status: "sent", e2ee: plainE2ee } : m,
+            ),
           }));
         }
       } catch {

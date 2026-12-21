@@ -12,6 +12,7 @@ import {
 } from "../../service/lineService.js";
 import { LiffNotLoggedInError } from "../../service/liffFeatures.js";
 import { childLogger } from "../../logger.js";
+import { PlainSendConfirmRequiredError } from "../../service/lineService/e2ee.js";
 
 const log = childLogger("bff:line");
 
@@ -29,6 +30,20 @@ export function isLiffError(res: unknown): LiffError | null {
 }
 
 export function handleError(err: unknown, c: Context<any, any, any>) {
+  if (err instanceof PlainSendConfirmRequiredError) {
+    // fail-closed: 平文フォールバックには呼び出し側の明示確認が必要。
+    // フロントは reason 別の文言で確認し、OK なら allowPlain: true で再送する。
+    return c.json(
+      {
+        ok: false,
+        error: "plain send requires confirmation",
+        code: err.code,
+        reason: err.reason,
+        plainSendRequiresConfirmation: true,
+      },
+      409,
+    );
+  }
   if (err instanceof SquareDisabledError) {
     return c.json({ ok: false, error: "OpenChat Beta is disabled", code: err.code }, 403);
   }

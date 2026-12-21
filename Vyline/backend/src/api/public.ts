@@ -180,7 +180,8 @@ publicRouter.post("/accounts/:accountId/sendMessage/:chatMid", async (c) => {
   }
 
   try {
-    const message = await sendMessage(accountId, chatMid, body.text, {});
+    // 非対話の自動化面: 確認ダイアログを出せないため平文フォールバックを明示許可する。
+    const { message } = await sendMessage(accountId, chatMid, body.text, { allowPlain: true });
     return c.json({ ok: true, data: message ?? null });
   } catch (err) {
     return handlePublicError(err, c);

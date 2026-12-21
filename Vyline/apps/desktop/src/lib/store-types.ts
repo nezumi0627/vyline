@@ -155,6 +155,11 @@ export type Message = {
   linkPreview?: LinkPreview;
   /** 失敗時の再送に使う送信意図（楽観メッセージに保持） */
   retry?: RetryIntent;
+  /**
+   * 送信時の暗号化有無。`false` は平文で送信されたこと（送信直後のみ保持され、
+   * 履歴リフレッシュで消える。Message には永続しない）。
+   */
+  e2ee?: boolean;
   /** 連絡先メッセージ（contentType=13）の名刺情報 */
   contact?: { mid?: string; name?: string; thumbnailUrl?: string };
   file?: { name?: string; size?: number };

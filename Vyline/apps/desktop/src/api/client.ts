@@ -31,6 +31,7 @@ import type {
   Message,
   AccountSettings,
   PeerKeyStatusResponse,
+  ApiResult,
 } from "@vyline/types";
 
 import { downloadBlob } from "../utils/clipboard.js";
@@ -777,6 +778,7 @@ export const api = {
         relatedMessageId?: string;
         contentMetadata?: Record<string, string>;
         mute?: boolean;
+        allowPlain?: boolean;
       },
     ) =>
       request<SendResponse>("POST", `/line/${accountId}/sendMessage`, {
@@ -789,7 +791,7 @@ export const api = {
       accountId: string,
       chatMid: string,
       dataBase64: string,
-      opts?: { mimeType?: string; filename?: string; mediaType?: string },
+      opts?: { mimeType?: string; filename?: string; mediaType?: string; allowPlain?: boolean },
     ) =>
       request<SendResponse>("POST", `/line/${accountId}/send-media`, {
         chatMid,
@@ -806,20 +808,22 @@ export const api = {
         filename?: string;
         mediaType?: string;
       }>,
+      opts?: { allowPlain?: boolean },
     ) =>
-      request<{ ok: boolean; count?: number; error?: string }>(
+      request<ApiResult<{ count?: number; e2ee?: boolean }>>(
         "POST",
         `/line/${accountId}/send-media-batch`,
         {
           chatMid,
           items,
+          ...opts,
         },
       ),
 
     sendSticker: (
       accountId: string,
       chatMid: string,
-      opts: { packageId: string; stickerId: string; isPremium?: boolean },
+      opts: { packageId: string; stickerId: string; isPremium?: boolean; allowPlain?: boolean },
     ) =>
       request<SendResponse>("POST", `/line/${accountId}/send-sticker`, {
         chatMid,
@@ -869,7 +873,7 @@ export const api = {
         y?: number;
         size?: number;
       }>,
-      opts?: { idOfPreviousVersionOfCombinationSticker?: string },
+      opts?: { idOfPreviousVersionOfCombinationSticker?: string; allowPlain?: boolean },
     ) =>
       request<SendResponse>("POST", `/line/${accountId}/send-combination-sticker`, {
         chatMid,
@@ -879,12 +883,13 @@ export const api = {
               idOfPreviousVersionOfCombinationSticker: opts.idOfPreviousVersionOfCombinationSticker,
             }
           : {}),
+        ...(opts?.allowPlain ? { allowPlain: true } : {}),
       }),
 
     sendEmoji: (
       accountId: string,
       chatMid: string,
-      opts: { packageId: string; sticonId: string },
+      opts: { packageId: string; sticonId: string; allowPlain?: boolean },
     ) =>
       request<SendResponse>("POST", `/line/${accountId}/send-emoji`, {
         chatMid,
