@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "strict": false,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "declaration": true,
     "emitDeclarationOnly": true,
     "types": ["node"],

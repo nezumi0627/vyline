@@ -9,13 +9,7 @@
  */
 
 import type { BaseClient } from "@vyline/protocol/stack/base";
-import {
-  decryptKeyChain,
-  generateSharedSecret,
-  getSHA256Sum,
-  verifyE2EEKeyPair,
-  xorHalves,
-} from "../e2ee/primitives.js";
+import { decryptKeyChain, verifyE2EEKeyPair } from "../e2ee/primitives.js";
 import { VylineRequestClient } from "../protocol/requestClient.js";
 import type { ThriftField } from "../protocol/thrift.js";
 import { getDesktopPcIdentity } from "./pcIdentity.js";

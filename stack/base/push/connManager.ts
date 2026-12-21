@@ -5,7 +5,6 @@ import type { BaseClient } from "../mod.ts";
 
 import { TMoreCompactProtocol } from "../thrift/readwrite/tmc.js";
 
-// GOMI:
 import {
   type PartialDeep,
   SquareService_fetchMyEvents_args as gen_SquareService_fetchMyEvents_args,
@@ -25,9 +24,10 @@ import type { ParsedThrift } from "../thrift/mod.ts";
 import { Buffer } from "node:buffer";
 import type { LooseType } from "@vyline/loose-types";
 
-function gen_m(ss = [1, 3, 5, 6, 8, 9, 10]) {
+// These are the service IDs subscribed by default on the push connection.
+function buildPushServiceMask(serviceIds = [1, 3, 5, 6, 8, 9, 10]) {
   let i = 0;
-  for (const s of ss) i |= 1 << (s - 1);
+  for (const serviceId of serviceIds) i |= 1 << (serviceId - 1);
   return i;
 }
 
@@ -153,7 +153,7 @@ export class ConnManager {
     const tosendHeaders: Record<string, string> = this.client.request.getHeader();
     tosendHeaders["content-type"] = "application/octet-stream";
     tosendHeaders["accept"] = "application/octet-stream";
-    const m = gen_m(initServices);
+    const m = buildPushServiceMask(initServices);
     this.log(`Using \`m=${m}\` on \`/PUSH\``);
     const host = this.client.request.endpoint;
     const port = 443;
@@ -521,8 +521,6 @@ export class ConnManager {
         };
         this.log(`request talk fetcher: ${JSON.stringify(ex_val)}`);
         await this.buildAndSendSignOnRequest(_conn, service, ex_val);
-      } else {
-        // await this.buildAndSendSignOnRequest(_conn, service, {});
       }
     }
 

@@ -8,31 +8,18 @@ import type { LooseType } from "@vyline/loose-types";
  * Source: CHRLINE (https://github.com/DeachSword/CHRLINE))
  */
 
-interface DummyProtocolData {
-  fid: number | null;
-  ftype: number;
-  data: unknown;
-  subType: number[] | null;
-}
-
-interface DummyProtocol {
-  data?: DummyProtocolData;
-}
-
 export class TMoreCompactProtocol {
   huffmanTree: number[] = []; // Huffman tree lookup array
   huffmanPatterns: string[][] = []; // Huffman code patterns
   buildHuffmanNode: (cArr: string[], typeId: number) => void;
   typeSequence: number[] = []; // Decoded type sequence from header
   stringTable: string[] = []; // String lookup table
-  reserved: unknown[] = []; // Reserved for future use
   bufferToHexArray: (data: Buffer) => string[];
   lastFieldId: number = 0; // Last read field ID
   currentPosition: number = 0; // Current position in buffer
   lastStringId: bigint = 0n; // Last string ID for delta encoding
   data!: Buffer; // Input data buffer
   public res: LooseType = null; // Parsed result
-  public dummyProtocol?: DummyProtocol; // Dummy protocol data
   baseException: { [key: string]: number };
   readWith?: string;
 
@@ -214,10 +201,10 @@ export class TMoreCompactProtocol {
         value = this.stringTable[temp as number];
         typeId = 11;
       } else {
-        console.log(`mid not found: ${temp}`);
+        throw new RangeError(`String table index out of bounds: ${temp}`);
       }
     } else {
-      throw new Error(`cAN't rEad TyPE: ${typeId}`);
+      throw new Error(`Can't read type: ${typeId}`);
     }
 
     if (valData === null) {
@@ -442,8 +429,3 @@ export class TMoreCompactProtocol {
     }
   }
 }
-
-// Usage example:
-// const data = Buffer.from([0x00, 0x01, 0x02, ...]); // Your TMoreCompact data
-// const protocol = new TMoreCompactProtocol(data);
-// console.log(protocol.res); // Parsed result

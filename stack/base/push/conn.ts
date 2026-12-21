@@ -17,7 +17,7 @@ export class Conn {
   isNotFinished = false;
   cacheData: Uint8Array = new Uint8Array(0);
   notFinPayloads: Record<number, Uint8Array> = {};
-  reqStream?: ReadableStreamWriter<Uint8Array> & { abort: AbortController };
+  reqStream?: Omit<ReadableStreamWriter<Uint8Array>, "renew"> & { abort: AbortController };
   resStream?: ReadableStream<Uint8Array>;
   private _lastSendTime = 0;
   private _closed = false;
@@ -35,7 +35,6 @@ export class Conn {
     enqueue(chunk: string | Uint8Array): void;
     close(): void;
     error(err: LooseType): void;
-    renew(): void;
   } {
     let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
 
@@ -80,29 +79,6 @@ export class Conn {
       error(err: LooseType) {
         controller?.error(err);
         controller = null;
-      },
-      renew() {
-        new ReadableStream<Uint8Array>(
-          {
-            start(c) {
-              controller = c;
-            },
-            pull(c) {
-              if (chunks.length) {
-                c.enqueue(chunks.shift()!);
-              }
-            },
-            cancel() {
-              controller = null;
-            },
-          },
-          {
-            highWaterMark: 200,
-            size() {
-              return 1;
-            },
-          },
-        );
       },
     };
   }

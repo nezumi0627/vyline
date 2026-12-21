@@ -1,7 +1,7 @@
 import { BaseStorage, type Storage } from "./base.js";
 
 /**
- * @lassdesc Mmemory Storage for LINE Client
+ * @classdesc Memory storage for the LINE client
  * @constructor
  */
 export class MemoryStorage extends BaseStorage {

@@ -98,12 +98,6 @@ function readValue(
     return input.readBool();
   } else if (ftype == Thrift.Type.DOUBLE) {
     return input.readDouble();
-  } else if (ftype == 16) {
-    // @ts-expect-error: TODO
-    return input.readIString();
-  } else if (ftype == 17) {
-    // @ts-expect-error: TODO
-    return input.readLineMid();
   } else {
     input.skip(ftype);
     return;

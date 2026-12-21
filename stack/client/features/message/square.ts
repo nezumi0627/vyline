@@ -15,6 +15,7 @@ import type {
   StickerMetadata,
 } from "./internal-types.ts";
 import type { DecorationsData, MentionTarget, Mid } from "./types.ts";
+import { getTextDecorations, sticonUrl, stickerUrl } from "./messageHelpers.ts";
 
 const hasContents = ["IMAGE", "VIDEO", "AUDIO", "FILE"];
 export interface SquareThreadMessageInit {
@@ -44,7 +45,7 @@ export class SquareMessage {
   }
 
   /**
-   * Replys to message.
+   * Replies to the message.
    */
   async reply(
     input:
@@ -144,7 +145,7 @@ export class SquareMessage {
    * Unsends the message.
    */
   async unsend(): Promise<void> {
-    if (!this.isMyMessage) {
+    if (!(await this.isMyMessage())) {
       throw new TypeError("Cannot unsend the message which is not yours.");
     }
     await this.#client.base.square.unsendMessage({
@@ -176,11 +177,7 @@ export class SquareMessage {
     if (!stickerId) {
       throw new TypeError("The sticker ID is missing.");
     }
-    if (stickerMetadata.STKOPT === "A") {
-      return `https://stickershop.line-scdn.net/stickershop/v1/sticker/${stickerId}/android/sticker_animation.png`;
-    } else {
-      return `https://stickershop.line-scdn.net/stickershop/v1/sticker/${stickerId}/android/sticker.png`;
-    }
+    return stickerUrl(stickerId, stickerMetadata.STKOPT === "A");
   }
 
   /**
@@ -198,9 +195,7 @@ export class SquareMessage {
       : undefined;
     const emojiResources = replace?.sticon?.resources ?? [];
     for (const emoji of emojiResources) {
-      emojiUrls.push(
-        `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${emoji.productId}/android/${emoji.sticonId}.png`,
-      );
+      emojiUrls.push(sticonUrl(emoji.productId, emoji.sticonId));
     }
     return emojiUrls;
   }
@@ -238,72 +233,11 @@ export class SquareMessage {
    * Gets text decorations (emoji, mention)
    */
   getTextDecorations(): DecorationsData[] {
-    // TODO: refeactering is needed
     const content = this.#content;
     if (content.type !== "NONE") {
       throw new TypeError("Message has no text.");
     }
-    const texts: DecorationsData[] = [];
-    const splits: {
-      start: number;
-      end: number;
-      mention?: number;
-      emoji?: number;
-    }[] = [];
-    const mentionData = content.metadata;
-    const emojiData = content.metadata;
-    const mention = mentionData?.MENTION
-      ? (JSON.parse(mentionData.MENTION) as MentionMeta["MENTION"])
-      : undefined;
-    const mentions = mention?.MENTIONEES ?? [];
-    mentions.forEach((e, i) => {
-      splits.push({
-        start: parseInt(e.S),
-        end: parseInt(e.E),
-        mention: i,
-      });
-    });
-    const replace = emojiData?.REPLACE
-      ? (JSON.parse(emojiData?.REPLACE) as EmojiMeta["REPLACE"])
-      : undefined;
-    const emojiResources = replace?.sticon?.resources ?? [];
-    emojiResources.forEach((e, i) => {
-      splits.push({ start: e.S, end: e.E, emoji: i });
-    });
-    let lastSplit = 0;
-    splits
-      .sort((a, b) => a.start - b.start)
-      .forEach((e) => {
-        if (lastSplit - e.start) {
-          texts.push({
-            text: this.raw.message.text?.substring(lastSplit, e.start) as string,
-          });
-        }
-        const content: DecorationsData = {
-          text: this.raw.message.text?.substring(e.start, e.end),
-        };
-        if (typeof e.emoji === "number") {
-          const emoji = emojiResources[e.emoji];
-          const url = `https://stickershop.line-scdn.net/sticonshop/v1/sticon/${emoji.productId}/android/${emoji.sticonId}.png`;
-          content.emoji = {
-            ...emoji,
-            url,
-          };
-        } else if (typeof e.mention === "number") {
-          const _mention = mentionData?.MENTION
-            ? (JSON.parse(mentionData.MENTION) as MentionMeta["MENTION"])
-            : undefined;
-          const mentions = _mention?.MENTIONEES ?? [];
-          const mention = mentions[e.mention];
-          content.mention = mention.M ? { mid: mention.M } : { all: !!mention.A };
-        }
-        texts.push(content);
-        lastSplit = e.end;
-      });
-    texts.push({
-      text: this.raw.message.text?.substring(lastSplit) as string,
-    });
-    return texts;
+    return getTextDecorations(this.raw.message.text, content.metadata);
   }
 
   /**
@@ -449,7 +383,7 @@ export class SquareThreadMessage extends SquareMessage {
   }
 
   /**
-   * Replys to message.
+   * Replies to the message.
    */
   override async reply(input: {
     text?: string;
@@ -558,25 +492,23 @@ export class SquareThreadMessage extends SquareMessage {
    * Pins the message.
    */
   override async announce() {
-    await 0;
-    throw new Error("Method not implemented.");
-    // if (!this.raw.squareMessage.message.text) {
-    // 	throw new TypeError("The message is not text message.");
-    // }
-    // await this.#client.base.square.createSquareChatAnnouncement({
-    // 	squareChatMid: this.to.id,
-    // 	senderMid: this.from.id,
-    // 	messageId: this.raw.squareMessage.message.id,
-    // 	text: this.raw.squareMessage.message.text,
-    // 	createdAt: this.raw.squareMessage.message.createdTime,
-    // });
+    if (!this.raw.message.text) {
+      throw new TypeError("The message is not text message.");
+    }
+    await this.#client.base.square.createSquareChatAnnouncement({
+      squareChatMid: this.to.id,
+      senderMid: this.from.id,
+      messageId: this.raw.message.id,
+      text: this.raw.message.text,
+      createdAt: this.raw.message.createdTime,
+    });
   }
 
   /**
    * Unsends the message.
    */
   override async unsend() {
-    if (!this.isMyMessage) {
+    if (!(await this.isMyMessage())) {
       throw new TypeError("Cannot unsend the message which is not yours.");
     }
     await this.#client.base.square.unsendMessage({
