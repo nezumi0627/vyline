@@ -132,6 +132,39 @@ export class ProtocolSqliteStorage implements BaseStorage {
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=? AND key=?").run(this.accountId, key);
   }
 
+  /**
+   * Read a row without running the legacy import. Fallback only: when the
+   * import cannot run (e.g. a corrupt legacy protocol.json), rows already
+   * in protocol_kv — including a freshly saved refresh token — must still
+   * be readable instead of failing the pre-refresh decision.
+   */
+  async getDirect(key: Storage["Key"]): Promise<ProtocolValue | undefined> {
+    ensureSchema();
+    const row = sqlite
+      .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+      .get(this.accountId, key) as { value: string } | null;
+    return row ? (JSON.parse(row.value) as ProtocolValue) : undefined;
+  }
+
+  /**
+   * Write a row without running the legacy import. Fallback only, paired
+   * with `getDirect`: a new refresh token is persisted even when the
+   * legacy file is unreadable. The import marker is only recorded on
+   * success, so the import is retried on the next normal access — fixing
+   * the legacy file later still imports its remaining keys, and the
+   * direct-written row wins over the stale legacy value (INSERT OR IGNORE).
+   */
+  async setDirect(key: Storage["Key"], value: ProtocolValue): Promise<void> {
+    ensureSchema();
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined)
+      throw new TypeError(`Unsupported protocol storage value for key: ${key}`);
+    sqlite
+      .query(`INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)
+      ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value`)
+      .run(this.accountId, key, serialized);
+  }
+
   async clear(): Promise<void> {
     await ensureLegacyImported(this.accountId, this.legacyPath);
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=?").run(this.accountId);

@@ -3,7 +3,11 @@
  *
  * authToken とセッションメタのアカウント別ローカル保存。
  * 保存先: <backend>/data/accounts/<accountId>/credentials.json
- * protocol storage: <backend>/data/accounts/<accountId>/protocol.json
+ * protocol storage: SQLite `protocol_kv`（`protocolSqliteStorage.ts`）。
+ * 旧 <backend>/data/accounts/<accountId>/protocol.json は初回アクセス時に
+ * 一度だけ protocol_kv へ移行する移行元で、tokenStore からはもう書き込ま
+ * ない。移行できない場合（破損した旧ファイルや SQLite 利用不可）は各関数
+ * のフォールバックで新しいトークンを失わず、締め出しを防ぐ。
  * 旧 data/tokens.json は読み込み・移行互換のみ。
  *
  * 秘密情報の保護:
@@ -19,18 +23,11 @@
  */
 
 import { join } from "node:path";
-import {
-  chmod,
-  copyFile,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { existsSync, type Dirent } from "node:fs";
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
+import { MemoryStorage, type Storage } from "@vyline/protocol/stack/storage";
+import { ProtocolSqliteStorage } from "./protocolSqliteStorage.js";
 import { childLogger } from "../logger.js";
 import { protectSecret, unprotectSecret } from "./secureStore.js";
 import { decryptValue, encryptValue } from "./storageKey.js";
@@ -88,28 +85,77 @@ function assertSafeAccountId(accountId: string): string {
   return accountId;
 }
 
+function protocolStateFromValues(
+  refreshToken: unknown,
+  expire: unknown,
+): { hasRefreshToken: boolean; expire?: number } {
+  return {
+    hasRefreshToken: typeof refreshToken === "string" && refreshToken.length > 0,
+    ...(typeof expire === "number" && Number.isFinite(expire) ? { expire } : {}),
+  };
+}
+
+/**
+ * Last-resort read of the legacy protocol file (pre-unification behavior).
+ * Used only when protocol_kv cannot be read at all, so the pre-refresh
+ * decision keeps working while SQLite is unavailable.
+ */
+async function readLegacyProtocolTokenState(
+  accountId: string,
+  legacyPath: string,
+): Promise<{
+  hasRefreshToken: boolean;
+  expire?: number;
+}> {
+  const path = legacyPath;
+  if (!existsSync(path)) return { hasRefreshToken: false };
+  try {
+    const protocol = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+    const base = protocolStateFromValues(protocol.refreshToken, protocol.expire);
+    return {
+      ...base,
+      hasRefreshToken:
+        base.hasRefreshToken ||
+        (typeof protocol.refreshTokenEncrypted === "string" &&
+          protocol.refreshTokenEncrypted.length > 0),
+    };
+  } catch (err) {
+    log.warn({ accountId, err }, "failed to inspect legacy protocol token state");
+    return { hasRefreshToken: false };
+  }
+}
+
 export async function getProtocolTokenState(accountId: string): Promise<{
   hasRefreshToken: boolean;
   expire?: number;
 }> {
   assertSafeAccountId(accountId);
-  const path = storagePathForAccount(accountId);
-  if (!existsSync(path)) return { hasRefreshToken: false };
+  const legacyPath = await protocolLegacyPath(accountId);
+  const storage = new ProtocolSqliteStorage(accountId, legacyPath);
   try {
-    const protocol = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
-    const refreshToken = protocol.refreshToken;
-    const refreshTokenEncrypted = protocol.refreshTokenEncrypted;
-    const expire = protocol.expire;
-    return {
-      hasRefreshToken:
-        (typeof refreshToken === "string" && refreshToken.length > 0) ||
-        (typeof refreshTokenEncrypted === "string" && refreshTokenEncrypted.length > 0),
-      ...(typeof expire === "number" && Number.isFinite(expire) ? { expire } : {}),
-    };
+    // First access imports a legacy protocol.json into protocol_kv once,
+    // so existing users migrate without re-login.
+    return protocolStateFromValues(await storage.get("refreshToken"), await storage.get("expire"));
   } catch (err) {
-    log.warn({ accountId, err }, "failed to inspect protocol token state");
-    return { hasRefreshToken: false };
+    log.warn(
+      { accountId, err },
+      "protocol storage read failed; falling back to direct protocol_kv read",
+    );
   }
+  try {
+    // The legacy import failed (e.g. corrupt protocol.json). Rows already
+    // in protocol_kv are still readable without the import.
+    return protocolStateFromValues(
+      await storage.getDirect("refreshToken"),
+      await storage.getDirect("expire"),
+    );
+  } catch (err) {
+    log.warn(
+      { accountId, err },
+      "direct protocol_kv read failed; falling back to legacy protocol file",
+    );
+  }
+  return readLegacyProtocolTokenState(accountId, legacyPath);
 }
 let legacyTokenMutationTail: Promise<void> = Promise.resolve();
 
@@ -159,6 +205,12 @@ function accountTokenFile(accountId: string): string {
   return join(accountDir(accountId), "credentials.json");
 }
 
+/**
+ * Legacy protocol file path for the account. It is no longer a write
+ * target: it is only the one-time migration source that
+ * ProtocolSqliteStorage imports into protocol_kv on first access, and the
+ * base for derived paths (ops cursor, content-secondary storage).
+ */
 export function storagePathForAccount(accountId: string): string {
   return join(accountDir(accountId), "protocol.json");
 }
@@ -168,7 +220,7 @@ interface TokenEntry {
   authTokenProtected?: string;
   /** ストレージ暗号化鍵 (storageKey.ts) で暗号化した authToken。 */
   authTokenEncrypted?: string;
-  /** VylineFileStorage のパス */
+  /** Legacy protocol file path (one-time migration source for protocol_kv). */
   storageFile: string;
   savedAt: string;
   mid?: string;
@@ -252,31 +304,38 @@ async function decodePersistedEntry(
   const targetStorage = storagePathForAccount(accountId);
   await ensurePrivateDirectory(accountDir(accountId));
   await hardenCredentialFile(accountTokenFile(accountId));
-  await hardenCredentialFile(targetStorage);
+  // A legacy protocol file at entry.storageFile is left in place: it is
+  // the one-time migration source for ProtocolSqliteStorage (clientManager
+  // passes it as the legacy path). tokenStore no longer copies it into the
+  // account directory. The account-dir file wins when present (previous
+  // precedence); otherwise the foreign path is preserved so its keys are
+  // still imported instead of silently dropped.
+  let legacyStorageFile = targetStorage;
   if (
+    !existsSync(targetStorage) &&
     entry?.storageFile &&
     entry.storageFile !== targetStorage &&
-    existsSync(entry.storageFile) &&
-    !existsSync(targetStorage)
+    existsSync(entry.storageFile)
   ) {
-    await hardenCredentialFile(entry.storageFile);
-    await copyFile(entry.storageFile, targetStorage);
-    await hardenCredentialFile(targetStorage, true);
-    log.info({ accountId }, "migrated protocol storage into account directory");
+    legacyStorageFile = entry.storageFile;
   }
+  await hardenCredentialFile(legacyStorageFile);
   if (entry?.authTokenProtected && typeof entry.authTokenProtected === "string") {
     const token = await unprotectSecret(entry.authTokenProtected);
-    return { ...entry, authToken: token, storageFile: targetStorage };
+    return { ...entry, authToken: token, storageFile: legacyStorageFile };
   }
   if (entry?.authTokenEncrypted && typeof entry.authTokenEncrypted === "string") {
     // 復号に失敗したら throw する。呼び出し元の readTokens がアカウント単位で
     // catch し、警告を出して他のアカウントを隠さない（再ログインで復旧可能）。
     const token = await decryptValue(entry.authTokenEncrypted);
-    return { ...entry, authToken: token, storageFile: targetStorage };
+    // storageFile は #547 の移行元パスを維持する。targetStorage にすると
+    // 外国パスの移行元が失われ、protocolLegacyPath が見失う。
+    return { ...entry, authToken: token, storageFile: legacyStorageFile };
   }
   if (entry?.authToken && typeof entry.authToken === "string") {
     // 旧来の平文エントリ。読めるまま返し、保存時に暗号化形式へ移行する。
-    return { ...entry, storageFile: targetStorage };
+    // storageFile は #547 の移行元パスを維持する（外国パスが移行元の場合に限る）。
+    return { ...entry, storageFile: legacyStorageFile };
   }
   return undefined;
 }
@@ -311,6 +370,18 @@ async function protectAuthTokenForPersist(
     const { authToken: _plain, ...rest } = entry;
     return { ...rest, authTokenEncrypted: await encryptValue(entry.authToken) };
   }
+}
+
+/**
+ * Resolve the legacy protocol file that ProtocolSqliteStorage should
+ * import from for this account: the entry's preserved foreign path when
+ * one exists, else the account-dir protocol.json path. Uses the
+ * non-migrating read so it is safe inside a credential-mutation queue
+ * (see the note above readTokens).
+ */
+async function protocolLegacyPath(accountId: string): Promise<string> {
+  const { tokens } = await readTokens(false);
+  return tokens[accountId]?.storageFile || storagePathForAccount(accountId);
 }
 
 async function persistAccount(accountId: string, entry: TokenEntry): Promise<void> {
@@ -506,6 +577,44 @@ export async function updateSessionMeta(accountId: string, meta: SessionMeta): P
   });
 }
 
+/**
+ * Last-resort persistence for a fresh refresh token when SQLite is
+ * unavailable: the legacy protocol.json atomic write. The file is no
+ * longer a live store; this only preserves the token for the legacy-file
+ * fallback read and manual recovery. Note the limit: if the one-time
+ * import already ran, a token saved here is not re-imported automatically
+ * — the file remains as the recoverable source until it is imported
+ * manually or the account re-logs in.
+ *
+ * The token is stored as the encrypted `refreshTokenEncrypted` envelope
+ * (#537), never as plaintext; the legacy import decrypts it on first access.
+ */
+async function writeLegacyRefreshToken(
+  accountId: string,
+  refreshToken: string,
+  expire?: number,
+): Promise<void> {
+  await ensureDataDir();
+  const path = storagePathForAccount(accountId);
+  let protocol: Record<string, unknown> = {};
+  if (existsSync(path)) {
+    try {
+      protocol = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+    } catch {
+      protocol = {};
+    }
+  }
+  protocol.refreshTokenEncrypted = await encryptValue(refreshToken);
+  // biome-ignore lint/performance/noDelete: the plaintext field must be gone from the file.
+  delete protocol.refreshToken;
+  if (typeof expire === "number" && Number.isFinite(expire)) protocol.expire = expire;
+  await ensurePrivateDirectory(accountDir(accountId));
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  await writeFile(temporary, JSON.stringify(protocol), "utf8");
+  await rename(temporary, path);
+  await hardenCredentialFile(path, true);
+}
+
 export async function saveRefreshToken(
   accountId: string,
   refreshToken: string,
@@ -513,44 +622,39 @@ export async function saveRefreshToken(
 ): Promise<void> {
   if (!refreshToken.trim()) throw new Error("refresh token is empty");
   const token = refreshToken.trim();
+  const expireValue = typeof expire === "number" && Number.isFinite(expire) ? expire : undefined;
   await withCredentialMutation(accountId, async () => {
     await ensureDataDir();
-    const path = storagePathForAccount(accountId);
-    let protocol: Record<string, unknown> = {};
-    if (existsSync(path)) {
-      try {
-        protocol = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
-      } catch {
-        protocol = {};
-      }
-    }
-    // refreshToken は protocol.json に暗号化して保存する。旧来の平文フィールド
-    // が残っていたら消す（読み取り互換は getProtocolTokenState が持つ）。
-    // biome-ignore lint/performance/noDelete: the plaintext field must be gone from the file.
-    delete protocol.refreshToken;
-    protocol.refreshTokenEncrypted = await encryptValue(token);
-    if (typeof expire === "number" && Number.isFinite(expire)) protocol.expire = expire;
-    await ensurePrivateDirectory(accountDir(accountId));
-    const temporary = `${path}.${randomUUID()}.tmp`;
-    await writeFile(temporary, JSON.stringify(protocol), "utf8");
-    await rename(temporary, path);
-    await hardenCredentialFile(path, true);
-    // protocol ストレージへの legacy import は初回アクセス時に一度だけ走る
-    // ため、後からの refreshToken 保存が protocol.json だけに残って
-    // protocol_kv へ届かないことがある。ライブ側もここで同期する。
+    const storage = new ProtocolSqliteStorage(accountId, await protocolLegacyPath(accountId));
     try {
-      const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
-      const storage = new ProtocolSqliteStorage(accountId, path);
+      // First access imports a legacy protocol.json into protocol_kv once;
+      // the new values then overwrite the imported ones.
       await storage.set("refreshToken", token);
-      if (typeof expire === "number" && Number.isFinite(expire)) {
-        await storage.set("expire", expire);
-      }
+      if (expireValue !== undefined) await storage.set("expire", expireValue);
+      return;
     } catch (err) {
       log.warn(
         { accountId, err },
-        "refresh token saved to protocol.json but protocol storage sync failed",
+        "protocol storage write failed; trying direct protocol_kv write",
       );
     }
+    try {
+      // The legacy import failed (e.g. corrupt protocol.json). The fresh
+      // token must still land in protocol_kv; the import is retried on the
+      // next normal access, so fixing the legacy file later still imports
+      // its remaining keys.
+      await storage.setDirect("refreshToken", token);
+      if (expireValue !== undefined) await storage.setDirect("expire", expireValue);
+      return;
+    } catch (err) {
+      log.warn(
+        { accountId, err },
+        "direct protocol_kv write failed; falling back to legacy protocol file",
+      );
+    }
+    // 最終手段も平文は書かない (#537): protocol.json へは暗号化エンベロープ
+    // (refreshTokenEncrypted) で保存する。取り込み時は ensureLegacyImported が復号する。
+    await writeLegacyRefreshToken(accountId, token, expireValue);
   });
 }
 
@@ -595,10 +699,24 @@ export async function exportCredentialHandoff(
   validateHandoffPassphrase(passphrase);
   const entry = await getToken(accountId);
   if (!entry) throw new Error("保存済みセッションがありません");
+  // Protocol credentials now live in protocol_kv. Export them via
+  // ProtocolSqliteStorage (first access imports a legacy protocol.json
+  // once), falling back to the legacy file only if SQLite cannot serve.
   let protocol: Record<string, unknown> = {};
-  if (existsSync(entry.storageFile)) {
-    await hardenCredentialFile(entry.storageFile);
-    protocol = JSON.parse(await readFile(entry.storageFile, "utf8")) as Record<string, unknown>;
+  try {
+    const storage = new ProtocolSqliteStorage(accountId, entry.storageFile);
+    const collected = new MemoryStorage();
+    await storage.migrate(collected);
+    protocol = collected.getAll() as Record<string, unknown>;
+  } catch (err) {
+    log.warn(
+      { accountId, err },
+      "protocol storage export failed; falling back to legacy protocol file",
+    );
+    if (existsSync(entry.storageFile)) {
+      await hardenCredentialFile(entry.storageFile);
+      protocol = JSON.parse(await readFile(entry.storageFile, "utf8")) as Record<string, unknown>;
+    }
   }
   const payload = JSON.stringify({
     authToken: entry.authToken,
@@ -655,21 +773,41 @@ export async function importCredentialHandoff(
     protocol?: Record<string, unknown>;
   };
   await saveToken(targetAccountId, payload.authToken, payload.meta);
-  const target = storagePathForAccount(targetAccountId);
-  await ensurePrivateDirectory(accountDir(targetAccountId));
-  await writeJsonAtomic(target, payload.protocol ?? {});
-  await hardenCredentialFile(target, true);
-  // 引き継ぎ元が旧形式（平文 refreshToken）の場合、暗号化形式へ移行する。
   const importedProtocol = payload.protocol ?? {};
-  if (
-    typeof importedProtocol.refreshToken === "string" &&
-    importedProtocol.refreshToken.length > 0
-  ) {
-    await saveRefreshToken(
-      targetAccountId,
-      importedProtocol.refreshToken,
-      typeof importedProtocol.expire === "number" ? importedProtocol.expire : undefined,
+  const storage = new ProtocolSqliteStorage(
+    targetAccountId,
+    storagePathForAccount(targetAccountId),
+  );
+  try {
+    // Merge into protocol_kv (per-key upsert). Unlike the old whole-file
+    // replace, keys not present in the bundle are kept; bundle keys win on
+    // conflict. First access imports a legacy protocol.json once, so an
+    // existing install keeps its keys unless the bundle overrides them.
+    // storage.set encrypts at rest, so a plaintext refreshToken in the
+    // bundle is stored encrypted (#537).
+    for (const [key, value] of Object.entries(importedProtocol)) {
+      if (value === undefined) continue;
+      await storage.set(key, value as Storage["Value"]);
+    }
+  } catch (err) {
+    log.warn(
+      { accountId: targetAccountId, err },
+      "protocol storage import failed; falling back to legacy protocol file",
     );
+    const target = storagePathForAccount(targetAccountId);
+    await ensurePrivateDirectory(accountDir(targetAccountId));
+    // 平文は書かない (#537): 平文 refreshToken は暗号化エンベロープへ移す。
+    const fallbackProtocol = { ...importedProtocol };
+    if (
+      typeof fallbackProtocol.refreshToken === "string" &&
+      fallbackProtocol.refreshToken.length > 0
+    ) {
+      fallbackProtocol.refreshTokenEncrypted = await encryptValue(fallbackProtocol.refreshToken);
+      // biome-ignore lint/performance/noDelete: the plaintext field must be gone from the file.
+      delete fallbackProtocol.refreshToken;
+    }
+    await writeJsonAtomic(target, fallbackProtocol);
+    await hardenCredentialFile(target, true);
   }
 }
 

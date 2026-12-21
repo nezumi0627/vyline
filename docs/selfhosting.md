@@ -25,7 +25,7 @@ Docker Compose の bind mount（`./data` → `/app/data`、`./storage` → `/app
 | データ                       | 場所                                |
 | ---------------------------- | ----------------------------------- |
 | セッション / トークン        | `/app/data/accounts/<accountId>/credentials.json`（旧 `data/tokens.json` は読み込み・移行互換のみ） |
-| E2EE 鍵 / protocol storage   | `/app/data/accounts/<accountId>/protocol.json`      |
+| E2EE 鍵 / protocol storage   | `/app/data/vyline.sqlite` の `protocol_kv`（旧 `/app/data/accounts/<accountId>/protocol.json` は初回移行元のみ） |
 | チャット履歴                 | `/app/data/accounts/<safe-id>/chatdb.sqlite`（旧 JSON は移行後も保持） |
 | プロフィールキャッシュ       | `/app/data/vyline-cache-<account>.json` |
 | スタンプ / sticon キャッシュ | `/app/data/cdn-cache/`                  |

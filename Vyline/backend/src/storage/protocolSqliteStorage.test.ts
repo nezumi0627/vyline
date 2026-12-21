@@ -129,3 +129,15 @@ test("malformed legacy protocol storage stays recoverable and can be retried", a
   await writeFile(retryPath, JSON.stringify({ key: "recovered" }));
   expect(await storage.get("key")).toBe("recovered");
 });
+
+test("direct read/write bypasses a broken legacy import", async () => {
+  const brokenPath = join(dataDir, "storage-offline-protocol-direct.json");
+  await writeFile(brokenPath, "{broken");
+  const storage = new ProtocolSqliteStorage("offline-protocol-direct", brokenPath);
+  await storage.setDirect("key", "direct-value");
+  expect(await storage.getDirect("key")).toBe("direct-value");
+  await expect(storage.get("key")).rejects.toThrow();
+  await writeFile(brokenPath, JSON.stringify({ key: "stale-value", other: "recovered" }));
+  expect(await storage.get("key")).toBe("direct-value");
+  expect(await storage.get("other")).toBe("recovered");
+});
