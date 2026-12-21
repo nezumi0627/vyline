@@ -164,7 +164,7 @@ export function CreateGroupDialog({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label={uiText("閉じる")}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)]"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)]"
           >
             <IconClose size={16} />
           </button>
