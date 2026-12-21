@@ -1911,10 +1911,11 @@ const routes: Array<[string, Method, OpSpec]> = [
     {
       op: "exportCredentialHandoff",
       summary: "認証情報を暗号化引き継ぎファイルとして書き出す",
-      description: "通常の VylineBackup とは分離。パスフレーズは保存しない。",
+      description:
+        "通常の VylineBackup とは分離。パスフレーズは保存しない。新規作成は12文字以上・2種類以上の文字種が必要。8〜11文字の旧バンドルの読み取りは維持する。",
       tags: ["credentials"],
       params: [acc],
-      requestBody: body(["passphrase"], { passphrase: { type: "string", minLength: 8 } }),
+      requestBody: body(["passphrase"], { passphrase: { type: "string", minLength: 12 } }),
       responses: { "200": jsonRes("暗号化 credential handoff bundle") },
     },
   ],

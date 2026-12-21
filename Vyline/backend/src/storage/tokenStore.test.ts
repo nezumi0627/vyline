@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -147,6 +148,64 @@ describe("tokenStore account isolation and handoff", () => {
           0o600,
         );
       }
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "handoff export requires a 12+ character passphrase with 2+ character classes (L4)",
+    async () => {
+      await tokenStore.saveToken("handoff-strength", "strength-secret");
+      await expect(
+        tokenStore.exportCredentialHandoff("handoff-strength", "short123"),
+      ).rejects.toThrow("12文字以上");
+      await expect(
+        tokenStore.exportCredentialHandoff("handoff-strength", "abcdefghijkl"),
+      ).rejects.toThrow("2種類以上");
+      const bundle = await tokenStore.exportCredentialHandoff("handoff-strength", "abcdefgh1234");
+      expect(bundle.schema).toBe("vyline-credential-handoff");
+      await tokenStore.importCredentialHandoff(bundle, "abcdefgh1234", "handoff-restored");
+      expect((await tokenStore.getToken("handoff-restored"))?.authToken).toBe("strength-secret");
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "handoff import still reads bundles created with a pre-change 8-character passphrase (L4 back-compat)",
+    async () => {
+      // 旧ルール（8 文字のみ要求）で作られたバンドルを当時の暗号化手順で再現する。
+      const payload = JSON.stringify({
+        authToken: "legacy-handoff-secret",
+        meta: { deviceMode: "IOSIPAD" },
+        protocol: { refreshToken: "legacy-refresh-secret" },
+      });
+      const salt = randomBytes(16);
+      const iv = randomBytes(12);
+      const cipher = createCipheriv(
+        "aes-256-gcm",
+        pbkdf2Sync("oldpass1", salt, 210_000, 32, "sha256"),
+        iv,
+      );
+      const ciphertext = Buffer.concat([cipher.update(payload, "utf8"), cipher.final()]);
+      const legacyBundle = {
+        schema: "vyline-credential-handoff",
+        version: 1,
+        accountId: "legacy-handoff",
+        createdAt: new Date().toISOString(),
+        salt: salt.toString("base64"),
+        iv: iv.toString("base64"),
+        tag: cipher.getAuthTag().toString("base64"),
+        ciphertext: ciphertext.toString("base64"),
+      } as const;
+      await tokenStore.importCredentialHandoff(legacyBundle, "oldpass1", "legacy-restored");
+      expect((await tokenStore.getToken("legacy-restored"))?.authToken).toBe(
+        "legacy-handoff-secret",
+      );
+      const restoredProtocol = await readFile(
+        tokenStore.storagePathForAccount("legacy-restored"),
+        "utf8",
+      );
+      expect(restoredProtocol).toContain("legacy-refresh-secret");
     },
     credentialTestTimeout,
   );
