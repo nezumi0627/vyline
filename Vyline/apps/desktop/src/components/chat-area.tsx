@@ -833,6 +833,7 @@ function ChatAreaBase() {
           <HeaderButton
             label={canCall ? uiText("ビデオ通話") : uiText(directCallHint())}
             onClick={() => void handleStartCall("video")}
+            className="vy-header-video-call"
           >
             <IconVideo size={19} />
           </HeaderButton>
@@ -1189,11 +1190,13 @@ function HeaderButton({
   label,
   onClick,
   active,
+  className,
 }: {
   children: React.ReactNode;
   label: string;
   onClick?: () => void;
   active?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -1206,6 +1209,7 @@ function HeaderButton({
         active
           ? "bg-[color-mix(in_oklab,var(--vy-accent)_18%,transparent)] text-[var(--vy-accent)]"
           : "text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]",
+        className,
       )}
     >
       {children}
