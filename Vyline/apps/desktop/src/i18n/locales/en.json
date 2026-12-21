@@ -1054,5 +1054,13 @@
   "復号済みのE2EEメッセージを再取得のたびに復号し直さないよう改善": "Improved performance by not re-decrypting already-decrypted E2EE messages on every fetch",
   "認証まわりとLANゲートの整理、LAN平文HTTPの方針を明記": "Cleaned up authentication and the LAN gate, and documented the LAN plaintext-HTTP policy",
   "デッドコードの除去、重複した処理の統合、バージョン比較などの細かなバグを修正": "Removed dead code, consolidated duplicated logic, and fixed small bugs (including version comparison)",
-  "ドキュメントの誤り・古い手順・バージョン表記を修正": "Fixed documentation errors, outdated steps, and version references"
+  "ドキュメントの誤り・古い手順・バージョン表記を修正": "Fixed documentation errors, outdated steps, and version references",
+  "自分の暗号化鍵がサーバーと一致しません": "Your encryption key doesn't match the server",
+  "このアカウントの暗号化鍵（鍵 ID {{id}}）が、サーバーに登録されている公開鍵と一致しませんでした。この鍵は保存されていないため、送信にはサーバーと一致する別の鍵が使われます。一致する鍵がない場合、送信できないことがあります。": "This account's encryption key (key ID {{id}}) doesn't match the public key registered on the server. This key wasn't saved, so sending uses a different key that matches the server. If no matching key exists, sending may fail.",
+  "鍵の状態を再確認する": "Recheck key status",
+  "送信鍵として鍵 ID {{senderId}} を確認しましたが、鍵 ID {{id}} の不一致は残っています。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Confirmed key ID {{senderId}} as the sender key, but the mismatch for key ID {{id}} remains. Re-import your keys from LINE Desktop or log in again.",
+  "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "No matching key was found. Re-import your keys from LINE Desktop or log in again.",
+  "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Couldn't verify the encryption key (key ID {{id}}). It will be rechecked after login.",
+  "詳細": "Details",
+  "鍵 ID {{id}}": "Key ID {{id}}"
 }

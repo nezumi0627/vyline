@@ -70,6 +70,9 @@ export function createInitialState(): Pick<
   | "memberProfile"
   | "peerKeyChangePrompt"
   | "peerKeyChangeNotice"
+  | "e2eeSelfKeyMismatch"
+  | "e2eeSelfKeyDialogOpen"
+  | "e2eeSelfKeyUnverified"
   | "loadingChats"
   | "loadingMessages"
   | "indexing"
@@ -136,6 +139,12 @@ export function createInitialState(): Pick<
     peerKeyChangePrompt: null,
 
     peerKeyChangeNotice: null,
+
+    e2eeSelfKeyMismatch: null,
+
+    e2eeSelfKeyDialogOpen: false,
+
+    e2eeSelfKeyUnverified: null,
 
     loadingChats: false,
 

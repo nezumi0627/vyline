@@ -24,6 +24,7 @@ import type { Chat } from "./store-types.js";
 import type { State } from "./store/state.js";
 import { createInitialState } from "./store/initialState.js";
 import { createAccountSlice } from "./store/account.js";
+import { createE2EESelfKeySlice } from "./store/e2eeSelfKey.js";
 import { createChatActivationSlice } from "./store/chatActivation.js";
 import { createPrefsSlice } from "./store/prefs.js";
 import { createHydrateSlice } from "./store/hydrate.js";
@@ -61,6 +62,7 @@ export const useStore = create<State>()(
     (set, get) => ({
       ...createInitialState(),
       ...createAccountSlice(set, get),
+      ...createE2EESelfKeySlice(set, get),
       ...createChatActivationSlice(set, get),
       ...createPrefsSlice(set, get),
       ...createHydrateSlice(set, get),

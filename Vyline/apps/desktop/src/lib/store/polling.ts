@@ -232,6 +232,31 @@ export function createPollingSlice(
                 } else if (ev.kind === "chat:update" || ev.kind === "membership") {
                   // グループ名変更・メンバー増減。push 経路では即時に届くので一覧を追従させる。
                   scheduleChatListRefresh(get);
+                } else if (ev.kind === "e2ee:keyMismatch") {
+                  // #541: 自分の keychain 鍵がサーバと不一致。アカウント単位の警告。
+                  // 相手 mid は無いためトーク単位の表示はできない。
+                  const prev = get().e2eeSelfKeyMismatch;
+                  set({
+                    e2eeSelfKeyMismatch: {
+                      accountId,
+                      keyId: ev.keyId,
+                      reason: ev.reason ?? "",
+                      detectedAt: Date.now(),
+                    },
+                    // 新しい keyId のときだけダイアログを開く。
+                    e2eeSelfKeyDialogOpen:
+                      prev?.keyId === ev.keyId ? get().e2eeSelfKeyDialogOpen : true,
+                  });
+                } else if (ev.kind === "e2ee:keyUnverified") {
+                  // #541: 照合不能のため未検証で保存。控えめな表示のみ。送信は止めない。
+                  set({
+                    e2eeSelfKeyUnverified: {
+                      accountId,
+                      keyId: ev.keyId,
+                      reason: ev.reason ?? "",
+                      detectedAt: Date.now(),
+                    },
+                  });
                 }
               }
               for (const [chatId, msgs] of byChat) {

@@ -26,7 +26,15 @@ export type TalkPollEventPayload =
       targetMid?: string;
     }
   | { kind: "chat:update"; chatMid: string }
-  | { kind: "announce"; chatMid: string; text: string };
+  | { kind: "announce"; chatMid: string; text: string }
+  /**
+   * E2EE 自己鍵のサーバ照合イベント (#541 の protocol イベントを backend が中継)。
+   * 自分の keychain 鍵が対象のため peer の mid は無い。アカウント単位の通知。
+   * - keyMismatch: 保存した秘密鍵がサーバ登録公開鍵と不一致（鍵は保存されない）
+   * - keyUnverified: 照合不能のため未検証で保存（ログイン後の事後検証に委譲）
+   */
+  | { kind: "e2ee:keyMismatch"; keyId: number | string; reason?: string }
+  | { kind: "e2ee:keyUnverified"; keyId: number | string; reason?: string };
 
 export type TalkPollEvent = TalkPollEventPayload & { seq: number };
 

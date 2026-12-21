@@ -92,6 +92,52 @@ export type State = {
       detectedAt: number;
     } | null,
   ) => void;
+  /**
+   * #541 の E2EE 自己鍵イベント（自分の keychain 鍵がサーバと不一致）。
+   * ペイロードに相手 mid は無いためアカウント単位の通知。送信鍵には選ばれない。
+   */
+  e2eeSelfKeyMismatch: {
+    accountId: string;
+    keyId: number | string;
+    reason: string;
+    detectedAt: number;
+  } | null;
+  /** mismatch ダイアログの開閉。バナーは mismatch がある限り残る。 */
+  e2eeSelfKeyDialogOpen: boolean;
+  /**
+   * #541 の照合不能イベント（未検証で保存）。送信は止めない。控えめな表示のみ。
+   */
+  e2eeSelfKeyUnverified: {
+    accountId: string;
+    keyId: number | string;
+    reason: string;
+    detectedAt: number;
+  } | null;
+  setE2EESelfKeyMismatch: (
+    v: {
+      accountId: string;
+      keyId: number | string;
+      reason: string;
+      detectedAt: number;
+    } | null,
+  ) => void;
+  setE2EESelfKeyDialogOpen: (open: boolean) => void;
+  setE2EESelfKeyUnverified: (
+    v: {
+      accountId: string;
+      keyId: number | string;
+      reason: string;
+      detectedAt: number;
+    } | null,
+  ) => void;
+  /** GET /line/:accountId/e2ee/self-key で現在状態を取得して反映する。 */
+  syncE2EESelfKeyStatus: () => Promise<void>;
+  /** POST recheck で送信鍵を選び直し、結果を返す（新規登録しない）。 */
+  recheckE2EESelfKey: () => Promise<{
+    ok: boolean;
+    reason?: string;
+    senderKeyId?: number | null;
+  }>;
   loadingChats: boolean;
   loadingMessages: boolean;
   indexing: { active: boolean; label: string } | null;

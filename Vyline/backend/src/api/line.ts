@@ -111,12 +111,15 @@ import {
   getDirectCallStatus,
   listDirectCalls,
   NotLoggedInError,
+  requireClient,
   restoreRevokedMessage,
   getMessageHistory,
   loadLockedChats,
   setChatLocked,
   getPeerKeyStatusForAccount,
   acceptPeerKeyChangeForAccount,
+  getSelfKeyStatusForAccount,
+  recheckSelfKeyForAccount,
 } from "../service/lineService.js";
 import {
   ladderMembers,
@@ -1574,6 +1577,35 @@ lineRouter.post("/:accountId/index", async (c) => {
   try {
     const result = await runAccountIndex(accountId);
     return c.json({ ok: true, ...result });
+  } catch (err) {
+    return handleError(err, c);
+  }
+});
+
+// ─── GET /line/:accountId/e2ee/self-key ─────
+// #541 の E2EE 自己鍵イベントの現在状態。イベントはログイン時に発火するため
+// リスナーで拾えない場合があり、ここで保存鍵とサーバ鍵を再照合して補う。
+// 未ログインは 401。
+lineRouter.get("/:accountId/e2ee/self-key", async (c) => {
+  const accountId = c.req.param("accountId");
+  try {
+    const client = requireClient(accountId);
+    const status = await getSelfKeyStatusForAccount(client, accountId);
+    return c.json({ ok: true, ...status });
+  } catch (err) {
+    return handleError(err, c);
+  }
+});
+
+// ─── POST /line/:accountId/e2ee/self-key/recheck ────
+// 自己鍵の再確認（ダイアログの [鍵の状態を再確認する]）。
+// 新規鍵の登録はしないためスマホ公式のレターシーリングを壊さない。
+lineRouter.post("/:accountId/e2ee/self-key/recheck", async (c) => {
+  const accountId = c.req.param("accountId");
+  try {
+    const client = requireClient(accountId);
+    const { identity, status } = await recheckSelfKeyForAccount(client, accountId);
+    return c.json({ ok: true, identity, ...status });
   } catch (err) {
     return handleError(err, c);
   }

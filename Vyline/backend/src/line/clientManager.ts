@@ -40,6 +40,11 @@ import { appendDiagnostic } from "../service/diagnosticsService.js";
 import { resetAgentISession } from "../service/agentIService.js";
 import { endManagedCallsForAccount } from "../call/callManager.js";
 import { resetIncomingCalls } from "../call/incomingCallRegistry.js";
+import {
+  attachE2EEKeyEventListeners,
+  clearE2EEKeyEvents,
+  type E2EEKeyEventEmitter,
+} from "./e2eeKeyEvents.js";
 
 const log = childLogger("clientManager");
 const TOKEN_REFRESH_CHECK_INTERVAL_MS = 60 * 1000;
@@ -512,6 +517,13 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
   }
 
   startTalkListeners(client, accountId);
+
+  // #541 の E2EE 自己鍵イベント (e2ee:keyMismatch / e2ee:keyUnverified) を
+  // Talk Push バッファへ中継する。protocol の BaseClient は型に e2ee:* を
+  // 持たないため (#541 も as LooseType で emit)、最小の構造型へキャストする。
+  // ログイン時の keychain 取り込みで発火した分はここでは拾えないため、
+  // status 側 (getSelfKeyStatusForAccount) が再照合で補う。
+  attachE2EEKeyEventListeners(client.base as unknown as E2EEKeyEventEmitter, accountId);
 
   // スタック内部ログ（RPC request/response 等）は trace で埋める。
   // LOG_LEVEL=trace で詳細確認、通常運用では表示しない。
@@ -1076,6 +1088,7 @@ export async function removeClient(accountId: string): Promise<void> {
   stopFetchOpsLoop(accountId);
   sessionHooks?.detachFetchOps(accountId);
   resetIncomingCalls(accountId);
+  clearE2EEKeyEvents(accountId);
   await endManagedCallsForAccount(accountId).catch((err) => {
     log.warn({ accountId, err }, "account calls could not be ended during client removal");
   });

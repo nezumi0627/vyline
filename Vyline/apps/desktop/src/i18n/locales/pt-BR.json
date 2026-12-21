@@ -1052,5 +1052,13 @@
   "復号済みのE2EEメッセージを再取得のたびに復号し直さないよう改善": "復号済みのE2EEメッセージを再取得のたびに復号し直さないよう改善",
   "認証まわりとLANゲートの整理、LAN平文HTTPの方針を明記": "認証まわりとLANゲートの整理、LAN平文HTTPの方針を明記",
   "デッドコードの除去、重複した処理の統合、バージョン比較などの細かなバグを修正": "デッドコードの除去、重複した処理の統合、バージョン比較などの細かなバグを修正",
-  "ドキュメントの誤り・古い手順・バージョン表記を修正": "ドキュメントの誤り・古い手順・バージョン表記を修正"
+  "ドキュメントの誤り・古い手順・バージョン表記を修正": "ドキュメントの誤り・古い手順・バージョン表記を修正",
+  "自分の暗号化鍵がサーバーと一致しません": "Sua chave de criptografia não corresponde ao servidor",
+  "このアカウントの暗号化鍵（鍵 ID {{id}}）が、サーバーに登録されている公開鍵と一致しませんでした。この鍵は保存されていないため、送信にはサーバーと一致する別の鍵が使われます。一致する鍵がない場合、送信できないことがあります。": "A chave de criptografia desta conta (ID da chave {{id}}) não corresponde à chave pública registrada no servidor. Esta chave não foi salva, então o envio usa outra chave que corresponda ao servidor. Se não houver nenhuma chave correspondente, o envio pode falhar.",
+  "鍵の状態を再確認する": "Verificar o estado da chave novamente",
+  "送信鍵として鍵 ID {{senderId}} を確認しましたが、鍵 ID {{id}} の不一致は残っています。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "A chave de ID {{senderId}} foi confirmada como chave de envio, mas a divergência da chave de ID {{id}} permanece. Importe suas chaves novamente do LINE Desktop ou entre novamente.",
+  "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Nenhuma chave correspondente foi encontrada. Importe suas chaves novamente do LINE Desktop ou entre novamente.",
+  "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Não foi possível verificar a chave de criptografia (ID da chave {{id}}). Ela será verificada novamente após o login.",
+  "詳細": "Detalhes",
+  "鍵 ID {{id}}": "ID da chave {{id}}"
 }

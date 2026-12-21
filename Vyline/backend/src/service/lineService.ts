@@ -19,7 +19,7 @@ import { loadLockedChats, setChatLocked } from "../storage/chatLockStore.js";
 
 export { loadLockedChats, setChatLocked };
 
-export { ChatLockedError, NotLoggedInError } from "./lineService/runtime.js";
+export { ChatLockedError, NotLoggedInError, requireClient } from "./lineService/runtime.js";
 export {
   incomingWatermarkHead,
   incomingIdFromRawMessages,
@@ -112,6 +112,13 @@ export {
   getGroupCallStatus,
 } from "./lineService/calls.js";
 export { fetchStickersCatalog } from "./lineService/stickers.js";
+export {
+  getSelfKeyStatusForAccount,
+  recheckSelfKeyForAccount,
+  type SelfKeyMismatch,
+  type SelfKeyUnverified,
+  type SelfKeyStatus,
+} from "./lineService/e2ee.js";
 
 import { registerSessionServiceHooks } from "../line/clientManager.js";
 import { vylineReleaseCache } from "../storage/vylineCache.js";

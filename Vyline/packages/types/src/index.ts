@@ -300,7 +300,13 @@ export type TalkPollEvent =
       targetMid?: string;
     }
   | { kind: "chat:update"; seq: number; chatMid: string }
-  | { kind: "announce"; seq: number; chatMid: string; text: string };
+  | { kind: "announce"; seq: number; chatMid: string; text: string }
+  /**
+   * E2EE 自己鍵のサーバ照合イベント (#541)。自分の keychain 鍵が対象のため
+   * peer の mid は無い。アカウント単位の通知。送信は止めない。
+   */
+  | { kind: "e2ee:keyMismatch"; seq: number; keyId: number | string; reason?: string }
+  | { kind: "e2ee:keyUnverified"; seq: number; keyId: number | string; reason?: string };
 export type EventsPollResponse = ApiResult<{
   cursor: number;
   events: TalkPollEvent[];
