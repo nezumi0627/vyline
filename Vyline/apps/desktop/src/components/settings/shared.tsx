@@ -68,7 +68,7 @@ export function Section({
 }) {
   return (
     <div className="vy-fade-in">
-      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+      <h2 className="text-xl font-bold">{title}</h2>
       {desc && <p className="mt-1 mb-5 text-sm text-[var(--vy-text-dim)]">{desc}</p>}
       {children}
     </div>

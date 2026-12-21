@@ -32,7 +32,7 @@ export function UiCatalogPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--vy-accent)]">
               Vyline UI Catalog
             </p>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">共有UIの状態確認</h1>
+            <h1 className="text-2xl font-semibold sm:text-3xl">共有UIの状態確認</h1>
             <p className="max-w-2xl text-sm leading-relaxed text-[var(--vy-text-dim)]">
               実際のテーマ変数を使い、操作状態・長文・狭い画面・モーション設定をまとめて確認します。
               このページで変更したテーマとアニメーション設定は、ページを離れると元に戻ります。
