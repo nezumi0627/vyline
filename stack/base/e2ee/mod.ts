@@ -1075,7 +1075,6 @@ export class E2EE {
       await globalThis.crypto.subtle.encrypt(
         {
           name: "AES-CTR",
-          // @ts-expect-error: will fix cuz typescript version change
           counter: nonce,
           length: 32,
         },

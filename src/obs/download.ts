@@ -16,6 +16,11 @@ export function obsMessageDataUrl(
   square = false,
   prefix = process.env.VYLINE_OBS_PREFIX ?? "https://obs-jp.line-apps.com/",
 ): string {
+  // OBS は認証付きメディア置き場。環境変数での prefix 差し替えが
+  // 平文 http に落ちないよう、https 以外は fail-closed で拒否する。
+  if (!prefix.startsWith("https://")) {
+    throw new Error("OBS prefix must use https (refusing plaintext media download)");
+  }
   return `${prefix}r/${square ? "g2" : "talk"}/m/${encodeURIComponent(messageId)}${
     isPreview ? "/preview" : ""
   }`;
