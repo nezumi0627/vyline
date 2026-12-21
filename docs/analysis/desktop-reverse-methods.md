@@ -40,9 +40,15 @@ identity 文字列・（E2EE 鍵抽出時は）keychain 相当は **プロセス
 Vyline/backend/data/desktop-e2ee-keys.json
 ```
 
+- 抽出ツールがアカウント別に出す `desktop-e2ee-keys-<accountId>.json` も同じ扱い。
+  どちらも gitignore 済み（`**/desktop-e2ee-keys-*.json`）。
 - 必須フィールド: `keys[].keyId`, `privKey` (base64), `pubKey` (base64)
 - 任意: `mid`, `extractedAt`, `e2eeVersion`
 - Vyline 起動時 / `ensureValidE2EEIdentity` が自動 import
+- **ライフサイクル:** restore（`restoreFromDesktop`）に成功すると、data 配下の
+  ダンプは上書き消去される。鍵は SQLite（`protocol_kv`）へ取り込み済みのため
+  再利用には再抽出が必要。`source/desktop` 配下のダンプは調査用証跡のため
+  自動削除しない。残置するダンプは 0600 に締めること。
 
 **注意:** 鍵ダンプ用スキャナの詳細バイナリシグネチャは環境依存のため、ここでは「稼働中メモリ → JSON」という手順だけを固定する。実装は protocol / research 側の現行スクリプトに従う。
 
@@ -134,6 +140,8 @@ Updater: `Vyline/packages/protocol/src/updater/VylineUpdater.ts`（更新検知�
 
 - `Vyline/backend/data/`
 - `**/desktop-e2ee-keys.json`
+- `**/desktop-e2ee-keys-*.json`
+- `**/e2ee-selfchain-raw-*.txt`
 - `**/desktop-e2ee-dump.txt`
 - `**/tokens.json`
 
