@@ -30,6 +30,7 @@ import type { BaseClient } from "@vyline/protocol/stack/base";
 import { sharedKey } from "curve25519-js";
 import { ensureGroupKeyById, loadGroupKey } from "../login/groupE2EE.js";
 import { peerPubCacheKey } from "./pubCacheKeys.js";
+import { confirmPeerKeyAfterDecrypt, verifyPeerKeyForSend } from "./peerKeyPins.js";
 
 export { selfPubCacheKey, peerPubCacheKey } from "./pubCacheKeys.js";
 
@@ -319,7 +320,9 @@ export interface LetterSealingEnvelope {
  * で暗号化し、そのまま client.base.talk.sendMessage() に渡せる chunks を返す。
  *
  * DM 宛は毎回サーバーへ negotiateE2EEPublicKey する (相手の最新公開鍵を得るため、
- * これは公式クライアントも毎回行う正規の手順)。グループ/ルーム宛は Vyline 自前の
+ * これは公式クライアントも毎回行う正規の手順)。ただし取得した鍵は TOFU ピンと
+ * 照合し、ピンと違う鍵では送信を止めて PeerKeyChangedError を投げる
+ * (e2ee/peerKeyPins.ts)。グループ/ルーム宛は Vyline 自前の
  * by-id 共有鍵キャッシュ (login/groupE2EE.ts) から解決する。
  *
  * DM では相手向けタプルに加えて、送信者の自分の他端末向けコピーを 5 要素タプルとして
@@ -371,7 +374,11 @@ export async function encryptLetterSealingMessage(
     }
     const publicKey = negotiated.publicKey as unknown as { keyId: number; keyData: Uint8Array };
     receiverKeyId = Number(publicKey.keyId);
-    sharedSecret = generateSharedSecret(privKey, Buffer.from(publicKey.keyData));
+    const peerPubKey = Buffer.from(publicKey.keyData);
+    // TOFU ピンニング: ピンと違う鍵なら送信を止める (PeerKeyChangedError)。
+    // 初回はこの鍵をピン留めする。
+    await verifyPeerKeyForSend(client, to, receiverKeyId, peerPubKey);
+    sharedSecret = generateSharedSecret(privKey, peerPubKey);
   }
 
   const salt = randomBytes(16);
@@ -520,7 +527,12 @@ export async function decryptLetterSealingMessage(
           const gcmKey = sha256Concat(sharedSecret, salt, "Key");
           const aad = generateAAD(to, from, senderKeyId, receiverKeyId, specVersion, contentType);
           const json = tryGcmDecryptJson(message, gcmKey, nonce, aad);
-          if (json) return { json };
+          if (json) {
+            // 復号成功 = 送信者がこの公開鍵の秘密鍵を持つことの証明。
+            // 認証済みの鍵だけをピンとして採用・更新する。
+            await confirmPeerKeyAfterDecrypt(client, from, senderKeyId, peerPubKey);
+            return { json };
+          }
           continue;
         }
 
@@ -577,6 +589,14 @@ export async function decryptLetterSealingMessage(
             const aad = generateAAD(to, from, senderKeyId, receiverKeyId, specVersion, contentType);
             const json = tryGcmDecryptJson(message, gcmKey, nonce, aad);
             if (json) {
+              // 復号成功 = ピアがこの公開鍵の秘密鍵を持つことの証明。
+              // 認証済みの鍵だけをピンとして採用・更新する。
+              await confirmPeerKeyAfterDecrypt(
+                client,
+                interp.peerMid,
+                interp.peerKeyId,
+                peerPubKey,
+              );
               if (selfKey.keyId !== interp.selfKeyId) {
                 base.log("vyline:e2ee", {
                   phase: "dm-decrypt-fallback-self-key",

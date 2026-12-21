@@ -139,6 +139,27 @@ export {
   getSelfKeyByMid as letterSealingSelfKeyByMid,
 } from "./e2ee/letterSealing.js";
 export { selfPubCacheKey, peerPubCacheKey } from "./e2ee/pubCacheKeys.js";
+export {
+  computePeerKeyFingerprint,
+  formatKeyFingerprint,
+  shortKeyFingerprint,
+  getPeerKeyPin,
+  getPeerKeyChange,
+  acknowledgePeerKeyChange,
+  checkPeerKeyAgainstPin,
+  verifyPeerKeyForSend,
+  confirmPeerKeyAfterDecrypt,
+  acceptPeerKeyChange,
+  invalidatePeerKeyPin,
+  PeerKeyChangedError,
+  isPeerKeyChangedError,
+} from "./e2ee/peerKeyPins.js";
+export type {
+  PeerKeyPin,
+  PeerKeyChange,
+  PeerKeyPinStatus,
+  PeerKeyCheck,
+} from "./e2ee/peerKeyPins.js";
 export type {
   LetterSealingEnvelope,
   LetterSealingDecryptResult,
