@@ -9,10 +9,14 @@
  * 2. keyId / publicKey / privateKey をパース
  * 3. Curve25519 でペア検証 → desktop-e2ee-keys-{accountId}.json に保存
  *
+ * 鍵ダンプは 0600 で書き出す（既存ファイルも 0600 に締める）。生スキャン出力
+ * e2ee-selfchain-raw-{accountId}.txt は privateKey 近傍の平文を含むため、
+ * パース後に削除する（スキャン失敗時も残さない）。
+ *
  * 実行: bun src/tools/extractDesktopE2EEKeys.ts (または bun run extract-desktop-e2ee-keys)
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -21,6 +25,7 @@ import { MemoryStorage } from "@vyline/protocol/stack/storage";
 import { loginWithToken } from "../client/VylineClient.js";
 import { loadCachedOrFallback } from "../desktop/persist.js";
 import type { DesktopE2EEKey, DesktopE2EEKeyDump } from "../login/importDesktopE2EE.js";
+import { removeFileBestEffort, tightenExistingFile, writePrivateFile } from "./privateFile.js";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const DATA = join(REPO, "Vyline", "backend", "data");
@@ -77,6 +82,15 @@ function parseKeys(raw: string): Map<number, DesktopE2EEKey> {
   return byId;
 }
 
+/** 生スキャン出力をパースし、パース後は平文が残らないよう削除する。 */
+function parseAndDiscardRaw(raw: string, rawOut: string): Map<number, DesktopE2EEKey> {
+  try {
+    return parseKeys(raw);
+  } finally {
+    removeFileBestEffort(rawOut);
+  }
+}
+
 async function main(): Promise<void> {
   const tokensPath = join(DATA, "tokens.json");
   if (!existsSync(tokensPath)) throw new Error(`missing ${tokensPath}`);
@@ -129,11 +143,15 @@ async function main(): Promise<void> {
 
   console.log("[extract] scanning LINE.exe for privateKey windows...");
   const raw = dumpPrivateKeyWindows(RAW_OUT);
+  // 生スキャン出力には privateKey 近傍の平文が含まれる。残存中も 0600 に締め、
+  // パース後は削除する（生出力はデバッグ用の一時ファイルであり、抽出の成果物ではない）。
+  tightenExistingFile(RAW_OUT);
   if (!raw || raw.includes("NO_PROCESS") || raw.includes("OPENFAIL")) {
+    removeFileBestEffort(RAW_OUT);
     throw new Error("LINE.exe not readable — open official LINE Desktop and retry");
   }
 
-  const byId = parseKeys(raw);
+  const byId = parseAndDiscardRaw(raw, RAW_OUT);
   console.log(
     `[extract] parsed ${byId.size} candidate keys:`,
     [...byId.keys()].sort((a, b) => a - b).join(","),
@@ -186,7 +204,8 @@ async function main(): Promise<void> {
     keys: good,
   };
   mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, JSON.stringify(dump, null, 2), "utf8");
+  // 鍵ダンプは 0600 で書く。既存ファイルがある場合も 0600 に締める。
+  writePrivateFile(OUT, JSON.stringify(dump, null, 2));
   console.log(`[extract] wrote ${dump.keys.length} keys -> ${OUT}`);
   console.log(
     `[extract] has 5953546: ${good.some((k) => k.keyId === 5953546)} | latest=${good.at(-1)?.keyId}`,
