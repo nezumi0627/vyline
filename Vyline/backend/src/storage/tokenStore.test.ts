@@ -212,11 +212,16 @@ describe("tokenStore account isolation and handoff", () => {
       expect((await tokenStore.getToken("legacy-restored"))?.authToken).toBe(
         "legacy-handoff-secret",
       );
+      expect(await tokenStore.getProtocolTokenState("legacy-restored")).toEqual({
+        hasRefreshToken: true,
+      });
       const restoredProtocol = await readFile(
         tokenStore.storagePathForAccount("legacy-restored"),
         "utf8",
       );
-      expect(restoredProtocol).toContain("legacy-refresh-secret");
+      // #537: 保存時の refreshToken は暗号化されるため、平文はファイルに残らない。
+      expect(restoredProtocol).not.toContain("legacy-refresh-secret");
+      expect(restoredProtocol).toContain("refreshTokenEncrypted");
     },
     credentialTestTimeout,
   );

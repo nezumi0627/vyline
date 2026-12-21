@@ -40,6 +40,7 @@ import {
   saveToken,
 } from "../storage/tokenStore.js";
 import { getSubdeviceSession } from "../storage/subdeviceStore.js";
+import { clearRegisteredAccountCaches } from "../service/lineService/cache.js";
 import {
   describeWindowsLineTokenInventory,
   inspectWindowsLineTokens,
@@ -505,11 +506,15 @@ authRouter.post("/logout/:id", async (c) => {
   return c.json({ ok: true, accountId });
 });
 
-// DELETE /auth/sessions/:id — 保存セッションのみ削除（メモリは維持可）
+// DELETE /auth/sessions/:id — 保存セッションのみ削除（ライブクライアントは維持）
+// logout=1 のときのみ removeClient を呼ぶが、揮発キャッシュ (復号済み平文を含む) は
+// logout の有無にかかわらず解放する (L11)。資格情報を消したアカウントの平文が
+// プロセス存続中メモリに残らないようにする。
 authRouter.delete("/sessions/:id", async (c) => {
   const accountId = c.req.param("id");
   const alsoLogout = c.req.query("logout") === "1" || c.req.query("logout") === "true";
   if (alsoLogout) await removeClient(accountId);
+  clearRegisteredAccountCaches(accountId);
   emailLoginState.delete(accountId);
   await deleteAccountCredentials(accountId);
   return c.json({ ok: true, accountId });
