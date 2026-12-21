@@ -120,6 +120,33 @@ describe("useStore account initialization", () => {
     expect(useStore.getState().activeChatId).toBeNull();
   });
 
+  it("does not persist decrypted message bodies in the IndexedDB snapshot", () => {
+    // E2EE レビュー未確認事項 (c): 復号済みメッセージ本文が IndexedDB の
+    // zustand スナップショットに含まれないことの回帰テスト。
+    const secret = "decrypted-plaintext-must-not-persist-12345";
+    useStore.setState({
+      chats: [],
+      messages: [
+        {
+          id: "msg-1",
+          chatId: "chat-1",
+          authorId: "u123",
+          kind: "text" as const,
+          text: secret,
+          createdAt: Date.now(),
+          status: "sent" as const,
+          read: false,
+          messageState: "normal" as const,
+        },
+      ],
+    });
+
+    const snapshot = useStore.persist.getOptions().partialize?.(useStore.getState());
+
+    expect(snapshot).not.toHaveProperty("messages");
+    expect(JSON.stringify(snapshot)).not.toContain(secret);
+  });
+
   it("keeps drafts isolated by account", () => {
     useStore.setState({ accountId: "account-1", drafts: {} });
     useStore.getState().setDraft("shared-chat", "account one draft");
