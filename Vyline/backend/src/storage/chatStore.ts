@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Database } from "bun:sqlite";
 import { dirname, join } from "node:path";
 import type { Chat, Message, MessageSnapshot } from "@vyline/types";
+import { normalizeContentType } from "@vyline/types";
 import { childLogger } from "../logger.js";
 import { accountFile, ensureAccount } from "./accountDirs.js";
 import type { StoredChat, StoredMessage } from "./chatStoreTypes.js";
@@ -149,7 +150,8 @@ export function callPreviewLabel(meta: Record<string, unknown> | null | undefine
 }
 
 export function previewForMessage(message: StoredMessage): string {
-  if (message.contentType.toUpperCase() === "CALL") {
+  const ct = normalizeContentType(message.contentType);
+  if (ct === "CALL") {
     return callPreviewLabel(message.contentMetadata as Record<string, unknown> | undefined);
   }
   const text = message.text?.trim();
@@ -157,9 +159,9 @@ export function previewForMessage(message: StoredMessage): string {
   // RICH / FLEX は本文が空で、表示用の代替テキストを contentMetadata.ALT_TEXT に持つ
   const alt = message.contentMetadata?.ALT_TEXT?.trim();
   if (alt) return alt.slice(0, 120);
-  switch (message.contentType.toUpperCase()) {
+  switch (ct) {
     case "IMAGE":
-      return "画像";
+      return "写真";
     case "VIDEO":
       return "動画";
     case "AUDIO":
@@ -176,13 +178,16 @@ export function previewForMessage(message: StoredMessage): string {
       return "位置情報";
     case "CONTACT":
       return "連絡先";
-    case "CALL":
-      return "通話";
     case "POSTNOTIFICATION":
-      return "投稿のお知らせ";
+      return "通知";
+    case "UNSENT":
+      return "取り消し";
+    case "E2EE_UNAVAILABLE":
+      // 「メッセージを表示できません」にしない：未解決扱いのままにして、復号済みプレビューを守る
+      return "暗号化メッセージ";
     default:
       // NONE / CHATEVENT 等は isUnresolvedLastMessagePreview で未解決扱いにするため、そのまま返す
-      return message.contentType || "メッセージ";
+      return ct || "メッセージ";
   }
 }
 
@@ -236,7 +241,7 @@ type DeferredWrites = {
 const deferredWrites = new Map<string, DeferredWrites>();
 const chatMigrationChecked = new Set<string>();
 
-/** 以前の previewForMessage が保存した内部の種類名（RICH など） */
+/** 以前の previewForMessage が保存した内部の種類名・旧表示文言（RICH など） */
 const LEGACY_TYPE_PREVIEWS = new Set([
   "RICH",
   "FLEX",
@@ -244,6 +249,8 @@ const LEGACY_TYPE_PREVIEWS = new Set([
   "LOCATION",
   "CONTACT",
   "CALL",
+  "画像",
+  "投稿のお知らせ",
 ]);
 
 /** 保存済みのプレビューが内部の種類名なら、最新の保存メッセージから作り直す（読み出し時のみ） */
