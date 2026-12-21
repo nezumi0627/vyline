@@ -175,7 +175,7 @@ test("imports legacy history into indexed SQLite and preserves read/revoke state
   expect(rows[4]?.contentMetadata).toEqual({ ALT_TEXT: "alt", CUSTOM: "value" });
   expect(rows[4]?.readBy).toEqual(["u1"]);
   expect(rows[4]?.reactions).toEqual([{ fromMid: "u2", atMillis: 3, type: 2 }]);
-  expect(existsSync(join(dataDir, `chatdb-${accountId}.json`))).toBe(true);
+  expect(existsSync(join(dataDir, `chatdb-${accountId}.json`))).toBe(false);
   expect(existsSync(join(dataDir, "accounts", accountId, "chatdb.json"))).toBe(false);
   const { sqlite } = await import("./sqlite.js");
   expect(
@@ -824,7 +824,8 @@ test("malformed legacy JSON remains recoverable and can be retried offline", asy
   expect((await chatStore.getMessages(retryAccount, "c2", 10)).map((row) => row.text)).toEqual([
     "recovered",
   ]);
-  expect(await Bun.file(path).text()).toContain("recovered");
+  // 再試行の移行に成功したので、旧 JSON は削除される。
+  expect(existsSync(path)).toBe(false);
 });
 
 test("persists the complete processed operation cursor in the isolated SQLite database", async () => {

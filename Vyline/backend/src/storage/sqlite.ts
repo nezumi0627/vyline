@@ -7,6 +7,25 @@ import { getDataDir } from "./dataDir.js";
 let connection: Database | undefined;
 let connectionPath: string | undefined;
 
+/**
+ * WAL モードの副ファイル（-wal / -shm）も DB 本体と同じ 0600 に締める。
+ * SQLite は通常 DB ファイルのモードを引き継いで副ファイルを作るが、既存
+ * ファイルや umask 経路に依存しないよう明示する。存在しない副ファイルは
+ * 無視する（-wal は初回書き込み時まで作られない）。
+ */
+function tightenSqliteSidecars(path: string): void {
+  if (process.platform === "win32") return;
+  for (const suffix of ["-wal", "-shm"]) {
+    const sidecar = `${path}${suffix}`;
+    if (!existsSync(sidecar)) continue;
+    try {
+      chmodSync(sidecar, 0o600);
+    } catch {
+      /* best-effort: 本体 0600 が主防御 */
+    }
+  }
+}
+
 function getDatabase(): Database {
   const dataDir = getDataDir();
   // VYLINE_SQLITE_PATH lets deployments keep the database on a different
@@ -38,6 +57,9 @@ function getDatabase(): Database {
     db.close();
     throw new Error(`SQLite could not enable ${durability.journalMode} journal mode`);
   }
+  // -shm は WAL 有効化時点で作られる。初回書き込みで作られる -wal は
+  // スキーマ作成後に締める。
+  tightenSqliteSidecars(path);
   db.exec(`
   PRAGMA synchronous = ${durability.synchronous};
   PRAGMA foreign_keys = ON;
@@ -52,6 +74,7 @@ function getDatabase(): Database {
     applied_at TEXT NOT NULL
   );
 `);
+  tightenSqliteSidecars(path);
   connection = db;
   connectionPath = path;
   return db;

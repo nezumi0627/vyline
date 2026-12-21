@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { Database } from "bun:sqlite";
@@ -428,6 +428,25 @@ async function ensureChatDbImported(accountId: string): Promise<void> {
     : null;
   importChatJsonOnce(accountId, initial);
   chatMigrationChecked.add(accountId);
+  // 移行済みの旧 JSON（平文メッセージ）だけを削除する。検証は移行記録の
+  // 読み戻し（migrateOnce は記録と書き込みを同一トランザクションで行う）。
+  // 移行記録が既にあった場合（旧版で移行済み等）は、JSON が未取り込みの
+  // 可能性（旧テーブル経由の移行記録）があるため削除しない。
+  // パース失敗時は上段で throw 済みのため、ここには到達しない。
+  if (sourcePath === legacyDbPath(accountId) && existsSync(sourcePath)) {
+    const recorded = sqlite
+      .query("SELECT 1 FROM app_migrations WHERE name = ?")
+      .get(`chatdb-json-v1:${accountId}`);
+    if (recorded) {
+      try {
+        await unlink(sourcePath);
+      } catch (err) {
+        log.warn({ accountId, err }, "migrated legacy chatdb JSON could not be removed");
+      }
+    } else {
+      log.error({ accountId }, "chat db JSON import not recorded; legacy file kept");
+    }
+  }
 }
 
 async function loadDbFromDisk(accountId: string): Promise<ChatDb> {

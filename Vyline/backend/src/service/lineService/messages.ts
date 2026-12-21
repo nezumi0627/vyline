@@ -448,7 +448,8 @@ function buildMessageLogEntry(
     senderMid: message.from,
     ...(senderName ? { senderName } : {}),
     contentType: message.contentType,
-    text: message.text,
+    // 本文は message-log に書き込まない（復号済み平文の永続化を避ける）。
+    // メタデータのみ。旧エントリの text 読み取り互換は messageLog 側に残す。
     ...(media ? { media } : {}),
     ...(meta.eventType || message.contentType === "CHATEVENT"
       ? { locKey: meta.eventType ?? "CHATEVENT" }

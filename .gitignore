@@ -30,7 +30,9 @@ Vyline/backend/data/
 !Vyline/packages/protocol/data/
 !Vyline/packages/protocol/data/desktop-profile.fallback.json
 **/desktop-e2ee-keys.json
+**/desktop-e2ee-keys-*.json
 **/desktop-e2ee-dump.txt
+**/e2ee-selfchain-raw-*.txt
 **/storage-*.json
 **/tokens.json
 **/chatdb-*.json

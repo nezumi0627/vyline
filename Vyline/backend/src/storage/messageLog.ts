@@ -1,13 +1,17 @@
 /**
  * storage/messageLog.ts — チャット内容・アナウンスのタイミング付き詳細ログ
  *
- * 受信（Push / 履歴同期）・送信されたメッセージを JSONL として
- * data/logs/message-log-<accountId>.jsonl に追記する。
- * 画像・動画・音声・ファイルなどのメディアも messageId / contentType を記録する。
- * ローテーション: 10MB を超えたら .1 / .2 へ shift。
+ * 受信（Push / 履歴同期）・送信されたメッセージのメタデータを JSONL として
+ * data/accounts/<accountId>/message-log.jsonl に追記する。
+ * メッセージ本文（text）は書き込まない。復号済み平文の永続化を避けるため、
+ * エントリはメタデータのみ（chatMid / sender / contentType / media 情報等）。
+ * 旧エントリに残る text は読み取り側の互換性のため型に残すが、新規書き込み
+ * では appendMessageLog が除去する。
+ * ローテーション: 1MB を超えたら .1 / .2 へ shift（最大 3 世代・約 3MB）。
+ * ファイルは 0600 で作成し、既存ファイルも 0600 へ締める（POSIX のみ）。
  */
 
-import { createWriteStream, existsSync, mkdirSync, type WriteStream } from "node:fs";
+import { chmodSync, createWriteStream, existsSync, mkdirSync, type WriteStream } from "node:fs";
 import { readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { childLogger } from "../logger.js";
@@ -18,7 +22,8 @@ const log = childLogger("message-log");
 
 const DATA_DIR = getDataDir();
 const LOG_DIR = process.env.VYLINE_LOG_DIR ?? join(DATA_DIR, "logs");
-const ROTATE_BYTES = Number(process.env.VYLINE_MESSAGE_LOG_MAX_BYTES ?? 10 * 1024 * 1024);
+const ROTATE_BYTES = Number(process.env.VYLINE_MESSAGE_LOG_MAX_BYTES ?? 1 * 1024 * 1024);
+const MESSAGE_LOG_MODE = 0o600;
 
 export interface MessageLogEntry {
   ts: string;
@@ -31,6 +36,10 @@ export interface MessageLogEntry {
   senderMid: string;
   senderName?: string;
   contentType: string;
+  /**
+   * @deprecated 旧エントリの読み取り互換用。新規書き込みでは appendMessageLog
+   * が除去し、平文は永続化しない。サポート ZIP の本文含めは旧エントリのみ対象。
+   */
   text?: string | null;
   messageId?: string;
   media?: {
@@ -68,7 +77,17 @@ function streamFor(accountId: string): WriteStream {
   // createWriteStream は親ディレクトリを作成しない。
   // 非同期 mkdir と open の競合を避け、ストリームを開く前に必ず作成する。
   mkdirSync(LOG_DIR, { recursive: true });
-  const stream = createWriteStream(logPath(accountId), { flags: "a", encoding: "utf8" });
+  const path = logPath(accountId);
+  const stream = createWriteStream(path, { flags: "a", encoding: "utf8", mode: MESSAGE_LOG_MODE });
+  if (process.platform !== "win32") {
+    // 既存ファイル（0600 化以前に作られたもの）も締める。rename による
+    // ローテーションはモードを引き継ぐため、世代ファイルも 0600 のまま。
+    try {
+      chmodSync(path, MESSAGE_LOG_MODE);
+    } catch {
+      /* best-effort: 書き込み自体は続ける */
+    }
+  }
   streams.set(accountId, stream);
   // カウンタ初期化: 既存サイズは1回だけ取得
   stat(logPath(accountId))
@@ -106,11 +125,13 @@ async function maybeRotate(accountId: string): Promise<void> {
   }
 }
 
-/** JSONL に1行追記（失敗しても全体を止めない） */
+/** JSONL に1行追記（失敗しても全体を止めない）。本文 text は除去して書く。 */
 export function appendMessageLog(entry: MessageLogEntry): void {
   try {
     const s = streamFor(entry.accountId);
-    const line = `${JSON.stringify(entry)}\n`;
+    // 呼び出し元が text を渡しても永続化しない（防御的除去）。
+    const { text: _droppedText, ...metadataOnly } = entry;
+    const line = `${JSON.stringify(metadataOnly)}\n`;
     s.write(line);
     // stat() の代わりに書き込みバイト数で追跡
     writtenBytes.set(
