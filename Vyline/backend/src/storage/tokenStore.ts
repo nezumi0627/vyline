@@ -35,6 +35,28 @@ function accountsDir(): string {
 }
 const HANDOFF_SCHEMA = "vyline-credential-handoff";
 const HANDOFF_VERSION = 1;
+/**
+ * 新規ハンドオフ作成時のパスフレーズ要件（E2EE レビュー L4）。
+ * 8 文字では PBKDF2 210,000 回でもオフライン総当りが現実的なため、
+ * 12 文字以上＋2 種類以上の文字種を要求する。読み取り側には適用しない
+ * （旧 8 文字バンドルの後方互換は importCredentialHandoff で維持）。
+ */
+export const HANDOFF_PASSPHRASE_MIN_LENGTH = 12;
+
+export function validateHandoffPassphrase(passphrase: string): void {
+  const length = [...passphrase].length;
+  if (length < HANDOFF_PASSPHRASE_MIN_LENGTH) {
+    throw new Error(`引き継ぎパスフレーズは${HANDOFF_PASSPHRASE_MIN_LENGTH}文字以上にしてください`);
+  }
+  const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter((pattern) =>
+    pattern.test(passphrase),
+  ).length;
+  if (classes < 2) {
+    throw new Error(
+      "引き継ぎパスフレーズは英小文字・英大文字・数字・記号のうち2種類以上を含めてください",
+    );
+  }
+}
 const PRIVATE_DIRECTORY_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
 const credentialMutationTails = new Map<string, Promise<void>>();
@@ -456,7 +478,8 @@ export interface CredentialHandoffBundle {
 }
 
 function handoffKey(passphrase: string, salt: Buffer): Buffer {
-  if (passphrase.length < 8) throw new Error("引き継ぎパスフレーズは8文字以上にしてください");
+  // 強度チェックは新規作成時（export）のみ。読み取り時は旧 8 文字バンドルも
+  // 復号できるよう、ここでは長さ・文字種を検証しない。
   return pbkdf2Sync(passphrase, salt, 210_000, 32, "sha256");
 }
 
@@ -465,6 +488,7 @@ export async function exportCredentialHandoff(
   accountId: string,
   passphrase: string,
 ): Promise<CredentialHandoffBundle> {
+  validateHandoffPassphrase(passphrase);
   const entry = await getToken(accountId);
   if (!entry) throw new Error("保存済みセッションがありません");
   let protocol: Record<string, unknown> = {};
@@ -505,6 +529,8 @@ export async function importCredentialHandoff(
   passphrase: string,
   targetAccountId = bundle.accountId,
 ): Promise<void> {
+  // 新規作成時の強度チェックはここでは行わない。12 文字要件の導入前に
+  // 8 文字で作られたバンドルも読み取れるよう、復号は鍵導出のみで行う。
   if (bundle.schema !== HANDOFF_SCHEMA || bundle.version !== HANDOFF_VERSION) {
     throw new Error("未対応の引き継ぎファイルです");
   }

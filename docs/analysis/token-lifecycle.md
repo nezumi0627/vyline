@@ -233,6 +233,13 @@ backend/data/
 - 鍵は passphrase から PBKDF2-SHA256 / 210,000 iterations で導出する。
 - salt 16 bytes、IV 12 bytes を毎回ランダム生成する。
 - passphrase はディスクへ保存しない。
+- 新規作成時の passphrase は 12 文字以上で、英小文字・英大文字・数字・記号のうち
+  2 種類以上を含むこと（E2EE レビュー L4）。8 文字ではバンドル持ち出し後の
+  オフライン総当りが現実的なため。検証は `validateHandoffPassphrase`
+ （`Vyline/backend/src/storage/tokenStore.ts`）で行い、作成時のみ適用する。
+- 読み取り時は旧バンドルとの後方互換を維持する：12 文字要件の導入前に
+  8 文字で作られたバンドルも同じ passphrase で復号できる。強度チェックを
+  読み取りに適用して既存バンドルを無効化しないこと。
 - primary auth token、session metadata、`protocol.json` 全体を暗号化 payload に含める。
 - bundle JSON 自体には raw auth / refresh / channel token を平文で含めない。
 
