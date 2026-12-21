@@ -1346,7 +1346,7 @@ export const MessageBubble = memo(
               key={r.id}
               type="button"
               onClick={() => openMemberProfile(chat.id, r.id)}
-              className="flex items-center gap-1 rounded-full bg-[var(--vy-surface-2)] px-2 py-0.5 text-[11px] text-[var(--vy-text-dim)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-accent)_20%,var(--vy-surface-2))] hover:text-[var(--vy-text)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
+              className="flex items-center gap-1 rounded-full bg-[var(--vy-surface-2)] px-2 py-0.5 text-[11px] text-[var(--vy-text)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-accent)_20%,var(--vy-surface-2))] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)] focus-visible:outline-none"
             >
               <Avatar
                 glyph={memberGlyph(mem?.avatar ?? "•", streamerMode)}
@@ -1396,7 +1396,7 @@ export const MessageBubble = memo(
             aria-label={uiText("スタンプ")}
           >
             {target.stickerSticky && (
-              <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--vy-text-dim)]">
+              <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--vy-text)]">
                 {uiText("くっつき")}{" "}
               </span>
             )}
@@ -1688,7 +1688,7 @@ export const MessageBubble = memo(
             >
               {replyQuote}
               {message.stickerSticky && (
-                <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--vy-text-dim)]">
+                <span className="absolute -top-1 left-1 rounded-full bg-[color-mix(in_oklab,var(--vy-text)_15%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--vy-text)]">
                   {uiText("くっつき")}{" "}
                 </span>
               )}

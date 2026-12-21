@@ -562,13 +562,13 @@ export function StickerEmojiPanel({
                   {uiText("長押しで開き、ここにスタンプを落として自由に配置できます。")}{" "}
                 </p>
               </div>
-              <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-2 py-0.5 text-[11px] text-[var(--vy-text-dim)]">
+              <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-2 py-0.5 text-[11px] text-[var(--vy-text)]">
                 {comboItems.length} {uiText("枚")}{" "}
               </span>
               <button
                 type="button"
                 onClick={clearCombo}
-                className="rounded-full border border-[var(--vy-border)] px-2.5 py-1 text-[11px] text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface)]"
+                className="rounded-full border border-[var(--vy-border)] px-2.5 py-1 text-[11px] text-[var(--vy-text)] transition-colors hover:bg-[var(--vy-surface)]"
               >
                 {uiText("クリア")}{" "}
               </button>
