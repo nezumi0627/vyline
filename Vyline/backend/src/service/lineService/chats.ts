@@ -449,7 +449,7 @@ async function fetchChatsInner(accountId: string, opts?: { light?: boolean }): P
     ]);
   const selfMid = client.base.profile?.mid;
   const historyIncomingIds = new Map<string, string>();
-  if (selfMid) {
+  if (selfMid && !opts?.light) {
     const candidates = messageBoxes.filter((box: any) => {
       const mid = String(box.id);
       const key = `${accountId}:${mid}`;

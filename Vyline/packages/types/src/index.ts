@@ -71,6 +71,7 @@ export * from "./contentTypes.js";
 export * from "./unsendPolicy.js";
 export * from "./callVideo.js";
 export * from "./callRecording.js";
+export * from "./readIntervalsV4.js";
 
 // ─── Chat ─────────────────────────────────────
 

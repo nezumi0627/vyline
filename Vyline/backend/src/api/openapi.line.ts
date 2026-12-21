@@ -1968,24 +1968,22 @@ const routes: Array<[string, Method, OpSpec]> = [
     },
   ],
   [
-    "/api/line/{accountId}/vyline/cache/cdn",
+    "/api/line/vyline/cache/cdn",
     "delete",
     {
       op: "clearCdnCache",
       summary: "CDN キャッシュ削除",
       tags: ["storage"],
-      params: [acc],
       responses: { "200": okRes() },
     },
   ],
   [
-    "/api/line/{accountId}/vyline/cache/icons",
+    "/api/line/vyline/cache/icons",
     "delete",
     {
       op: "clearIconCache",
       summary: "アイコンキャッシュ削除",
       tags: ["storage"],
-      params: [acc],
       responses: { "200": okRes() },
     },
   ],
@@ -2001,13 +1999,12 @@ const routes: Array<[string, Method, OpSpec]> = [
     },
   ],
   [
-    "/api/line/{accountId}/vyline/storage",
+    "/api/line/vyline/storage",
     "get",
     {
       op: "getVylineStorageInfo",
       summary: "Vyline ストレージ情報",
       tags: ["storage"],
-      params: [acc],
       responses: { "200": jsonRes("ストレージ情報") },
     },
   ],

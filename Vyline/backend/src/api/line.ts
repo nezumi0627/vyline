@@ -2285,8 +2285,7 @@ lineRouter.get("/:accountId/log", async (c) => {
 
 // ─── Vyline Storage ────────────────────────────────────────
 
-lineRouter.get("/:accountId/vyline/storage", async (c) => {
-  const accountId = c.req.param("accountId");
+lineRouter.get("/vyline/storage", async (c) => {
   try {
     const { getVylineStorageInfo } = await import("../storage/vylineStorageInfo.js");
     const info = await getVylineStorageInfo();
@@ -2296,8 +2295,7 @@ lineRouter.get("/:accountId/vyline/storage", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/vyline/cache/cdn", async (c) => {
-  const accountId = c.req.param("accountId");
+lineRouter.delete("/vyline/cache/cdn", async (c) => {
   try {
     const { clearCdnCache } = await import("../storage/cdnAssetCache.js");
     const removed = await clearCdnCache();
@@ -2307,8 +2305,7 @@ lineRouter.delete("/:accountId/vyline/cache/cdn", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/vyline/cache/icons", async (c) => {
-  const accountId = c.req.param("accountId");
+lineRouter.delete("/vyline/cache/icons", async (c) => {
   try {
     const { clearIconCache } = await import("../storage/cdnAssetCache.js");
     const removed = await clearIconCache();
