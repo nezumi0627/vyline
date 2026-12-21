@@ -416,7 +416,7 @@ html[data-animation-mode="none"] * {
 .vy-emoji-only {
   font-size: 3.25rem;
   line-height: 1.15;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
 }
 
 @keyframes vy-emoji-pop {
