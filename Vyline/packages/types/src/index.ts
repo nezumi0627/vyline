@@ -219,7 +219,37 @@ export interface ApiError {
   error: string;
   /** Request may have reached the service even though Vyline did not receive a conclusive reply. */
   deliveryStatus?: "unknown" | "rejected" | "restricted";
+  code?: string;
+  /** E2EE_PEER_KEY_CHANGED (409) のときに付く、鍵変更の新旧情報。 */
+  peerKeyChange?: PeerKeyChangeInfo;
 }
+
+/** 相手公開鍵の変更 (H2 TOFU ピンニング)。フィンガープリントは公開鍵の SHA-256 hex。 */
+export interface PeerKeyChangeInfo {
+  mid: string;
+  oldKeyId: number;
+  newKeyId: number;
+  oldFingerprint: string;
+  newFingerprint: string;
+}
+
+export interface PeerKeyPinInfo {
+  mid: string;
+  keyId: number;
+  fingerprint: string;
+  firstSeenAt: number;
+  updatedAt: number;
+}
+
+export interface PeerKeyChangeRecord extends PeerKeyChangeInfo {
+  detectedAt: number;
+  acknowledged: boolean;
+}
+
+export type PeerKeyStatusResponse = ApiResult<{
+  pin: PeerKeyPinInfo | null;
+  lastChange: PeerKeyChangeRecord | null;
+}>;
 
 export type ApiResult<T> = ({ ok: true } & T) | ApiError;
 
@@ -291,7 +321,11 @@ export type ReadReceiptsResponse = ApiResult<{
   };
   memberMids?: string[];
 }>;
-export type SendResponse = ApiResult<{ code?: string; message?: Message }>;
+export type SendResponse = ApiResult<{
+  code?: string;
+  message?: Message;
+  peerKeyChange?: PeerKeyChangeInfo;
+}>;
 export type UnsendResponse = ApiResult<Record<string, never>>;
 export type EditResponse = ApiResult<{ message?: Message }>;
 export type EditNoticeResponse = ApiResult<{ count?: number; updatedTime?: string }>;

@@ -30,6 +30,7 @@ import {
   isE2EESendError,
   isGroupKeyRecreateError,
   isMissingGroupKeyError,
+  isPeerKeyChangedError,
   isRetryPlainError,
   isSenderKeyError,
   markNoE2eePeer,
@@ -252,6 +253,10 @@ export async function sendMessage(
       const sent = await tryE2eeSend();
       return await finish(sent, true);
     } catch (err) {
+      // TOFU ピンと違う相手公開鍵では送信を止める。平文フォールバック・
+      // 送信者鍵ローテート・グループ鍵再作成のいずれへも落とさない。
+      // ユーザーが新鍵を確認してから再送信する (H2)。
+      if (isPeerKeyChangedError(err)) throw err;
       let errMsg = err instanceof Error ? err.message : String(err);
       markNoE2eePeer(accountId, chatMid, err);
 
@@ -312,6 +317,8 @@ export async function sendMessage(
 
       const finalMsg = err instanceof Error ? err.message : String(err);
       markNoE2eePeer(accountId, chatMid, err);
+      // 送信者鍵ローテート後の再送で鍵変更を検出した場合も、平文には落とさない。
+      if (isPeerKeyChangedError(err)) throw err;
       // 暗号化段で失敗した場合は未送信が確定しているため、エラー種別を問わず
       // （タイムアウト含む）平文フォールバックへ進む。送信 RPC 段の失敗は
       // 従来どおり E2EE 系エラーだけをフォールバック対象にする（タイムアウトは
@@ -1180,6 +1187,8 @@ async function sendStickerMessage(
         e2ee: true,
       });
     } catch (err) {
+      // TOFU ピンと違う相手公開鍵では送信を止める。平文フォールバックへは落とさない。
+      if (isPeerKeyChangedError(err)) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
       markNoE2eePeer(accountId, chatMid, err);
       log.warn({ accountId, chatMid, errMsg }, "e2ee sticker send failed, trying plain");
@@ -1295,6 +1304,8 @@ export async function sendLineEmoji(
         e2ee: true,
       });
     } catch (err) {
+      // TOFU ピンと違う相手公開鍵では送信を止める。平文フォールバックへは落とさない。
+      if (isPeerKeyChangedError(err)) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
       log.warn({ accountId, chatMid, errMsg }, "e2ee emoji send failed, trying plain");
       await client.base.talk.sendMessage({

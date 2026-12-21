@@ -115,6 +115,8 @@ import {
   getMessageHistory,
   loadLockedChats,
   setChatLocked,
+  getPeerKeyStatusForAccount,
+  acceptPeerKeyChangeForAccount,
 } from "../service/lineService.js";
 import {
   ladderMembers,
@@ -542,6 +544,48 @@ lineRouter.post("/:accountId/sendMessage", async (c) => {
     if (body.mute) opts.mute = true;
     const message = await sendMessage(accountId, body.chatMid, body.text, opts);
     return c.json({ ok: true, message: message ?? undefined });
+  } catch (err) {
+    return handleError(err, c);
+  }
+});
+
+// ─── GET /line/:accountId/e2ee/peer-key/:mid ───────
+// 相手の TOFU ピン留め公開鍵＋最新の鍵変更記録 (H2)。受信側で検出した
+// 鍵変更の警告バナー表示に使う。LINE RPC は行わず storage のみ読む。
+
+lineRouter.get("/:accountId/e2ee/peer-key/:mid", async (c) => {
+  const accountId = c.req.param("accountId");
+  const mid = c.req.param("mid");
+  try {
+    const status = await getPeerKeyStatusForAccount(accountId, mid);
+    return c.json({ ok: true, ...status });
+  } catch (err) {
+    return handleError(err, c);
+  }
+});
+
+// ─── POST /line/:accountId/e2ee/peer-key/accept ───────
+// ユーザー確認後の新鍵受け入れ。{ mid, expectedNewFingerprint? }
+// expectedNewFingerprint 付きの場合はサーバから改めて negotiate し、
+// 確認したフィンガープリントと一致する場合のみピンを更新する。
+// 省略した場合は記録済みの変更を確認済みにするだけ。
+
+lineRouter.post("/:accountId/e2ee/peer-key/accept", async (c) => {
+  const accountId = c.req.param("accountId");
+  const body = await c.req.json<{
+    mid?: string;
+    expectedNewFingerprint?: string;
+  }>();
+  if (!body.mid) {
+    return c.json({ ok: false, error: "mid required" }, 400);
+  }
+  try {
+    const status = await acceptPeerKeyChangeForAccount(
+      accountId,
+      body.mid,
+      body.expectedNewFingerprint,
+    );
+    return c.json({ ok: true, ...status });
   } catch (err) {
     return handleError(err, c);
   }

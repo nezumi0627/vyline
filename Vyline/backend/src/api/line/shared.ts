@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { isPeerKeyChangedError, type PeerKeyChangedError } from "@vyline/protocol";
 import {
   SquareDisabledError,
   SquareRoomUnavailableError,
@@ -51,6 +52,27 @@ export function handleError(err: unknown, c: Context<any, any, any>) {
   }
   if (err instanceof ChatLockedError) {
     return c.json({ ok: false, error: err.message, code: err.code }, 423);
+  }
+  if (isPeerKeyChangedError(err)) {
+    // TOFU ピンと違う相手公開鍵 — 送信を止めた合図。平文フォールバックはしない。
+    // フロントはこの 409 を受けて鍵変更ダイアログを出し、ユーザー確認後に
+    // accept エンドポイントで新鍵を受け入れてから再送信する。
+    const changed = err as PeerKeyChangedError;
+    return c.json(
+      {
+        ok: false,
+        error: "相手の暗号化鍵が変わりました。新しい鍵を確認してから送信してください。",
+        code: "E2EE_PEER_KEY_CHANGED",
+        peerKeyChange: {
+          mid: changed.mid,
+          oldKeyId: changed.oldKeyId,
+          newKeyId: changed.newKeyId,
+          oldFingerprint: changed.oldFingerprint,
+          newFingerprint: changed.newFingerprint,
+        },
+      },
+      409,
+    );
   }
   const message = err instanceof Error ? err.message : String(err);
   const code =

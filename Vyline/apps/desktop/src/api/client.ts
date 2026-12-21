@@ -30,6 +30,7 @@ import type {
   CallType,
   Message,
   AccountSettings,
+  PeerKeyStatusResponse,
 } from "@vyline/types";
 
 import { downloadBlob } from "../utils/clipboard.js";
@@ -889,6 +890,21 @@ export const api = {
         chatMid,
         ...opts,
       }),
+
+    /** 相手の TOFU ピン留め公開鍵＋最新の鍵変更記録 (H2) */
+    getPeerKeyStatus: (accountId: string, mid: string) =>
+      request<PeerKeyStatusResponse>(
+        "GET",
+        `/line/${encodeURIComponent(accountId)}/e2ee/peer-key/${encodeURIComponent(mid)}`,
+      ),
+
+    /** ユーザー確認後の新鍵受け入れ (確認したフィンガープリント付き) */
+    acceptPeerKeyChange: (accountId: string, mid: string, expectedNewFingerprint?: string) =>
+      request<PeerKeyStatusResponse>(
+        "POST",
+        `/line/${encodeURIComponent(accountId)}/e2ee/peer-key/accept`,
+        { mid, expectedNewFingerprint },
+      ),
 
     getOwnedStickers: (accountId: string) =>
       request<{

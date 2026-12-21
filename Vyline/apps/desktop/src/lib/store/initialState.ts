@@ -68,6 +68,8 @@ export function createInitialState(): Pick<
   | "sidebarCollapsed"
   | "customOrder"
   | "memberProfile"
+  | "peerKeyChangePrompt"
+  | "peerKeyChangeNotice"
   | "loadingChats"
   | "loadingMessages"
   | "indexing"
@@ -130,6 +132,10 @@ export function createInitialState(): Pick<
     customOrder: [],
 
     memberProfile: null,
+
+    peerKeyChangePrompt: null,
+
+    peerKeyChangeNotice: null,
 
     loadingChats: false,
 
