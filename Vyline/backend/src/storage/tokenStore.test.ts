@@ -32,10 +32,12 @@ describe("tokenStore account isolation and handoff", () => {
         join(dataDir, "accounts", "account-b", "credentials.json"),
         "utf8",
       );
-      if (process.platform === "win32") {
-        expect(aRaw).not.toContain("auth-a");
-        expect(bRaw).not.toContain("auth-b");
-      }
+      // authToken is never stored as plaintext, on any platform.
+      expect(aRaw).not.toContain("auth-a");
+      expect(bRaw).not.toContain("auth-b");
+      // Windows protects via DPAPI; elsewhere the storage key encrypts it.
+      expect(aRaw).toMatch(/authTokenProtected|authTokenEncrypted/);
+      expect(bRaw).toMatch(/authTokenProtected|authTokenEncrypted/);
       expect((await tokenStore.getToken("account-a"))?.authToken).toBe("auth-a");
       expect((await tokenStore.getToken("account-b"))?.authToken).toBe("auth-b");
       if (process.platform !== "win32") {
@@ -61,9 +63,13 @@ describe("tokenStore account isolation and handoff", () => {
         "utf8",
       );
       expect((await tokenStore.getToken("legacy"))?.authToken).toBe("legacy-token");
-      expect(
-        await readFile(join(dataDir, "accounts", "legacy", "credentials.json"), "utf8"),
-      ).toContain("legacy-token");
+      // The legacy plaintext entry is migrated to encrypted storage on disk.
+      const legacyRaw = await readFile(
+        join(dataDir, "accounts", "legacy", "credentials.json"),
+        "utf8",
+      );
+      expect(legacyRaw).not.toContain("legacy-token");
+      expect(legacyRaw).toMatch(/authTokenProtected|authTokenEncrypted/);
       if (process.platform !== "win32") {
         expect(permissions((await stat(join(dataDir, "tokens.json"))).mode)).toBe(0o600);
         expect(permissions((await stat(join(dataDir, "accounts", "legacy"))).mode)).toBe(0o700);
@@ -138,7 +144,12 @@ describe("tokenStore account isolation and handoff", () => {
       expect(restored?.authToken).toBe("primary-secret");
       expect(restored?.deviceMode).toBe("IOSIPAD");
       const restoredProtocol = await readFile(tokenStore.storagePathForAccount("restored"), "utf8");
-      expect(restoredProtocol).toContain("refresh-secret");
+      // The imported refresh token is upgraded to its encrypted form.
+      expect(restoredProtocol).not.toContain("refresh-secret");
+      expect(restoredProtocol).toContain("refreshTokenEncrypted");
+      expect(await tokenStore.getProtocolTokenState("restored")).toEqual({
+        hasRefreshToken: true,
+      });
       expect(restoredProtocol).toContain("channel-secret");
       if (process.platform !== "win32") {
         const restoredDir = join(dataDir, "accounts", "restored");
@@ -236,14 +247,107 @@ describe("tokenStore account isolation and handoff", () => {
     credentialTestTimeout,
   );
 
-  test("a corrupt credential file does not hide later healthy accounts", async () => {
-    const isolatedDir = await mkdtemp(join(tmpdir(), "vyline-token-store-corrupt-"));
-    const previousDataDir = process.env.VYLINE_DATA_DIR;
-    try {
-      await mkdir(join(isolatedDir, "accounts", "aaa-broken"), { recursive: true });
+  test(
+    "refresh token is stored encrypted and stays usable via protocol storage",
+    async () => {
+      await tokenStore.saveRefreshToken("refresh-acct", "refresh-plain-secret", 1_900_000_000);
+      const protocolRaw = await readFile(tokenStore.storagePathForAccount("refresh-acct"), "utf8");
+      expect(protocolRaw).not.toContain("refresh-plain-secret");
+      expect(protocolRaw).toContain("refreshTokenEncrypted");
+      expect(await tokenStore.getProtocolTokenState("refresh-acct")).toEqual({
+        hasRefreshToken: true,
+        expire: 1_900_000_000,
+      });
+
+      // The live protocol storage is synced, so the login flow finds it.
+      const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
+      const { closeSqlite } = await import("./sqlite.js");
+      try {
+        const storage = new ProtocolSqliteStorage(
+          "refresh-acct",
+          tokenStore.storagePathForAccount("refresh-acct"),
+        );
+        expect(await storage.get("refreshToken")).toBe("refresh-plain-secret");
+        expect(await storage.get("expire")).toBe(1_900_000_000);
+      } finally {
+        closeSqlite();
+      }
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "legacy plaintext protocol.json still reports a refresh token",
+    async () => {
+      const accountId = "refresh-legacy";
+      await mkdir(join(dataDir, "accounts", accountId), { recursive: true });
       await writeFile(
-        join(isolatedDir, "accounts", "aaa-broken", "credentials.json"),
-        "{broken",
+        tokenStore.storagePathForAccount(accountId),
+        JSON.stringify({ refreshToken: "old-plain-refresh", expire: 1_800_000_000 }),
+        "utf8",
+      );
+      expect(await tokenStore.getProtocolTokenState(accountId)).toEqual({
+        hasRefreshToken: true,
+        expire: 1_800_000_000,
+      });
+      // Saving a fresh token upgrades the file to the encrypted form.
+      await tokenStore.saveRefreshToken(accountId, "new-refresh-secret");
+      const protocolRaw = await readFile(tokenStore.storagePathForAccount(accountId), "utf8");
+      expect(protocolRaw).not.toContain("old-plain-refresh");
+      expect(protocolRaw).not.toContain("new-refresh-secret");
+      expect(protocolRaw).toContain("refreshTokenEncrypted");
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "plaintext credentials.json is migrated to encrypted storage on load",
+    async () => {
+      const accountId = "plain-migrate";
+      await mkdir(join(dataDir, "accounts", accountId), { recursive: true });
+      await writeFile(
+        join(dataDir, "accounts", accountId, "credentials.json"),
+        JSON.stringify({
+          authToken: "plain-migrate-token",
+          storageFile: "",
+          savedAt: "2026-08-29T00:00:00.000Z",
+        }),
+        "utf8",
+      );
+      expect((await tokenStore.getToken(accountId))?.authToken).toBe("plain-migrate-token");
+      const migratedRaw = await readFile(
+        join(dataDir, "accounts", accountId, "credentials.json"),
+        "utf8",
+      );
+      expect(migratedRaw).not.toContain("plain-migrate-token");
+      expect(migratedRaw).toMatch(/authTokenProtected|authTokenEncrypted/);
+      expect((await tokenStore.getToken(accountId))?.authToken).toBe("plain-migrate-token");
+    },
+    credentialTestTimeout,
+  );
+
+  test("a corrupt encrypted credential does not hide later healthy accounts", async () => {
+    const isolatedDir = await mkdtemp(join(tmpdir(), "vyline-token-store-corrupt-enc-"));
+    const previousDataDir = process.env.VYLINE_DATA_DIR;
+    const previousEnvKey = process.env.VYLINE_STORAGE_KEY;
+    try {
+      // Encrypt the fixture under an unrelated key so the isolated store
+      // cannot decrypt it.
+      const otherKey = randomBytes(32).toString("base64");
+      process.env.VYLINE_STORAGE_KEY = otherKey;
+      const otherKeyModule = await import(`./storageKey.ts?other-key=${crypto.randomUUID()}`);
+      const envelope = await otherKeyModule.encryptValue("undecryptable-token");
+      // biome-ignore lint/performance/noDelete: the env key must be absent afterwards.
+      delete process.env.VYLINE_STORAGE_KEY;
+
+      await mkdir(join(isolatedDir, "accounts", "aaa-broken-enc"), { recursive: true });
+      await writeFile(
+        join(isolatedDir, "accounts", "aaa-broken-enc", "credentials.json"),
+        JSON.stringify({
+          authTokenEncrypted: envelope,
+          storageFile: "",
+          savedAt: "2026-09-05T00:00:00.000Z",
+        }),
         "utf8",
       );
       await mkdir(join(isolatedDir, "accounts", "zzz-healthy"), { recursive: true });
@@ -257,12 +361,16 @@ describe("tokenStore account isolation and handoff", () => {
         "utf8",
       );
       process.env.VYLINE_DATA_DIR = isolatedDir;
-      const isolatedStore = await import(`./tokenStore.ts?corrupt=${crypto.randomUUID()}`);
+      const isolatedStore = await import(`./tokenStore.ts?corrupt-enc=${crypto.randomUUID()}`);
 
-      expect((await isolatedStore.loadTokens())["zzz-healthy"]?.authToken).toBe("healthy-token");
+      const tokens = await isolatedStore.loadTokens();
+      expect(tokens["aaa-broken-enc"]).toBeUndefined();
+      expect(tokens["zzz-healthy"]?.authToken).toBe("healthy-token");
     } finally {
       if (previousDataDir == null) Reflect.deleteProperty(process.env, "VYLINE_DATA_DIR");
       else process.env.VYLINE_DATA_DIR = previousDataDir;
+      if (previousEnvKey == null) Reflect.deleteProperty(process.env, "VYLINE_STORAGE_KEY");
+      else process.env.VYLINE_STORAGE_KEY = previousEnvKey;
       await rm(isolatedDir, { recursive: true, force: true });
     }
   });

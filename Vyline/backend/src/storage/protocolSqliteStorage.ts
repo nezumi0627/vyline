@@ -3,6 +3,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { BaseStorage, Storage } from "@vyline/protocol/stack/storage";
 import { migrateOnce, sqlite } from "./sqlite.js";
+import { childLogger } from "../logger.js";
+import { decryptValue, encryptValue, isEncryptedValue } from "./storageKey.js";
+
+const log = childLogger("protocolSqliteStorage");
 
 type ProtocolValue = Storage["Value"];
 
@@ -17,7 +21,23 @@ function ensureSchema(): void {
   `);
 }
 
-function ensureLegacyImported(accountId: string, legacyPath: string): void {
+/**
+ * Decrypt a stored row value. Rows written before encryption are legacy
+ * plaintext JSON and are returned as-is so existing installs keep working;
+ * callers re-encrypt them on read (see `get`).
+ */
+async function decryptStoredValue(raw: string): Promise<string> {
+  if (!isEncryptedValue(raw)) return raw;
+  try {
+    return await decryptValue(raw);
+  } catch (err) {
+    throw new Error(
+      `stored protocol value could not be decrypted (storage key changed or data corrupted). Re-login to re-create the affected keys: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+async function ensureLegacyImported(accountId: string, legacyPath: string): Promise<void> {
   ensureSchema();
   const migrationName = `protocol-kv-json-v1:${accountId}`;
   if (sqlite.query("SELECT 1 FROM app_migrations WHERE name=?").get(migrationName)) return;
@@ -31,16 +51,39 @@ function ensureLegacyImported(accountId: string, legacyPath: string): void {
     legacy = parsed as Record<string, ProtocolValue>;
   }
 
-  migrateOnce(migrationName, () => {
-    if (!legacy) return;
-    const insert = sqlite.query(
-      "INSERT OR IGNORE INTO protocol_kv(account_id,key,value) VALUES(?,?,?)",
-    );
+  // protocol.json may hold the refresh token in its encrypted form
+  // (written by saveRefreshToken). Translate it to the `refreshToken` key
+  // the protocol stack reads, and never import the envelope itself.
+  if (legacy && typeof legacy.refreshTokenEncrypted === "string") {
+    try {
+      const refreshToken = await decryptValue(legacy.refreshTokenEncrypted);
+      legacy = { ...legacy, refreshToken };
+    } catch (err) {
+      log.warn(
+        { accountId, err },
+        "could not decrypt legacy refreshToken; importing remaining protocol keys without it",
+      );
+    }
+    // biome-ignore lint/performance/noDelete: the envelope must not be imported as a protocol key.
+    delete legacy.refreshTokenEncrypted;
+  }
+
+  // Encrypt every value before the (synchronous) migration transaction.
+  const encrypted: Array<[string, string]> = [];
+  if (legacy) {
     for (const [key, value] of Object.entries(legacy)) {
       const serialized = JSON.stringify(value);
       if (serialized === undefined) continue;
-      insert.run(accountId, key, serialized);
+      encrypted.push([key, await encryptValue(serialized)]);
     }
+  }
+
+  migrateOnce(migrationName, () => {
+    if (encrypted.length === 0) return;
+    const insert = sqlite.query(
+      "INSERT OR IGNORE INTO protocol_kv(account_id,key,value) VALUES(?,?,?)",
+    );
+    for (const [key, value] of encrypted) insert.run(accountId, key, value);
   });
 }
 
@@ -51,39 +94,57 @@ export class ProtocolSqliteStorage implements BaseStorage {
   ) {}
 
   async get(key: Storage["Key"]): Promise<ProtocolValue | undefined> {
-    ensureLegacyImported(this.accountId, this.legacyPath);
+    await ensureLegacyImported(this.accountId, this.legacyPath);
     const row = sqlite
       .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
       .get(this.accountId, key) as { value: string } | null;
-    return row ? (JSON.parse(row.value) as ProtocolValue) : undefined;
+    if (!row) return undefined;
+    const plaintext = await decryptStoredValue(row.value);
+    // Lazy migration: a legacy plaintext row is re-encrypted on first read
+    // so old installs converge to encrypted storage without re-login.
+    // Best effort: the value is already readable, so a failed re-encrypt
+    // must not turn a working read into an error.
+    if (!isEncryptedValue(row.value)) {
+      try {
+        sqlite
+          .query("UPDATE protocol_kv SET value=? WHERE account_id=? AND key=?")
+          .run(await encryptValue(plaintext), this.accountId, key);
+      } catch (err) {
+        log.warn({ err, key }, "legacy protocol value stays plaintext; re-encryption failed");
+      }
+    }
+    return JSON.parse(plaintext) as ProtocolValue;
   }
 
   async set(key: Storage["Key"], value: ProtocolValue): Promise<void> {
-    ensureLegacyImported(this.accountId, this.legacyPath);
+    await ensureLegacyImported(this.accountId, this.legacyPath);
     const serialized = JSON.stringify(value);
     if (serialized === undefined)
       throw new TypeError(`Unsupported protocol storage value for key: ${key}`);
     sqlite
       .query(`INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)
       ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value`)
-      .run(this.accountId, key, serialized);
+      .run(this.accountId, key, await encryptValue(serialized));
   }
 
   async delete(key: Storage["Key"]): Promise<void> {
-    ensureLegacyImported(this.accountId, this.legacyPath);
+    await ensureLegacyImported(this.accountId, this.legacyPath);
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=? AND key=?").run(this.accountId, key);
   }
 
   async clear(): Promise<void> {
-    ensureLegacyImported(this.accountId, this.legacyPath);
+    await ensureLegacyImported(this.accountId, this.legacyPath);
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=?").run(this.accountId);
   }
 
   async migrate(target: BaseStorage): Promise<void> {
-    ensureLegacyImported(this.accountId, this.legacyPath);
+    await ensureLegacyImported(this.accountId, this.legacyPath);
     const rows = sqlite
       .query("SELECT key,value FROM protocol_kv WHERE account_id=? ORDER BY key")
       .all(this.accountId) as Array<{ key: string; value: string }>;
-    for (const row of rows) await target.set(row.key, JSON.parse(row.value) as ProtocolValue);
+    for (const row of rows) {
+      const plaintext = await decryptStoredValue(row.value);
+      await target.set(row.key, JSON.parse(plaintext) as ProtocolValue);
+    }
   }
 }
