@@ -6,8 +6,12 @@
 
 import { normalizeContentType } from "@vyline/types";
 import type { StoredChat, StoredMessage } from "../chatStoreTypes.js";
-import { isStoredMessageDeleted, readLatestStoredMessage } from "../chatStoreRelational.js";
-import type { MessageCursor } from "./types.js";
+import {
+  getDeletedMessageIds,
+  isStoredMessageDeleted,
+  readLatestStoredMessage,
+} from "../chatStoreRelational.js";
+import type { ChatDb, MessageCursor } from "./types.js";
 import { dirty, memory } from "./state.js";
 
 function compareMessageIdsAscending(left: string, right: string): number {
@@ -168,14 +172,25 @@ export function isRawCallHistoryPreview(value: string | null | undefined): boole
  * 最新メッセージから埋める。LINE の box に lastMessages が無いと、要約が古い ID のまま空になり、
  * トークを開いたとき（履歴から表示）と一覧で表示が食い違うため。読み出し時のみで書き戻さない。
  */
+/** dirty 時のメモリキャッシュから最新の非削除メッセージを取る。tombstone は1クエリでまとめて取得する（1件ずつの isStoredMessageDeleted 呼び出しは、キャッシュ件数分のクエリになる）。 */
+function latestNonDeletedCachedMessage(
+  db: ChatDb,
+  accountId: string,
+  chatMid: string,
+): StoredMessage | undefined {
+  const cached = db.messages[chatMid] ?? {};
+  const tombstoned = getDeletedMessageIds(accountId, chatMid, Object.keys(cached));
+  return Object.values(cached)
+    .filter((message) => !tombstoned.has(message.id))
+    .sort(compareMessagesNewestFirst)[0];
+}
+
 export function withLatestStoredPreview(accountId: string, chat: StoredChat): StoredChat {
   if (!isUnresolvedLastMessagePreview(chat.lastMessagePreview)) return chat;
   const db = memory.get(accountId);
   const latest =
     dirty.has(accountId) && db
-      ? Object.values(db.messages[chat.mid] ?? {})
-          .filter((message) => !isStoredMessageDeleted(accountId, chat.mid, message.id))
-          .sort(compareMessagesNewestFirst)[0]
+      ? latestNonDeletedCachedMessage(db, accountId, chat.mid)
       : readLatestStoredMessage(accountId, chat.mid);
   if (!latest) return chat;
   return fillPreviewFromStoredMessage(chat, latest);
@@ -216,9 +231,7 @@ export function withoutDeletedPreview(accountId: string, chat: StoredChat): Stor
   const db = memory.get(accountId);
   const latest =
     dirty.has(accountId) && db
-      ? Object.values(db.messages[chat.mid] ?? {})
-          .filter((message) => !isStoredMessageDeleted(accountId, chat.mid, message.id))
-          .sort(compareMessagesNewestFirst)[0]
+      ? latestNonDeletedCachedMessage(db, accountId, chat.mid)
       : readLatestStoredMessage(accountId, chat.mid);
   const updated = { ...chat, hasMessages: Boolean(latest) };
   updated.lastMessageId = undefined;

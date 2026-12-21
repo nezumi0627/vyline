@@ -7,7 +7,7 @@
 import type { Chat, Message } from "@vyline/types";
 import type { StoredChat, StoredMessage } from "../chatStoreTypes.js";
 import {
-  isStoredMessageDeleted,
+  getDeletedMessageIds,
   readChatMeta,
   readStoredChats,
   readLatestIncomingMessageIds as readStoredLatestIncomingMessageIds,
@@ -296,8 +296,9 @@ export async function searchStoredMessages(
     ids = rows.slice(0, MESSAGE_SEARCH_RESULT_LIMIT).map((row) => row.message_id);
   }
 
+  const tombstoned = getDeletedMessageIds(accountId, chatMid, ids);
   const messages = readStoredMessagesByIds(accountId, chatMid, ids)
-    .filter((message) => !isStoredMessageDeleted(accountId, chatMid, message.id))
+    .filter((message) => !tombstoned.has(message.id))
     .map((message) => storedMessageToMessage(message, chatMid));
   return { messages, truncated };
 }
