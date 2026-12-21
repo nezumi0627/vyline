@@ -47,11 +47,64 @@ test("imports legacy protocol keys once and stores later keys by account and key
   expect(
     sqlite.query("SELECT COUNT(*) AS count FROM protocol_kv WHERE account_id=?").get(accountId),
   ).toEqual({ count: 82 });
-  expect(
-    sqlite
-      .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
-      .get(accountId, "authMarker"),
-  ).toEqual({ value: '"updated"' });
+  // Values are encrypted at rest: the raw row must be an envelope, never the
+  // plaintext JSON, while reads still return the plaintext value.
+  const rawAuthMarker = sqlite
+    .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+    .get(accountId, "authMarker") as { value: string };
+  expect(rawAuthMarker.value.startsWith("enc:v1:")).toBe(true);
+  expect(rawAuthMarker.value).not.toContain("updated");
+  const rawE2eeKey = sqlite
+    .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+    .get(accountId, "e2eeKey") as { value: string };
+  expect(rawE2eeKey.value).not.toContain("offline-secret-fixture");
+});
+
+test("legacy plaintext rows are readable and re-encrypted on first read", async () => {
+  const { sqlite } = await import("./sqlite.js");
+  const storage = new ProtocolSqliteStorage(accountId, storagePath);
+  // Simulate a pre-encryption install: insert a plaintext row directly.
+  sqlite
+    .query("INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)")
+    .run(accountId, "legacy-plain", JSON.stringify({ privateKey: "old-plain-secret" }));
+  expect(await storage.get("legacy-plain")).toEqual({ privateKey: "old-plain-secret" });
+  const raw = sqlite
+    .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+    .get(accountId, "legacy-plain") as { value: string };
+  expect(raw.value.startsWith("enc:v1:")).toBe(true);
+  expect(raw.value).not.toContain("old-plain-secret");
+  expect(await storage.get("legacy-plain")).toEqual({ privateKey: "old-plain-secret" });
+});
+
+test("a tampered encrypted row fails closed instead of returning garbage", async () => {
+  const { sqlite } = await import("./sqlite.js");
+  const storage = new ProtocolSqliteStorage(accountId, storagePath);
+  await storage.set("tamper-me", "tamper-value");
+  const raw = sqlite
+    .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+    .get(accountId, "tamper-me") as { value: string };
+  const tampered = `${raw.value.slice(0, 12)}${raw.value[12] === "A" ? "B" : "A"}${raw.value.slice(13)}`;
+  sqlite
+    .query("UPDATE protocol_kv SET value=? WHERE account_id=? AND key=?")
+    .run(tampered, accountId, "tamper-me");
+  await expect(storage.get("tamper-me")).rejects.toThrow("could not be decrypted");
+});
+
+test("legacy protocol.json refreshTokenEncrypted imports as refreshToken", async () => {
+  const { encryptValue } = await import("./storageKey.js");
+  const legacyPath = join(dataDir, "storage-refresh-encrypted.json");
+  await writeFile(
+    legacyPath,
+    JSON.stringify({
+      refreshTokenEncrypted: await encryptValue("refresh-from-legacy-file"),
+      expire: 123,
+    }),
+  );
+  const storage = new ProtocolSqliteStorage("offline-protocol-refresh", legacyPath);
+  expect(await storage.get("refreshToken")).toBe("refresh-from-legacy-file");
+  expect(await storage.get("expire")).toBe(123);
+  // The envelope itself must never be imported as a protocol key.
+  expect(await storage.get("refreshTokenEncrypted")).toBeUndefined();
 });
 
 test("delete and clear affect only the selected protocol account", async () => {

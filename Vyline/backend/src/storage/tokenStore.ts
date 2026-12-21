@@ -5,6 +5,17 @@
  * 保存先: <backend>/data/accounts/<accountId>/credentials.json
  * protocol storage: <backend>/data/accounts/<accountId>/protocol.json
  * 旧 data/tokens.json は読み込み・移行互換のみ。
+ *
+ * 秘密情報の保護:
+ * - authToken は OS セキュアストレージが使える環境では DPAPI / Keychain /
+ *   Secret Service で保護 (`authTokenProtected`) し、使えない環境では
+ *   ストレージ暗号化鍵で暗号化 (`authTokenEncrypted`) して保存する。
+ *   平文の authToken をファイルに書くことはない。
+ * - refreshToken は protocol.json に `refreshTokenEncrypted` として暗号化
+ *   保存する（旧来の平文 `refreshToken` は読み取り互換のみ）。
+ * - 既存の平文エントリは読み取り時に受け入れ、次回保存時（および
+ *   loadTokens 時の移行）に暗号化形式へ書き換える。移行に失敗しても
+ *   トークンは読めるままにし、警告を出す（締め出し防止）。
  */
 
 import { join } from "node:path";
@@ -22,6 +33,7 @@ import { existsSync, type Dirent } from "node:fs";
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
 import { childLogger } from "../logger.js";
 import { protectSecret, unprotectSecret } from "./secureStore.js";
+import { decryptValue, encryptValue } from "./storageKey.js";
 import { writeJsonAtomic } from "./safeFile.js";
 import { getDataDir } from "./dataDir.js";
 
@@ -86,9 +98,12 @@ export async function getProtocolTokenState(accountId: string): Promise<{
   try {
     const protocol = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
     const refreshToken = protocol.refreshToken;
+    const refreshTokenEncrypted = protocol.refreshTokenEncrypted;
     const expire = protocol.expire;
     return {
-      hasRefreshToken: typeof refreshToken === "string" && refreshToken.length > 0,
+      hasRefreshToken:
+        (typeof refreshToken === "string" && refreshToken.length > 0) ||
+        (typeof refreshTokenEncrypted === "string" && refreshTokenEncrypted.length > 0),
       ...(typeof expire === "number" && Number.isFinite(expire) ? { expire } : {}),
     };
   } catch (err) {
@@ -151,6 +166,8 @@ export function storagePathForAccount(accountId: string): string {
 interface TokenEntry {
   authToken: string;
   authTokenProtected?: string;
+  /** ストレージ暗号化鍵 (storageKey.ts) で暗号化した authToken。 */
+  authTokenEncrypted?: string;
   /** VylineFileStorage のパス */
   storageFile: string;
   savedAt: string;
@@ -251,30 +268,91 @@ async function decodePersistedEntry(
     const token = await unprotectSecret(entry.authTokenProtected);
     return { ...entry, authToken: token, storageFile: targetStorage };
   }
+  if (entry?.authTokenEncrypted && typeof entry.authTokenEncrypted === "string") {
+    // 復号に失敗したら throw する。呼び出し元の readTokens がアカウント単位で
+    // catch し、警告を出して他のアカウントを隠さない（再ログインで復旧可能）。
+    const token = await decryptValue(entry.authTokenEncrypted);
+    return { ...entry, authToken: token, storageFile: targetStorage };
+  }
   if (entry?.authToken && typeof entry.authToken === "string") {
+    // 旧来の平文エントリ。読めるまま返し、保存時に暗号化形式へ移行する。
     return { ...entry, storageFile: targetStorage };
   }
   return undefined;
 }
 
+/**
+ * 永続化する直前に authToken の平文を取り除き、保護済み形式だけを残す。
+ * 優先順位: 既存の authTokenProtected / authTokenEncrypted を維持し、
+ * なければ OS セキュアストレージを試し、使えなければストレージ暗号化鍵で
+ * 暗号化する。Windows で DPAPI が失敗した場合は従来通り throw する。
+ * 平文のままファイルへ書く経路は存在しない。
+ */
+type PersistedTokenEntry = Omit<TokenEntry, "authToken"> & { authToken?: string };
+
+async function protectAuthTokenForPersist(
+  accountId: string,
+  entry: TokenEntry,
+): Promise<PersistedTokenEntry> {
+  if (entry.authTokenProtected || entry.authTokenEncrypted) {
+    const { authToken: _plain, ...rest } = entry;
+    return rest;
+  }
+  if (!entry.authToken) return entry;
+  try {
+    // OS キーリング側はアカウント単位のアイテムにする（既定のままでは全ア
+    // カウントが同じアイテムに衝突する）。Windows の DPAPI は blob 方式の
+    // ため options は無視される。
+    const protectedValue = await protectSecret(entry.authToken, { account: accountId });
+    const { authToken: _plain, ...rest } = entry;
+    return { ...rest, authTokenProtected: protectedValue };
+  } catch (error) {
+    if (process.platform === "win32") throw error;
+    const { authToken: _plain, ...rest } = entry;
+    return { ...rest, authTokenEncrypted: await encryptValue(entry.authToken) };
+  }
+}
+
 async function persistAccount(accountId: string, entry: TokenEntry): Promise<void> {
   await ensurePrivateDirectory(accountDir(accountId));
-  const { authToken: _plain, ...safeEntry } = entry;
-  const persisted = entry.authTokenProtected ? safeEntry : entry;
+  const persisted = await protectAuthTokenForPersist(accountId, entry);
   const path = accountTokenFile(accountId);
   await writeJsonAtomic(path, persisted);
   await hardenCredentialFile(path, true);
 }
 
 export async function loadTokens(): Promise<TokenMap> {
-  return readTokens(true);
+  const { tokens, plaintextAuthTokenAccounts } = await readTokens(true);
+  // 平文で残っているアカウント別ファイルを暗号化形式へ移行する。読み取りは
+  // 既に済んでいるので、移行に失敗してもトークンは使えるまま（警告のみ）。
+  for (const accountId of plaintextAuthTokenAccounts) {
+    const entry = tokens[accountId];
+    if (!entry) continue;
+    try {
+      await withCredentialMutation(accountId, async () => {
+        await persistAccount(accountId, entry);
+      });
+      log.info({ accountId }, "migrated plaintext auth token to encrypted storage");
+    } catch (err) {
+      log.warn(
+        { accountId, err },
+        "failed to migrate plaintext auth token to encrypted storage; the token still works but remains unencrypted on disk",
+      );
+    }
+  }
+  return tokens;
 }
 
 // Writers already hold their account queue. They may read legacy metadata, but
 // must not enqueue a nested migration that waits for the writer itself.
-async function readTokens(migrateLegacy: boolean): Promise<TokenMap> {
+async function readTokens(migrateLegacy: boolean): Promise<{
+  tokens: TokenMap;
+  /** 平文 authToken のまま残っているアカウント別ファイル。loadTokens が移行する。 */
+  plaintextAuthTokenAccounts: string[];
+}> {
   await ensureDataDir();
   const cleaned: TokenMap = {};
+  const plaintextAuthTokenAccounts: string[] = [];
   let accountDirs: Dirent[] = [];
   try {
     accountDirs = await readdir(accountsDir(), { withFileTypes: true });
@@ -291,7 +369,17 @@ async function readTokens(migrateLegacy: boolean): Promise<TokenMap> {
       await hardenCredentialFile(path);
       const entry = JSON.parse(await readFile(path, "utf8")) as TokenEntry;
       const decoded = await decodePersistedEntry(id, entry);
-      if (decoded) cleaned[id] = decoded;
+      if (decoded) {
+        cleaned[id] = decoded;
+        if (
+          typeof entry.authToken === "string" &&
+          entry.authToken.length > 0 &&
+          !entry.authTokenProtected &&
+          !entry.authTokenEncrypted
+        ) {
+          plaintextAuthTokenAccounts.push(id);
+        }
+      }
     } catch (err) {
       log.warn({ err, accountDirectory: dir.name }, "failed to read account credential file");
     }
@@ -340,7 +428,7 @@ async function readTokens(migrateLegacy: boolean): Promise<TokenMap> {
       log.warn({ err }, "failed to parse legacy tokens.json");
     }
   }
-  return cleaned;
+  return { tokens: cleaned, plaintextAuthTokenAccounts };
 }
 
 function normalizeAuthToken(authToken: unknown): string | null {
@@ -369,20 +457,15 @@ export async function saveToken(
 
   await withCredentialMutation(accountId, async () => {
     await ensureDataDir();
-    const tokens = await readTokens(false);
+    const { tokens } = await readTokens(false);
     const existing = tokens[accountId];
     const entry: TokenEntry = {
       authToken: token,
       storageFile: storagePathForAccount(accountId),
       savedAt: new Date().toISOString(),
     };
-    try {
-      entry.authTokenProtected = await protectSecret(token);
-    } catch (error) {
-      if (process.platform === "win32") throw error;
-      entry.authToken = token;
-      log.warn("OS secure storage unavailable; token is stored only for local development");
-    }
+    // 保護は persistAccount が行う。OS セキュアストレージが使えればそれを、
+    // 使えなければストレージ暗号化鍵で暗号化する。平文では保存しない。
     const mid = meta?.mid ?? existing?.mid;
     const displayName = meta?.displayName ?? existing?.displayName;
     const picturePath = meta?.picturePath ?? existing?.picturePath;
@@ -408,7 +491,7 @@ export async function saveToken(
 
 export async function updateSessionMeta(accountId: string, meta: SessionMeta): Promise<void> {
   await withCredentialMutation(accountId, async () => {
-    const tokens = await readTokens(false);
+    const { tokens } = await readTokens(false);
     const existing = tokens[accountId];
     if (!existing) return;
     if (meta.mid != null) existing.mid = meta.mid;
@@ -429,6 +512,7 @@ export async function saveRefreshToken(
   expire?: number,
 ): Promise<void> {
   if (!refreshToken.trim()) throw new Error("refresh token is empty");
+  const token = refreshToken.trim();
   await withCredentialMutation(accountId, async () => {
     await ensureDataDir();
     const path = storagePathForAccount(accountId);
@@ -440,13 +524,33 @@ export async function saveRefreshToken(
         protocol = {};
       }
     }
-    protocol.refreshToken = refreshToken.trim();
+    // refreshToken は protocol.json に暗号化して保存する。旧来の平文フィールド
+    // が残っていたら消す（読み取り互換は getProtocolTokenState が持つ）。
+    // biome-ignore lint/performance/noDelete: the plaintext field must be gone from the file.
+    delete protocol.refreshToken;
+    protocol.refreshTokenEncrypted = await encryptValue(token);
     if (typeof expire === "number" && Number.isFinite(expire)) protocol.expire = expire;
     await ensurePrivateDirectory(accountDir(accountId));
     const temporary = `${path}.${randomUUID()}.tmp`;
     await writeFile(temporary, JSON.stringify(protocol), "utf8");
     await rename(temporary, path);
     await hardenCredentialFile(path, true);
+    // protocol ストレージへの legacy import は初回アクセス時に一度だけ走る
+    // ため、後からの refreshToken 保存が protocol.json だけに残って
+    // protocol_kv へ届かないことがある。ライブ側もここで同期する。
+    try {
+      const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
+      const storage = new ProtocolSqliteStorage(accountId, path);
+      await storage.set("refreshToken", token);
+      if (typeof expire === "number" && Number.isFinite(expire)) {
+        await storage.set("expire", expire);
+      }
+    } catch (err) {
+      log.warn(
+        { accountId, err },
+        "refresh token saved to protocol.json but protocol storage sync failed",
+      );
+    }
   });
 }
 
@@ -555,6 +659,18 @@ export async function importCredentialHandoff(
   await ensurePrivateDirectory(accountDir(targetAccountId));
   await writeJsonAtomic(target, payload.protocol ?? {});
   await hardenCredentialFile(target, true);
+  // 引き継ぎ元が旧形式（平文 refreshToken）の場合、暗号化形式へ移行する。
+  const importedProtocol = payload.protocol ?? {};
+  if (
+    typeof importedProtocol.refreshToken === "string" &&
+    importedProtocol.refreshToken.length > 0
+  ) {
+    await saveRefreshToken(
+      targetAccountId,
+      importedProtocol.refreshToken,
+      typeof importedProtocol.expire === "number" ? importedProtocol.expire : undefined,
+    );
+  }
 }
 
 export async function getToken(accountId: string): Promise<TokenEntry | undefined> {
@@ -592,7 +708,7 @@ export async function listSavedSessions(): Promise<
       } = {
         accountId,
         savedAt: entry.savedAt,
-        hasToken: Boolean(entry.authToken || entry.authTokenProtected),
+        hasToken: Boolean(entry.authToken || entry.authTokenProtected || entry.authTokenEncrypted),
       };
       if (entry.mid) row.mid = entry.mid;
       if (entry.displayName) row.displayName = entry.displayName;
