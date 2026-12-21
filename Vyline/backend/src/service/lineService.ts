@@ -97,6 +97,12 @@ export {
 } from "./lineService/groups.js";
 export { fetchMessageMedia } from "./lineService/media.js";
 export {
+  getPeerKeyStatusForAccount,
+  acceptPeerKeyChangeForAccount,
+  isPeerKeyChangedError,
+} from "./lineService/e2ee.js";
+export type { PeerKeyStatus } from "./lineService/e2ee.js";
+export {
   startDirectCall,
   stopDirectCall,
   getDirectCallStatus,

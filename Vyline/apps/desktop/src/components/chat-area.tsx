@@ -52,8 +52,11 @@ import {
   IconMemo,
   IconPin,
   IconChat,
+  IconShield,
 } from "@/components/icons";
 import { AgentIActionDialog } from "@/components/agent-i-action-dialog";
+import { PeerKeyChangeDialog } from "@/components/peer-key-change-dialog";
+import { shortKeyFingerprint } from "@/utils/keyFingerprint";
 
 type MsgRow =
   | { key: string; kind: "day"; label: string }
@@ -137,6 +140,8 @@ function ChatAreaBase() {
   const initialChatScrollPending = useStore((s) => s.initialChatScrollPending);
   const initialChatScrollUnreadCount = useStore((s) => s.initialChatScrollUnreadCount);
   const accountId = useStore((s) => s.accountId);
+  const peerKeyChangeNotice = useStore((s) => s.peerKeyChangeNotice);
+  const setPeerKeyChangeNotice = useStore((s) => s.setPeerKeyChangeNotice);
   const scrollToMessage = useStore((s) => s.scrollToMessage);
   const announcements = useStore((s) => s.announcements);
   const removeAnnouncement = useStore((s) => s.removeAnnouncement);
@@ -192,6 +197,43 @@ function ChatAreaBase() {
   useEffect(() => {
     setCallHint(null);
   }, [activeChatId]);
+
+  // 受信側で検出した相手公開鍵の変更 (H2)。1:1 トークを開いたときに
+  // ピン状態を取得し、未確認の変更があればバナーを出す。
+  useEffect(() => {
+    if (!accountId || !activeChatId || !activeChatId.startsWith("u")) {
+      setPeerKeyChangeNotice(null);
+      return;
+    }
+    let cancelled = false;
+    void api.line
+      .getPeerKeyStatus(accountId, activeChatId)
+      .then((res) => {
+        if (cancelled || useStore.getState().activeChatId !== activeChatId) return;
+        if (!res.ok) return;
+        const change = res.lastChange;
+        if (change && !change.acknowledged) {
+          setPeerKeyChangeNotice({
+            accountId,
+            chatMid: activeChatId,
+            mid: change.mid,
+            oldKeyId: change.oldKeyId,
+            newKeyId: change.newKeyId,
+            oldFingerprint: change.oldFingerprint,
+            newFingerprint: change.newFingerprint,
+            detectedAt: change.detectedAt,
+          });
+        } else {
+          setPeerKeyChangeNotice(null);
+        }
+      })
+      .catch(() => {
+        /* ピン状態の取得失敗はバナー表示の妨げにしない */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, activeChatId, setPeerKeyChangeNotice]);
 
   useEffect(() => {
     if (!callHint) return;
@@ -941,6 +983,47 @@ function ChatAreaBase() {
           );
         })()}
 
+        {/* peer key change notice (H2): 受信側で検出した相手公開鍵の変更 */}
+        {peerKeyChangeNotice && peerKeyChangeNotice.chatMid === activeChatId && (
+          <div className="mx-auto w-full max-w-3xl px-1">
+            <div className="mb-3 rounded-xl border border-[#f59e0b]/40 bg-[color-mix(in_oklab,#f59e0b_10%,var(--vy-surface))] px-3 py-2 text-xs text-[var(--vy-text)]">
+              <div className="flex items-start gap-2">
+                <IconShield size={14} className="mt-0.5 shrink-0 text-[#f59e0b]" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{uiText("相手の暗号化鍵が変わりました")}</div>
+                  <div className="mt-0.5 text-[var(--vy-text-dim)]">
+                    {uiText(
+                      "以前の鍵 {{old}} → 新しい鍵 {{new}}。相手の再インストールでも変わりますが、気になる場合は相手と直接照合番号を比べてください。",
+                      {
+                        old: shortKeyFingerprint(peerKeyChangeNotice.oldFingerprint),
+                        new: shortKeyFingerprint(peerKeyChangeNotice.newFingerprint),
+                      },
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!accountId) return;
+                    const notice = peerKeyChangeNotice;
+                    void api.line
+                      .acceptPeerKeyChange(accountId, notice.mid)
+                      .then((res) => {
+                        if (res.ok) setPeerKeyChangeNotice(null);
+                      })
+                      .catch(() => {
+                        /* 確認の失敗はバナーを残す */
+                      });
+                  }}
+                  className="shrink-0 rounded-full border border-[var(--vy-border)] px-3 py-1 text-xs font-semibold hover:bg-[var(--vy-surface-muted)]"
+                >
+                  {uiText("確認しました")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* messages */}
         <div
           ref={containerRef}
@@ -1062,6 +1145,7 @@ function ChatAreaBase() {
           onClose={() => setAgentPrompt(null)}
         />
       )}
+      <PeerKeyChangeDialog />
       {call && (
         <Suspense fallback={null}>
           <CallOverlay

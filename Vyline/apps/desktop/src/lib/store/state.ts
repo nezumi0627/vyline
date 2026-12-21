@@ -40,6 +40,58 @@ export type State = {
   sidebarCollapsed: boolean;
   customOrder: string[];
   memberProfile: { chatId: string; memberId: string } | null;
+  /**
+   * 相手公開鍵の変更で送信が止まったときの確認ダイアログ (H2 TOFU ピンニング)。
+   * messageId は止まった楽観メッセージ (retry 情報付き)。確認後に再送信する。
+   */
+  peerKeyChangePrompt: {
+    accountId: string;
+    chatMid: string;
+    messageId: string;
+    mid: string;
+    oldKeyId: number;
+    newKeyId: number;
+    oldFingerprint: string;
+    newFingerprint: string;
+  } | null;
+  setPeerKeyChangePrompt: (
+    v: {
+      accountId: string;
+      chatMid: string;
+      messageId: string;
+      mid: string;
+      oldKeyId: number;
+      newKeyId: number;
+      oldFingerprint: string;
+      newFingerprint: string;
+    } | null,
+  ) => void;
+  /**
+   * 受信側で検出した相手公開鍵の変更 (未確認) のバナー表示用。
+   * トークを開いたときに取得し、確認済みになるまで表示し続ける。
+   */
+  peerKeyChangeNotice: {
+    accountId: string;
+    chatMid: string;
+    mid: string;
+    oldKeyId: number;
+    newKeyId: number;
+    oldFingerprint: string;
+    newFingerprint: string;
+    detectedAt: number;
+  } | null;
+  setPeerKeyChangeNotice: (
+    v: {
+      accountId: string;
+      chatMid: string;
+      mid: string;
+      oldKeyId: number;
+      newKeyId: number;
+      oldFingerprint: string;
+      newFingerprint: string;
+      detectedAt: number;
+    } | null,
+  ) => void;
   loadingChats: boolean;
   loadingMessages: boolean;
   indexing: { active: boolean; label: string } | null;

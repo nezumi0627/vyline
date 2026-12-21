@@ -12,9 +12,14 @@ import {
   recreateE2EEGroupKey,
   decryptLetterSealingMessage,
   invalidatePeerPubCache,
+  acceptPeerKeyChange,
+  getPeerKeyChange,
+  getPeerKeyPin,
+  isPeerKeyChangedError,
   LETTER_SEALING_CONTENT_TYPE,
 } from "@vyline/protocol";
-import { log } from "./runtime.js";
+import type { PeerKeyChange, PeerKeyPin } from "@vyline/protocol";
+import { log, requireClient } from "./runtime.js";
 import { InflightCache, KeyedSet, TtlCache } from "./cache.js";
 import {
   MAX_PREVIEW_DECRYPT_FAILURES,
@@ -494,3 +499,41 @@ export function markNoE2eePeer(accountId: string, chatMid: string, error: unknow
     noE2eePeers.add(e2eeChatCacheKey(accountId, chatMid));
   }
 }
+
+// ─── E2EE: 相手公開鍵の TOFU ピン (H2) ───────────────
+
+/** 相手のピン留め公開鍵＋最新の鍵変更記録 (UI 表示・確認フロー用)。 */
+export interface PeerKeyStatus {
+  pin: PeerKeyPin | null;
+  lastChange: PeerKeyChange | null;
+}
+
+export async function getPeerKeyStatusForAccount(
+  accountId: string,
+  mid: string,
+): Promise<PeerKeyStatus> {
+  const client = requireClient(accountId);
+  const [pin, lastChange] = await Promise.all([
+    getPeerKeyPin(client, mid),
+    getPeerKeyChange(client, mid),
+  ]);
+  return { pin, lastChange };
+}
+
+/**
+ * ユーザー確認後の新鍵受け入れ。expectedNewFingerprint を渡した場合は
+ * サーバから改めて negotiate し直し、確認したフィンガープリントと一致する
+ * 場合のみピンを更新する。省略した場合は記録済みの変更を確認済みにするだけ
+ * (受信側で既にピンが更新済みのケース用)。
+ */
+export async function acceptPeerKeyChangeForAccount(
+  accountId: string,
+  mid: string,
+  expectedNewFingerprint?: string,
+): Promise<PeerKeyStatus> {
+  const client = requireClient(accountId);
+  const { pin, change } = await acceptPeerKeyChange(client, mid, expectedNewFingerprint);
+  return { pin, lastChange: change };
+}
+
+export { isPeerKeyChangedError };

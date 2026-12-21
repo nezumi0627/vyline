@@ -12,10 +12,16 @@
 
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { describe, expect, test } from "bun:test";
-import { letterSealingAAD, letterSealingSharedSecret } from "@vyline/protocol";
+import {
+  letterSealingAAD,
+  letterSealingSharedSecret,
+  getPeerKeyChange,
+  getPeerKeyPin,
+} from "@vyline/protocol";
 import { decryptE2EEMessageSafe } from "./e2ee.js";
 
 const MY_MID = "u-self00000000000000000000000000000";
+const PEER_MID = "u-peer00000000000000000000000000001";
 
 // テスト用に生成した Curve25519 鍵ペア (テストベクタ。秘密情報ではない)
 const KEY7 = {
@@ -70,9 +76,10 @@ function encryptGroupText(chatMid: string, senderKey: SelfKey, text: string): Bu
   return [salt, enc, nonce, int4(senderKey.keyId), int4(GROUP_KEY_ID)];
 }
 
-function makeClient() {
+function makeClient(opts?: { peerKeys?: Map<number, string> }) {
   const store = new Map<string, string>();
   const writes: string[] = [];
+  const peerKeys = opts?.peerKeys ?? new Map<number, string>();
   const client = {
     base: {
       profile: { mid: MY_MID },
@@ -92,6 +99,20 @@ function makeClient() {
       talk: {
         getLastE2EEGroupSharedKey: () => Promise.resolve({ groupKeyId: GROUP_KEY_ID }),
         getE2EEPublicKeys: () => Promise.resolve([]),
+        getE2EEPublicKey: (p: { mid: string; keyId: number }) => {
+          const pub = peerKeys.get(p.keyId);
+          if (!pub) return Promise.reject(new Error(`no key ${p.mid}:${p.keyId}`));
+          return Promise.resolve({ keyId: p.keyId, keyData: Buffer.from(pub, "base64") });
+        },
+        negotiateE2EEPublicKey: () => {
+          const entries = [...peerKeys.entries()];
+          const latest = entries[entries.length - 1];
+          if (!latest) return Promise.resolve({ specVersion: -1, publicKey: null });
+          return Promise.resolve({
+            specVersion: 2,
+            publicKey: { keyId: latest[0], keyData: Buffer.from(latest[1], "base64") },
+          });
+        },
       },
       e2ee: {
         decryptE2EEMessage: () =>
@@ -180,5 +201,77 @@ describe("decryptE2EEMessageSafe — group self history", () => {
       msg,
     );
     expect(out).toBe(msg);
+  });
+});
+
+/** letterSealing.ts と同じ手順で DM 向け chunks を組み立てる (specVersion=2, text) */
+function encryptDmText(
+  to: string,
+  from: string,
+  senderKey: SelfKey,
+  receiverPubKeyB64: string,
+  receiverKeyId: number,
+  text: string,
+): Buffer[] {
+  const salt = randomBytes(16);
+  const nonce = randomBytes(12);
+  const shared = letterSealingSharedSecret(
+    Buffer.from(senderKey.privKey, "base64"),
+    Buffer.from(receiverPubKeyB64, "base64"),
+  );
+  const gcmKey = sha256Concat(Buffer.from(shared), salt, "Key");
+  const aad = letterSealingAAD(to, from, senderKey.keyId, receiverKeyId, 2, 0);
+  const cipher = createCipheriv("aes-256-gcm", gcmKey, nonce);
+  cipher.setAAD(aad);
+  const enc = Buffer.concat([
+    cipher.update(Buffer.from(JSON.stringify({ text }))),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ]);
+  return [salt, enc, nonce, int4(senderKey.keyId), int4(receiverKeyId)];
+}
+
+describe("decryptE2EEMessageSafe — DM peer key TOFU pinning (H2)", () => {
+  test("正当にローテーションした相手鍵での復号成功でピンが更新され、変更が記録される", async () => {
+    const peerKeys = new Map<number, string>([[KEY7.keyId, KEY7.pubKey]]);
+    const { client, store } = makeClient({ peerKeys });
+    // 自分の鍵 (受信側): KEY11 が最新
+    store.set(`e2eeKeys:${MY_MID}`, JSON.stringify(KEY11));
+    store.set(`e2eeKeys:${KEY11.keyId}`, JSON.stringify(KEY11));
+
+    const dm = (id: string, chunks: Buffer[]) => ({
+      id,
+      from: PEER_MID,
+      to: MY_MID,
+      contentType: "NONE",
+      contentMetadata: {},
+      chunks,
+    });
+
+    // 旧鍵 (KEY7) のメッセージで復号 → ピン留め
+    const out1 = await decryptE2EEMessageSafe(
+      client,
+      "acct1",
+      PEER_MID,
+      dm("d1", encryptDmText(MY_MID, PEER_MID, KEY7, KEY11.pubKey, KEY11.keyId, "old")),
+    );
+    expect(out1.text).toBe("old");
+    expect((await getPeerKeyPin(client, PEER_MID))?.keyId).toBe(KEY7.keyId);
+
+    // 相手が KEY8 へローテーションし、新鍵で暗号化したメッセージを受信
+    peerKeys.set(KEY8.keyId, KEY8.pubKey);
+    const out2 = await decryptE2EEMessageSafe(
+      client,
+      "acct1",
+      PEER_MID,
+      dm("d2", encryptDmText(MY_MID, PEER_MID, KEY8, KEY11.pubKey, KEY11.keyId, "new")),
+    );
+    expect(out2.text).toBe("new");
+    const pin = await getPeerKeyPin(client, PEER_MID);
+    expect(pin?.keyId).toBe(KEY8.keyId);
+    const change = await getPeerKeyChange(client, PEER_MID);
+    expect(change?.oldKeyId).toBe(KEY7.keyId);
+    expect(change?.newKeyId).toBe(KEY8.keyId);
+    expect(change?.acknowledged).toBe(false);
   });
 });

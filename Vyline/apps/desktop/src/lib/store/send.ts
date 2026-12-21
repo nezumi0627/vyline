@@ -25,7 +25,11 @@ import {
   type DeliveryCriteria,
 } from "./deliveryMatch.js";
 import { accountDraftKey } from "./runtime.js";
-import { canUnsendMessage, type Message as LineMessage } from "@vyline/types";
+import {
+  canUnsendMessage,
+  type Message as LineMessage,
+  type PeerKeyChangeInfo,
+} from "@vyline/types";
 
 export function createSendSlice(
   set: StoreSet,
@@ -42,8 +46,48 @@ export function createSendSlice(
   | "editMessage"
   | "toggleShowOriginal"
   | "retryMessage"
+  | "setPeerKeyChangePrompt"
+  | "setPeerKeyChangeNotice"
 > {
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  /**
+   * E2EE_PEER_KEY_CHANGED (409) なら鍵変更ダイアログを出し、楽観メッセージを
+   * 失敗扱いにする。送信は止まったまま (平文フォールバックなし) で、
+   * ユーザーが新鍵を確認してから再送信する。true を返したら呼び出し側は
+   * 通常の失敗処理をせずに return すること。
+   */
+  const handlePeerKeyChanged = (
+    accountId: string,
+    chatId: string,
+    tempId: string,
+    res: { code?: string; peerKeyChange?: PeerKeyChangeInfo },
+  ): boolean => {
+    const change = res.code === "E2EE_PEER_KEY_CHANGED" ? res.peerKeyChange : undefined;
+    if (!change) return false;
+    set((st) => ({
+      peerKeyChangePrompt: {
+        accountId,
+        chatMid: chatId,
+        messageId: tempId,
+        mid: change.mid,
+        oldKeyId: change.oldKeyId,
+        newKeyId: change.newKeyId,
+        oldFingerprint: change.oldFingerprint,
+        newFingerprint: change.newFingerprint,
+      },
+      messages: st.messages.map((m) =>
+        m.id === tempId
+          ? {
+              ...m,
+              status: "failed",
+              deliveryError: "相手の暗号化鍵が変わりました。内容を確認してから再送信してください。",
+            }
+          : m,
+      ),
+    }));
+    return true;
+  };
 
   /** 確定メッセージで楽観バブルを差し替え、チャット一覧のプレビューも更新する */
   const applyConfirmedMessage = (tempId: string, mapped: Message) => {
@@ -146,6 +190,8 @@ export function createSendSlice(
   };
 
   return {
+    setPeerKeyChangePrompt: (v) => set({ peerKeyChangePrompt: v }),
+    setPeerKeyChangeNotice: (v) => set({ peerKeyChangeNotice: v }),
     sendMessage: async (chatId, text, opts) => {
       const { accountId, demoMode, replyToId, blockedMids } = get();
       if (demoMode) {
@@ -264,6 +310,7 @@ export function createSendSlice(
         }
         if (get().accountId !== accountId) return;
         if (!res.ok) {
+          if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
           const status = sendFailureStatus(res);
           set((st) => ({
             messages: st.messages.map((m) =>
@@ -396,6 +443,7 @@ export function createSendSlice(
           });
           if (get().accountId !== accountId) return;
           if (!res.ok) {
+            if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             const status = sendFailureStatus(res);
             set((st) => ({
               messages: st.messages.map((m) =>
@@ -537,6 +585,7 @@ export function createSendSlice(
           const res = await api.line.sendCombinationSticker(accountId!, chatId, items);
           if (get().accountId !== accountId) return;
           if (!res.ok) {
+            if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             set((st) => ({
               messages: st.messages.map((m) =>
                 m.id === tempId ? { ...m, status: sendFailureStatus(res) } : m,
@@ -680,6 +729,7 @@ export function createSendSlice(
               },
             );
           } else {
+            if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             const status = sendFailureStatus(res);
             set((st) => ({
               messages: st.messages.map((m) => (m.id === tempId ? { ...m, status } : m)),
@@ -1059,6 +1109,15 @@ export function createSendSlice(
         let ok = false;
         let failureStatus: Message["status"] = "failed";
         let confirmed: LineMessage | null = null;
+        let peerKeyChange: PeerKeyChangeInfo | undefined;
+        const capturePeerKeyChange = (res: {
+          code?: string;
+          peerKeyChange?: PeerKeyChangeInfo;
+        }) => {
+          if (res.code === "E2EE_PEER_KEY_CHANGED" && res.peerKeyChange) {
+            peerKeyChange = res.peerKeyChange;
+          }
+        };
         if (intent.kind === "text") {
           const res = await api.line.sendMessage(accountId, chatId, intent.text, {
             relatedMessageId: intent.relatedMessageId,
@@ -1066,6 +1125,7 @@ export function createSendSlice(
           });
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
+          capturePeerKeyChange(res);
           confirmed = res.ok ? (res.message ?? null) : null;
         } else if (intent.kind === "sticker") {
           const res = await api.line.sendSticker(accountId, chatId, {
@@ -1075,6 +1135,7 @@ export function createSendSlice(
           });
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
+          capturePeerKeyChange(res);
           confirmed = res.ok ? (res.message ?? null) : null;
         } else if (intent.kind === "emoji") {
           const res = await api.line.sendEmoji(accountId, chatId, {
@@ -1083,10 +1144,12 @@ export function createSendSlice(
           });
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
+          capturePeerKeyChange(res);
         } else if (intent.kind === "combinationSticker") {
           const res = await api.line.sendCombinationSticker(accountId, chatId, intent.items);
           ok = res.ok;
           if (!res.ok) failureStatus = sendFailureStatus(res);
+          capturePeerKeyChange(res);
           confirmed = res.ok ? (res.message ?? null) : null;
         }
         if (get().accountId !== accountId) return;
@@ -1100,6 +1163,15 @@ export function createSendSlice(
           if (get().accountId !== accountId) return;
         }
         if (!ok) {
+          if (
+            peerKeyChange &&
+            handlePeerKeyChanged(accountId, chatId, id, {
+              code: "E2EE_PEER_KEY_CHANGED",
+              peerKeyChange,
+            })
+          ) {
+            return;
+          }
           markFailed(failureStatus);
           return;
         }
