@@ -52,8 +52,8 @@ See the [Feature Guide](docs/features.en.md) for descriptions and limitations an
 
 | Environment | Download or method | Installation guide |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/VylineSetup-1.2.4.exe) / [Portable ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-portable-1.2.4.zip). No Bun installation required | [Windows](docs/install/windows.md) (Japanese only) |
-| Linux x64 | [tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-linux-x64-1.2.4.tar.gz). No Bun installation required | [Linux](docs/install/linux.md) (Japanese only) |
+| Windows x64 | [Setup.exe](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/VylineSetup-1.2.4.exe) / [Portable ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-portable-1.2.4.zip) (no Bun required) | [Windows](docs/install/windows.md) (Japanese only) |
+| Linux x64 | [tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-linux-x64-1.2.4.tar.gz) (no Bun required) | [Linux](docs/install/linux.md) (Japanese only) |
 | macOS | [Apple Silicon ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-macos-arm64-1.2.4.zip) / [Intel ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-macos-x64-1.2.4.zip) | [macOS](docs/install/macos.md) (Japanese only) |
 | Docker / Web | Run on an amd64 or arm64 server | [Docker](docs/install/docker.md) (Japanese only) |
 

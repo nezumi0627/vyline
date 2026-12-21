@@ -42,27 +42,27 @@ flowchart LR
 | 機能 | 実装 | 現在の動作 |
 | --- | --- | --- |
 | 有効状態 | 実装 | `GET /api/line/:accountId/square/status` はローカル設定のみ参照 |
-| 有効化 / 無効化 | 実装 | ローカル SQLite のフラグを更新。無効化時は世代番号で処理中応答を破棄 |
-| OpenChat 作成 | 実装 | HARに1回記録された `/SQ1` `createSquare` を使用。検索非表示・参加コード方式に限定し、`createSquare` 応答から返る既定ルームを同じアカウントの `square.sqlite` へ保存 |
+| 有効化 / 無効化 | 実装 | ローカル SQLite のフラグを更新し、無効化時は世代番号で処理中応答を破棄 |
+| OpenChat 作成 | 実装 | HARに1回記録された `/SQ1` `createSquare` を使用し、検索非表示・参加コード方式に限定、`createSquare` 応答から返る既定ルームを同じアカウントの `square.sqlite` へ保存 |
 | 招待リンク | 試験実装 | HARで観測した`getInvitationTicketUrl`をキャッシュ済みSquare IDで呼び出し、ユーザー操作でクリップボードへコピー |
-| アナウンス | 試験実装 | HARで観測した`getSquareChatAnnouncements`・`createSquareChatAnnouncement`・`deleteSquareChatAnnouncement`で一覧/作成/削除。最終的な権限判定はLINE側 |
-| 参加中一覧 | 一部未検証 | 現実装は `/SQ1` `getJoinedSquares` / `getJoinedSquareChats` を使用するが、対象HARではどちらも0回。HARで確認済みの手順とは言えない。`fetchMyEvents`だけで完全な初期一覧を復元できるかは未確定 |
-| OpenChat 検索 | 一部未検証 | 現実装は `/SQ1` `searchSquares` を使用するが、対象HARでは0回。Webの `/sf/main/search` は `text/x-component` のNext.js RSC応答で、安定したJSON APIとして扱わない |
+| アナウンス | 試験実装 | HARで観測した`getSquareChatAnnouncements`・`createSquareChatAnnouncement`・`deleteSquareChatAnnouncement`で一覧/作成/削除し、最終的な権限判定はLINE側 |
+| 参加中一覧 | 一部未検証 | 現実装は `/SQ1` `getJoinedSquares` / `getJoinedSquareChats` を使用するが、対象HARではどちらも0回のためHARで確認済みの手順とは言えず、`fetchMyEvents`だけで完全な初期一覧を復元できるかは未確定 |
+| OpenChat 検索 | 一部未検証 | 現実装は `/SQ1` `searchSquares` を使用するが対象HARでは0回で、Webの `/sf/main/search` は `text/x-component` のNext.js RSC応答のため安定したJSON APIとして扱わない |
 | ルーム履歴 | 部分実装 | `/SQ1` `fetchSquareChatEvents`、1 回最大 5 ページ、継続トークン保存 |
-| テキスト送信 | 実装 | `/SQ1` `sendMessage`。ルームごと 1.25 秒間隔、操作 UUID を SQLite に記録 |
-| スレッド閲覧・返信 | 部分実装 | 親メッセージに記録された `threadInfo.chatThreadMid` のみ開く。`getSquareThread` で本人が `JOINED` の場合に限り `sendSquareThreadMessage` を許可。ルームごとの送信間隔と操作 UUID 重複防止を共有 |
-| メンバー・役職 | 読み取り実装 | `getSquareChatMembers` を100件ずつ取得し、SQLiteへアカウント・ルーム別に保存。`ADMIN`は青い王冠、`CO_ADMIN`は反転した王冠で表示。管理操作はなし |
-| 画像・動画・音声プレビュー | 部分実装 | `SquareMessage`の`isSquare` OBS経路を利用し、可視範囲へ近づいた時だけ取得。取得後8 MiB超を表示前に拒否するが、転送・メモリ確保前のサイズ上限ではない。URLメタデータはフェッチしない |
-| スタンプ | 送受信対応 | HARで受信`STICKER` 11件、送信スタンプ5件と5件すべての成功応答を確認。送信は既存所持スタンプ選択UIからSquare専用APIへ接続し、1.25秒間隔・operation UUID重複防止を共有。受信は固定CDN・数値ID検証で描画 |
-| ファイル・画像/動画/音声送信 | 未対応 | Protocolに画像/動画/音声の送信メソッドがあるが、HARでSquare由来のアップロードを特定できず、ファイル送信仕様も未確認。受信ファイルの安全な取得経路も未実装 |
-| 既読 | 手動送信を追加 | メッセージごとの明示ボタンから`markAsRead`を呼ぶ。スレッドでは`threadMid`も渡す。自動既読・未読数/位置との統合はしない。HARには`markAsRead`72件と`markThreadsAsRead`1件があるが、完全な既読位置同期は未確認 |
-| リアクション | 手動送信を追加 | メッセージごとに標準6種を選んで`reactToMessage`を呼ぶ。対象がキャッシュ内の同じルーム/スレッドに属することを確認する。件数・読者一覧の表示、解除操作、イベントとの状態統合は未実装。HARでは要求3件を確認したが全応答/状態遷移は未確認 |
-| 役職・権限操作 | 部分実装 | メンバー一覧の`SquareMember.role`のみ表示。HARで`updateSquareMember` 11件、`updateSquareChatMember` 6件を確認したが操作目的を確定できないため管理操作は未実装 |
-| ノート | 未対応 | HARで`getNoteStatus`を1回確認。Protocol型が示すのは状態情報までで、本文取得・投稿の全フローは未確認。OpenNote系HTTP通信をSquare Note APIと同一視しない |
-| 参加・退出・管理 | 未対応 | HARで`getJoinableSquareChats` 5件、`leaveSquareChat` 1件、`joinSquareChat` 0件、別操作`joinSquare` 1件を確認。参加条件、退出要求値、承認・失敗復旧を未検証 |
-| ライブトーク | 未対応 | HARに`/SQLV1`通信はなく、`/SQ1`でも関連RPCなし。Protocolに別サービスの型・呼び出し口があるだけではOpenChat向け通信契約や音声経路を確認できない |
-| Bot / LIFF | 未接続 | HARの`LIFF1`通信がOpenChatのBot/ルーム操作である根拠はありません。Square UIから呼び出しません。LINE DevelopersもOpenChat内のLIFFを公式サポートしていません |
-| E2EE | 未確認 | Square メッセージクラスに Talk E2EE 復号経路が見つからない。暗号化状態を仮定して復号しない |
+| テキスト送信 | 実装 | `/SQ1` `sendMessage`／ルームごと 1.25 秒間隔、操作 UUID を SQLite に記録 |
+| スレッド閲覧・返信 | 部分実装 | 親メッセージに記録された `threadInfo.chatThreadMid` のみ開き、`getSquareThread` で本人が `JOINED` の場合に限り `sendSquareThreadMessage` を許可、ルームごとの送信間隔と操作 UUID 重複防止を共有 |
+| メンバー・役職 | 読み取り実装 | `getSquareChatMembers` を100件ずつ取得し、SQLiteへアカウント・ルーム別に保存、`ADMIN`は青い王冠、`CO_ADMIN`は反転した王冠で表示、管理操作はなし |
+| 画像・動画・音声プレビュー | 部分実装 | `SquareMessage`の`isSquare` OBS経路を利用し、可視範囲へ近づいた時だけ取得、取得後8 MiB超を表示前に拒否するが転送・メモリ確保前のサイズ上限ではなく、URLメタデータはフェッチしない |
+| スタンプ | 送受信対応 | HARで受信`STICKER` 11件、送信スタンプ5件と5件すべての成功応答を確認し、送信は既存所持スタンプ選択UIからSquare専用APIへ接続して1.25秒間隔・operation UUID重複防止を共有、受信は固定CDN・数値ID検証で描画 |
+| ファイル・画像/動画/音声送信 | 未対応 | Protocolに画像/動画/音声の送信メソッドがあるが、HARでSquare由来のアップロードを特定できずファイル送信仕様も未確認で、受信ファイルの安全な取得経路も未実装 |
+| 既読 | 手動送信を追加 | メッセージごとの明示ボタンから`markAsRead`を呼び、スレッドでは`threadMid`も渡し、自動既読・未読数/位置との統合はせず、HARには`markAsRead`72件と`markThreadsAsRead`1件があるが完全な既読位置同期は未確認 |
+| リアクション | 手動送信を追加 | メッセージごとに標準6種を選んで`reactToMessage`を呼び、対象がキャッシュ内の同じルーム/スレッドに属することを確認し、件数・読者一覧の表示、解除操作、イベントとの状態統合は未実装で、HARでは要求3件を確認したが全応答/状態遷移は未確認 |
+| 役職・権限操作 | 部分実装 | メンバー一覧の`SquareMember.role`のみ表示し、HARで`updateSquareMember` 11件、`updateSquareChatMember` 6件を確認したが操作目的を確定できないため管理操作は未実装 |
+| ノート | 未対応 | HARで`getNoteStatus`を1回確認し、Protocol型が示すのは状態情報までで本文取得・投稿の全フローは未確認のため、OpenNote系HTTP通信をSquare Note APIと同一視しない |
+| 参加・退出・管理 | 未対応 | HARで`getJoinableSquareChats` 5件、`leaveSquareChat` 1件、`joinSquareChat` 0件、別操作`joinSquare` 1件を確認し、参加条件、退出要求値、承認・失敗復旧を未検証 |
+| ライブトーク | 未対応 | HARに`/SQLV1`通信はなく`/SQ1`でも関連RPCがないため、Protocolに別サービスの型・呼び出し口があるだけではOpenChat向け通信契約や音声経路を確認できない |
+| Bot / LIFF | 未接続 | HARの`LIFF1`通信がOpenChatのBot/ルーム操作である根拠はなく、Square UIから呼び出さず、LINE DevelopersもOpenChat内のLIFFを公式サポートしていない |
+| E2EE | 未確認 | Square メッセージクラスに Talk E2EE 復号経路が見つからないため、暗号化状態を仮定して復号しない |
 
 ### HARで確認したスレッド通信
 
@@ -72,12 +72,12 @@ flowchart LR
 
 | RPC | 件数 | Vylineでの扱い |
 | --- | ---: | --- |
-| `fetchMyEvents` | 312 | HAR確認。現実装では主にprotocol側poller。初期一覧の完全な代替とは未確認 |
-| `fetchSquareChatEvents` | 482 | HAR確認。ルーム履歴・差分取得 |
-| `markAsRead` / `markThreadsAsRead` | 72 / 1 | HAR確認。通常ルームの手動既読経路は接続済み。全状態同期は未確認 |
-| `sendMessage` / `sendSquareThreadMessage` | 52 / 7 | HAR確認。通常ルーム送信およびスレッド送信の根拠 |
-| `createSquare` / `createSquareChat` | 1 / 1 | HAR確認。Vylineからの新規作成は`createSquare`で、レスポンスに既定ルームが返ることを検証 |
-| `getJoinedSquares` / `getJoinedSquareChats` / `searchSquares` | 0 / 0 / 0 | HAR未観測。実装・protocolに存在することだけではHAR根拠にならない |
+| `fetchMyEvents` | 312 | HAR確認、現実装では主にprotocol側pollerで、初期一覧の完全な代替とは未確認 |
+| `fetchSquareChatEvents` | 482 | HAR確認／ルーム履歴・差分取得 |
+| `markAsRead` / `markThreadsAsRead` | 72 / 1 | HAR確認、通常ルームの手動既読経路は接続済みで、全状態同期は未確認 |
+| `sendMessage` / `sendSquareThreadMessage` | 52 / 7 | HAR確認／通常ルーム送信およびスレッド送信の根拠 |
+| `createSquare` / `createSquareChat` | 1 / 1 | HAR確認、Vylineからの新規作成は`createSquare`で、レスポンスに既定ルームが返ることを検証 |
+| `getJoinedSquares` / `getJoinedSquareChats` / `searchSquares` | 0 / 0 / 0 | HAR未観測、実装・protocolに存在することだけではHAR根拠にならない |
 
 他の `/SQ1` RPC もHARで観測しました。メソッド別の全件数と、各RPCの要求/応答フィールドは今後の実装根拠としてHARとprotocol型を併記して確認してください。HTTP status 200だけではRPC成功を意味しません。HARにはThrift例外応答も含まれていました。
 
@@ -146,27 +146,27 @@ LINE が公開している Messaging API の rate limit は、非公開の `/SQ1
 
 | 機能 | Windows/Macサブ端末 | iPad/Androidサブ端末 | Chromeサブ端末 | Vylineの現状 |
 | --- | --- | --- | --- | --- |
-| OpenChatの利用・検索・参加・招待 | 案内あり | 案内あり | 対象外 | 参加中一覧/検索APIはHAR未観測。検索は未検証 |
-| OpenChat作成 | 案内あり | 案内あり | 対象外 | HARで`createSquare`を確認。非公開・参加コード方式のみ実装 |
-| OpenChatごとのプロフィール変更 | 案内あり | 案内あり | 対象外 | 未実装。プロフィールAPI・更新権限を未検証 |
-| 招待リンク/QRの共有 | 案内あり | 案内あり | 対象外 | HARで`getInvitationTicketUrl`を確認。発行条件・失効・安全な表示を未検証 |
-| ルーム情報の編集・参加方式設定 | 案内あり | 案内あり | 対象外 | 未実装。HARの更新RPCは目的/引数を確定できず |
-| 共同管理者・権限管理 | 案内あり | 案内あり | 対象外 | 役職表示のみ。更新操作は未実装 |
-| 参加申請の承認/拒否 | 案内あり | 案内あり | 対象外 | 未実装。要求/応答と権限条件の追加確認が必要 |
-| 現在のメンバーを強制退会 | 案内あり | 案内あり | 対象外 | 未実装。HARに管理RPCはあるが操作内容を確定できず |
+| OpenChatの利用・検索・参加・招待 | 案内あり | 案内あり | 対象外 | 参加中一覧/検索APIはHAR未観測で、検索は未検証 |
+| OpenChat作成 | 案内あり | 案内あり | 対象外 | HARで`createSquare`を確認、非公開・参加コード方式のみ実装 |
+| OpenChatごとのプロフィール変更 | 案内あり | 案内あり | 対象外 | 未実装、プロフィールAPI・更新権限を未検証 |
+| 招待リンク/QRの共有 | 案内あり | 案内あり | 対象外 | HARで`getInvitationTicketUrl`を確認し、発行条件・失効・安全な表示を未検証 |
+| ルーム情報の編集・参加方式設定 | 案内あり | 案内あり | 対象外 | 未実装、HARの更新RPCは目的/引数を確定できず |
+| 共同管理者・権限管理 | 案内あり | 案内あり | 対象外 | 役職表示のみ、更新操作は未実装 |
+| 参加申請の承認/拒否 | 案内あり | 案内あり | 対象外 | 未実装、要求/応答と権限条件の追加確認が必要 |
+| 現在のメンバーを強制退会 | 案内あり | 案内あり | 対象外 | 未実装、HARに管理RPCはあるが操作内容を確定できず |
 | 直近退会者への強制退会・参加申請取消し | 一部対象外 | 案内あり | 対象外 | 未実装 |
-| サブトークルームの作成/管理 | 案内あり | 案内あり | 対象外 | 未実装。通常ルームと異なる構造を要調査 |
+| サブトークルームの作成/管理 | 案内あり | 案内あり | 対象外 | 未実装、通常ルームと異なる構造を要調査 |
 | メッセージスレッド | 案内あり | 案内あり | 対象外 | スレッド検出・閲覧・参加・テキスト返信を実装 |
-| ルーム内メッセージ送信・削除 | 案内あり | 案内あり | 対象外 | テキスト/スタンプ送信を実装。削除未実装（HARの`unsendMessage`用途は未確定） |
-| `@All` | 機能案内あり（端末別記載なし） | 機能案内あり（端末別記載なし） | 記載なし | 未実装。権限と1時間あたりの制約を未検証 |
-| ノート閲覧・作成/編集/削除・共有 | 案内あり | 案内あり | 対象外 | 未実装。HARは`getNoteStatus`のみで本文API未確定 |
-| OpenChat/投稿/メンバーの通報 | 案内あり | 案内あり | 記載なし | 未実装。実行先・確認UI・応答処理を未検証 |
-| 特定メンバーの投稿を自分の端末だけ非表示 | 案内あり | 案内あり | 記載なし | 未実装。HARの`hideSquareMemberContents`等の引数・イベント同期未検証 |
-| OpenChat/サブトークルームから退会 | 案内あり | 案内あり | 対象外 | 未実装。退出APIとサブトークルーム階層が未検証 |
-| 標準リアクション | 案内あり | 案内あり | 対象外 | 6種の手動リアクションを実装。状態同期は未実装 |
+| ルーム内メッセージ送信・削除 | 案内あり | 案内あり | 対象外 | テキスト/スタンプ送信を実装、削除未実装（HARの`unsendMessage`用途は未確定） |
+| `@All` | 機能案内あり（端末別記載なし） | 機能案内あり（端末別記載なし） | 記載なし | 未実装、権限と1時間あたりの制約を未検証 |
+| ノート閲覧・作成/編集/削除・共有 | 案内あり | 案内あり | 対象外 | 未実装、HARは`getNoteStatus`のみで本文API未確定 |
+| OpenChat/投稿/メンバーの通報 | 案内あり | 案内あり | 記載なし | 未実装、実行先・確認UI・応答処理を未検証 |
+| 特定メンバーの投稿を自分の端末だけ非表示 | 案内あり | 案内あり | 記載なし | 未実装、HARの`hideSquareMemberContents`等の引数・イベント同期未検証 |
+| OpenChat/サブトークルームから退会 | 案内あり | 案内あり | 対象外 | 未実装、退出APIとサブトークルーム階層が未検証 |
+| 標準リアクション | 案内あり | 案内あり | 対象外 | 6種の手動リアクションを実装、状態同期は未実装 |
 | 未読数の表示設定・OpenChat通知 | 案内あり | 案内あり | 記載なし | Vyline内の未読数・通知設定とは未連携 |
-| OpenChatメッセージ要約 | 一部機能案内あり（適用条件あり） | 一部機能案内あり（適用条件あり） | 記載なし | 未実装。LINE側の限定提供機能で、Vylineから呼び出さない |
-| ルーム削除（管理者） | 案内あり | 案内あり | 対象外 | 未実装。不可逆性があるため、要求/応答とUI確認が必要 |
+| OpenChatメッセージ要約 | 一部機能案内あり（適用条件あり） | 一部機能案内あり（適用条件あり） | 記載なし | 未実装、LINE側の限定提供機能でVylineから呼び出さない |
+| ルーム削除（管理者） | 案内あり | 案内あり | 対象外 | 未実装、不可逆性があるため要求/応答とUI確認が必要 |
 | 参加/退出などのシステム通知設定 | 対象外 | 案内あり | 記載なし | 未実装 |
 | OpenChat情報の手動同期 | 案内あり | 案内あり | 記載なし | 未実装 |
 | OpenChat内のLIFF | 非対応 | 非対応 | 非対応 | LINE DevelopersがOpenChat内LIFFを正式サポートしないため組み込まない |

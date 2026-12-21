@@ -25,7 +25,7 @@
 | Security | `security/threat-model.md` → 最新 findings → 対象コード / regression test |
 | Performance | `performance.md` → 実測対象コード / benchmark |
 | Docs / README | `DOCS_FORMAT.md` → `DOCS_OWNERSHIP.md`; README は `.src.md` だけ編集 |
-| 機能の完成度 | `feature-capabilities.md`。live E2E 未実証を `verified` と呼ばない |
+| 機能の完成度 | `feature-capabilities.md`／live E2E 未実証を `verified` と呼ばない |
 
 ## 2. Sensitive areas
 

@@ -11,9 +11,9 @@ VylineはLINE非公式のクライアントです。利用前に[プライバシ
 
 | 環境 | 導入方法 | 手順 |
 | --- | --- | --- |
-| Windows x64 | SetupまたはポータブルZIP。Bun不要 | [Windows](./install/windows.md) |
-| Linux x64 | tar.gzを展開しinstall.shを実行。Bun不要 | [Linux](./install/linux.md) |
-| macOS | ローカルアプリ ZIP（arm64 / x64）。ソース起動またはブラウザ接続も可 | [macOS](./install/macos.md) |
+| Windows x64 | SetupまたはポータブルZIP／Bun不要 | [Windows](./install/windows.md) |
+| Linux x64 | tar.gzを展開しinstall.shを実行／Bun不要 | [Linux](./install/linux.md) |
+| macOS | ローカルアプリ ZIP（arm64 / x64）／ソース起動またはブラウザ接続も可 | [macOS](./install/macos.md) |
 | Docker / Web | amd64またはarm64サーバーで起動 | [Docker](./install/docker.md) |
 
 ## ログインと初回設定

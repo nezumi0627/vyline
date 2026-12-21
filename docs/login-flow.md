@@ -91,9 +91,9 @@ Host: legy-jp.line-apps.com
 
 | 処理       | Desktop (LINE.exe)                                                                   | Vyline                                        |
 | ---------- | ------------------------------------------------------------------------------------ | --------------------------------------------- |
-| QR         | createSession → createQrCodeForSecure → checkQrCodeVerified → qrCodeLoginV2ForSecure | 同左。systemName=ホスト名, modelName=PCモデル |
+| QR         | createSession → createQrCodeForSecure → checkQrCodeVerified → qrCodeLoginV2ForSecure | 同左／systemName=ホスト名, modelName=PCモデル |
 | Email RSA  | getRSAKeyInfo @ `/api/v3/TalkService.do`                                             | 同左                                          |
-| Email Auth | loginV2 / confirmE2EELogin @ `/api/v3p/rs`                                           | 同左。fid12=PCモデル                          |
+| Email Auth | loginV2 / confirmE2EELogin @ `/api/v3p/rs`                                           | 同左／fid12=PCモデル                          |
 | Talk       | `/S4` sendMessage / getProfile                                                       | linejs TalkService (DESKTOPWIN→/S4系)         |
 
 出典: 稼働中 LINE.exe (26.3.0.3916) プロセスメモリ + `%LOCALAPPDATA%\LINE`。

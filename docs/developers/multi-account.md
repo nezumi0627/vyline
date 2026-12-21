@@ -8,11 +8,11 @@ Vyline はログインセッションの `accountId` と、設定・引継ぎ・
 
 | データ | パス | 分離 |
 | --- | --- | --- |
-| アカウント設定 | `data/accounts/<safe-mid>/settings.json` | ✅ MID ごと。スキーマ version を持ち、原子的に書き込む |
-| Setup 進捗 | `settings.json` 内の `setup` | ✅ MID ごと。途中再開・完了済み判定に使用 |
-| 引継ぎ記録 | `data/accounts/<safe-mid>/handoff.json` | ✅ MID ごと。認証情報は含めない |
-| 診断ログ | `data/logs/diagnostics-<safe-mid>.jsonl` | ✅ MID ごと。保存前にマスキング |
-| Primary セッション / auth token | `data/accounts/<accountId>/credentials.json` | ✅ accountId ごと。Windows は DPAPI(CurrentUser) で暗号化して保存 |
+| アカウント設定 | `data/accounts/<safe-mid>/settings.json` | ✅ MID ごと／スキーマ version を持ち、原子的に書き込む |
+| Setup 進捗 | `settings.json` 内の `setup` | ✅ MID ごと／途中再開・完了済み判定に使用 |
+| 引継ぎ記録 | `data/accounts/<safe-mid>/handoff.json` | ✅ MID ごと／認証情報は含めない |
+| 診断ログ | `data/logs/diagnostics-<safe-mid>.jsonl` | ✅ MID ごと／保存前にマスキング |
+| Primary セッション / auth token | `data/accounts/<accountId>/credentials.json` | ✅ accountId ごと／Windows は DPAPI(CurrentUser) で暗号化して保存 |
 | Protocol credential | `data/accounts/<accountId>/protocol.json` | ✅ refresh token / channel token / E2EE・device credential を accountId ごとに分離 |
 | チャット / メッセージ DB | `data/accounts/<safe-id>/chatdb.sqlite`（旧 JSON は移行元として保持） | ✅ SQLite ファイル単位 |
 | プロフィール等キャッシュ | `data/vyline-cache-{accountId}.json` | ✅ |
@@ -20,7 +20,7 @@ Vyline はログインセッションの `accountId` と、設定・引継ぎ・
 | 保存メディア | `storage/saved-media/{type}/...`（accountId + chatMid + messageId をハッシュ化） | ✅ キー単位 |
 | メッセージ詳細ログ | `data/logs/message-log-{accountId}.jsonl` | ✅ |
 | バックアップ | `data/backups/` (スナップショットに accountId を記録) | ✅ メタで分離 |
-| プラグイン有効状態 | `data/plugins/installs.json`（プラグインごとの `enabled`） | ❌ アカウント単位ではない。プラグイン全体で有効/無効を切り替える |
+| プラグイン有効状態 | `data/plugins/installs.json`（プラグインごとの `enabled`） | ❌ アカウント単位ではない／プラグイン全体で有効/無効を切り替える |
 
 バックエンドの全ストレージ API は第一引数に `accountId` を受け、
 クライアント管理 (`clientManager`) もアカウントごとに client / ops loop / token watcher を持つ。

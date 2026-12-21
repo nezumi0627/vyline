@@ -12,7 +12,7 @@ Vyline の文書は「現在仕様」「調査記録」「作業計画」を混�
 | 機能一覧 | `docs/features.md` / `docs/features.en.md`, `docs/feature-capabilities.md` | 利用者向け案内と検証Evidenceを分ける |
 | リリース基準・履歴 | `docs/history/releases.md`, `CHANGELOG.md` | 現行基準はv1.2.4、古い仕様はhistoryへ |
 | OS別インストール | `docs/install/` | READMEと導入ツアーはこの手順へ案内 |
-| 公開ドキュメントサイト | `Vyline/website/`, `scripts/build-landing.ts` | 明示した公開リストからMarkdownを生成。解析と作業計画は検索に混ぜない |
+| 公開ドキュメントサイト | `Vyline/website/`, `scripts/build-landing.ts` | 明示した公開リストからMarkdownを生成／解析と作業計画は検索に混ぜない |
 | プライバシーとデータ | `docs/user-guide/privacy-and-data.md` | 保存先・AI送信・サポートログの注意 |
 | 機能の検証状態 | `docs/feature-capabilities.md` | `verified / partial / unverified / unsupported` の定義もここ |
 | アーキテクチャ | `docs/architecture.md` | 実コードと食い違う場合はコードを再確認して更新 |
@@ -26,7 +26,7 @@ Vyline の文書は「現在仕様」「調査記録」「作業計画」を混�
 | Self-host | `docs/selfhosting.md`, `docs/deployment/docker.md` | 運用と Docker 手順 |
 | 調査履歴 | `docs/analysis/` | 現在仕様の正本にはしない |
 | 進捗 / 計画 | `docs/tasks/STATUS.md`, `docs/tasks/PHASES.md`, `docs/tasks/` | 実装済み断言の根拠にはしない |
-| セッション記録 | `docs/sessions/`, `docs/reports/` | 歴史記録。現在仕様と区別する |
+| セッション記録 | `docs/sessions/`, `docs/reports/` | 歴史記録／現在仕様と区別する |
 | 新規文書の形式 | `docs/DOCS_FORMAT.md`, `docs/templates/` | 既存文書の機械的な全面変換はしない |
 
 ## フォルダの役割
