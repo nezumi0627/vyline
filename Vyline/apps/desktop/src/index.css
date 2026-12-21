@@ -163,7 +163,10 @@
     var(--vy-ease-ui), background-color var(--vy-motion-fast) var(--vy-ease-ui);
 }
 .vy-text-field::placeholder {
-  color: var(--vy-text-dim);
+  /* dim そのままだと surface-2 上で 4.44:1 と AA 4.5:1 にわずかに届かないため、
+     テキスト色方向へ寄せてコントラストを上げる。ダークテーマではテキスト色が
+     明るいため明るく、ライトテーマでは暗いため暗くなるので、両方向で安全。 */
+  color: color-mix(in oklab, var(--vy-text-dim) 82%, var(--vy-text));
 }
 .vy-text-field:hover:not(:disabled) {
   border-color: color-mix(in oklab, var(--vy-text-dim) 48%, var(--vy-border));
