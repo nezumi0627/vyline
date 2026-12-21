@@ -20,6 +20,7 @@ import {
 } from "@vyline/protocol";
 import type { PeerKeyChange, PeerKeyPin } from "@vyline/protocol";
 import { log, requireClient } from "./runtime.js";
+import { clearDecryptedMessageCache } from "./decryptCache.js";
 import { InflightCache, KeyedSet, TtlCache } from "./cache.js";
 import {
   MAX_PREVIEW_DECRYPT_FAILURES,
@@ -349,6 +350,9 @@ export async function decryptE2EEMessageSafe(
           }
         }
       }
+      // 鍵をクリア／再取得したので、そのチャットの復号済み平文キャッシュも捨てる (M9)。
+      // 旧鍵で復号した平文が、鍵の失効後もメモリに残らないようにする。
+      clearDecryptedMessageCache(accountId, chatMid);
     } catch (cacheErr) {
       log.warn({ accountId, chatMid, cacheErr }, "e2ee cache clear failed");
     }

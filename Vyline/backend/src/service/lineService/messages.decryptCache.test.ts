@@ -1,6 +1,6 @@
 // 同じ履歴を取得し直すたびに E2EE を復号し直さないことの回帰テスト。
 // 復号し直すと、鍵の準備 RPC と認証失敗時の鍵の再取得が取得のたびに起きる。
-import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,7 @@ const clientManager = await import("../../line/clientManager.js");
 const protocol = await import("@vyline/protocol");
 const e2ee = await import("./e2ee.js");
 const { clearRegisteredAccountCaches } = await import("./cache.js");
+const { clearDecryptedMessageCache } = await import("./decryptCache.js");
 const { decryptMessageBatchWithKeys } = await import("./messages.js");
 
 const SELF_MID = "u00000000000000000000000000000self";
@@ -22,6 +23,7 @@ const restores: Array<{ mockRestore(): void }> = [];
 
 afterEach(() => {
   for (const spy of restores.splice(0)) spy.mockRestore();
+  setSystemTime();
 });
 
 afterAll(async () => {
@@ -256,5 +258,71 @@ describe("decryptMessageBatchWithKeys の復号結果の再利用", () => {
     clearRegisteredAccountCaches(accountId);
     await decryptMessageBatchWithKeys(accountId, PEER_MID, [encrypted("1", "hello")], opts);
     expect(decrypt).toHaveBeenCalledTimes(2);
+  });
+
+  test("TTL(10 分)を過ぎたら復号し直す — ヒットしても TTL は延びない (M8/L10)", async () => {
+    const accountId = "decrypt-cache-ttl";
+    const { decrypt } = setup(accountId);
+    const t0 = 1_800_000_000_000;
+    setSystemTime(new Date(t0));
+
+    await decryptMessageBatchWithKeys(accountId, PEER_MID, [encrypted("1", "hello")], opts);
+    expect(decrypt).toHaveBeenCalledTimes(1);
+
+    // TTL 内の再取得はヒットするが、TTL の起点は延びない
+    setSystemTime(new Date(t0 + 9 * 60_000));
+    const second = await decryptMessageBatchWithKeys(
+      accountId,
+      PEER_MID,
+      [encrypted("1", "hello")],
+      opts,
+    );
+    expect(second[0]?.text).toBe("plain:hello");
+    expect(decrypt).toHaveBeenCalledTimes(1);
+
+    // 初回復号から 10 分を過ぎたら、直前にヒットしていても復号し直す
+    setSystemTime(new Date(t0 + 11 * 60_000));
+    const third = await decryptMessageBatchWithKeys(
+      accountId,
+      PEER_MID,
+      [encrypted("1", "hello")],
+      opts,
+    );
+    expect(third[0]?.text).toBe("plain:hello");
+    expect(decrypt).toHaveBeenCalledTimes(2);
+  });
+
+  test("送信者鍵 ID だけ変わっても復号し直す (L9)", async () => {
+    const accountId = "decrypt-cache-keyid";
+    const { decrypt } = setup(accountId);
+
+    await decryptMessageBatchWithKeys(accountId, PEER_MID, [encrypted("1", "hello")], opts);
+    const rekeyed = encrypted("1", "hello", {
+      chunks: [
+        new Uint8Array([1]),
+        new TextEncoder().encode("hello"),
+        new Uint8Array([2]),
+        new Uint8Array([0, 0, 0, 8]),
+        new Uint8Array([0, 0, 0, 9]),
+      ],
+    });
+    const second = await decryptMessageBatchWithKeys(accountId, PEER_MID, [rekeyed], opts);
+    expect(second[0]?.text).toBe("plain:hello");
+    expect(decrypt).toHaveBeenCalledTimes(2);
+  });
+
+  test("チャットの復号キャッシュを消したらそのチャットだけ復号し直す (M9)", async () => {
+    const accountId = "decrypt-cache-clear-chat";
+    const { decrypt } = setup(accountId);
+    const chatB = "u0000000000000000000000000000other";
+
+    await decryptMessageBatchWithKeys(accountId, PEER_MID, [encrypted("1", "hello")], opts);
+    await decryptMessageBatchWithKeys(accountId, chatB, [encrypted("1", "hello")], opts);
+    expect(decrypt).toHaveBeenCalledTimes(2);
+
+    clearDecryptedMessageCache(accountId, PEER_MID);
+    await decryptMessageBatchWithKeys(accountId, PEER_MID, [encrypted("1", "hello")], opts);
+    await decryptMessageBatchWithKeys(accountId, chatB, [encrypted("1", "hello")], opts);
+    expect(decrypt).toHaveBeenCalledTimes(3);
   });
 });

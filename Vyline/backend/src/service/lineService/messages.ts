@@ -3,7 +3,6 @@
  * raw → Message 変換、メッセージログ、fetchMessages 系。
  */
 
-import { createHash } from "node:crypto";
 import type { Message, MessageReaction, MessageContentMeta } from "@vyline/types";
 import { enqueueTalkRpcBackground, runTalkFetchUrgent } from "../../line/clientManager.js";
 import { vylineGetGroup } from "../../storage/vylineCache.js";
@@ -25,6 +24,13 @@ import type { MessageLogEntry } from "../../storage/messageLog.js";
 import { appendMessageLog } from "../../storage/messageLog.js";
 import { isTimeoutError, log, requireClient, resolveMyMid, withTimeout } from "./runtime.js";
 import { TtlCache } from "./cache.js";
+import {
+  decryptedFields,
+  decryptedMessageCacheKey,
+  getDecryptedFields,
+  setDecryptedFields,
+  withDecryptedFields,
+} from "./decryptCache.js";
 import {
   decryptE2EEMessageSafe,
   ensureE2EEIdentityCached,
@@ -150,72 +156,8 @@ export function mapDecodedRawToMessage(msg: Record<string, unknown>, myMid: stri
   return out;
 }
 
-/**
- * 復号できたメッセージの結果を、メッセージ ID と暗号文 (chunks) の組で覚えておく。
- * 同じ暗号文は同じ平文になるため、同じ履歴を取得し直しても鍵の準備と復号をしない。
- * 既読数やリアクションは復号で変わらないため、取得し直した raw の値をそのまま使う。
- */
-const decryptedMessageCache = new TtlCache<Record<string, unknown>>({
-  ttlMs: null,
-  maxSize: 4_096,
-});
-
 function hasChunks(message: Record<string, unknown>): boolean {
   return Array.isArray(message.chunks) && message.chunks.length > 0;
-}
-
-/** キーには raw の種別とメタデータも入れ、どちらかが変わったら復号し直す */
-function decryptedMessageCacheKey(
-  accountId: string,
-  chatMid: string,
-  message: Record<string, unknown>,
-): string | null {
-  if (message.id == null || !Array.isArray(message.chunks)) return null;
-  const hash = createHash("sha256");
-  for (const chunk of message.chunks as unknown[]) {
-    let bytes: Uint8Array;
-    if (typeof chunk === "string") bytes = Buffer.from(chunk, "utf-8");
-    else if (chunk instanceof Uint8Array) bytes = chunk;
-    else return null;
-    hash.update(`${bytes.length}:`);
-    hash.update(bytes);
-  }
-  try {
-    hash.update(`${String(message.contentType ?? "")}:`);
-    hash.update(JSON.stringify(message.contentMetadata ?? null));
-  } catch {
-    return null;
-  }
-  return `${accountId}:${chatMid}:${String(message.id)}:${hash.digest("base64url")}`;
-}
-
-/** 復号で変わったフィールドだけを取り出す (本文・種別・メタデータは必ず含める) */
-function decryptedFields(
-  before: Record<string, unknown>,
-  result: Record<string, unknown>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(result)) {
-    if (value !== before[key]) out[key] = value;
-  }
-  out.text = result.text;
-  out.contentType = result.contentType;
-  const meta = result.contentMetadata;
-  out.contentMetadata = meta && typeof meta === "object" ? { ...meta } : meta;
-  return out;
-}
-
-/** キャッシュから返すときは、呼び出し側が書き換えても残らないようメタデータを複製する */
-function withDecryptedFields(
-  message: Record<string, unknown>,
-  fields: Record<string, unknown>,
-): Record<string, unknown> {
-  const meta = fields.contentMetadata;
-  return {
-    ...message,
-    ...fields,
-    contentMetadata: meta && typeof meta === "object" ? { ...meta } : meta,
-  };
 }
 
 /** Prepare E2EE keys and decrypt a batch from live history or a local Desktop restore. */
@@ -231,11 +173,11 @@ export async function decryptMessageBatchWithKeys(
   );
   rawMessages.forEach((message, index) => {
     const key = cacheKeys[index];
-    const fields = key ? decryptedMessageCache.get(key) : undefined;
+    const fields = key ? getDecryptedFields(key) : undefined;
     if (!key || !fields) return;
     decoded[index] = withDecryptedFields(message, fields);
-    // 読んだものを最新へ並べ直し、よく開くトークの履歴を押し出さない
-    decryptedMessageCache.set(key, fields);
+    // ヒット時に再 set しない (L10)。再 set すると TTL の起点が延びて
+    // よく開くトークの平文が残り続けるため、TTL は初回復号からの固定上限にする。
   });
   // 鍵の準備と復号は、まだ復号していないメッセージだけを対象にする
   const withChunks = rawMessages.filter(
@@ -344,7 +286,7 @@ export async function decryptMessageBatchWithKeys(
             const key = cacheKeys[index];
             const decrypted = result.text !== before.text || result.location !== before.location;
             if (key && decrypted) {
-              decryptedMessageCache.set(key, decryptedFields(before, result));
+              setDecryptedFields(key, decryptedFields(before, result));
             }
           }
         } catch (err) {

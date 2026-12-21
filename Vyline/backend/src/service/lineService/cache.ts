@@ -107,6 +107,18 @@ export class TtlCache<V> implements AccountClearableCache {
     return this.map.delete(key);
   }
 
+  /** プレフィックスに一致するエントリをすべて消す。チャット単位の無効化用。消した件数を返す */
+  deleteByPrefix(prefix: string): number {
+    let removed = 0;
+    for (const key of this.map.keys()) {
+      if (key.startsWith(prefix)) {
+        this.map.delete(key);
+        removed++;
+      }
+    }
+    return removed;
+  }
+
   get size(): number {
     return this.map.size;
   }

@@ -56,6 +56,20 @@ describe("TtlCache", () => {
     expect(cache.get("acc2:chatA")).toBe(4);
     expect(cache.get("stk:11537")).toBe(5);
   });
+
+  test("deleteByPrefix removes only keys under the prefix and reports the count", () => {
+    const cache = new TtlCache<number>({ ttlMs: null, maxSize: 32 });
+    cache.set("acc1:chatA:1", 1);
+    cache.set("acc1:chatA:2", 2);
+    cache.set("acc1:chatB:1", 3);
+    cache.set("acc2:chatA:1", 4);
+    expect(cache.deleteByPrefix("acc1:chatA:")).toBe(2);
+    expect(cache.get("acc1:chatA:1")).toBeUndefined();
+    expect(cache.get("acc1:chatA:2")).toBeUndefined();
+    expect(cache.get("acc1:chatB:1")).toBe(3);
+    expect(cache.get("acc2:chatA:1")).toBe(4);
+    expect(cache.deleteByPrefix("acc1:chatA:")).toBe(0);
+  });
 });
 
 describe("KeyedSet", () => {
