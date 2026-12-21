@@ -232,16 +232,12 @@ async function resolvePeerPubKeyForUser(
       peerMem.set(memKey, buf);
       return buf;
     }
-    // 旧形式 e2eePublicKeys:{keyId} — 自分の keyId と衝突する場合は使わない
-    const ownSelf = await getSelfKeyByKeyId(client, keyId);
-    if (!ownSelf?.privKey) {
-      const legacy = await base.storage.get(`e2eePublicKeys:${keyId}`);
-      if (legacy && typeof legacy === "string" && legacy.length > 0) {
-        const buf = Buffer.from(legacy, "base64");
-        peerMem.set(memKey, buf);
-        return buf;
-      }
-    }
+    // L3: 旧形式 e2eePublicKeys:{keyId} の読み取りは廃止した（ユーザーで
+    // スコープされておらず、別ユーザーの同 keyId 鍵を誤って使う余地があった）。
+    // スコープ付きキャッシュに無ければ下の by-id RPC / negotiate で取り直す。
+    // 旧キャッシュしか無かった場合は RPC が1回増えるだけで復号は壊れない。
+    // 旧エントリ自体は公開鍵のみで無害のため、storage に列挙 API が無く
+    // 削除できないこともあり残置する（新規書き込みはしない）。
   }
 
   // 履歴復号: negotiate は最新鍵のみ返すので、まず by-id で取る

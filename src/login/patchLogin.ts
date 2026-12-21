@@ -108,6 +108,11 @@ export function patchDesktopLogin(base: BaseClient): void {
 
   // ── decodeE2EEKeyV1: keychain 内の全鍵を、各エントリ自身の keyId で保存 ──
   // プロトコルスタック既定は metadata.keyId だけを使い、かつ auth 前 verify が常に true になる。
+  // M4: 保存前にサーバ登録公開鍵と照合する。不一致のエントリは保存しない。
+  // 照合 RPC 自体が失敗した場合（ログイン時の auth 前など）は保存して事後検証に
+  // 委譲する（保存しないとログイン時の keychain 取り込みが壊れる）。
+  // 未検証の鍵が送信鍵に選ばれることはない（ensureValidE2EEIdentity は
+  // サーバ一致鍵のみを送信鍵にする）。
   const origDecode = base.e2ee.decodeE2EEKeyV1.bind(base.e2ee);
   base.e2ee.decodeE2EEKeyV1 = async (
     data: {
@@ -129,12 +134,9 @@ export function patchDesktopLogin(base: BaseClient): void {
       };
       const entries = parsed?.[1] ?? [];
 
-      let saved: {
-        keyId: number | string;
-        privKey: Buffer;
-        pubKey: Buffer;
-        e2eeVersion: number | string;
-      } | null = null;
+      // ペア整合（priv から pub が導出できる）の取れたエントリだけを照合対象にする。
+      // 1件も取れなかった場合のフォールバック用に先頭エントリも覚えておく。
+      const candidates: Array<{ keyId: number; privKey: Buffer; pubKey: Buffer }> = [];
       let firstEntry: { privKey: Buffer; pubKey: Buffer } | null = null;
 
       for (const entry of entries) {
@@ -144,41 +146,88 @@ export function patchDesktopLogin(base: BaseClient): void {
         if (entryKeyId == null || !entryPub || !entryPriv) continue;
         if (!firstEntry) firstEntry = { privKey: entryPriv, pubKey: entryPub };
         if (!verifyE2EEKeyPair(entryPriv, entryPub)) continue;
-
-        const payload = {
-          keyId: entryKeyId,
-          privKey: entryPriv.toString("base64"),
-          pubKey: entryPub.toString("base64"),
-          e2eeVersion: data.e2eeVersion ?? 1,
-        };
-        await base.storage.set(`e2eeKeys:${entryKeyId}`, JSON.stringify(payload));
-        base.log("vyline:e2ee", {
-          phase: "keychain-save",
-          keyId: entryKeyId,
-          pub: entryPub.toString("base64").slice(0, 24),
-        });
-        saved = {
-          keyId: entryKeyId,
-          privKey: entryPriv,
-          pubKey: entryPub,
-          e2eeVersion: data.e2eeVersion ?? 1,
-        };
+        candidates.push({ keyId: entryKeyId, privKey: entryPriv, pubKey: entryPub });
       }
 
-      // 有効なエントリが1件も取れなければ、先頭鍵を metadata.keyId で保存 (フォールバック)
-      if (!saved && firstEntry) {
-        const keyId = data.keyId ?? "unknown";
+      // 照合対象（フォールバック時は先頭エントリを metadata.keyId で）を決める。
+      const targets: Array<{ keyId: number | string; privKey: Buffer; pubKey: Buffer }> =
+        candidates.length > 0
+          ? candidates
+          : firstEntry
+            ? [
+                {
+                  keyId: data.keyId ?? "unknown",
+                  privKey: firstEntry.privKey,
+                  pubKey: firstEntry.pubKey,
+                },
+              ]
+            : [];
+      if (targets.length === 0) return undefined;
+
+      let verified: Map<string, boolean> | null = null;
+      try {
+        verified = await base.e2ee.verifyStoredKeysAgainstServer(
+          targets.map((t) => ({ keyId: t.keyId, privKey: t.privKey })),
+        );
+      } catch (err) {
+        // 照合不能: 保存して事後検証に委譲する（上記コメント参照）。
+        base.log("vyline:e2ee", {
+          phase: "keychain-server-verify-unavailable",
+          keyIds: targets.map((t) => t.keyId),
+          err: err instanceof Error ? err.message : String(err),
+        });
+        for (const t of targets) {
+          (base as unknown as { emit: (event: string, payload: unknown) => void }).emit(
+            "e2ee:keyUnverified",
+            {
+              keyId: t.keyId,
+              reason: "server verification unavailable; deferred to post-login check",
+            },
+          );
+        }
+      }
+
+      let saved: {
+        keyId: number | string;
+        privKey: Buffer;
+        pubKey: Buffer;
+        e2eeVersion: number | string;
+      } | null = null;
+
+      for (const t of targets) {
+        const ok = verified?.get(String(t.keyId));
+        if (verified !== null && ok !== true) {
+          // 不一致が確定: 保存しない。ユーザーへの通知はイベント＋ログで行う。
+          base.log("vyline:e2ee", {
+            phase: "keychain-server-mismatch",
+            keyId: t.keyId,
+          });
+          (base as unknown as { emit: (event: string, payload: unknown) => void }).emit(
+            "e2ee:keyMismatch",
+            {
+              keyId: t.keyId,
+              reason: "privKey does not match server-registered pubKey",
+            },
+          );
+          continue;
+        }
         const payload = {
-          keyId,
-          privKey: firstEntry.privKey.toString("base64"),
-          pubKey: firstEntry.pubKey.toString("base64"),
+          keyId: t.keyId,
+          privKey: t.privKey.toString("base64"),
+          pubKey: t.pubKey.toString("base64"),
           e2eeVersion: data.e2eeVersion ?? 1,
         };
-        await base.storage.set(`e2eeKeys:${keyId}`, JSON.stringify(payload));
+        await base.storage.set(`e2eeKeys:${t.keyId}`, JSON.stringify(payload));
+        base.log("vyline:e2ee", {
+          phase: "keychain-save",
+          keyId: t.keyId,
+          pub: t.pubKey.toString("base64").slice(0, 24),
+          verified: verified !== null,
+        });
         saved = {
-          keyId,
-          privKey: firstEntry.privKey,
-          pubKey: firstEntry.pubKey,
+          keyId: t.keyId,
+          privKey: t.privKey,
+          pubKey: t.pubKey,
           e2eeVersion: data.e2eeVersion ?? 1,
         };
       }

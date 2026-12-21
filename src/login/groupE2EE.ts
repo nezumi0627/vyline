@@ -186,9 +186,15 @@ function tryUnwrapWithPriv(
     const aes_iv = xorHalves(getSHA256Sum(Buffer.from(aesKey), "IV"));
     const decipher = createDecipheriv("aes-256-cbc", aes_key, aes_iv);
     const plainText = Buffer.concat([decipher.update(encryptedSharedKey), decipher.final()]);
-    // Curve25519 スカラーは 32B。パディング残りを許容して先頭32Bを使う
-    if (plainText.length < 32) return null;
-    return plainText.subarray(0, 32);
+    // M5 緩和策: グループ鍵ラップは認証なし AES-CBC。共有鍵は Curve25519
+    // スカラー 32B（PKCS#7 パディング付きでラップされるため、正しい復号結果は
+    // ちょうど 32B）のはず。長さが違う／全ゼロの場合は改変または誤った鍵での
+    // 試行とみなし、採用せず null を返す（呼び出し側は次の鍵を試す）。
+    // 旧コードは 32B 以上なら先頭 32B を使っていたが、それでは改変された
+    // 暗号文がたまたま有効なパディングで復号された場合に不正な鍵を採用する。
+    if (plainText.length !== 32) return null;
+    if (plainText.every((b) => b === 0)) return null;
+    return plainText;
   } catch {
     return null;
   }

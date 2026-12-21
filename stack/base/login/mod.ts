@@ -213,6 +213,11 @@ export class Login {
         this.client.emit("update:qrcert", pem);
         await this.registerQrCert(pem);
       }
+      // M4: decodeE2EEKeyV1 内のサーバ照合 (getE2EEPublicKeys) が認証付きで
+      // 呼べるよう、authToken を withQrCode での設定より先に立てる。
+      // 以前は authToken 未設定のまま decode が走り、照合が常に失敗して
+      // fail-open（常に true）になっていた。
+      this.client.authToken = authToken;
       let e2eeKeyResult: LooseType = undefined;
       if (e2eeInfo) {
         e2eeKeyResult = await this.client.e2ee.decodeE2EEKeyV1(e2eeInfo, Buffer.from(secret));
@@ -268,6 +273,9 @@ export class Login {
         this.client.emit("update:qrcert", pem);
         await this.registerQrCert(pem);
       }
+      // M4: requestSQR と同じく、decode 内のサーバ照合が認証付きで呼べるよう
+      // authToken を先に立てる（tokenInfo[1] が authToken）。
+      this.client.authToken = tokenInfo[1];
       // E2EE info historically arrived in field 10 on the non-
       // ForSecure response, and in metaData["e2eeInfo"] on
       // ForSecure.  Try both.

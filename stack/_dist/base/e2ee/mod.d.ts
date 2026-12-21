@@ -12,7 +12,27 @@ export declare class E2EE {
     readonly client: BaseClient;
     constructor(client: BaseClient);
     verifyE2EEKeyPair(privKey: Buffer, registeredPubKey: Buffer): boolean;
+    /**
+     * keychain 由来の自己鍵をサーバ登録公開鍵と照合する。
+     *
+     * - サーバ応答が取得でき、keyId が登録済みで、秘密鍵から導出した公開鍵が
+     *   一致する場合のみ true。
+     * - 不一致（公開鍵が違う／その keyId がサーバに無い）の場合は false。
+     * - サーバ応答自体が取得できない場合（ネットワーク障害・ログイン時の
+     *   auth 前など）は例外を伝播させる。「不明」を true とみなさない。
+     *   呼び出し側が「不明」時の扱い（保存しない／保存して事後検証に委譲する）
+     *   を決める。{@link decodeE2EEKeyV1} 参照。
+     */
     verifyStoredKeyAgainstServer(keyId: number | string, privKey: Buffer): Promise<boolean>;
+    /**
+     * 複数の自己鍵をサーバ登録公開鍵と一括照合する（RPC は1回）。
+     * keyId -> 照合結果（true: 一致、false: 不一致またはサーバ未登録）。
+     * getE2EEPublicKeys() 自体が失敗した場合は例外を伝播させる。
+     */
+    verifyStoredKeysAgainstServer(entries: Array<{
+        keyId: number | string;
+        privKey: Buffer;
+    }>): Promise<Map<string, boolean>>;
     getE2EESelfKeyData(mid: string): Promise<LooseType>;
     getE2EESelfKeyDataByKeyId(keyId: string | number): Promise<LooseType>;
     saveE2EESelfKeyDataByKeyId(keyId: string | number, value: LooseType): Promise<void>;

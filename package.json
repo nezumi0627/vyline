@@ -18,6 +18,10 @@
       "types": "./stack/_dist/base/mod.d.ts",
       "default": "./stack/base/mod.ts"
     },
+    "./stack/base/e2ee": {
+      "types": "./stack/_dist/base/e2ee/mod.d.ts",
+      "default": "./stack/base/e2ee/mod.ts"
+    },
     "./stack/call": {
       "types": "./stack/_dist/client/features/call/mod.d.ts",
       "default": "./stack/client/features/call/mod.ts"

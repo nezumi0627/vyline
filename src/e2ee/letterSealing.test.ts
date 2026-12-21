@@ -38,12 +38,15 @@ function makeClient(opts: {
   peerKeys?: Array<{ keyId: number; pubBuf: Buffer }>;
   /** getE2EEPublicKey が keyId に対して返す公開鍵の上書き (すり替えの再現用) */
   peerKeyByIdOverride?: Map<number, Buffer>;
+  /** レガシー非スコープキャッシュ e2eePublicKeys:{keyId} に仕込む値（L3 テスト用） */
+  legacyPoison?: { keyId: number; pubKey: string };
 }) {
   const myMid = opts.myMid ?? MY_MID;
   const latest = opts.selfKeys[opts.selfKeys.length - 1]!;
-  const calls: { negotiate: number; getE2EEPublicKeys: number } = {
+  const calls: { negotiate: number; getE2EEPublicKeys: number; getE2EEPublicKey: number } = {
     negotiate: 0,
     getE2EEPublicKeys: 0,
+    getE2EEPublicKey: 0,
   };
   // storage は Map バック (ピン e2eePeerPins:{mid} 等の永続化をテスト可能にする)
   const store = new Map<string, string>();
@@ -68,6 +71,9 @@ function makeClient(opts: {
     profile: { mid: myMid },
     storage: {
       get(k: string) {
+        if (opts.legacyPoison && k === `e2eePublicKeys:${opts.legacyPoison.keyId}`) {
+          return Promise.resolve(opts.legacyPoison.pubKey);
+        }
         return Promise.resolve(store.get(k) ?? null);
       },
       set(k: string, v: string) {
@@ -93,8 +99,12 @@ function makeClient(opts: {
         return Promise.resolve(opts.ownServerKeys);
       },
       getE2EEPublicKey(p: { mid: string; keyId: number }) {
+        calls.getE2EEPublicKey++;
         const override = opts.peerKeyByIdOverride?.get(p.keyId);
         if (override) return Promise.resolve({ keyId: p.keyId, keyData: override });
+        if (opts.peerPub && p.mid === opts.peerPub.mid && p.keyId === opts.peerPub.keyId) {
+          return Promise.resolve({ keyId: p.keyId, keyData: opts.peerPub.keyData });
+        }
         if (p.mid === PEER_MID) {
           const buf = peerById.get(p.keyId);
           if (buf) return Promise.resolve({ keyId: p.keyId, keyData: buf });
@@ -303,6 +313,42 @@ describe("decryptLetterSealingMessage", () => {
       contentType: 0,
     });
     expect(res.json).toEqual({ text: "hello" });
+  });
+
+  test("レガシー e2eePublicKeys:{keyId} は読まない（L3）", async () => {
+    const sender = makePair(10);
+    const peer = makePair(20);
+    const wrong = makePair(99);
+    // 送信側: peer が自分宛に送る
+    const { client: sendClient } = makeClient({
+      myMid: PEER_MID,
+      selfKeys: [peer],
+      ownServerKeys: [{ keyId: peer.keyId, keyData: peer.pubBuf }],
+      peerPub: { mid: MY_MID, keyId: sender.keyId, keyData: sender.pubBuf },
+    });
+    const env = await encryptLetterSealingMessage(sendClient, {
+      to: MY_MID,
+      from: PEER_MID,
+      contentType: 0,
+      payload: { text: "hello" },
+    });
+    // 受信側: 旧キャッシュに別人の公開鍵を仕込む。旧コードはこれを使って
+    // GCM 認証に失敗していた。修正後は by-id RPC の正しい鍵で復号できる。
+    const { client, calls } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+      legacyPoison: { keyId: peer.keyId, pubKey: wrong.pubKey },
+    });
+    const res = await decryptLetterSealingMessage(client, {
+      to: MY_MID,
+      from: PEER_MID,
+      isSelf: false,
+      chunks: env.chunks,
+      contentType: 0,
+    });
+    expect(res.json).toEqual({ text: "hello" });
+    expect(calls.getE2EEPublicKey).toBeGreaterThan(0);
   });
 });
 
