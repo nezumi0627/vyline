@@ -1275,7 +1275,7 @@ export const MessageBubble = memo(
     if (message.kind === "system" && !isRevoked) {
       return (
         <div className="my-1 flex w-full justify-center px-1">
-          <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[11px] text-[var(--vy-text-dim)]">
+          <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[11px] text-[var(--vy-text)]">
             {message.text || "システムメッセージ"}
           </span>
         </div>
@@ -1379,7 +1379,7 @@ export const MessageBubble = memo(
       if (target.kind === "system") {
         return (
           <div className="my-1 flex w-full justify-center px-1">
-            <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[11px] text-[var(--vy-text-dim)]">
+            <span className="rounded-full bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-3 py-1 text-center text-[11px] text-[var(--vy-text)]">
               {target.text || "システムメッセージ"}
             </span>
           </div>
