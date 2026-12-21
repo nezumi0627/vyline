@@ -143,7 +143,14 @@ export class ProtocolSqliteStorage implements BaseStorage {
     const row = sqlite
       .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
       .get(this.accountId, key) as { value: string } | null;
-    return row ? (JSON.parse(row.value) as ProtocolValue) : undefined;
+    if (!row) return undefined;
+    // Rows written by set() are enc:v1: envelopes, not JSON. Parsing one
+    // directly throws, which made getProtocolTokenState's fallback report
+    // "no refresh token" even though protocol_kv held a valid encrypted
+    // one (e.g. when the legacy protocol.json is corrupt). Decrypt first,
+    // like get() does; plaintext rows from setDirect() pass through.
+    const plaintext = isEncryptedValue(row.value) ? await decryptStoredValue(row.value) : row.value;
+    return JSON.parse(plaintext) as ProtocolValue;
   }
 
   /**
