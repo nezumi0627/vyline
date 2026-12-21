@@ -110,9 +110,16 @@ describe("stored message preview", () => {
 
   test("does not expose raw content type names", () => {
     expect(previewForMessage({ ...base, contentType: "RICH" } as never)).toBe("リッチメッセージ");
-    expect(previewForMessage({ ...base, contentType: "POSTNOTIFICATION" } as never)).toBe(
-      "投稿のお知らせ",
+    expect(previewForMessage({ ...base, contentType: "POSTNOTIFICATION" } as never)).toBe("通知");
+    expect(previewForMessage({ ...base, contentType: "IMAGE" } as never)).toBe("写真");
+    expect(previewForMessage({ ...base, contentType: "1" } as never)).toBe("写真");
+    expect(previewForMessage({ ...base, contentType: "6" } as never)).toBe("音声通話");
+    expect(previewForMessage({ ...base, contentType: "UNSENT" } as never)).toBe("取り消し");
+    expect(previewForMessage({ ...base, contentType: "E2EE_UNAVAILABLE" } as never)).toBe(
+      "暗号化メッセージ",
     );
+    expect(previewForMessage({ ...base, contentType: "NONE" } as never)).toBe("NONE");
+    expect(previewForMessage({ ...base, contentType: "CHATEVENT" } as never)).toBe("CHATEVENT");
   });
 });
 
