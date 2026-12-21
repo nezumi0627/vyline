@@ -531,7 +531,7 @@ export function StickerEmojiPanel({
               title={p.name}
               onClick={() => setPackId(p.packageId)}
               className={cn(
-                "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors",
                 activePack?.packageId === p.packageId
                   ? "border-[var(--vy-accent)] bg-[color-mix(in_oklab,var(--vy-accent)_18%,transparent)]"
                   : "border-transparent hover:bg-[var(--vy-surface-2)]",
