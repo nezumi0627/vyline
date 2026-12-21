@@ -51,6 +51,9 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [security/forward-secrecy.md](./security/forward-secrecy.md) | E2EE に前方秘匿性がないことと緩和策 |
 | [security/findings-2026-08-31.md](./security/findings-2026-08-31.md) | 2026-08-31 のセキュリティ監査結果 |
 | [security/e2ee-protocol-hardening.md](./security/e2ee-protocol-hardening.md) | E2EE プロトコル層ハードニング（M4・M5・M6・M7・L1・L2・L3） |
+| [security/e2ee-closeout.md](./security/e2ee-closeout.md) | E2EE closeout 一覧（実装せず文書化で締める項目の結論） |
+| [security/chatstore-encryption-design.md](./security/chatstore-encryption-design.md) | chatStore 暗号化の設計（SQLCipher 化の実現可能性と選択肢） |
+| [security/self-key-rotation-design.md](./security/self-key-rotation-design.md) | 自己鍵ローテーションの設計（H3 緩和策のフォローアップ設計） |
 
 ## API
 
