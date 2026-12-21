@@ -11,7 +11,7 @@ process.env.VYLINE_DATA_DIR = join(testRoot, "data");
 
 const clientManager = await import("../../line/clientManager.js");
 const messagesMod = await import("./messages.js");
-const { processFetchedOperations } = await import("./sync.js");
+const { detachFetchOps, processFetchedOperations } = await import("./sync.js");
 
 afterAll(async () => {
   await rm(testRoot, { recursive: true, force: true });
@@ -69,6 +69,26 @@ describe("reaction refetch covers the reacted message", () => {
       expect(calls[1]?.beforeDeliveredTime).toBe(1151);
       expect(calls[2]?.beforeMessageId).toBe("101");
       expect(calls[2]?.beforeDeliveredTime).toBe(1101);
+    } finally {
+      fetch.mockRestore();
+      getClient.mockRestore();
+    }
+  });
+
+  test("detachFetchOps でデバウンス待機中の再取得は発火しない", async () => {
+    const accountId = "sync-reaction-detach";
+    const getClient = fakeClient();
+    let callCount = 0;
+    const fetch = spyOn(messagesMod, "fetchMessages").mockImplementation(async () => {
+      callCount += 1;
+      return [] as never;
+    });
+    try {
+      await processFetchedOperations(accountId, [reactionOp(221, "m-detach", "c-chat-3")]);
+      // 1.5s デバウンスのタイマーが発火する前に切り離す。
+      detachFetchOps(accountId);
+      await sleep(1800);
+      expect(callCount).toBe(0);
     } finally {
       fetch.mockRestore();
       getClient.mockRestore();
