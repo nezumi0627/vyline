@@ -55,8 +55,8 @@ VylineはLINEのトークを送受信・管理するオープンソースクラ�
 
 | 環境 | 入手方法 | インストール手順 |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/VylineSetup-1.2.4.exe) / [ポータブルZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-portable-1.2.4.zip)。Bun不要 | [Windows](docs/install/windows.md) |
-| Linux x64 | [tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-linux-x64-1.2.4.tar.gz)。Bun不要 | [Linux](docs/install/linux.md) |
+| Windows x64 | [Setup.exe](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/VylineSetup-1.2.4.exe) / [ポータブルZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-portable-1.2.4.zip)／Bun不要 | [Windows](docs/install/windows.md) |
+| Linux x64 | [tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-linux-x64-1.2.4.tar.gz)／Bun不要 | [Linux](docs/install/linux.md) |
 | macOS | [Apple Silicon ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-macos-arm64-1.2.4.zip) / [Intel ZIP](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-macos-x64-1.2.4.zip) | [macOS](docs/install/macos.md) |
 | Docker / Web | amd64 / arm64のサーバーで動かす | [Docker](docs/install/docker.md) |
 

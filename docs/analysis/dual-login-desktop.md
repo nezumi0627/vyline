@@ -10,7 +10,7 @@
 | 項目         | 値                                                              |
 | ------------ | --------------------------------------------------------------- |
 | 推奨（既定） | `VYLINE_DEVICE=IOSIPAD`                                         |
-| 代替         | `ANDROIDSECONDARY`（v4p。環境によりメール login が x-lc:400）   |
+| 代替         | `ANDROIDSECONDARY`（v4p、環境によりメール login が x-lc:400）   |
 | 競合         | `DESKTOPWIN` / `DESKTOPMAC`（公式 Desktop と同スロット → 蹴る） |
 
 ```powershell

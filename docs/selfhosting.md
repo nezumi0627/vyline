@@ -49,12 +49,12 @@ tar czf vyline-backup-$(date +%Y%m%d).tar.gz data storage
 | 変数                 | デフォルト                          | 説明                                                                   |
 | -------------------- | ----------------------------------- | ---------------------------------------------------------------------- |
 | `PORT`               | `3001`（Docker Compose では `3000`） | listen ポート                                                          |
-| `VYLINE_HOST`        | `127.0.0.1`             | bind アドレス。Docker では `0.0.0.0`                                   |
-| `VYLINE_LAN_ACCESS`  | `false`                 | `true` のときだけ同一LANからアクセス可能。未認証APIは拒否される           |
+| `VYLINE_HOST`        | `127.0.0.1`             | bind アドレス／Docker では `0.0.0.0`                                   |
+| `VYLINE_LAN_ACCESS`  | `false`                 | `true` のときだけ同一LANからアクセス可能／未認証APIは拒否される           |
 | `VYLINE_DATA_DIR`    | `backend/data/`         | トークン / 履歴などのデータ場所                                         |
 | `VYLINE_CHAT_CACHE_ACCOUNTS` | `1` | メモリに常駐させるアカウント履歴キャッシュ数（SQLiteの保存量は制限しない） |
 | `VYLINE_STORAGE_DIR` | `backend/storage/`     | 永続ストレージ（保存メディア、プロフィール等）の場所                    |
-| `VYLINE_CORS_ORIGIN` | `http://localhost:5173` | 許可するブラウザオリジン。**同一オリジンでアクセスする場合は設定不要** |
+| `VYLINE_CORS_ORIGIN` | `http://localhost:5173` | 許可するブラウザオリジン／**同一オリジンでアクセスする場合は設定不要** |
 | `VYLINE_STATIC_DIR`  | `apps/desktop/dist/`    | 配信するフロントビルドの場所                                           |
 
 同一オリジン（`http://IP:3001` を直接開く、またはリバースプロキシ経由）で使うなら `VYLINE_CORS_ORIGIN` は不要です。別オリジン（例: `https://vyline.example.com` の前段に別サーバー）から API を叩く場合のみ設定します。

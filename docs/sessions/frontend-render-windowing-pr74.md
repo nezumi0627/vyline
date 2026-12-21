@@ -47,8 +47,8 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 
 | ファイル | 役割・調査メモ |
 | ---------- | ---------------- |
-| `Vyline/apps/desktop/src/lib/store.ts` | Zustand ストア正本（2,582 行）。`hydrateLineData` ~660–780 / `pollMessagesDelta` ~2313 / `pollIncoming` ~2349 / `mergeIncomingMessages` ~2080–2140。`MAX_MESSAGES_PER_CHAT = 120`（79 行目） |
-| `Vyline/apps/desktop/src/hooks/useHiddenChats.ts` | 非表示チャット管理（localStorage）。Set 識別子は安定 → リーク候補から除外 |
+| `Vyline/apps/desktop/src/lib/store.ts` | Zustand ストア正本（2,582 行）で、`hydrateLineData` ~660–780 / `pollMessagesDelta` ~2313 / `pollIncoming` ~2349 / `mergeIncomingMessages` ~2080–2140、`MAX_MESSAGES_PER_CHAT = 120`（79 行目） |
+| `Vyline/apps/desktop/src/hooks/useHiddenChats.ts` | 非表示チャット管理（localStorage）で、Set 識別子は安定 → リーク候補から除外 |
 | `Vyline/apps/desktop/src/components/message-bubble.tsx` | 454 行目で既に `memo` 化済み → 対応不要と確認 |
 | `Vyline/apps/desktop/src/pages/VylineApp.tsx` | `useLineData()` の呼び出し元（再描画カスケードの起点） |
 | `Vyline/apps/desktop/src/App.tsx` | `/login` + catch-all のルーティングのみ |
@@ -57,7 +57,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 
 | ファイル | 確認ポイント |
 | ---------- | -------------- |
-| `Vyline/apps/desktop/src/components/sidebar.tsx` | windowing spacer の描画条件・rowH 推定初期値。スクロール不要でも spacer を出していないか（526, 554 行目） |
+| `Vyline/apps/desktop/src/components/sidebar.tsx` | windowing spacer の描画条件・rowH 推定初期値で、スクロール不要でも spacer を出していないか（526, 554 行目） |
 | `Vyline/apps/desktop/src/hooks/useVirtualList.ts` | offset 二分探索と `topSpacer`/`bottomSpacer` の推定ロジック（120-121 行目） |
 | `Vyline/apps/desktop/src/components/chat-area.tsx` | `topSpacer`/`bottomSpacer` の使用箇所（548, 580 行目） |
 
@@ -68,7 +68,7 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 | `E:\projects\vyline-perf-wt` | git worktree ルート（PR への修正はここにコミット） |
 | `E:\projects\Vyline` | メインツリー（無関係な未コミット作業があり触らない） |
 | `.pr-body.md`（worktree 直下） | PR 本文の一時ファイル、適用後に削除済み |
-| `backend/src/tools/lkbsProbe.ts` | 既存 untracked・biome エラー源。PR スコープ外として除外 |
+| `backend/src/tools/lkbsProbe.ts` | 既存 untracked・biome エラー源のため、PR スコープ外として除外 |
 | サブモジュール | plugin / protocol / themes / tools（worktree 側 init 済み） |
 
 ---
@@ -94,8 +94,8 @@ Chrome プロファイリング（localhost:5173）で検出されたフロン�
 
 | ファイル | 変更 |
 | ---------- | ------ |
-| `sidebar.tsx` | `hasMeasured` state 追加。実測行高取得後に `true` に。spacer 描画を `hasMeasured &&` でガード |
-| `useVirtualList.ts` | `hasMeasured = measuredTick.current > 0` を導出。spacer を `hasMeasured ? 計算値 : 0` に |
+| `sidebar.tsx` | `hasMeasured` state 追加し、実測行高取得後に `true` にし、spacer 描画を `hasMeasured &&` でガード |
+| `useVirtualList.ts` | `hasMeasured = measuredTick.current > 0` を導出し、spacer を `hasMeasured ? 計算値 : 0` に |
 
 ### 検証
 

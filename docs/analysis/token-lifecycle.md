@@ -22,16 +22,16 @@ LINE 側で端末認証そのものが剥奪された場合は refresh では復
 
 | 種類 | 用途 / スコープ | 保存 | 更新・失効時 |
 | --- | --- | --- | --- |
-| Primary auth/access token | Talk / Square など主要 RPC のログイン資格情報 | `data/accounts/<accountId>/credentials.json`。Windows は DPAPI (CurrentUser) で保護 | refresh token で自動更新。更新後は backend が新しい access token を再保存 |
-| Refresh token | V3 access token の更新 | `data/accounts/<accountId>/protocol.json` の `refreshToken` | `/EXT/auth/tokenrefresh/v1` で利用。LINE が新しい refresh token を返した場合は必ず置き換える |
+| Primary auth/access token | Talk / Square など主要 RPC のログイン資格情報 | `data/accounts/<accountId>/credentials.json` で、Windows は DPAPI (CurrentUser) で保護 | refresh token で自動更新し、更新後は backend が新しい access token を再保存 |
+| Refresh token | V3 access token の更新 | `data/accounts/<accountId>/protocol.json` の `refreshToken` | `/EXT/auth/tokenrefresh/v1` で利用し、LINE が新しい refresh token を返した場合は必ず置き換える |
 | `expire` | 次回 refresh を行う基準時刻（epoch seconds） | `protocol.json` の `expire` | `tokenIssueTimeEpochSec + durationUntilRefreshInSec` で更新 |
 | V3 token result | login / refresh が返す access / refresh / issue time / duration の組 | 個々の値を上記保存先へ分解して保存 | refresh のたびに更新 |
-| Email certificate | メールログイン時の端末証明 | `protocol.json` の `cert:<email>` | 有効なら再利用。端末認証失効時は再ログインが必要 |
-| QR certificate | QR ログイン時の端末証明 | `protocol.json` の `qrCert` | 有効なら再利用。端末認証失効時は再ログインが必要 |
+| Email certificate | メールログイン時の端末証明 | `protocol.json` の `cert:<email>` | 有効なら再利用し、端末認証失効時は再ログインが必要 |
+| QR certificate | QR ログイン時の端末証明 | `protocol.json` の `qrCert` | 有効なら再利用し、端末認証失効時は再ログインが必要 |
 | Channel `channelAccessToken` | Channel ID ごとの REST gateway | `protocol.json` の `channelToken:<channelId>` | 401 時に invalidate → 再発行 → 1 回だけ再試行 |
 | Channel response `token` | 一部 Channel RPC が返す互換フィールド | `channelAccessToken` が無い場合のみ fallback | gateway 用には `channelAccessToken` を優先 |
 | Request token | `issueRequestTokenWithAuthScheme` が発行する短寿命 token | 永続保存しない | Web / auto-login フロー単位で使い捨て |
-| E2EE / device secrets | E2EE 鍵・端末に紐づく protocol credential | `protocol.json` | token とは別ライフサイクル。移行時のみ暗号化 handoff に含める |
+| E2EE / device secrets | E2EE 鍵・端末に紐づく protocol credential | `protocol.json` | token とは別ライフサイクルで、移行時のみ暗号化 handoff に含める |
 
 ## Access / refresh token lifecycle
 

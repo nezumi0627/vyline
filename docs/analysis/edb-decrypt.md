@@ -62,10 +62,10 @@ bun run vyline:decrypt-edb -- --pid <LINE.exe PID> --accept-risk --edb <database
 | 項目 | 内容 |
 | --- | --- |
 | 形式 | wxSQLite3 風（page1 先頭 16B のみランダム、16–23 は平文ヘッダ、pageSize 4096） |
-| 実装 | LINE 独自改造。Kang et al. 論文の MD5×51 + RC4×20 + MD5×51 導出は **不一致** |
+| 実装 | LINE 独自改造で、Kang et al. 論文の MD5×51 + RC4×20 + MD5×51 導出は **不一致** |
 | CNG | 不使用（bcrypt フックで呼び出しなし） |
-| AES | ソフトウェア実装。T テーブルはあるが DB codec とは別物（アクセス監視で否定） |
-| I/O | NtReadFile（mmap なし）。読み込みバッファを **インプレース復号** する |
+| AES | ソフトウェア実装で、T テーブルはあるが DB codec とは別物（アクセス監視で否定） |
+| I/O | NtReadFile（mmap なし）で読み込みバッファを **インプレース復号** する |
 
 ### 動的解析のポイント
 
