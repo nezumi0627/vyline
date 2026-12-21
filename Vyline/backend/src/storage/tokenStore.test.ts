@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -8,10 +9,13 @@ const dataDir = await mkdtemp(join(tmpdir(), "vyline-token-store-"));
 if (process.platform !== "win32") await chmod(dataDir, 0o777);
 process.env.VYLINE_DATA_DIR = dataDir;
 const tokenStore = await import(`./tokenStore.ts?test=${crypto.randomUUID()}`);
+const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
+const { closeSqlite } = await import("./sqlite.js");
 // Windows exercises real DPAPI through several PowerShell processes per account.
 const credentialTestTimeout = process.platform === "win32" ? 60_000 : 20_000;
 
 afterAll(async () => {
+  closeSqlite();
   await rm(dataDir, { recursive: true, force: true });
 });
 
@@ -111,20 +115,14 @@ describe("tokenStore account isolation and handoff", () => {
     "encrypted handoff round-trips without exposing raw credentials",
     async () => {
       await tokenStore.saveToken("source", "primary-secret", { deviceMode: "IOSIPAD" });
-      const protocolPath = tokenStore.storagePathForAccount("source");
-      await mkdir(join(dataDir, "accounts", "source"), { recursive: true });
-      await writeFile(
-        protocolPath,
-        JSON.stringify({
-          refreshToken: "refresh-secret",
-          "channelToken:1": { channelAccessToken: "channel-secret" },
-        }),
-        "utf8",
+      await tokenStore.saveRefreshToken("source", "refresh-secret", 1890000000);
+      const sourceStorage = new ProtocolSqliteStorage(
+        "source",
+        tokenStore.storagePathForAccount("source"),
       );
-      if (process.platform !== "win32") {
-        await chmod(join(dataDir, "accounts", "source"), 0o777);
-        await chmod(protocolPath, 0o644);
-      }
+      await sourceStorage.set("channelToken:1", { channelAccessToken: "channel-secret" });
+      // Protocol credentials live in protocol_kv; no protocol.json is created.
+      expect(existsSync(tokenStore.storagePathForAccount("source"))).toBe(false);
 
       const bundle = await tokenStore.exportCredentialHandoff("source", "passphrase-123");
       const serialized = JSON.stringify(bundle);
@@ -133,7 +131,6 @@ describe("tokenStore account isolation and handoff", () => {
       expect(serialized).not.toContain("channel-secret");
       if (process.platform !== "win32") {
         expect(permissions((await stat(join(dataDir, "accounts", "source"))).mode)).toBe(0o700);
-        expect(permissions((await stat(protocolPath)).mode)).toBe(0o600);
       }
       await expect(
         tokenStore.importCredentialHandoff(bundle, "wrong-passphrase", "wrong"),
@@ -143,21 +140,20 @@ describe("tokenStore account isolation and handoff", () => {
       const restored = await tokenStore.getToken("restored");
       expect(restored?.authToken).toBe("primary-secret");
       expect(restored?.deviceMode).toBe("IOSIPAD");
-      const restoredProtocol = await readFile(tokenStore.storagePathForAccount("restored"), "utf8");
-      // The imported refresh token is upgraded to its encrypted form.
-      expect(restoredProtocol).not.toContain("refresh-secret");
-      expect(restoredProtocol).toContain("refreshTokenEncrypted");
-      expect(await tokenStore.getProtocolTokenState("restored")).toEqual({
-        hasRefreshToken: true,
+      const restoredStorage = new ProtocolSqliteStorage(
+        "restored",
+        tokenStore.storagePathForAccount("restored"),
+      );
+      expect(await restoredStorage.get("refreshToken")).toBe("refresh-secret");
+      expect(await restoredStorage.get("expire")).toBe(1890000000);
+      expect(await restoredStorage.get("channelToken:1")).toEqual({
+        channelAccessToken: "channel-secret",
       });
-      expect(restoredProtocol).toContain("channel-secret");
+      expect(existsSync(tokenStore.storagePathForAccount("restored"))).toBe(false);
       if (process.platform !== "win32") {
         const restoredDir = join(dataDir, "accounts", "restored");
         expect(permissions((await stat(restoredDir)).mode)).toBe(0o700);
         expect(permissions((await stat(join(restoredDir, "credentials.json"))).mode)).toBe(0o600);
-        expect(permissions((await stat(tokenStore.storagePathForAccount("restored"))).mode)).toBe(
-          0o600,
-        );
       }
     },
     credentialTestTimeout,
@@ -177,6 +173,32 @@ describe("tokenStore account isolation and handoff", () => {
       expect(bundle.schema).toBe("vyline-credential-handoff");
       await tokenStore.importCredentialHandoff(bundle, "abcdefgh1234", "handoff-restored");
       expect((await tokenStore.getToken("handoff-restored"))?.authToken).toBe("strength-secret");
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "refresh token lives in SQLite and never creates protocol.json",
+    async () => {
+      const account = "refresh-sqlite";
+      await tokenStore.saveToken(account, "auth-token", {});
+      await tokenStore.saveRefreshToken(account, "refresh-1", 1890000000);
+      expect(await tokenStore.getProtocolTokenState(account)).toEqual({
+        hasRefreshToken: true,
+        expire: 1890000000,
+      });
+      const storage = new ProtocolSqliteStorage(account, tokenStore.storagePathForAccount(account));
+      expect(await storage.get("refreshToken")).toBe("refresh-1");
+      expect(await storage.get("expire")).toBe(1890000000);
+      expect(existsSync(tokenStore.storagePathForAccount(account))).toBe(false);
+
+      await tokenStore.saveRefreshToken(account, "refresh-2");
+      expect(await tokenStore.getProtocolTokenState(account)).toEqual({
+        hasRefreshToken: true,
+        expire: 1890000000,
+      });
+      expect(await storage.get("refreshToken")).toBe("refresh-2");
+      expect(existsSync(tokenStore.storagePathForAccount(account))).toBe(false);
     },
     credentialTestTimeout,
   );
@@ -215,13 +237,116 @@ describe("tokenStore account isolation and handoff", () => {
       expect(await tokenStore.getProtocolTokenState("legacy-restored")).toEqual({
         hasRefreshToken: true,
       });
-      const restoredProtocol = await readFile(
+      // #547: 取り込み先は protocol_kv。平文が protocol.json に残ることはない。
+      const restoredStorage = new ProtocolSqliteStorage(
+        "legacy-restored",
         tokenStore.storagePathForAccount("legacy-restored"),
+      );
+      expect(await restoredStorage.get("refreshToken")).toBe("legacy-refresh-secret");
+      expect(existsSync(tokenStore.storagePathForAccount("legacy-restored"))).toBe(false);
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "legacy protocol.json migrates into SQLite on first use and is left untouched",
+    async () => {
+      const account = "legacy-protocol";
+      const protocolPath = tokenStore.storagePathForAccount(account);
+      await mkdir(join(dataDir, "accounts", account), { recursive: true });
+      const legacy = JSON.stringify({
+        refreshToken: "legacy-refresh",
+        expire: 1790000000,
+        "channelToken:9": { channelAccessToken: "legacy-channel" },
+      });
+      await writeFile(protocolPath, legacy, "utf8");
+
+      expect(await tokenStore.getProtocolTokenState(account)).toEqual({
+        hasRefreshToken: true,
+        expire: 1790000000,
+      });
+      const storage = new ProtocolSqliteStorage(account, protocolPath);
+      expect(await storage.get("refreshToken")).toBe("legacy-refresh");
+      expect(await storage.get("channelToken:9")).toEqual({
+        channelAccessToken: "legacy-channel",
+      });
+      // Migration is read-only w.r.t. the legacy file: it stays as the
+      // recoverable source until a later cleanup removes it.
+      expect(await readFile(protocolPath, "utf8")).toBe(legacy);
+
+      // A fresh save overwrites the migrated values; the file is not rewritten.
+      await tokenStore.saveRefreshToken(account, "fresh-refresh", 1890000000);
+      expect(await storage.get("refreshToken")).toBe("fresh-refresh");
+      expect(await readFile(protocolPath, "utf8")).toBe(legacy);
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "corrupt legacy protocol.json does not block refresh token save or read",
+    async () => {
+      const account = "corrupt-protocol";
+      const protocolPath = tokenStore.storagePathForAccount(account);
+      await mkdir(join(dataDir, "accounts", account), { recursive: true });
+      await writeFile(protocolPath, "{broken", "utf8");
+
+      await tokenStore.saveRefreshToken(account, "fresh-refresh", 1890000000);
+      expect(await tokenStore.getProtocolTokenState(account)).toEqual({
+        hasRefreshToken: true,
+        expire: 1890000000,
+      });
+      expect(await readFile(protocolPath, "utf8")).toBe("{broken");
+
+      // Fixing the file later still imports its remaining keys, and the
+      // directly written refresh token wins over any stale legacy value.
+      await writeFile(
+        protocolPath,
+        JSON.stringify({ refreshToken: "stale-refresh", recoveredKey: "recovered" }),
         "utf8",
       );
-      // #537: 保存時の refreshToken は暗号化されるため、平文はファイルに残らない。
-      expect(restoredProtocol).not.toContain("legacy-refresh-secret");
-      expect(restoredProtocol).toContain("refreshTokenEncrypted");
+      const storage = new ProtocolSqliteStorage(account, protocolPath);
+      expect(await storage.get("refreshToken")).toBe("fresh-refresh");
+      expect(await storage.get("recoveredKey")).toBe("recovered");
+      expect(await tokenStore.getProtocolTokenState(account)).toEqual({
+        hasRefreshToken: true,
+        expire: 1890000000,
+      });
+    },
+    credentialTestTimeout,
+  );
+
+  test(
+    "a foreign legacy protocol file stays the migration source and is not copied",
+    async () => {
+      const account = "foreign-protocol";
+      const foreignPath = join(dataDir, "legacy-protocol.json");
+      await writeFile(
+        foreignPath,
+        JSON.stringify({ refreshToken: "foreign-refresh", expire: 1790000000 }),
+        "utf8",
+      );
+      await mkdir(join(dataDir, "accounts", account), { recursive: true });
+      await writeFile(
+        join(dataDir, "accounts", account, "credentials.json"),
+        JSON.stringify({
+          authToken: "foreign-auth",
+          storageFile: foreignPath,
+          savedAt: "2026-08-29T00:00:00.000Z",
+        }),
+        "utf8",
+      );
+
+      const entry = await tokenStore.getToken(account);
+      expect(entry?.authToken).toBe("foreign-auth");
+      expect(entry?.storageFile).toBe(foreignPath);
+      expect(existsSync(tokenStore.storagePathForAccount(account))).toBe(false);
+
+      // The foreign file is the import source for the pre-refresh check.
+      expect(await tokenStore.getProtocolTokenState(account)).toEqual({
+        hasRefreshToken: true,
+        expire: 1790000000,
+      });
+      expect(await readFile(foreignPath, "utf8")).toContain("foreign-refresh");
     },
     credentialTestTimeout,
   );
@@ -256,9 +381,8 @@ describe("tokenStore account isolation and handoff", () => {
     "refresh token is stored encrypted and stays usable via protocol storage",
     async () => {
       await tokenStore.saveRefreshToken("refresh-acct", "refresh-plain-secret", 1_900_000_000);
-      const protocolRaw = await readFile(tokenStore.storagePathForAccount("refresh-acct"), "utf8");
-      expect(protocolRaw).not.toContain("refresh-plain-secret");
-      expect(protocolRaw).toContain("refreshTokenEncrypted");
+      // #547: protocol.json は作られない。平文は protocol_kv にも残らない。
+      expect(existsSync(tokenStore.storagePathForAccount("refresh-acct"))).toBe(false);
       expect(await tokenStore.getProtocolTokenState("refresh-acct")).toEqual({
         hasRefreshToken: true,
         expire: 1_900_000_000,
@@ -266,7 +390,7 @@ describe("tokenStore account isolation and handoff", () => {
 
       // The live protocol storage is synced, so the login flow finds it.
       const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
-      const { closeSqlite } = await import("./sqlite.js");
+      const { closeSqlite, sqlite } = await import("./sqlite.js");
       try {
         const storage = new ProtocolSqliteStorage(
           "refresh-acct",
@@ -274,6 +398,12 @@ describe("tokenStore account isolation and handoff", () => {
         );
         expect(await storage.get("refreshToken")).toBe("refresh-plain-secret");
         expect(await storage.get("expire")).toBe(1_900_000_000);
+        // Raw row is the encrypted envelope, never the plaintext secret.
+        const raw = sqlite
+          .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+          .get("refresh-acct", "refreshToken") as { value: string };
+        expect(raw.value).not.toContain("refresh-plain-secret");
+        expect(raw.value.startsWith("enc:v1:")).toBe(true);
       } finally {
         closeSqlite();
       }
@@ -286,21 +416,26 @@ describe("tokenStore account isolation and handoff", () => {
     async () => {
       const accountId = "refresh-legacy";
       await mkdir(join(dataDir, "accounts", accountId), { recursive: true });
-      await writeFile(
-        tokenStore.storagePathForAccount(accountId),
-        JSON.stringify({ refreshToken: "old-plain-refresh", expire: 1_800_000_000 }),
-        "utf8",
-      );
+      const legacy = JSON.stringify({
+        refreshToken: "old-plain-refresh",
+        expire: 1_800_000_000,
+      });
+      await writeFile(tokenStore.storagePathForAccount(accountId), legacy, "utf8");
       expect(await tokenStore.getProtocolTokenState(accountId)).toEqual({
         hasRefreshToken: true,
         expire: 1_800_000_000,
       });
-      // Saving a fresh token upgrades the file to the encrypted form.
+      // Saving a fresh token does not rewrite the legacy file (#547: the
+      // file stays as the frozen recoverable source); the fresh token
+      // lives encrypted in protocol_kv.
       await tokenStore.saveRefreshToken(accountId, "new-refresh-secret");
-      const protocolRaw = await readFile(tokenStore.storagePathForAccount(accountId), "utf8");
-      expect(protocolRaw).not.toContain("old-plain-refresh");
-      expect(protocolRaw).not.toContain("new-refresh-secret");
-      expect(protocolRaw).toContain("refreshTokenEncrypted");
+      expect(await readFile(tokenStore.storagePathForAccount(accountId), "utf8")).toBe(legacy);
+      const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
+      const storage = new ProtocolSqliteStorage(
+        accountId,
+        tokenStore.storagePathForAccount(accountId),
+      );
+      expect(await storage.get("refreshToken")).toBe("new-refresh-secret");
     },
     credentialTestTimeout,
   );

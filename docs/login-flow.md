@@ -138,7 +138,8 @@ i32/i64: [zigzag varint]
 ```text
 Vyline/backend/data/accounts/<accountId>/
   credentials.json  # primary access token + session metadata
-  protocol.json     # refreshToken / expire / cert / qrCert / channel / E2EE 等
+  protocol.json     # 旧 protocol storage。初回アクセス時に一度だけ protocol_kv へ移行する移行元で、もう書き込まない
+Vyline/backend/data/vyline.sqlite  # protocol_kv: refreshToken / expire / cert / qrCert / channel / E2EE 等
 ```
 
 Windows の primary access token は DPAPI CurrentUser で保護する。

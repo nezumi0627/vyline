@@ -22,16 +22,16 @@ LINE 側で端末認証そのものが剥奪された場合は refresh では復
 
 | 種類 | 用途 / スコープ | 保存 | 更新・失効時 |
 | --- | --- | --- | --- |
-| Primary auth/access token | Talk / Square など主要 RPC のログイン資格情報 | `data/accounts/<accountId>/credentials.json` で、Windows は DPAPI (CurrentUser) で保護 | refresh token で自動更新し、更新後は backend が新しい access token を再保存 |
-| Refresh token | V3 access token の更新 | `data/accounts/<accountId>/protocol.json` の `refreshToken` | `/EXT/auth/tokenrefresh/v1` で利用し、LINE が新しい refresh token を返した場合は必ず置き換える |
-| `expire` | 次回 refresh を行う基準時刻（epoch seconds） | `protocol.json` の `expire` | `tokenIssueTimeEpochSec + durationUntilRefreshInSec` で更新 |
+| Primary auth/access token | Talk / Square など主要 RPC のログイン資格情報 | `data/accounts/<accountId>/credentials.json`。Windows は DPAPI (CurrentUser) で保護 | refresh token で自動更新。更新後は backend が新しい access token を再保存 |
+| Refresh token | V3 access token の更新 | SQLite `protocol_kv` の `refreshToken`（暗号化して保存。旧 `protocol.json` は初回アクセス時に一度だけ移行する移行元） | `/EXT/auth/tokenrefresh/v1` で利用。LINE が新しい refresh token を返した場合は必ず置き換える |
+| `expire` | 次回 refresh を行う基準時刻（epoch seconds） | `protocol_kv` の `expire` | `tokenIssueTimeEpochSec + durationUntilRefreshInSec` で更新 |
 | V3 token result | login / refresh が返す access / refresh / issue time / duration の組 | 個々の値を上記保存先へ分解して保存 | refresh のたびに更新 |
-| Email certificate | メールログイン時の端末証明 | `protocol.json` の `cert:<email>` | 有効なら再利用し、端末認証失効時は再ログインが必要 |
-| QR certificate | QR ログイン時の端末証明 | `protocol.json` の `qrCert` | 有効なら再利用し、端末認証失効時は再ログインが必要 |
-| Channel `channelAccessToken` | Channel ID ごとの REST gateway | `protocol.json` の `channelToken:<channelId>` | 401 時に invalidate → 再発行 → 1 回だけ再試行 |
+| Email certificate | メールログイン時の端末証明 | `protocol_kv` の `cert:<email>` | 有効なら再利用。端末認証失効時は再ログインが必要 |
+| QR certificate | QR ログイン時の端末証明 | `protocol_kv` の `qrCert` | 有効なら再利用。端末認証失効時は再ログインが必要 |
+| Channel `channelAccessToken` | Channel ID ごとの REST gateway | `protocol_kv` の `channelToken:<channelId>` | 401 時に invalidate → 再発行 → 1 回だけ再試行 |
 | Channel response `token` | 一部 Channel RPC が返す互換フィールド | `channelAccessToken` が無い場合のみ fallback | gateway 用には `channelAccessToken` を優先 |
 | Request token | `issueRequestTokenWithAuthScheme` が発行する短寿命 token | 永続保存しない | Web / auto-login フロー単位で使い捨て |
-| E2EE / device secrets | E2EE 鍵・端末に紐づく protocol credential | `protocol.json` | token とは別ライフサイクルで、移行時のみ暗号化 handoff に含める |
+| E2EE / device secrets | E2EE 鍵・端末に紐づく protocol credential | `protocol_kv` | token とは別ライフサイクル。移行時のみ暗号化 handoff に含める |
 
 ## Access / refresh token lifecycle
 
@@ -39,8 +39,8 @@ LINE 側で端末認証そのものが剥奪された場合は refresh では復
 QR / Email login
   └─ V3 token result
       ├─ accessToken ──────────────> credentials.json (DPAPI on Windows)
-      ├─ refreshToken ─────────────> protocol.json
-      └─ issue time + duration ────> protocol.json: expire
+      ├─ refreshToken ─────────────> protocol_kv (`refreshToken`)
+      └─ issue time + duration ────> protocol_kv (`expire`)
 
 Vyline startup
   ├─ expire が十分先 ──────────────> 保存済み access token で復元
@@ -72,14 +72,14 @@ backend の token watcher は次の方針で動く。
 - refresh 判定間隔: 60 秒
 - refresh lead: 既定は `expire` の 7 日前。設定 > ログイン・セッションから 30日前 / 7日前 / 3日前 / 1日前 / 6時間前 / 1時間前を選択可能
 - refresh 失敗時の background retry: 5 分後
-- 成功時: access token を `credentials.json` に保存し、rotated refresh token と `expire` は `protocol.json` に保存
+- 成功時: access token を `credentials.json` に保存し、rotated refresh token と `expire` は `protocol_kv` に保存
 - request-level refresh: background retry とは独立して protocol request 層が処理
 
 Vyline を refresh lead の期間中ずっと起動しておく必要はない。起動時にも同じ設定値で `expire` を確認し、更新タイミングを過ぎていれば保存済み refresh token で更新してから通常のセッション復元へ進む。
 
 ## Startup recovery
 
-保存済みセッション復元時は `protocol.json` を確認する。
+保存済みセッション復元時は `protocol_kv` を確認する。
 
 - refresh token があり、`expire` が設定した refresh lead 以内: access token を使う前に refresh
 - refresh token が無い: 保存済み access token で通常復元
@@ -144,7 +144,7 @@ access token がまだ有効ならそのまま復元し、期限到来または 
 
 Vyline はすでに以下を実装している。
 
-- QR / email V3 login で `refreshToken` と `expire` を `protocol.json` に保存する。
+- QR / email V3 login で `refreshToken` と `expire` を `protocol_kv` に保存する。
 - request 層で `MUST_REFRESH_V3_TOKEN` を検出すると `tryRefreshToken()` を呼び、元リクエストを再試行する。
 - refresh 成功時に新しい `accessToken` / `expire` と、返された場合はローテーション後の `refreshToken` を保存する。
 - access token が変化すると backend の token watcher が `credentials.json` を更新する。
@@ -162,7 +162,7 @@ saved accessToken があり、まだ利用可能
 expire 到来 / MUST_REFRESH_V3_TOKEN / token expiry
   -> saved refreshToken で refresh
   -> new accessToken を credentials.json に保存
-  -> rotated refreshToken があれば protocol.json に保存
+  -> rotated refreshToken があれば protocol_kv に保存
   -> expire 更新
   -> session 続行
 
@@ -189,7 +189,7 @@ NOT_AUTHORIZED_DEVICE / AUTHENTICATION_DIVESTED_BY_OTHER_DEVICE
 
 `ChannelTokenManager` がアカウントの protocol storage を正本として管理する。
 
-1. メモリ → `protocol.json` の順で既存 `channelAccessToken` を探す。
+1. メモリ → `protocol_kv` の順で既存 `channelAccessToken` を探す。
 2. 無ければ `issueChannelToken` を優先して発行する。
 3. 承認が必要、または usable token が返らない場合だけ `approveChannelAndIssueChannelToken` を使う。
 4. 同一 channel の同時発行は 1 本へまとめる。
@@ -218,7 +218,8 @@ backend/data/
   accounts/
     <accountId>/
       credentials.json   # primary auth token (Windows: DPAPI) + session metadata
-      protocol.json      # refresh/expire/cert/channel/E2EE/device protocol KV
+      protocol.json      # 旧 protocol storage。初回アクセス時に一度だけ protocol_kv へ移行する移行元で、tokenStore からはもう書き込まない
+  vyline.sqlite          # protocol_kv: refresh/expire/cert/channel/E2EE/device protocol KV
   tokens.json            # legacy: read/migration only
   backups/               # chats/messages/media only; credentials are excluded
 ```
@@ -240,7 +241,7 @@ backend/data/
 - 読み取り時は旧バンドルとの後方互換を維持する：12 文字要件の導入前に
   8 文字で作られたバンドルも同じ passphrase で復号できる。強度チェックを
   読み取りに適用して既存バンドルを無効化しないこと。
-- primary auth token、session metadata、`protocol.json` 全体を暗号化 payload に含める。
+- primary auth token、session metadata、`protocol_kv` 全体を暗号化 payload に含める。
 - bundle JSON 自体には raw auth / refresh / channel token を平文で含めない。
 
 内部 API:
@@ -253,7 +254,7 @@ backend/data/
 
 - raw token、refresh token、certificate、E2EE key をログへ出さない。
 - Windows の primary access token は DPAPI CurrentUser で保護する。
-- `protocol.json` は認証情報を含むため、公開・commit・Issue 添付を禁止する。
+- 認証情報（`credentials.json`、`vyline.sqlite` 内の `protocol_kv`、旧 `protocol.json`）は公開・commit・Issue 添付を禁止する。
 - 通常の VylineBackup には credentials を含めない。
 - 別環境へ移す場合は encrypted credential handoff を使う。
 - `/v1/` API Bearer token と LINE auth token を混同しない。
