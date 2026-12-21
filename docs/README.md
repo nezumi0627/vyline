@@ -48,6 +48,7 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [distribution.md](./distribution.md) | 配布、アップデーター、リリース手順 |
 | [versioning.md](./versioning.md) | プロダクトと workspace のバージョン |
 | [security/threat-model.md](./security/threat-model.md) | 信頼境界と攻撃面 |
+| [security/forward-secrecy.md](./security/forward-secrecy.md) | E2EE に前方秘匿性がないことと緩和策 |
 | [security/findings-2026-08-31.md](./security/findings-2026-08-31.md) | 2026-08-31 のセキュリティ監査結果 |
 
 ## API
