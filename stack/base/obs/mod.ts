@@ -761,7 +761,7 @@ export class LineObs {
       rawData, undefined, oType === "video" ? "video" : "file",
     );
     const tempId = "reqid-" + crypto.randomUUID();
-    const edata = new Blob([encryptedData]);
+    const edata = new Blob([new Uint8Array(encryptedData)]);
     const { objId } = await this.uploadObjectForService({
       data: edata,
       oType: "file",
@@ -775,8 +775,7 @@ export class LineObs {
           Buffer.from(await preview.arrayBuffer()),
           Buffer.from(keyMaterial, "base64"),
         );
-        // @ts-expect-error: Buffer is a valid BlobPart at runtime
-        previewEdata = new Blob([enc.encryptedData]);
+        previewEdata = new Blob([new Uint8Array(enc.encryptedData)]);
       } else {
         previewEdata = edata;
       }

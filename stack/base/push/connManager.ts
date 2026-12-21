@@ -184,7 +184,7 @@ export class ConnManager {
     idBuf[1] = id & 0xff;
     let methodName: string | undefined;
     // build payload body depending on serviceType
-    let req = new Uint8Array(0);
+    let req: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     if (serviceType === 3) {
       // fetchMyEvents - delegate to client generator
       req = cl.thrift.writeThrift(

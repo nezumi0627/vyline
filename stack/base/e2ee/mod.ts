@@ -1075,7 +1075,7 @@ export class E2EE {
       await globalThis.crypto.subtle.encrypt(
         {
           name: "AES-CTR",
-          counter: nonce,
+          counter: new Uint8Array(nonce),
           length: 32,
         },
         await globalThis.crypto.subtle.importKey(
