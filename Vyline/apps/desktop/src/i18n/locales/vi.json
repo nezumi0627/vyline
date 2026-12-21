@@ -1052,5 +1052,13 @@
   "復号済みのE2EEメッセージを再取得のたびに復号し直さないよう改善": "復号済みのE2EEメッセージを再取得のたびに復号し直さないよう改善",
   "認証まわりとLANゲートの整理、LAN平文HTTPの方針を明記": "認証まわりとLANゲートの整理、LAN平文HTTPの方針を明記",
   "デッドコードの除去、重複した処理の統合、バージョン比較などの細かなバグを修正": "デッドコードの除去、重複した処理の統合、バージョン比較などの細かなバグを修正",
-  "ドキュメントの誤り・古い手順・バージョン表記を修正": "ドキュメントの誤り・古い手順・バージョン表記を修正"
+  "ドキュメントの誤り・古い手順・バージョン表記を修正": "ドキュメントの誤り・古い手順・バージョン表記を修正",
+  "自分の暗号化鍵がサーバーと一致しません": "Khóa mã hóa của bạn không khớp với máy chủ",
+  "このアカウントの暗号化鍵（鍵 ID {{id}}）が、サーバーに登録されている公開鍵と一致しませんでした。この鍵は保存されていないため、送信にはサーバーと一致する別の鍵が使われます。一致する鍵がない場合、送信できないことがあります。": "Khóa mã hóa của tài khoản này (ID khóa {{id}}) không khớp với khóa công khai đã đăng ký trên máy chủ. Khóa này không được lưu, vì vậy việc gửi sẽ dùng một khóa khác khớp với máy chủ. Nếu không có khóa nào khớp, việc gửi có thể thất bại.",
+  "鍵の状態を再確認する": "Kiểm tra lại trạng thái khóa",
+  "送信鍵として鍵 ID {{senderId}} を確認しましたが、鍵 ID {{id}} の不一致は残っています。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Đã xác nhận khóa ID {{senderId}} làm khóa gửi, nhưng sự không khớp của khóa ID {{id}} vẫn còn. Hãy nhập lại khóa từ LINE Desktop hoặc đăng nhập lại.",
+  "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Không tìm thấy khóa nào khớp. Hãy nhập lại khóa từ LINE Desktop hoặc đăng nhập lại.",
+  "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Không thể xác minh khóa mã hóa (ID khóa {{id}}). Khóa sẽ được kiểm tra lại sau khi đăng nhập.",
+  "詳細": "Chi tiết",
+  "鍵 ID {{id}}": "ID khóa {{id}}"
 }

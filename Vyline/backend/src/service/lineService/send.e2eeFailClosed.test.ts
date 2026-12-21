@@ -71,7 +71,10 @@ mock.module("../../line/clientManager.js", () => ({
 const realProtocol = await import("@vyline/protocol");
 mock.module("@vyline/protocol", () => ({
   ...realProtocol,
-  ensureValidE2EEIdentity: async () => ({}),
+  // ensureValidE2EEIdentity はここではモックしない。bun:test の mock.module
+  // は同一プロセスの全テストファイルに漏れるため、{} を返すスタブが
+  // e2eeSelfKey.test.ts の recheck テスト（実関数が必要）を壊していた。
+  // このファイルの送信テストは sender-key 回転パスに入らないため実関数で問題ない。
   ensureGroupKeyById: async () => {},
   recreateE2EEGroupKey: async () => {
     if (recreateError) throw recreateError;

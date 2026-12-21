@@ -395,6 +395,182 @@ export async function ensureE2EEIdentityCached(
   e2eeIdentityEnsuredAt.set(accountId, true);
 }
 
+// ─── E2EE 自己鍵の状態 (#541 イベントの UI 配線) ─────────────
+
+import { getE2EEKeyEvents } from "../../line/e2eeKeyEvents.js";
+
+export type SelfKeyMismatch = {
+  keyId: number | string;
+  reason: string;
+};
+
+export type SelfKeyUnverified = {
+  keyId: number | string;
+  reason: string;
+  /** イベント受信時刻 (ms epoch)。 */
+  at: number;
+};
+
+export type SelfKeyStatus = {
+  /** サーバ登録と不一致の保存鍵。送信鍵には選ばれない。 */
+  mismatches: SelfKeyMismatch[];
+  /** 照合不能のため未検証で保存された鍵。 */
+  unverified: SelfKeyUnverified[];
+  /** サーバ登録 keyId 一覧。照合 RPC 失敗時は null（再照合できていない）。 */
+  serverKeyIds: number[] | null;
+  /** サーバと一致を確認したローカル鍵の keyId 一覧。 */
+  matchedKeyIds: (number | string)[];
+};
+
+type ServerPublicKeyEntry = {
+  keyId?: number;
+  keyData?: string | Uint8Array;
+  2?: number;
+  4?: string | Uint8Array;
+};
+
+function serverKeyIdOf(entry: ServerPublicKeyEntry): number | null {
+  const id = Number(entry.keyId ?? entry[2]);
+  return Number.isFinite(id) ? id : null;
+}
+
+function serverKeyDataOf(entry: ServerPublicKeyEntry): Buffer | null {
+  const data = entry.keyData ?? entry[4];
+  if (data == null) return null;
+  return typeof data === "string" ? Buffer.from(data) : Buffer.from(data);
+}
+
+/**
+ * 自己鍵の現在状態を返す。#541 のイベントはログイン時の keychain 取り込みで
+ * 発火するため backend リスナーでは拾えない場合があり、ここで保存鍵と
+ * サーバ登録鍵を再照合して補う。再照合が確定した結果が、記録されたイベント
+ * より優先される（一致が確認できれば mismatch / unverified を落とす）。
+ */
+export async function getSelfKeyStatusForAccount(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  accountId: string,
+): Promise<SelfKeyStatus> {
+  const recorded = getE2EEKeyEvents(accountId);
+  let serverKeys: ServerPublicKeyEntry[] | null = null;
+  try {
+    serverKeys = (await client.base.talk.getE2EEPublicKeys()) as ServerPublicKeyEntry[];
+  } catch (err) {
+    log.warn(
+      { accountId, err: err instanceof Error ? err.message : String(err) },
+      "self key status: getE2EEPublicKeys failed — returning recorded events only",
+    );
+  }
+  if (!serverKeys) {
+    return {
+      mismatches: recorded.mismatch
+        ? [
+            {
+              keyId: recorded.mismatch.keyId,
+              reason: recorded.mismatch.reason || "privKey does not match server-registered pubKey",
+            },
+          ]
+        : [],
+      unverified: recorded.unverified
+        ? [
+            {
+              keyId: recorded.unverified.keyId,
+              reason: recorded.unverified.reason,
+              at: recorded.unverified.at,
+            },
+          ]
+        : [],
+      serverKeyIds: null,
+      matchedKeyIds: [],
+    };
+  }
+
+  const serverKeyIds: number[] = [];
+  const mismatches: SelfKeyMismatch[] = [];
+  const matchedKeyIds: (number | string)[] = [];
+  for (const entry of serverKeys) {
+    const keyId = serverKeyIdOf(entry);
+    const serverPub = serverKeyDataOf(entry);
+    if (keyId === null || !serverPub || serverPub.length === 0) continue;
+    serverKeyIds.push(keyId);
+    let raw: unknown;
+    try {
+      raw = await client.base.storage.get(`e2eeKeys:${keyId}`);
+    } catch {
+      continue;
+    }
+    if (typeof raw !== "string") continue;
+    let priv: Buffer | null = null;
+    try {
+      const parsed = JSON.parse(raw) as { privKey?: unknown };
+      if (typeof parsed.privKey === "string") priv = Buffer.from(parsed.privKey, "base64");
+    } catch {
+      continue;
+    }
+    if (!priv || priv.length === 0) continue;
+    let ok = false;
+    try {
+      ok = client.base.e2ee.verifyE2EEKeyPair(priv, serverPub);
+    } catch {
+      continue;
+    }
+    if (ok) matchedKeyIds.push(keyId);
+    else {
+      mismatches.push({
+        keyId,
+        reason: "privKey does not match server-registered pubKey",
+      });
+    }
+  }
+
+  const matchedSet = new Set(matchedKeyIds.map(String));
+  const mismatchSet = new Set(mismatches.map((m) => String(m.keyId)));
+  const serverSet = new Set(serverKeyIds.map(String));
+  const unverified: SelfKeyUnverified[] = [];
+  if (recorded.unverified) {
+    const id = String(recorded.unverified.keyId);
+    // 一致が確認できた鍵は未確認ではない。mismatch が確定した鍵も unverified ではない。
+    if (!matchedSet.has(id) && !mismatchSet.has(id)) {
+      unverified.push({
+        keyId: recorded.unverified.keyId,
+        reason: recorded.unverified.reason,
+        at: recorded.unverified.at,
+      });
+    }
+  }
+  // 記録された mismatch のうち、再照合で mismatch として出なかったものは、
+  // サーバ登録が残っている場合に限り維持する（保存鍵の削除・差し替えで
+  // 再照合が判定不能になった場合の取りこぼし防止）。
+  if (recorded.mismatch) {
+    const id = String(recorded.mismatch.keyId);
+    if (!matchedSet.has(id) && !mismatchSet.has(id) && serverSet.has(id)) {
+      mismatches.push({
+        keyId: recorded.mismatch.keyId,
+        reason: recorded.mismatch.reason || "privKey does not match server-registered pubKey",
+      });
+    }
+  }
+  return { mismatches, unverified, serverKeyIds, matchedKeyIds };
+}
+
+/**
+ * 自己鍵の再確認（ダイアログの [鍵の状態を再確認する]）。
+ * ensureValidE2EEIdentity は新規登録しない（forceNewSenderKey /
+ * allowRegisterNewKey を渡さない）ため、スマホ公式のレターシーリングを
+ * 壊さない。送信鍵の選び直しと status の再取得まで行う。
+ */
+export async function recheckSelfKeyForAccount(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  accountId: string,
+): Promise<{
+  identity: import("@vyline/protocol").E2EEIdentityStatus;
+  status: SelfKeyStatus;
+}> {
+  const identity = await ensureValidE2EEIdentity(client, {});
+  e2eeIdentityEnsuredAt.set(accountId, true);
+  const status = await getSelfKeyStatusForAccount(client, accountId);
+  return { identity, status };
+}
+
 function protocolErrorText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (!error || typeof error !== "object") return message;

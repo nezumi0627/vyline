@@ -2,6 +2,8 @@ import { tr as uiText } from "@/i18n";
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Sidebar } from "@/components/sidebar";
+import { E2EESelfKeyBanner } from "@/components/e2ee-self-key-banner";
+import { E2EESelfKeyDialog } from "@/components/e2ee-self-key-dialog";
 import { cn } from "@/lib/utils";
 
 const UpdaterPage = lazy(() =>
@@ -80,85 +82,90 @@ function ChatShellBase() {
   }, [dragging, onMove]);
 
   return (
-    <div
-      ref={shellRef}
-      className="vy-chat-shell flex h-dvh overflow-hidden bg-[var(--vy-bg)]"
-      style={{ ["--sb-w" as string]: `${sidebarWidth}px` }}
-    >
-      {/* Sidebar */}
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--vy-bg)]">
+      {/* #541: E2EE 自己鍵のアカウント単位バナー。トーク単位にはできないためシェル最上部。 */}
+      <E2EESelfKeyBanner />
+      <E2EESelfKeyDialog />
       <div
-        className={cn(
-          "vy-chat-sidebar-pane h-full shrink-0 md:w-[var(--sb-w)]",
-          collapsed
-            ? "hidden"
-            : activeChatId || squareRoom
-              ? "hidden w-full md:block"
-              : "block w-full",
-        )}
+        ref={shellRef}
+        className="vy-chat-shell flex min-h-0 flex-1 overflow-hidden bg-[var(--vy-bg)]"
+        style={{ ["--sb-w" as string]: `${sidebarWidth}px` }}
       >
-        <Sidebar />
-      </div>
-
-      {/* drag handle (desktop only, when sidebar visible) */}
-      {!collapsed && (
+        {/* Sidebar */}
         <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={uiText("サイドバーの幅を調整（ダブルクリックでリセット）")}
-          onMouseDown={() => setDragging(true)}
-          onTouchStart={() => setDragging(true)}
-          onDoubleClick={() => setSidebarWidth(360)}
           className={cn(
-            "group hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-[var(--vy-border)] transition-colors hover:bg-[var(--vy-accent)] md:flex",
-            dragging && "bg-[var(--vy-accent)]",
+            "vy-chat-sidebar-pane h-full shrink-0 md:w-[var(--sb-w)]",
+            collapsed
+              ? "hidden"
+              : activeChatId || squareRoom
+                ? "hidden w-full md:block"
+                : "block w-full",
           )}
         >
-          <span className="h-8 w-0.5 rounded-full bg-[var(--vy-text-dim)] opacity-40 transition-opacity group-hover:opacity-0" />
+          <Sidebar />
         </div>
-      )}
 
-      <div
-        className={cn(
-          "vy-chat-pane relative h-full min-w-0 flex-1",
-          activeChatId || squareRoom ? "flex" : "hidden md:flex",
-        )}
-      >
-        {screen === "updater" ? (
-          <Suspense fallback={null}>
-            <UpdaterPage />
-          </Suspense>
-        ) : squareRoom ? (
-          <Suspense fallback={null}>
-            <SquareChatPane
-              room={squareRoom}
-              squareName={squareRoom.squareName}
-              onBack={() => setSquareRoom(null)}
-            />
-          </Suspense>
-        ) : activeChatId ? (
-          <Suspense fallback={null}>
-            <ChatArea />
-          </Suspense>
-        ) : (
+        {/* drag handle (desktop only, when sidebar visible) */}
+        {!collapsed && (
           <div
-            className="hidden flex-1 items-center justify-center bg-[var(--vy-chat-bg)] md:flex"
-            data-pattern="0"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={uiText("サイドバーの幅を調整（ダブルクリックでリセット）")}
+            onMouseDown={() => setDragging(true)}
+            onTouchStart={() => setDragging(true)}
+            onDoubleClick={() => setSidebarWidth(360)}
+            className={cn(
+              "group hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-[var(--vy-border)] transition-colors hover:bg-[var(--vy-accent)] md:flex",
+              dragging && "bg-[var(--vy-accent)]",
+            )}
           >
-            <div className="flex flex-col items-center gap-3 text-center">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--vy-surface-2)] text-3xl opacity-60">
-                {uiText("💬")}{" "}
-              </span>
-              <div>
-                <p className="text-sm font-medium text-[var(--vy-text-dim)]">
-                  {uiText("チャットを選択してください")}{" "}
-                </p>
-                <p className="mt-1 text-xs text-[var(--vy-text-dim)]">
-                  {uiText("左のリストからトークを開くか、新しい会話を始めましょう")}{" "}
-                </p>
-              </div>
-            </div>
+            <span className="h-8 w-0.5 rounded-full bg-[var(--vy-text-dim)] opacity-40 transition-opacity group-hover:opacity-0" />
           </div>
         )}
+
+        <div
+          className={cn(
+            "vy-chat-pane relative h-full min-w-0 flex-1",
+            activeChatId || squareRoom ? "flex" : "hidden md:flex",
+          )}
+        >
+          {screen === "updater" ? (
+            <Suspense fallback={null}>
+              <UpdaterPage />
+            </Suspense>
+          ) : squareRoom ? (
+            <Suspense fallback={null}>
+              <SquareChatPane
+                room={squareRoom}
+                squareName={squareRoom.squareName}
+                onBack={() => setSquareRoom(null)}
+              />
+            </Suspense>
+          ) : activeChatId ? (
+            <Suspense fallback={null}>
+              <ChatArea />
+            </Suspense>
+          ) : (
+            <div
+              className="hidden flex-1 items-center justify-center bg-[var(--vy-chat-bg)] md:flex"
+              data-pattern="0"
+            >
+              <div className="flex flex-col items-center gap-3 text-center">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--vy-surface-2)] text-3xl opacity-60">
+                  {uiText("💬")}{" "}
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-[var(--vy-text-dim)]">
+                    {uiText("チャットを選択してください")}{" "}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--vy-text-dim)]">
+                    {uiText("左のリストからトークを開くか、新しい会話を始めましょう")}{" "}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

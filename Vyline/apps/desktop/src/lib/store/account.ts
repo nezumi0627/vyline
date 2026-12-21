@@ -70,6 +70,9 @@ export function createAccountSlice(
           initialChatScrollPending: false,
           initialChatScrollMode: null,
           memberProfile: null,
+          e2eeSelfKeyMismatch: null,
+          e2eeSelfKeyDialogOpen: false,
+          e2eeSelfKeyUnverified: null,
           readWatermarks: {},
           announcements: {},
           readDisabledMids: {},
@@ -80,6 +83,9 @@ export function createAccountSlice(
         set({ accountId: id });
       }
       if (id) void get().syncChatLocks();
+      // #541 の自己鍵イベントはログイン時に発火するため、push だけでは
+      // 拾えない。アカウント有効化時に現在状態を取得して反映する。
+      if (id) void get().syncE2EESelfKeyStatus();
     },
 
     resetAccountData: () =>
@@ -96,6 +102,9 @@ export function createAccountSlice(
           loadingMessages: false,
           profileDrawerOpen: false,
           memberProfile: null,
+          e2eeSelfKeyMismatch: null,
+          e2eeSelfKeyDialogOpen: false,
+          e2eeSelfKeyUnverified: null,
           announcements: {},
           drafts: {},
           draftSticons: {},

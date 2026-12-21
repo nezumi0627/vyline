@@ -2169,6 +2169,32 @@ const routes: Array<[string, Method, OpSpec]> = [
     },
   ],
   [
+    "/api/line/{accountId}/e2ee/self-key",
+    "get",
+    {
+      op: "getSelfKeyStatus",
+      summary: "E2EE 自己鍵の照合状態を取得",
+      description:
+        "Vyline 拡張。#541 の e2ee:keyMismatch / e2ee:keyUnverified の現在状態。保存鍵とサーバ登録鍵を再照合する。",
+      tags: ["misc"],
+      params: [acc],
+      responses: { "200": jsonRes("自己鍵の照合状態") },
+    },
+  ],
+  [
+    "/api/line/{accountId}/e2ee/self-key/recheck",
+    "post",
+    {
+      op: "recheckSelfKey",
+      summary: "E2EE 自己鍵の再確認",
+      description:
+        "Vyline 拡張。ensureValidE2EEIdentity を再実行し（新規登録しない）、照合状態を返す。",
+      tags: ["misc"],
+      params: [acc],
+      responses: { "200": jsonRes("再確認結果と照合状態") },
+    },
+  ],
+  [
     "/api/line/{accountId}/restore/desktop",
     "post",
     {
