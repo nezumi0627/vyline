@@ -34,6 +34,7 @@ import {
 } from "../line/clientManager.js";
 import {
   deleteToken,
+  deleteAccountProtocolData,
   loadTokens,
   listSavedSessions,
   saveRefreshToken,
@@ -154,6 +155,16 @@ function setEmailLoginState(accountId: string, state: Omit<EmailLoginState, "exp
 
 async function deleteAccountCredentials(accountId: string): Promise<void> {
   await Promise.all([deleteToken(accountId), deleteToken(`${accountId}:content`)]);
+  // ライブクライアントが残っている場合（保存セッションだけ削除して
+  // 実行中セッションは維持する DELETE /sessions/:id）は protocol_kv を
+  // 残す。ライブクライアントはここからトークンをリフレッシュするため。
+  // ライブがいない場合は資格情報の残骸も消す。後のログアウト時には
+  // removeClient 側が保存セッション無しを検出して同様に消す。
+  if (!listAccounts().includes(accountId)) {
+    await deleteAccountProtocolData(accountId).catch((err) => {
+      log.warn({ accountId, err }, "account protocol data could not be deleted");
+    });
+  }
 }
 const WINDOWS_TOKEN_SCAN_TTL_MS = 2 * 60 * 1000;
 const windowsTokenScans = new Map<
