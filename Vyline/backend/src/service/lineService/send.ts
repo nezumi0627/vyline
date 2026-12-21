@@ -35,6 +35,8 @@ import {
   isSenderKeyError,
   markNoE2eePeer,
   noE2eePeers,
+  PlainSendConfirmRequiredError,
+  type PlainSendReason,
 } from "./e2ee.js";
 import { chatsCache, invalidateBoxCursorCache, invalidateMessageBoxesCache } from "./chatCache.js";
 import { fetchPremiumStatus } from "./contacts.js";
@@ -82,7 +84,15 @@ interface SendMessageOptions {
   contentMetadata?: Record<string, string>;
   /** ミュート（サイレント）送信: contentMetadata に NOTIFICATION_DISABLED="true" を付与 */
   mute?: boolean;
+  /**
+   * 平文フォールバックの明示許可。なしの場合、E2EE が使えないときは
+   * PlainSendConfirmRequiredError を投げて平文では送らない (fail-closed)。
+   */
+  allowPlain?: boolean;
 }
+
+/** 送信結果。`e2ee: false` は平文で送信されたことを意味する（未送信の場合は true）。 */
+export type SendResult = { message: Message | null; e2ee: boolean };
 
 async function rememberSentRaw(
   accountId: string,
@@ -127,7 +137,7 @@ export async function sendMessage(
   chatMid: string,
   text: string,
   opts: SendMessageOptions = {},
-): Promise<Message | null> {
+): Promise<SendResult> {
   await assertChatUnlocked(accountId, chatMid);
   // ブロック中の友だちには送信しない（サーバ側でも防ぐ）
   if (chatMid.startsWith("u")) {
@@ -136,7 +146,7 @@ export async function sendMessage(
     });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "send blocked: user is blocked");
-      return null;
+      return { message: null, e2ee: true };
     }
   }
   return runSendRpc(accountId, async () => {
@@ -146,6 +156,8 @@ export async function sendMessage(
     const isGroupLike = chatMid.startsWith("c") || chatMid.startsWith("r");
     const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
     let skipE2ee = noE2eePeers.has(e2eeKey);
+    // 平文に落とす場合の確認要求理由（既知の非 E2EE 相手が既定）。
+    let plainReason: PlainSendReason | undefined = skipE2ee ? "peer-no-e2ee" : undefined;
     // 既知の非 E2EE 相手（公式アカウント等）では identity の ensure を待たない。
     // ensure は失敗しても握りつぶされるが、回線混雑時はプロトコル RPC の
     // タイムアウト（最大 30s）を送信のたびに払うことになるため。
@@ -178,10 +190,18 @@ export async function sendMessage(
             "group E2EE disabled by server — sending plain",
           );
           skipE2ee = true;
+          plainReason = "server-disabled";
         } else {
           throw err;
         }
       }
+    }
+
+    // ensureGroupE2EEKey / ensureGroupKeyReadyForSend は server-disabled を
+    // 握り潰して noE2eePeers へ記録するため、ここで再確認する。
+    if (!skipE2ee && noE2eePeers.has(e2eeKey)) {
+      skipE2ee = true;
+      plainReason = "server-disabled";
     }
 
     const relatedMessageId = opts.relatedMessageId;
@@ -218,7 +238,7 @@ export async function sendMessage(
       });
     };
 
-    const finish = async (sent: unknown, e2ee: boolean): Promise<Message | null> => {
+    const finish = async (sent: unknown, e2ee: boolean): Promise<SendResult> => {
       invalidateMessageBoxesCache(accountId);
       invalidateBoxCursorCache(accountId, chatMid);
       chatsCache.delete(accountId);
@@ -233,10 +253,14 @@ export async function sendMessage(
         { accountId, chatMid, e2ee, relatedMessageId },
         e2ee ? "message sent" : "message sent (plain)",
       );
-      return remembered;
+      return { message: remembered, e2ee };
     };
 
     if (skipE2ee) {
+      // fail-closed: 明示の allowPlain なしに平文では送らない。
+      if (!opts.allowPlain) {
+        throw new PlainSendConfirmRequiredError(plainReason ?? "peer-no-e2ee");
+      }
       const sent = await client.base.talk.sendMessage({
         to: chatMid,
         text,
@@ -330,6 +354,11 @@ export async function sendMessage(
       // グループ鍵再作成が必要なのに失敗した場合は plain に落とさない（暗号化ポリシー）
       if (isGroupKeyRecreateError(err) || isMissingGroupKeyError(err)) {
         throw err;
+      }
+
+      // fail-closed: 明示の allowPlain なしに平文では送らない。
+      if (!opts.allowPlain) {
+        throw new PlainSendConfirmRequiredError("encrypt-failed");
       }
 
       log.warn({ accountId, chatMid, errMsg: finalMsg }, "e2ee send failed, retrying without e2ee");
@@ -427,8 +456,10 @@ export async function sendMedia(
     mimeType?: string;
     filename?: string;
     mediaType?: MediaSendType;
+    /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
+    allowPlain?: boolean;
   },
-): Promise<void> {
+): Promise<{ e2ee: boolean }> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -436,7 +467,7 @@ export async function sendMedia(
     });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendMedia blocked: user is blocked");
-      return;
+      return { e2ee: true };
     }
   }
   return runSendRpc(
@@ -475,9 +506,16 @@ export async function sendMedia(
 
       // Desktop 準拠: REFRESH_MEDIA_FLOW を待たず、送信前にメディア flow を確認する。
       // flow=1 は OBS /r/talk/m/reqseq でサーバー側に message を作らせる。
+      let plainReason: PlainSendReason | undefined;
       let plainMode =
         noE2eePeers.has(e2eeKey) ||
         (await determinePlainMediaFlow(client, accountId, chatMid, [mediaType]));
+      if (noE2eePeers.has(e2eeKey)) {
+        plainReason = "peer-no-e2ee";
+      } else if (plainMode) {
+        // flow=1 はサーバー指示の平文経路
+        plainReason = "server-disabled";
+      }
 
       // グループは既存の共有鍵があれば E2EE、無ければ plain（uploadObjTalk）で送る。
       // 鍵が無いのに勝手に新規登録すると本家クライアントと不整合になり画像が見えなくなるため、
@@ -495,8 +533,15 @@ export async function sendMedia(
             "group E2EE key setup failed — sending media as plain",
           );
           plainMode = true;
+          plainReason ??= "encrypt-failed";
         }
         plainMode = plainMode || noE2eePeers.has(e2eeKey);
+      }
+      if (plainMode && noE2eePeers.has(e2eeKey)) plainReason ??= "peer-no-e2ee";
+
+      // fail-closed: 明示の allowPlain なしに平文では送らない。
+      if (plainMode && !opts?.allowPlain) {
+        throw new PlainSendConfirmRequiredError(plainReason ?? "encrypt-failed");
       }
 
       const tryUpload = async () => {
@@ -534,11 +579,11 @@ export async function sendMedia(
             },
             "media sent",
           );
-          return;
+          return { e2ee: false };
         }
         await tryUpload();
         log.info({ accountId, chatMid, mediaType, size: binary.byteLength }, "media sent");
-        return;
+        return { e2ee: true };
       } catch (err) {
         let errMsg = err instanceof Error ? err.message : String(err);
 
@@ -554,7 +599,7 @@ export async function sendMedia(
               { accountId, chatMid, mediaType, size: binary.byteLength, rotated: true },
               "media sent",
             );
-            return;
+            return { e2ee: true };
           } catch (retryErr) {
             err = retryErr;
             errMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
@@ -584,7 +629,7 @@ export async function sendMedia(
               },
               "media sent",
             );
-            return;
+            return { e2ee: true };
           } catch (retryErr) {
             log.warn(
               {
@@ -609,7 +654,11 @@ export async function sendMediaBatch(
   accountId: string,
   chatMid: string,
   items: MediaBatchItem[],
-): Promise<number> {
+  opts?: {
+    /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
+    allowPlain?: boolean;
+  },
+): Promise<{ count: number; e2ee: boolean }> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -617,7 +666,7 @@ export async function sendMediaBatch(
     });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendMediaBatch blocked: user is blocked");
-      return 0;
+      return { count: 0, e2ee: true };
     }
   }
 
@@ -650,9 +699,16 @@ export async function sendMediaBatch(
       });
       const groupedImageBatch =
         items.length > 1 && batchMediaTypes.every((type) => type === "image" || type === "gif");
+      let plainReason: PlainSendReason | undefined;
       let plainMode =
         noE2eePeers.has(e2eeKey) ||
         (await determinePlainMediaFlow(client, accountId, chatMid, batchMediaTypes));
+      if (noE2eePeers.has(e2eeKey)) {
+        plainReason = "peer-no-e2ee";
+      } else if (plainMode) {
+        // flow=1 はサーバー指示の平文経路
+        plainReason = "server-disabled";
+      }
       if ((chatMid.startsWith("c") || chatMid.startsWith("r")) && !plainMode) {
         try {
           await ensureGroupE2EEKey(client, accountId, chatMid);
@@ -666,8 +722,18 @@ export async function sendMediaBatch(
             "group E2EE key setup failed — sending media batch as plain",
           );
           plainMode = true;
+          plainReason ??= "encrypt-failed";
         }
         plainMode = plainMode || noE2eePeers.has(e2eeKey);
+      }
+      if (plainMode && noE2eePeers.has(e2eeKey)) plainReason ??= "peer-no-e2ee";
+
+      // fail-closed: 明示の allowPlain なしに平文では送らない。
+      // 複数画像は E2EE が使えても OBS reqseq の平文経路になるため multi-image。
+      if ((plainMode || groupedImageBatch) && !opts?.allowPlain) {
+        throw new PlainSendConfirmRequiredError(
+          plainMode ? (plainReason ?? "encrypt-failed") : "multi-image",
+        );
       }
 
       if (plainMode || groupedImageBatch) {
@@ -782,7 +848,7 @@ export async function sendMediaBatch(
           },
           "media batch sent via OBS reqseq",
         );
-        return count;
+        return { count, e2ee: false };
       }
 
       let count = 0;
@@ -895,7 +961,7 @@ export async function sendMediaBatch(
         }
       }
 
-      return count;
+      return { count, e2ee: true };
     },
     {
       timeoutMs: Math.min(
@@ -910,8 +976,14 @@ export async function sendMediaBatch(
 export async function sendSticker(
   accountId: string,
   chatMid: string,
-  opts?: { packageId?: string; stickerId?: string; isPremium?: boolean },
-): Promise<Message | null> {
+  opts?: {
+    packageId?: string;
+    stickerId?: string;
+    isPremium?: boolean;
+    /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
+    allowPlain?: boolean;
+  },
+): Promise<SendResult> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -919,29 +991,34 @@ export async function sendSticker(
     });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendSticker blocked: user is blocked");
-      return null;
+      return { message: null, e2ee: true };
     }
   }
   return runSendRpc(accountId, async () =>
-    sendStickerMessage(accountId, chatMid, async () => {
-      const packageId = String(opts?.packageId ?? "11537");
-      const stickerId = String(opts?.stickerId ?? "52002734");
-      // Premium sticker: STKVER=100, 所持チェック不要
-      const premium = Boolean(opts?.isPremium);
-      const stkver = premium ? "100" : "1";
-      const contentMetadata: Record<string, string> = {
-        STKPKGID: packageId,
-        STKID: stickerId,
-        STKVER: stkver,
-        STKTXT: "[スタンプ]",
-      };
-      if (premium) {
-        contentMetadata.STKOPT = "A";
-      }
-      return {
-        contentMetadata,
-      };
-    }),
+    sendStickerMessage(
+      accountId,
+      chatMid,
+      async () => {
+        const packageId = String(opts?.packageId ?? "11537");
+        const stickerId = String(opts?.stickerId ?? "52002734");
+        // Premium sticker: STKVER=100, 所持チェック不要
+        const premium = Boolean(opts?.isPremium);
+        const stkver = premium ? "100" : "1";
+        const contentMetadata: Record<string, string> = {
+          STKPKGID: packageId,
+          STKID: stickerId,
+          STKVER: stkver,
+          STKTXT: "[スタンプ]",
+        };
+        if (premium) {
+          contentMetadata.STKOPT = "A";
+        }
+        return {
+          contentMetadata,
+        };
+      },
+      { ...(opts?.allowPlain ? { allowPlain: true } : {}) },
+    ),
   );
 }
 
@@ -1153,7 +1230,8 @@ async function sendStickerMessage(
   ) => Promise<{
     contentMetadata: Record<string, string>;
   }>,
-): Promise<Message | null> {
+  opts?: { allowPlain?: boolean },
+): Promise<SendResult> {
   const client = requireClient(accountId);
   const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
   const myMid = await resolveMyMid(client, accountId);
@@ -1168,8 +1246,14 @@ async function sendStickerMessage(
     });
 
   let sent: unknown;
+  let e2ee: boolean;
   if (noE2eePeers.has(e2eeKey)) {
+    // fail-closed: 明示の allowPlain なしに平文では送らない。
+    if (!opts?.allowPlain) {
+      throw new PlainSendConfirmRequiredError("peer-no-e2ee");
+    }
     sent = await sendPlain();
+    e2ee = false;
   } else {
     try {
       await ensureE2EEIdentityCached(client, accountId);
@@ -1186,13 +1270,19 @@ async function sendStickerMessage(
         chunks: envelope.chunks,
         e2ee: true,
       });
+      e2ee = true;
     } catch (err) {
       // TOFU ピンと違う相手公開鍵では送信を止める。平文フォールバックへは落とさない。
       if (isPeerKeyChangedError(err)) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
       markNoE2eePeer(accountId, chatMid, err);
+      // fail-closed: 明示の allowPlain なしに平文では送らない。
+      if (!opts?.allowPlain) {
+        throw new PlainSendConfirmRequiredError("encrypt-failed");
+      }
       log.warn({ accountId, chatMid, errMsg }, "e2ee sticker send failed, trying plain");
       sent = await sendPlain();
+      e2ee = false;
     }
   }
 
@@ -1205,15 +1295,19 @@ async function sendStickerMessage(
     raw.contentType = raw.contentType ?? "STICKER";
   }
   const remembered = await rememberSentRaw(accountId, chatMid, myMid, sent);
-  return remembered;
+  return { message: remembered, e2ee };
 }
 
 export async function sendCombinationSticker(
   accountId: string,
   chatMid: string,
   items: CombinationStickerInput[],
-  opts?: { idOfPreviousVersionOfCombinationSticker?: string },
-): Promise<Message | null> {
+  opts?: {
+    idOfPreviousVersionOfCombinationSticker?: string;
+    /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
+    allowPlain?: boolean;
+  },
+): Promise<SendResult> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -1221,7 +1315,7 @@ export async function sendCombinationSticker(
     });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendCombinationSticker blocked: user is blocked");
-      return null;
+      return { message: null, e2ee: true };
     }
   }
   if (!items.length) {
@@ -1229,9 +1323,14 @@ export async function sendCombinationSticker(
   }
   return runSendRpc(accountId, async () => {
     const created = await createCombinationStickerCore(accountId, items, opts);
-    const remembered = await sendStickerMessage(accountId, chatMid, async () => ({
-      contentMetadata: { CSSTKID: created.id },
-    }));
+    const { message: remembered, e2ee } = await sendStickerMessage(
+      accountId,
+      chatMid,
+      async () => ({
+        contentMetadata: { CSSTKID: created.id },
+      }),
+      { ...(opts?.allowPlain ? { allowPlain: true } : {}) },
+    );
     const sentMeta = (remembered?.contentMetadata ?? null) as Record<string, unknown> | null;
     log.info(
       {
@@ -1244,7 +1343,7 @@ export async function sendCombinationSticker(
       },
       "combination sticker sent",
     );
-    return remembered;
+    return { message: remembered, e2ee };
   });
 }
 
@@ -1252,8 +1351,13 @@ export async function sendCombinationSticker(
 export async function sendLineEmoji(
   accountId: string,
   chatMid: string,
-  opts: { packageId: string; sticonId: string },
-): Promise<void> {
+  opts: {
+    packageId: string;
+    sticonId: string;
+    /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
+    allowPlain?: boolean;
+  },
+): Promise<{ e2ee: boolean }> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -1261,7 +1365,7 @@ export async function sendLineEmoji(
     });
     if (blocked.includes(chatMid)) {
       log.info({ accountId, chatMid }, "sendLineEmoji blocked: user is blocked");
-      return;
+      return { e2ee: true };
     }
   }
   return runSendRpc(accountId, async () => {
@@ -1287,6 +1391,13 @@ export async function sendLineEmoji(
       STICON_OWNERSHIP: JSON.stringify([opts.packageId]),
     };
 
+    const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
+    // 既知の非 E2EE 相手は暗号化を試みず確認要求へ（fail-closed）。
+    if (noE2eePeers.has(e2eeKey) && !opts.allowPlain) {
+      throw new PlainSendConfirmRequiredError("peer-no-e2ee");
+    }
+
+    let e2ee: boolean;
     try {
       await ensureE2EEIdentityCached(client, accountId);
       const envelope = await encryptLetterSealingMessage(client, {
@@ -1303,10 +1414,15 @@ export async function sendLineEmoji(
         chunks: envelope.chunks,
         e2ee: true,
       });
+      e2ee = true;
     } catch (err) {
       // TOFU ピンと違う相手公開鍵では送信を止める。平文フォールバックへは落とさない。
       if (isPeerKeyChangedError(err)) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
+      // fail-closed: 明示の allowPlain なしに平文では送らない。
+      if (!opts.allowPlain) {
+        throw new PlainSendConfirmRequiredError("encrypt-failed");
+      }
       log.warn({ accountId, chatMid, errMsg }, "e2ee emoji send failed, trying plain");
       await client.base.talk.sendMessage({
         to: chatMid,
@@ -1314,11 +1430,13 @@ export async function sendLineEmoji(
         contentMetadata,
         e2ee: false,
       });
+      e2ee = false;
     }
     log.info(
       { accountId, chatMid, packageId: opts.packageId, sticonId: opts.sticonId },
       "line emoji sent",
     );
+    return { e2ee };
   });
 }
 

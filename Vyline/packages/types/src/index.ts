@@ -222,6 +222,10 @@ export interface ApiError {
   code?: string;
   /** E2EE_PEER_KEY_CHANGED (409) のときに付く、鍵変更の新旧情報。 */
   peerKeyChange?: PeerKeyChangeInfo;
+  /** 平文フォールバックの確認要求理由（E2EE_PLAIN_CONFIRM_REQUIRED のとき）。 */
+  reason?: string;
+  /** 平文送信に呼び出し側の明示確認が必要（409）。 */
+  plainSendRequiresConfirmation?: boolean;
 }
 
 /** 相手公開鍵の変更 (H2 TOFU ピンニング)。フィンガープリントは公開鍵の SHA-256 hex。 */
@@ -325,6 +329,7 @@ export type SendResponse = ApiResult<{
   code?: string;
   message?: Message;
   peerKeyChange?: PeerKeyChangeInfo;
+  e2ee?: boolean;
 }>;
 export type UnsendResponse = ApiResult<Record<string, never>>;
 export type EditResponse = ApiResult<{ message?: Message }>;

@@ -1291,6 +1291,9 @@ export const MessageBubble = memo(
       >
         <span>{formatTime(message.createdAt)}</span>
         {readReceipt}
+        {isMe && message.e2ee === false && (
+          <span title="暗号化なし（平文）で送信されました">{uiText("暗号化なし")}</span>
+        )}
         {isMessageEdited && (
           <span
             className="flex items-center gap-0.5 text-[11px] opacity-80"

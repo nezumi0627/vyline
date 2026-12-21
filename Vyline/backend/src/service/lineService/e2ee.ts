@@ -125,7 +125,7 @@ export async function ensureGroupE2EEKey(
         details.includes("there is no valid group key");
       if (expectedMissing || isRetryPlainError(err)) {
         log.debug({ chatMid, err: msg }, "ensureGroupE2EEKey: no group key (skip)");
-        if (isRetryPlainError(err)) noE2eePeers.add(cacheKey);
+        if (isRetryPlainError(err)) noE2eePeers.set(cacheKey, true);
       } else {
         log.warn(
           { chatMid, err: msg },
@@ -461,7 +461,7 @@ export async function ensureGroupKeyReadyForSend(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (isRetryPlainError(err)) {
-      noE2eePeers.add(cacheKey);
+      noE2eePeers.set(cacheKey, true);
       log.debug({ accountId, chatMid, err: msg }, "ensureGroupKeyReadyForSend: retry plain");
       return;
     }
@@ -491,7 +491,19 @@ export function isE2EESendError(error: unknown): boolean {
   );
 }
 
-export const noE2eePeers = new KeyedSet();
+/**
+ * E2EE 非対応と判明した相手（公式アカウント等）。TTL 付き（既定 30 分）で、
+ * 期限切れで再プローブする。旧 KeyedSet は恒久的な平文扱いだったため廃止。
+ * `VYLINE_NO_E2EE_PEER_TTL_MS` で変更可。
+ */
+const NO_E2EE_PEER_TTL_MS = Number(process.env.VYLINE_NO_E2EE_PEER_TTL_MS ?? 30 * 60_000);
+export const noE2eePeers = new TtlCache<true>({
+  ttlMs:
+    Number.isFinite(NO_E2EE_PEER_TTL_MS) && NO_E2EE_PEER_TTL_MS > 0
+      ? NO_E2EE_PEER_TTL_MS
+      : 30 * 60_000,
+  maxSize: 512,
+});
 
 export function markNoE2eePeer(accountId: string, chatMid: string, error: unknown): void {
   const errMsg = protocolErrorText(error);
@@ -500,7 +512,25 @@ export function markNoE2eePeer(accountId: string, chatMid: string, error: unknow
     errMsg.includes("NoE2EEKey") ||
     errMsg.includes("E2EE_RETRY_PLAIN")
   ) {
-    noE2eePeers.add(e2eeChatCacheKey(accountId, chatMid));
+    noE2eePeers.set(e2eeChatCacheKey(accountId, chatMid), true);
+  }
+}
+
+/** 平文フォールバックの確認要求理由 */
+export type PlainSendReason = "peer-no-e2ee" | "server-disabled" | "encrypt-failed" | "multi-image";
+
+/**
+ * E2EE 送信ができず平文フォールバックになる場合に投げる。
+ * fail-closed: 呼び出し側の明示的な allowPlain なしに平文では送らない。
+ * handleError が 409 `{ plainSendRequiresConfirmation: true }` に変換する。
+ */
+export class PlainSendConfirmRequiredError extends Error {
+  readonly code = "E2EE_PLAIN_CONFIRM_REQUIRED";
+  readonly reason: PlainSendReason;
+  constructor(reason: PlainSendReason) {
+    super(`plain send requires confirmation (${reason})`);
+    this.name = "PlainSendConfirmRequiredError";
+    this.reason = reason;
   }
 }
 

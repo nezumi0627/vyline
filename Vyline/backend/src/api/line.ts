@@ -527,6 +527,7 @@ lineRouter.post("/:accountId/sendMessage", async (c) => {
     relatedMessageId?: string;
     contentMetadata?: Record<string, string>;
     mute?: boolean;
+    allowPlain?: boolean;
   }>();
 
   if (!body.chatMid || !body.text) {
@@ -538,12 +539,14 @@ lineRouter.post("/:accountId/sendMessage", async (c) => {
       relatedMessageId?: string;
       contentMetadata?: Record<string, string>;
       mute?: boolean;
+      allowPlain?: boolean;
     } = {};
     if (body.relatedMessageId) opts.relatedMessageId = body.relatedMessageId;
     if (body.contentMetadata) opts.contentMetadata = body.contentMetadata;
     if (body.mute) opts.mute = true;
-    const message = await sendMessage(accountId, body.chatMid, body.text, opts);
-    return c.json({ ok: true, message: message ?? undefined });
+    if (body.allowPlain) opts.allowPlain = true;
+    const { message, e2ee } = await sendMessage(accountId, body.chatMid, body.text, opts);
+    return c.json({ ok: true, message: message ?? undefined, e2ee });
   } catch (err) {
     return handleError(err, c);
   }
@@ -601,6 +604,7 @@ lineRouter.post("/:accountId/send-sticker", async (c) => {
     packageId?: string;
     stickerId?: string;
     isPremium?: boolean;
+    allowPlain?: boolean;
   }>();
 
   if (!body.chatMid) {
@@ -608,12 +612,18 @@ lineRouter.post("/:accountId/send-sticker", async (c) => {
   }
 
   try {
-    const opts: { packageId?: string; stickerId?: string; isPremium?: boolean } = {};
+    const opts: {
+      packageId?: string;
+      stickerId?: string;
+      isPremium?: boolean;
+      allowPlain?: boolean;
+    } = {};
     if (body.packageId) opts.packageId = body.packageId;
     if (body.stickerId) opts.stickerId = body.stickerId;
     if (body.isPremium) opts.isPremium = true;
-    const message = await sendSticker(accountId, body.chatMid, opts);
-    return c.json({ ok: true, message: message ?? undefined });
+    if (body.allowPlain) opts.allowPlain = true;
+    const { message, e2ee } = await sendSticker(accountId, body.chatMid, opts);
+    return c.json({ ok: true, message: message ?? undefined, e2ee });
   } catch (err) {
     return handleError(err, c);
   }
@@ -700,6 +710,7 @@ lineRouter.post("/:accountId/send-combination-sticker", async (c) => {
     chatMid?: string;
     items?: Array<{ packageId: string; stickerId: string; x?: number; y?: number; size?: number }>;
     idOfPreviousVersionOfCombinationSticker?: string;
+    allowPlain?: boolean;
   }>();
   if (!body.chatMid) {
     return c.json({ ok: false, error: "chatMid required" }, 400);
@@ -708,17 +719,15 @@ lineRouter.post("/:accountId/send-combination-sticker", async (c) => {
     return c.json({ ok: false, error: "items required" }, 400);
   }
   try {
-    const message = await sendCombinationSticker(
-      accountId,
-      body.chatMid,
-      body.items,
-      body.idOfPreviousVersionOfCombinationSticker != null
+    const { message, e2ee } = await sendCombinationSticker(accountId, body.chatMid, body.items, {
+      ...(body.idOfPreviousVersionOfCombinationSticker != null
         ? {
             idOfPreviousVersionOfCombinationSticker: body.idOfPreviousVersionOfCombinationSticker,
           }
-        : undefined,
-    );
-    return c.json({ ok: true, message: message ?? undefined });
+        : {}),
+      ...(body.allowPlain ? { allowPlain: true } : {}),
+    });
+    return c.json({ ok: true, message: message ?? undefined, e2ee });
   } catch (err) {
     return handleError(err, c);
   }
@@ -733,16 +742,18 @@ lineRouter.post("/:accountId/send-emoji", async (c) => {
     chatMid?: string;
     packageId?: string;
     sticonId?: string;
+    allowPlain?: boolean;
   }>();
   if (!body.chatMid || !body.packageId || !body.sticonId) {
     return c.json({ ok: false, error: "chatMid, packageId, sticonId required" }, 400);
   }
   try {
-    await sendLineEmoji(accountId, body.chatMid, {
+    const { e2ee } = await sendLineEmoji(accountId, body.chatMid, {
       packageId: body.packageId,
       sticonId: body.sticonId,
+      ...(body.allowPlain ? { allowPlain: true } : {}),
     });
-    return c.json({ ok: true });
+    return c.json({ ok: true, e2ee });
   } catch (err) {
     return handleError(err, c);
   }
@@ -759,6 +770,7 @@ lineRouter.post("/:accountId/send-media", async (c) => {
     mimeType?: string;
     filename?: string;
     mediaType?: "image" | "video" | "audio" | "file" | "gif";
+    allowPlain?: boolean;
   }>();
 
   if (!body.chatMid || !body.dataBase64) {
@@ -773,12 +785,14 @@ lineRouter.post("/:accountId/send-media", async (c) => {
       mimeType?: string;
       filename?: string;
       mediaType?: "image" | "video" | "audio" | "file" | "gif";
+      allowPlain?: boolean;
     } = {};
     if (body.mimeType) opts.mimeType = body.mimeType;
     if (body.filename) opts.filename = body.filename;
     if (body.mediaType) opts.mediaType = body.mediaType;
-    await sendMedia(accountId, body.chatMid, body.dataBase64, opts);
-    return c.json({ ok: true });
+    if (body.allowPlain) opts.allowPlain = true;
+    const { e2ee } = await sendMedia(accountId, body.chatMid, body.dataBase64, opts);
+    return c.json({ ok: true, e2ee });
   } catch (err) {
     return handleError(err, c);
   }
@@ -797,6 +811,7 @@ lineRouter.post("/:accountId/send-media-batch", async (c) => {
       filename?: string;
       mediaType?: "image" | "video" | "audio" | "file" | "gif";
     }>;
+    allowPlain?: boolean;
   }>();
 
   if (!body.chatMid || !Array.isArray(body.items) || body.items.length === 0) {
@@ -842,8 +857,13 @@ lineRouter.post("/:accountId/send-media-batch", async (c) => {
       }
     }
 
-    const count = await sendMediaBatch(accountId, body.chatMid, items);
-    return c.json({ ok: true, count });
+    const { count, e2ee } = await sendMediaBatch(
+      accountId,
+      body.chatMid,
+      items,
+      body.allowPlain ? { allowPlain: true } : undefined,
+    );
+    return c.json({ ok: true, count, e2ee });
   } catch (err) {
     return handleError(err, c);
   }
