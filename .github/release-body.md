@@ -1,5 +1,5 @@
-> **オープンチャットは現在サポート対象外です。** オープンチャットを使うのは、何をしているか理解できる人、または適切に修正できる人のみにしてください。現在は放置しており、対応予定はありません。
-> **OpenChat is currently unsupported.** Only use OpenChat if you understand what you are doing or can fix it yourself. It is currently left as-is with no support planned.
+> **オープンチャットは現在サポート対象外です。** ご利用の際は、仕組みを十分にご理解いただける方、または問題が生じた際にご自身で修正できる方に限らせていただきますようお願いいたします。なお、現在は対応の予定がございません。ご了承ください。
+> **OpenChat is currently unsupported.** Please use it only if you fully understand how it works, or if you are able to fix any issues yourself. Please note that we currently have no plans to support it. Thank you for your understanding.
 
 ## ダウンロード / Downloads
 
