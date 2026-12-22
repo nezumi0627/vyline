@@ -1,6 +1,6 @@
 # PaaS へのデプロイ（Fly.io / Render / Railway）
 
-最終更新: 2026-12-03
+最終更新: 2026-12-23
 
 Vyline は常時接続の LINE セッションを保持するため、**常時起動の1インスタンス**で
 運用するのが前提です。スリープする無料枠や、リクエストごとに起動する
@@ -17,6 +17,8 @@ Vyline のバックエンドはローカル利用を前提に設計されてい�
 - Fly.io のプライベートアクセス（`flyctl proxy` / WireGuard）— fly.toml は
   この前提で公開 HTTP サービスを持ちません
 - Cloudflare Tunnel + Cloudflare Access を前段に置く
+- oauth2-proxy などの認証プロキシを前段に置き、JWT を Vyline でも確かめる
+  （[セルフホスティング 4a](../selfhosting.md#4a-ほかの認証プロキシで外部公開する場合oauth2-proxypomerium-など)）
 - 内蔵の Tailscale サイドカーで tailnet 内からアクセスする
 
 イメージは変更可能なデータを2か所に持ちます。

@@ -1,6 +1,6 @@
 # Vyline Threat Model
 
-最終更新: 2026-11-03
+最終更新: 2026-12-23
 
 ## 概要
 
@@ -44,13 +44,19 @@ GitHub Actions
 
 ### 公開デプロイ (S-01: fail-closed)
 
-- バックエンドをインターネットへ公開する場合は、Cloudflare Access
-  (`VYLINE_CF_ACCESS_TEAM_DOMAIN` / `VYLINE_CF_ACCESS_AUD`) を必須とする。
-  両変数なしでは公開デプロイは起動しない。
+- バックエンドをインターネットへ公開する場合は、前段で認証し、その JWT を
+  バックエンドでも検証することを必須とする。検証は Cloudflare Access
+  (`VYLINE_CF_ACCESS_TEAM_DOMAIN` / `VYLINE_CF_ACCESS_AUD`) か、ほかの認証
+  プロキシ (`VYLINE_JWT_*`) のどちらか一方を使う。両方の設定は起動拒否とする。
 - `VYLINE_CONTAINER=1` のデプロイ (Cloudflare Worker / Render) では、
-  Access 未設定・片方のみ設定のままバックエンドは起動せず、全リクエスト
-  は 503 になる。Worker は両変数未設定時に 403 を返し、コンテナへ転送しない
-  (`/healthz` を除く)。
+  どちらの検証も設定していない、または設定が足りないままバックエンドは起動せず、
+  全リクエストは 503 になる。Worker は Cloudflare Access 専用で、両変数
+  未設定時に 403 を返し、コンテナへ転送しない (`/healthz` を除く)。
+- `VYLINE_JWT_*` は `iss`・`aud`・署名 (RS256 / ES256)・期限に加え、許可した
+  `sub` か確認済みの `email` との一致を求める。誰でも登録できる発行元では、
+  `iss` と `aud` が正しくても他人の JWT がありうるため。
+- 検証を通った人は持ち主と同じ権限を持つ。アカウント単位の制限は無い。
+- `cf-connecting-ip` を信じるのは Cloudflare Access の検証を使うときだけ。
 - 警告文だけに頼らないこと。公開 URL に認証なしのエッジを置く構成は、
   コード上の強制がない限り fail-open とみなす。
 
