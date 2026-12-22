@@ -8,7 +8,7 @@ function buildCommitSha(): string {
   if (configured && /^[\da-f]{7,40}$/i.test(configured)) return configured;
   try {
     return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
-      cwd: resolve(__dirname, "../../.."),
+      cwd: resolve(import.meta.dirname, "../../.."),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -43,8 +43,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": resolve(__dirname, "src"),
-      "@vyline/types": resolve(__dirname, "../../packages/types/src/index.ts"),
+      "@": resolve(import.meta.dirname, "src"),
+      "@vyline/types": resolve(import.meta.dirname, "../../packages/types/src/index.ts"),
     },
   },
   server: {
