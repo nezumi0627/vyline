@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createECDH } from "node:crypto";
-import { argon2id } from "@noble/hashes/argon2.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
+import { createECDH, hkdfSync } from "node:crypto";
 import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
-import { RestoreClaim } from "./mod.js";
+import { RestoreClaim, hashCredentialArgon2id, hashPinArgon2id } from "./mod.js";
 import { MpReader, MpWriter } from "./msgpack.js";
 
 const te = new TextEncoder();
@@ -30,7 +27,7 @@ const unhex = (s: string): Uint8Array => {
 };
 
 const hkdfSha256 = (key: Uint8Array, salt: Uint8Array, info: string, size: number): Uint8Array =>
-  hkdf(sha256, key, salt, te.encode(info), size);
+  new Uint8Array(hkdfSync("sha256", key, salt, te.encode(info), size));
 const ctr = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array =>
   aesCtr(key, iv).decrypt(src);
 const gcmOpen = (
@@ -84,28 +81,17 @@ describe("msgpack", () => {
 });
 
 describe("argon2id with associated data (LINE profile)", () => {
-  // Reference value produced by line-sbc (Go) IDKeyWithAssociatedData:
-  //   argon2.IDKeyWithAssociatedData(pin, mid, "ARGON2_PIN", t=4, m=128*1024, p=4, len=16)
-  // noble maps the associated-data slot onto its `personalization` option.
-  test("matches Go reference parameters", () => {
-    const h = argon2id(te.encode(PIN), te.encode(MID), {
-      t: 4,
-      m: 128 * 1024,
-      p: 4,
-      dkLen: 0x10,
-      personalization: te.encode("ARGON2_PIN"),
-    });
-    expect(h.length).toBe(16);
-    // deterministic: same input -> same key
-    const h2 = argon2id(te.encode(PIN), te.encode(MID), {
-      t: 4,
-      m: 128 * 1024,
-      p: 4,
-      dkLen: 0x10,
-      personalization: te.encode("ARGON2_PIN"),
-    });
-    expect(hex(h)).toBe(hex(h2));
-  }, 60_000);
+  // 期待値は、置き換える前の @noble/hashes で計算した値
+  test("PIN", () => {
+    expect(hex(hashPinArgon2id(te.encode(PIN), MID))).toBe("5c44ae59a2653ae4823c976e059058d9");
+  });
+
+  test.each([
+    ["password", "", "232dc1f2fe75c1fed5d2b710b4a906e0"],
+    ["recoveryCode", "パスワード🔑", "3ef255d201063b2e0a71d3ea43de6300"],
+  ] as const)("%s", (factor, cred, expected) => {
+    expect(hex(hashCredentialArgon2id(te.encode(cred), MID, factor))).toBe(expected);
+  });
 });
 
 describe("restore end-to-end (fake server)", () => {
@@ -147,13 +133,7 @@ describe("restore end-to-end (fake server)", () => {
     const pek = hkdfSha256(recoveredSeed, te.encode(MID), "CLAIM_SEED", 0x1c);
     const h = gcmOpen(pek.subarray(0, 0x10), pek.subarray(0x10), encClaim, be64(TS));
 
-    const expectH = argon2id(te.encode(PIN), te.encode(MID), {
-      t: 4,
-      m: 128 * 1024,
-      p: 4,
-      dkLen: 0x10,
-      personalization: te.encode("ARGON2_PIN"),
-    });
+    const expectH = hashPinArgon2id(te.encode(PIN), MID);
     expect(hex(h)).toBe(hex(expectH)); // GCM auth + hash equality proves the PIN
 
     // --- fake server: craft backup payload ---

@@ -6,10 +6,7 @@
  * shared seed.
  */
 import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
-import { argon2id } from "@noble/hashes/argon2.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { type ECDH, X509Certificate, createECDH } from "node:crypto";
+import { type ECDH, X509Certificate, argon2Sync, createECDH, hkdfSync } from "node:crypto";
 import { MpReader, MpWriter } from "./msgpack.js";
 
 const te = new TextEncoder();
@@ -56,7 +53,7 @@ const validatePasscode = (passcode: string): boolean => /^\d{6}$/.test(passcode)
 // ---- crypto primitives ----
 
 const deriveKey = (key: Uint8Array, salt: Uint8Array, info: string, size: number): Uint8Array =>
-  hkdf(sha256, key, salt, te.encode(info), size);
+  new Uint8Array(hkdfSync("sha256", key, salt, te.encode(info), size));
 
 const ctrCrypt = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array =>
   aesCtr(key, iv).decrypt(src); // CTR: encryption == decryption
@@ -78,13 +75,17 @@ const aeadDecrypt = (
 const randomBytes = (size: number): Uint8Array => crypto.getRandomValues(new Uint8Array(size));
 
 const hashPasswordArgon2id = (passwd: Uint8Array, mid: string, ad: string): Uint8Array =>
-  argon2id(passwd, te.encode(mid), {
-    t: 4,
-    m: 128 * 1024,
-    p: 4,
-    dkLen: 0x10,
-    personalization: te.encode(ad),
-  });
+  new Uint8Array(
+    argon2Sync("argon2id", {
+      message: passwd,
+      nonce: te.encode(mid),
+      passes: 4,
+      memory: 128 * 1024, // KiB
+      parallelism: 4,
+      tagLength: 0x10,
+      associatedData: te.encode(ad),
+    }),
+  );
 
 /** Argon2id hash of a PIN ("ARGON2_PIN" domain). */
 export const hashPinArgon2id = (pin: Uint8Array, mid: string): Uint8Array =>
@@ -201,7 +202,7 @@ const makeRestoreClaim = async (
   const seed = randomBytes(0x10);
   const envelope = wrapBackupECDHKey(serverPubRaw, seed, "CLAIM_SHARED");
   const pek = deriveKey(seed, te.encode(mid), "CLAIM_SEED", 0x1c);
-  // Argon2id at m=128MiB is CPU heavy (~seconds in JS); kept awaitable so callers
+  // Argon2id at m=128MiB is CPU heavy (~0.5 seconds); kept awaitable so callers
   // can offload to a worker without changing this signature.
   const h = hashPinArgon2id(te.encode(passcode), mid);
   await Promise.resolve();
