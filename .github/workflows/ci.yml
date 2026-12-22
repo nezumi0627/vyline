@@ -16,8 +16,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun run docs:readme:check
       - run: npx --yes markdownlint-cli2@0.17.2 "**/*.md"
       - uses: lycheeverse/lychee-action@v2
@@ -34,8 +32,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install
       - run: bun run typecheck
       - run: bun run test:tooling
@@ -48,8 +44,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install
       - run: bun run lint
 
@@ -61,8 +55,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install --frozen-lockfile
       - run: bun run test
 
@@ -74,8 +66,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install
       - run: bun run build
       - run: bun run build:packages
@@ -88,8 +78,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun run test:e2e
@@ -107,8 +95,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install --frozen-lockfile
       - run: bun run package:linux
       - run: bash installer/linux-package-smoke.test.sh
@@ -129,8 +115,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - run: bun install --frozen-lockfile
       - run: bun run package:mac
       - name: Smoke test the packaged macOS app

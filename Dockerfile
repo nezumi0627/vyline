@@ -22,7 +22,6 @@ FROM deps AS prod-deps
 RUN rm -rf node_modules Vyline/*/node_modules Vyline/*/*/node_modules \
   && bun install --production --ignore-scripts
 
-ARG BUN_VERSION=1.5.0
 FROM oven/bun:${BUN_VERSION} AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -37,7 +36,6 @@ WORKDIR /src
 COPY Vyline/sidecar/ ./
 RUN go mod tidy && CGO_ENABLED=0 go build -o /out/vyline-tailscale-sidecar .
 
-ARG BUN_VERSION=1.5.0
 FROM oven/bun:${BUN_VERSION} AS runtime
 ARG VYLINE_VERSION=dev
 WORKDIR /app
