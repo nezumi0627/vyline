@@ -15,9 +15,6 @@
     "typecheck": "bun check"
   },
   "dependencies": {},
-  "devDependencies": {
-    "@types/node": "^20.10.0"
-  },
   "engines": {
     "bun": ">=1.0.0"
   },
