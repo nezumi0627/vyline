@@ -830,7 +830,7 @@ export function SquareChatPane({
                         type="button"
                         disabled={messageActionId === String(item.announcementSeq)}
                         onClick={() => void deleteAnnouncement(item.announcementSeq)}
-                        className="shrink-0 rounded-md px-2 py-1 text-xs text-red-400 hover:bg-red-400/10"
+                        className="shrink-0 rounded-md px-2 py-1 text-xs text-[var(--vy-danger)] hover:bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)]"
                       >
                         {uiText("削除")}
                       </button>

@@ -386,7 +386,7 @@ export function LoginPage() {
                         type="button"
                         disabled={busy || loading}
                         onClick={() => void handleDeleteSession(s.accountId)}
-                        className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-[var(--vy-text-dim)] hover:text-red-400 disabled:opacity-50"
+                        className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-[var(--vy-text-dim)] hover:text-[var(--vy-danger)] disabled:opacity-50"
                         aria-label={`${name} のセッションを削除`}
                       >
                         {uiText("削除")}{" "}
@@ -437,7 +437,7 @@ export function LoginPage() {
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 text-sm">
+            <div className="mb-4 p-3 rounded-xl border border-[color-mix(in_oklab,var(--vy-danger)_40%,transparent)] bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)] text-[var(--vy-danger)] text-sm">
               {error}
             </div>
           )}
@@ -574,7 +574,7 @@ export function LoginPage() {
                 {uiText("ログイン成功後、セッションは自動で保存されます")}{" "}
               </p>
               {tokenError && (
-                <div className="p-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 text-sm">
+                <div className="p-3 rounded-xl border border-[color-mix(in_oklab,var(--vy-danger)_40%,transparent)] bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)] text-[var(--vy-danger)] text-sm">
                   {tokenError}
                 </div>
               )}
@@ -615,7 +615,9 @@ export function LoginPage() {
               >
                 {subdevicePending ? "接続中…" : "この端末を接続"}
               </button>
-              {subdeviceMessage && <p className="text-sm text-red-300">{subdeviceMessage}</p>}
+              {subdeviceMessage && (
+                <p className="text-sm text-[var(--vy-danger)]">{subdeviceMessage}</p>
+              )}
             </form>
           )}
         </div>

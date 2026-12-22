@@ -304,7 +304,7 @@ export function VylineSetup({
           )}
         </div>
         {message && <p className="mt-5 text-sm text-[var(--vy-accent)]">{message}</p>}
-        {error && <p className="mt-5 text-sm text-red-300">{error}</p>}
+        {error && <p className="mt-5 text-sm text-[var(--vy-danger)]">{error}</p>}
         <div className="mt-8 flex justify-between gap-3">
           <Button
             variant="secondary"
