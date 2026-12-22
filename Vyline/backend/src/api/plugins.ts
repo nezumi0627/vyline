@@ -14,6 +14,7 @@ import {
   setPluginEnabled,
   type InstalledPluginRecord,
 } from "../line/pluginPlatform.js";
+import { readLimitedBytes } from "./requestLimits.js";
 
 export const pluginsApi = new Hono();
 
@@ -52,11 +53,12 @@ pluginsApi.get("/", async (c) => {
 
 pluginsApi.post("/install", async (c) => {
   try {
-    const declaredLength = Number(c.req.header("content-length") ?? 0);
-    if (declaredLength > MAX_ZIP_BYTES) {
+    // S-02: 申告 content-length だけでは偽装・欠落を防げないため、
+    // ストリーミング読取で 20MB を超えた時点で打ち切る。
+    const bytes = await readLimitedBytes(c, MAX_ZIP_BYTES);
+    if (!bytes) {
       return c.json({ error: "plugin zip is too large (max 20MB)" }, 413);
     }
-    const bytes = new Uint8Array(await c.req.arrayBuffer());
     const record = await installPluginFromZip(bytes);
     let activationError: string | null = null;
     if (record.enabled) {

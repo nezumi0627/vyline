@@ -18,14 +18,17 @@ import { writeMediaStorage } from "../storage/mediaStorage.js";
 import { getToken } from "../storage/tokenStore.js";
 import { pruneSessions } from "./backupSessions.js";
 import { compareStringIds } from "./compareStringIds.js";
+import {
+  MAX_ANDROID_BACKUP_CHUNK_BYTES,
+  MAX_ANDROID_BACKUP_UPLOAD_BYTES,
+} from "../api/requestLimits.js";
 
 const log = childLogger("android-backup");
 
-const MAX_UPLOAD_BYTES = Number(
-  process.env.VYLINE_ANDROID_BACKUP_MAX_BYTES ?? 2 * 1024 * 1024 * 1024,
-);
+// S-02: 上限の正本は requestLimits.ts (ミドルウェアと共有)。
+const MAX_UPLOAD_BYTES = MAX_ANDROID_BACKUP_UPLOAD_BYTES;
 const CHUNK_UPLOAD_BYTES = Math.min(
-  768 * 1024,
+  MAX_ANDROID_BACKUP_CHUNK_BYTES,
   Math.max(64 * 1024, Number(process.env.VYLINE_ANDROID_BACKUP_CHUNK_BYTES ?? 512 * 1024)),
 );
 const CHUNK_UPLOAD_TTL_MS = Number(
@@ -170,6 +173,37 @@ function queueRestore(
   return session;
 }
 
+/** S-02: リクエストボディを上限付きでメモリに読む。上限超過時は null。 */
+async function readRequestBytesCapped(request: Request, limit: number): Promise<Uint8Array | null> {
+  const body = request.body;
+  if (!body) return new Uint8Array();
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel("request body too large").catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
 async function writeRequestBodyToFile(request: Request, targetPath: string): Promise<number> {
   const body = request.body;
   if (!body) return 0;
@@ -302,11 +336,14 @@ export async function appendAndroidBackupChunk(
   if (Number.isFinite(declared) && declared > CHUNK_UPLOAD_BYTES) {
     throw new Error(`chunkが大きすぎます（上限 ${formatBytes(CHUNK_UPLOAD_BYTES)}）`);
   }
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength <= 0) throw new Error("空のchunkは受け付けられません");
-  if (bytes.byteLength > CHUNK_UPLOAD_BYTES) {
+  // S-02: 申告 content-length だけでは偽装・欠落を防げないため、
+  // arrayBuffer() の無制限バッファリングは使わず、上限を超えた時点で
+  // 打ち切るストリーミング読取にする。
+  const bytes = await readRequestBytesCapped(request, CHUNK_UPLOAD_BYTES);
+  if (bytes === null) {
     throw new Error(`chunkが大きすぎます（上限 ${formatBytes(CHUNK_UPLOAD_BYTES)}）`);
   }
+  if (bytes.byteLength <= 0) throw new Error("空のchunkは受け付けられません");
   if (upload.receivedBytes + bytes.byteLength > upload.expectedBytes) {
     throw new Error("アップロードサイズが宣言されたファイルサイズを超えました");
   }

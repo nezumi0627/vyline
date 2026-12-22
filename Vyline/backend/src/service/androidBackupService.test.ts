@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -6,6 +6,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { zipSync } from "fflate";
 import {
   androidContentType,
+  appendAndroidBackupChunk,
+  createAndroidBackupChunkUpload,
   getAndroidBackupSession,
   parseAndroidDatabase,
   parseAndroidParameter,
@@ -214,5 +216,83 @@ describe("Android LINE backup import", () => {
     ]);
     expect(parsed.reactions).toBe(1);
     expect(parsed.unsupportedReactions).toBe(1);
+  });
+});
+
+describe("Android backup chunked upload body limit (S-02)", () => {
+  function streamingRequest(totalBytes: number): Request {
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= totalBytes) {
+          controller.close();
+          return;
+        }
+        const size = Math.min(64 * 1024, totalBytes - sent);
+        controller.enqueue(new Uint8Array(size));
+        sent += size;
+      },
+    });
+    // No content-length on purpose: the old arrayBuffer() path trusted the
+    // declared length and would have buffered the whole body.
+    return new Request("http://localhost/chunk", {
+      method: "POST",
+      body: stream,
+      // DOM lib の RequestInit には duplex が無いが、ストリームボディには必須。
+      duplex: "half",
+    } as RequestInit);
+  }
+
+  test("rejects an oversized chunk streamed without content-length", async () => {
+    const before = new Set(await readdir(tmpdir()));
+    const { uploadId } = await createAndroidBackupChunkUpload(
+      "account-chunk-test",
+      "backup.zip",
+      false,
+      1024 * 1024,
+    );
+    try {
+      await expect(
+        appendAndroidBackupChunk("account-chunk-test", uploadId, 0, streamingRequest(600 * 1024)),
+      ).rejects.toThrow("chunkが大きすぎます");
+    } finally {
+      const after = await readdir(tmpdir());
+      await Promise.all(
+        after
+          .filter((name) => !before.has(name) && name.startsWith("vyline-android-upload-"))
+          .map((name) => rm(join(tmpdir(), name), { recursive: true, force: true })),
+      );
+    }
+  });
+
+  test("accepts a small chunk through the capped streaming read", async () => {
+    const before = new Set(await readdir(tmpdir()));
+    const { uploadId, chunkSize } = await createAndroidBackupChunkUpload(
+      "account-chunk-test",
+      "backup.zip",
+      false,
+      1024,
+    );
+    try {
+      const result = await appendAndroidBackupChunk(
+        "account-chunk-test",
+        uploadId,
+        0,
+        new Request("http://localhost/chunk", {
+          method: "POST",
+          body: new Uint8Array(512),
+        }),
+      );
+      expect(chunkSize).toBeGreaterThan(0);
+      expect(result.receivedBytes).toBe(512);
+      expect(result.nextIndex).toBe(1);
+    } finally {
+      const after = await readdir(tmpdir());
+      await Promise.all(
+        after
+          .filter((name) => !before.has(name) && name.startsWith("vyline-android-upload-"))
+          .map((name) => rm(join(tmpdir(), name), { recursive: true, force: true })),
+      );
+    }
   });
 });

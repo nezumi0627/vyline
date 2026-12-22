@@ -47,8 +47,8 @@ import {
 import { redactError } from "./service/redaction.js";
 import {
   isMalformedJsonError,
-  MAX_MEDIA_BASE64_CHARS,
-  MAX_MEDIA_BATCH_BASE64_CHARS,
+  requestBodyLimitForPath,
+  tooLargeContentLength,
 } from "./api/requestLimits.js";
 import { resolveCorsOrigin } from "./api/corsPolicy.js";
 import { maintainCallRecordings } from "./service/callRecordingService.js";
@@ -102,20 +102,14 @@ app.use(
 // Cloudflare Access の JWT をバックエンドでも検証する (VYLINE_CF_ACCESS_* 設定時のみ有効)。
 app.use("*", requireCfAccess);
 
-// JSONメディアは互換上Base64を受け取るため、解析前にも総量を制限する。
-// Androidバックアップ等の大きなraw uploadはこの制限対象にしない。
+// S-02: ルートクラス別のボディ上限を content-length で事前判定する。
+// JSON 系は既定 10MB、送信メディア・プラグイン ZIP・生メディア・
+// Android バックアップは各々の上限。申告なし (chunked 等) のボディは
+// この判定を素通りし、Bun の maxRequestBodySize が天井になる。
 app.use("*", async (c, next) => {
-  const path = c.req.path.replace(/^\/api/, "");
-  const length = Number(c.req.header("content-length") ?? "");
-  if (Number.isSafeInteger(length) && length >= 0) {
-    const limit = path.endsWith("/send-media")
-      ? MAX_MEDIA_BASE64_CHARS + 1_000_000
-      : path.endsWith("/send-media-batch")
-        ? MAX_MEDIA_BATCH_BASE64_CHARS + 2_000_000
-        : null;
-    if (limit !== null && length > limit) {
-      return c.json({ ok: false, error: "request body too large" }, 413);
-    }
+  const limit = requestBodyLimitForPath(c.req.path, c.req.method);
+  if (limit !== null && tooLargeContentLength(c, limit)) {
+    return c.json({ ok: false, error: "request body too large" }, 413);
   }
   return next();
 });
