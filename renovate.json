@@ -1,0 +1,81 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "timezone": "Asia/Tokyo",
+  "schedule": [
+    "* * * * 1"
+  ],
+  "cloneSubmodules": true,
+  "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "groupName": "security",
+    "major": {
+      "enabled": false
+    }
+  },
+  "ignoreDeps": [
+    "@vyline/cli"
+  ],
+  "bun": {
+    "rangeStrategy": "bump"
+  },
+  "packageRules": [
+    {
+      "description": "小さい更新は 1 つの PR にまとめる",
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "minor / patch"
+    },
+    {
+      "description": "major は Dependency Dashboard で選んだものだけ PR にする",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "0.x の minor は互換性が切れることがあるので major と同じ扱い",
+      "matchCurrentVersion": "/^v?0\\./",
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "groupName": null,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Bun の版は workflow・Dockerfile・型をまとめて上げる",
+      "matchPackageNames": [
+        "bun",
+        "oven/bun",
+        "@types/bun"
+      ],
+      "groupName": "Bun"
+    },
+    {
+      "description": "engines は動作の下限なので手で決める",
+      "matchDepTypes": [
+        "engines"
+      ],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "bunx / npx の「名前@版」",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "**/package.json",
+        ".github/workflows/*.yml"
+      ],
+      "matchStrings": [
+        "(?:bunx|npx)(?: --yes)? (?<depName>@?[^\\s@]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "npm"
+    }
+  ]
+}
