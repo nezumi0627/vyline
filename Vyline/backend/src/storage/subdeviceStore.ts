@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeJsonAtomic } from "./safeFile.js";
 import { getDataDir } from "./dataDir.js";
+import { secretsEqual } from "../security/policies.js";
 
 const DATA_DIR = getDataDir();
 const FILE = join(DATA_DIR, "subdevices.json");
@@ -134,7 +135,9 @@ export async function createPairing(accountId: string) {
 
 export async function getPairing(raw: string) {
   const state = await load();
-  const pairing = state.pairings.find((p) => p.tokenHash === hash(raw) && p.expiresAt > Date.now());
+  const pairing = state.pairings.find(
+    (p) => secretsEqual(hash(raw), p.tokenHash) && p.expiresAt > Date.now(),
+  );
   return pairing ? { expiresAt: pairing.expiresAt } : null;
 }
 
@@ -148,7 +151,7 @@ export async function completePairing(
   return mutate<{ device: ReturnType<typeof toSafeDevice>; sessionToken: string } | null>(
     (state) => {
       const index = state.pairings.findIndex(
-        (p) => p.tokenHash === hash(raw) && p.expiresAt > Date.now(),
+        (p) => secretsEqual(hash(raw), p.tokenHash) && p.expiresAt > Date.now(),
       );
       if (index < 0) return { result: null, changed: false };
       const accountId = state.pairings[index]!.accountId;
@@ -222,7 +225,7 @@ function findSessionDevice(
   raw: string,
   installationId?: string,
 ): { device: Subdevice; installationIdHash?: string } | null {
-  const device = state.devices.find((item) => item.tokenHash === hash(raw));
+  const device = state.devices.find((item) => secretsEqual(hash(raw), item.tokenHash));
   if (!device || device.blocked) return null;
   if (!device.installationIdHash) {
     if (!isValidInstallationId(installationId)) return null;
@@ -230,7 +233,7 @@ function findSessionDevice(
   }
   if (
     !isValidInstallationId(installationId) ||
-    device.installationIdHash !== hash(installationId)
+    !secretsEqual(hash(installationId), device.installationIdHash)
   ) {
     return null;
   }
