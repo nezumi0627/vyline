@@ -11,6 +11,7 @@ globalThis.fetch = (async () => {
 }) as unknown as typeof fetch;
 const mid = `c${"1".repeat(32)}`;
 let joinedMids: string[] = [];
+let friends: { mid: string; raw: object }[] = [];
 let rosterFails = false;
 let boxesFail = false;
 let emptyBoxes = false;
@@ -20,7 +21,7 @@ const client = {
     if (rosterFails) throw new Error("temporary roster outage");
     return joinedMids.map((chatMid) => ({ mid: chatMid, name: "Joined" }));
   },
-  fetchUsers: async () => [],
+  fetchUsers: async () => friends,
   base: {
     auth: { tryRefreshToken: async () => {} },
     profile: { mid: `u${"0".repeat(32)}` },
@@ -80,6 +81,32 @@ test("joined MID remains active when group details are missing", async () => {
   joinedMids = [mid];
   const chats = await fetchChats("offline-joined", { force: true, light: true });
   expect(chats.find((c) => c.mid === mid)?.left).not.toBe(true);
+});
+
+test("the first sync of a new account returns the chats it just fetched", async () => {
+  joinedMids = [mid];
+  const chats = await fetchChats("offline-first-sync", { light: true });
+  expect(chats.map((c) => c.mid)).toContain(mid);
+});
+
+test("a stored last message newer than the LINE list is kept", async () => {
+  const account = "offline-newer-stored";
+  const friend = `u${"2".repeat(32)}`;
+  const last = { lastMessageTime: 9000, lastMessageId: "999", lastMessagePreview: "newer" };
+  await upsertChats(account, [
+    { ...row, ...last },
+    { ...row, ...last, mid: friend, name: "Friend", kind: "direct" },
+  ]);
+  joinedMids = [mid];
+  friends = [{ mid: friend, raw: { targetProfileDetail: { profileName: "Friend" } } }];
+  try {
+    const chats = await fetchChats(account, { force: true, light: true });
+    // LINE の一覧では、グループは古いメッセージが最後で、友だちとのトークは載っていない
+    expect(chats.find((c) => c.mid === mid)).toMatchObject(last);
+    expect(chats.find((c) => c.mid === friend)).toMatchObject({ ...last, hasMessages: true });
+  } finally {
+    friends = [];
+  }
 });
 
 test("light chat fetch skips incoming-history pagination calls", async () => {
