@@ -178,6 +178,8 @@ begin
   begin
     Succeeded := True;
     DiscardPrevious;
+    { 1.2.4 までの data は設定ファイルを移すと空になる。プラグインがあれば残る。 }
+    RemoveDir(ExpandConstant('{app}\data'));
   end;
 end;
 
