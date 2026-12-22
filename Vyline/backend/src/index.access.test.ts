@@ -23,6 +23,10 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
           VYLINE_STORAGE_DIR: join(root, "storage"),
           VYLINE_LOG_DIR: join(root, "logs"),
           VYLINE_API_ADMIN_SECRET: "admin-secret",
+          // 手元の .env の設定を持ち込まない
+          VYLINE_CF_ACCESS_TEAM_DOMAIN: "",
+          VYLINE_CF_ACCESS_AUD: "",
+          VYLINE_TAILSCALE_SIDECAR: "off",
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -37,7 +41,7 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 } else {
   globalThis.fetch = (async () => {
     throw new Error("no network in access tests");
@@ -119,26 +123,25 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
   describe("a paired device", () => {
     test("reaches its own account only", async () => {
       const { headers } = await pair("account-a");
-      // 未ログインの 401 はゲートの先で返る。ゲートの拒否とは本文で見分ける。
-      const own = await remote("/api/line/account-a/getProfile", { headers });
-      expect(await own.json()).not.toMatchObject({
-        error: "subdevice authentication required",
-      });
-      const other = await remote("/api/line/account-b/getProfile", { headers });
+      // ゲートを通ると一覧の処理まで進み、未ログインのエラーになる
+      const own = await remote("/api/line/account-a/getMessageBoxes", { headers });
+      expect(await own.json()).toMatchObject({ error: "not logged in" });
+      const other = await remote("/api/line/account-b/getMessageBoxes", { headers });
       expect(other.status).toBe(403);
       expect(await other.json()).toMatchObject({ error: "subdevice account mismatch" });
     });
 
-    test("cannot read tokens, log in, manage devices or plugins", async () => {
+    test("cannot read tokens, log in, manage devices, plugins or Tailscale", async () => {
       const { headers } = await pair("account-a");
       const refused = [
         await remote("/api/auth/token/account-a", { headers }),
         await remote("/api/auth/login/token", { method: "POST", headers }),
         await remote("/api/auth/subdevices", { headers }),
         await remote("/api/plugins", { headers }),
+        await remote("/api/tailscale/status", { headers }),
         await remote("/api/line/account-a/proxy", { method: "POST", headers }),
       ];
-      expect(refused.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(refused.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 403]);
     });
 
     test("loses access when blocked, or when the session is used from another device", async () => {
@@ -163,6 +166,8 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
     const path = (account: string) => `/line/${account}/call/ws?sessionId=s`;
     expect((await remote(path("account-a"), { headers: ws })).status).toBe(401);
     expect((await remote(path("account-b"), { headers: { ...ws, ...headers } })).status).toBe(403);
+    const foreign = { ...ws, ...headers, origin: "http://other.test" };
+    expect((await remote(path("account-a"), { headers: foreign })).status).toBe(403);
     expect(upgrades).toBe(0);
     await remote(path("account-a"), { headers: { ...ws, ...headers } });
     expect(upgrades).toBe(1);

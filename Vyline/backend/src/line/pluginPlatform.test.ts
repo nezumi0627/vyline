@@ -9,11 +9,13 @@ import { strToU8, zipSync } from "fflate";
 // 保存先は読み込み時の作業フォルダーで決まるので、その間だけ一時フォルダーへ移る。
 const root = mkdtempSync(join(tmpdir(), "vyline-plugins-"));
 const cwd = process.cwd();
+let platform: typeof import("./pluginPlatform.js");
 process.chdir(root);
-const platform: typeof import("./pluginPlatform.js") = await import(
-  `./pluginPlatform.ts?test=${crypto.randomUUID()}`
-);
-process.chdir(cwd);
+try {
+  platform = await import(`./pluginPlatform.ts?test=${crypto.randomUUID()}`);
+} finally {
+  process.chdir(cwd);
+}
 
 const received: string[] = [];
 Object.assign(globalThis, { pluginTestReceived: received });
@@ -80,7 +82,7 @@ test("a plugin receives messages until it is disabled", async () => {
   expect(received).toEqual([]);
 });
 
-test("a package replaced after installation is not run", async () => {
+test("a plugin whose stored zip was replaced is not activated", async () => {
   await platform.installPluginFromZip(pluginZip("swapped", RECORD_MESSAGES("original")));
   await writeFile(
     join(root, "data/plugins/swapped/plugin.zip"),
