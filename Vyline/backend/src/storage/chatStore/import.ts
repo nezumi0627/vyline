@@ -248,9 +248,15 @@ export async function mergeImportedChatDb(
   const filtered: ChatDbRecords = { chats: incoming.chats, messages: {} };
   let deletedCount = 0;
   for (const [mid, messages] of Object.entries(incoming.messages ?? {})) {
+    const entries = Object.entries(messages);
+    const tombstoned = getDeletedMessageIds(
+      accountId,
+      mid,
+      entries.map(([, message]) => message.id),
+    );
     filtered.messages[mid] = Object.fromEntries(
-      Object.entries(messages).filter(([, message]) => {
-        if (!isStoredMessageDeleted(accountId, mid, message.id)) return true;
+      entries.filter(([, message]) => {
+        if (!tombstoned.has(message.id)) return true;
         deletedCount++;
         return false;
       }),
