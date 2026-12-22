@@ -289,6 +289,11 @@ export class LineObs {
   // リージョン別エンドポイント（JP アカウントは obs-jp。アルバム(GID)付与はリージョン側で行われる）
   prefix = process.env.VYLINE_OBS_PREFIX ?? "https://obs-jp.line-apps.com/";
   constructor(client: BaseClient) {
+    // OBS は認証付きメディア置き場。環境変数での prefix 差し替えが
+    // 平文 http に落ちないよう、https 以外は fail-closed で拒否する。
+    if (!this.prefix.startsWith("https://")) {
+      throw new Error("OBS prefix must use https (refusing plaintext media download)");
+    }
     this.client = client;
   }
 
@@ -756,8 +761,7 @@ export class LineObs {
       rawData, undefined, oType === "video" ? "video" : "file",
     );
     const tempId = "reqid-" + crypto.randomUUID();
-    // @ts-expect-error: will fix cuz typescript version change
-    const edata = new Blob([encryptedData]);
+    const edata = new Blob([new Uint8Array(encryptedData)]);
     const { objId } = await this.uploadObjectForService({
       data: edata,
       oType: "file",
@@ -771,8 +775,7 @@ export class LineObs {
           Buffer.from(await preview.arrayBuffer()),
           Buffer.from(keyMaterial, "base64"),
         );
-        // @ts-expect-error: Buffer is a valid BlobPart at runtime
-        previewEdata = new Blob([enc.encryptedData]);
+        previewEdata = new Blob([new Uint8Array(enc.encryptedData)]);
       } else {
         previewEdata = edata;
       }

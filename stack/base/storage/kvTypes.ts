@@ -16,6 +16,5 @@ export interface KeyValues {
   };
   reqseq: Record<string, number>;
   "e2eeKeys:${keyId}": string;
-  "e2eePublicKeys:${keyId}": string;
   "e2eeGroupKeys:${chatMid}": string;
 }

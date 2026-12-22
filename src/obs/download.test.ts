@@ -1,5 +1,34 @@
 import { expect, test } from "bun:test";
-import { downloadObsMessageBytes, downloadObsMessageResponse } from "./download.js";
+import {
+  downloadObsMessageBytes,
+  downloadObsMessageResponse,
+  obsMessageDataUrl,
+} from "./download.js";
+
+test("obsMessageDataUrl refuses a non-https prefix (fail-closed)", () => {
+  expect(() => obsMessageDataUrl("123", false, false, "http://obs.example/")).toThrow(
+    /must use https/,
+  );
+  expect(obsMessageDataUrl("123", false, false, "https://obs.example/")).toBe(
+    "https://obs.example/r/talk/m/123",
+  );
+  // 既定値は https
+  expect(obsMessageDataUrl("123")).toBe("https://obs-jp.line-apps.com/r/talk/m/123");
+});
+
+test("downloadObsMessageResponse refuses a non-https prefix before fetching", async () => {
+  await expect(
+    downloadObsMessageResponse(
+      {
+        authToken: "token",
+        systemType: "TEST",
+        prefix: "http://obs.example/",
+        fetch: async () => new Response(null, { status: 200 }),
+      },
+      "123",
+    ),
+  ).rejects.toThrow(/must use https/);
+});
 
 test("returns the OBS response body without eagerly reading it", async () => {
   let pulled = false;

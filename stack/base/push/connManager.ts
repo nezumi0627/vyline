@@ -184,10 +184,9 @@ export class ConnManager {
     idBuf[1] = id & 0xff;
     let methodName: string | undefined;
     // build payload body depending on serviceType
-    let req = new Uint8Array(0);
+    let req: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     if (serviceType === 3) {
       // fetchMyEvents - delegate to client generator
-      // @ts-ignore: will fix
       req = cl.thrift.writeThrift(
         gen_SquareService_fetchMyEvents_args(kwargs),
         "fetchMyEvents",
@@ -195,7 +194,6 @@ export class ConnManager {
       );
       methodName = "fetchMyEvents";
     } else if ([5, 8].includes(serviceType)) {
-      // @ts-ignore: will fix
       req = cl.thrift.writeThrift(gen_sync_args(kwargs), "sync", TCompactProtocol);
       methodName = "sync";
     }

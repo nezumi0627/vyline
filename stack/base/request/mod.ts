@@ -199,8 +199,7 @@ export class RequestClient {
       method: overrideMethod,
       headers,
       signal: AbortSignal.timeout(timeout),
-      // @ts-expect-error: will fix cuz typescript version change
-      body: Trequest,
+      body: new Uint8Array(Trequest),
     });
     const response = this.shouldUseLegyEncryptedRequest(path, headers)
       ? await this.legyTransport.fetch(request, this.client.fetch, {

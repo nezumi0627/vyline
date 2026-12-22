@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPair } from "curve25519-js";
 import { decryptLetterSealingMessage, encryptLetterSealingMessage } from "./letterSealing.js";
+import {
+  acceptPeerKeyChange,
+  computePeerKeyFingerprint,
+  formatKeyFingerprint,
+  getPeerKeyChange,
+  getPeerKeyPin,
+  isPeerKeyChangedError,
+  PeerKeyChangedError,
+} from "./peerKeyPins.js";
 
 const MY_MID = "u-self00000000000000000000000000000";
 const PEER_MID = "u-peer00000000000000000000000000000";
@@ -25,44 +34,64 @@ function makeClient(opts: {
   selfKeys: KeyMaterial[]; // keyId -> SelfKeyData として storage に入れる
   ownServerKeys: unknown[]; // getE2EEPublicKeys の戻り値 (named or 数値 field)
   peerPub?: { mid: string; keyId: number; keyData: Uint8Array }; // getE2EEPublicKey
+  /** サーバが返す相手公開鍵の一覧。最新が negotiate の戻り。peerPub と併用可。 */
+  peerKeys?: Array<{ keyId: number; pubBuf: Buffer }>;
+  /** getE2EEPublicKey が keyId に対して返す公開鍵の上書き (すり替えの再現用) */
+  peerKeyByIdOverride?: Map<number, Buffer>;
+  /** レガシー非スコープキャッシュ e2eePublicKeys:{keyId} に仕込む値（L3 テスト用） */
+  legacyPoison?: { keyId: number; pubKey: string };
 }) {
   const myMid = opts.myMid ?? MY_MID;
   const latest = opts.selfKeys[opts.selfKeys.length - 1]!;
-  const byKeyId = new Map(opts.selfKeys.map((k) => [k.keyId, k]));
-  const calls: { negotiate: number; getE2EEPublicKeys: number } = {
+  const calls: { negotiate: number; getE2EEPublicKeys: number; getE2EEPublicKey: number } = {
     negotiate: 0,
     getE2EEPublicKeys: 0,
+    getE2EEPublicKey: 0,
   };
+  // storage は Map バック (ピン e2eePeerPins:{mid} 等の永続化をテスト可能にする)
+  const store = new Map<string, string>();
+  store.set(
+    `e2eeKeys:${myMid}`,
+    JSON.stringify({ privKey: latest.privKey, pubKey: latest.pubKey, keyId: latest.keyId }),
+  );
+  for (const k of opts.selfKeys) {
+    store.set(
+      `e2eeKeys:${k.keyId}`,
+      JSON.stringify({ privKey: k.privKey, pubKey: k.pubKey, keyId: k.keyId }),
+    );
+  }
+  const peerKeys: Array<{ keyId: number; pubBuf: Buffer }> = [
+    ...(opts.peerKeys ?? []),
+    ...(opts.peerPub
+      ? [{ keyId: opts.peerPub.keyId, pubBuf: Buffer.from(opts.peerPub.keyData) }]
+      : []),
+  ];
+  const peerById = new Map(peerKeys.map((k) => [k.keyId, k.pubBuf]));
   const client = {
     profile: { mid: myMid },
     storage: {
       get(k: string) {
-        const m = k.match(/^e2eeKeys:(.+)$/);
-        if (!m) return Promise.resolve(null);
-        const id = m[1];
-        if (id === myMid) {
-          return Promise.resolve(
-            JSON.stringify({ privKey: latest.privKey, pubKey: latest.pubKey, keyId: latest.keyId }),
-          );
+        if (opts.legacyPoison && k === `e2eePublicKeys:${opts.legacyPoison.keyId}`) {
+          return Promise.resolve(opts.legacyPoison.pubKey);
         }
-        const found = byKeyId.get(Number(id));
-        if (!found) return Promise.resolve(null);
-        return Promise.resolve(
-          JSON.stringify({ privKey: found.privKey, pubKey: found.pubKey, keyId: found.keyId }),
-        );
+        return Promise.resolve(store.get(k) ?? null);
       },
-      set() {
+      set(k: string, v: string) {
+        store.set(k, v);
+        return Promise.resolve();
+      },
+      delete(k: string) {
+        store.delete(k);
         return Promise.resolve();
       },
     },
     talk: {
       negotiateE2EEPublicKey() {
         calls.negotiate++;
+        const latestPeer = peerKeys[peerKeys.length - 1];
         return Promise.resolve({
           specVersion: 2,
-          publicKey: opts.peerPub
-            ? { keyId: opts.peerPub.keyId, keyData: opts.peerPub.keyData }
-            : null,
+          publicKey: latestPeer ? { keyId: latestPeer.keyId, keyData: latestPeer.pubBuf } : null,
         });
       },
       getE2EEPublicKeys() {
@@ -70,8 +99,15 @@ function makeClient(opts: {
         return Promise.resolve(opts.ownServerKeys);
       },
       getE2EEPublicKey(p: { mid: string; keyId: number }) {
+        calls.getE2EEPublicKey++;
+        const override = opts.peerKeyByIdOverride?.get(p.keyId);
+        if (override) return Promise.resolve({ keyId: p.keyId, keyData: override });
         if (opts.peerPub && p.mid === opts.peerPub.mid && p.keyId === opts.peerPub.keyId) {
           return Promise.resolve({ keyId: p.keyId, keyData: opts.peerPub.keyData });
+        }
+        if (p.mid === PEER_MID) {
+          const buf = peerById.get(p.keyId);
+          if (buf) return Promise.resolve({ keyId: p.keyId, keyData: buf });
         }
         // 自分宛コピー復号時は自分の公開鍵を返す
         const own = opts.ownServerKeys.find((k) => (k as { keyId?: number }).keyId === p.keyId) as
@@ -87,7 +123,18 @@ function makeClient(opts: {
     },
     log() {},
   };
-  return { client: client as never, calls };
+  return {
+    client: client as never,
+    calls,
+    store,
+    /** テスト中にサーバの相手鍵を差し替える (ローテーション / すり替えの再現) */
+    setPeerKeys(keys: Array<{ keyId: number; pubBuf: Buffer }>) {
+      peerKeys.length = 0;
+      peerKeys.push(...keys);
+      peerById.clear();
+      for (const k of keys) peerById.set(k.keyId, k.pubBuf);
+    },
+  };
 }
 
 describe("encryptLetterSealingMessage", () => {
@@ -266,5 +313,277 @@ describe("decryptLetterSealingMessage", () => {
       contentType: 0,
     });
     expect(res.json).toEqual({ text: "hello" });
+  });
+
+  test("レガシー e2eePublicKeys:{keyId} は読まない（L3）", async () => {
+    const sender = makePair(10);
+    const peer = makePair(20);
+    const wrong = makePair(99);
+    // 送信側: peer が自分宛に送る
+    const { client: sendClient } = makeClient({
+      myMid: PEER_MID,
+      selfKeys: [peer],
+      ownServerKeys: [{ keyId: peer.keyId, keyData: peer.pubBuf }],
+      peerPub: { mid: MY_MID, keyId: sender.keyId, keyData: sender.pubBuf },
+    });
+    const env = await encryptLetterSealingMessage(sendClient, {
+      to: MY_MID,
+      from: PEER_MID,
+      contentType: 0,
+      payload: { text: "hello" },
+    });
+    // 受信側: 旧キャッシュに別人の公開鍵を仕込む。旧コードはこれを使って
+    // GCM 認証に失敗していた。修正後は by-id RPC の正しい鍵で復号できる。
+    const { client, calls } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+      legacyPoison: { keyId: peer.keyId, pubKey: wrong.pubKey },
+    });
+    const res = await decryptLetterSealingMessage(client, {
+      to: MY_MID,
+      from: PEER_MID,
+      isSelf: false,
+      chunks: env.chunks,
+      contentType: 0,
+    });
+    expect(res.json).toEqual({ text: "hello" });
+    expect(calls.getE2EEPublicKey).toBeGreaterThan(0);
+  });
+});
+
+describe("peer key TOFU pinning (H2)", () => {
+  const sendText = (client: never) =>
+    encryptLetterSealingMessage(client, {
+      to: PEER_MID,
+      from: MY_MID,
+      contentType: 0,
+      payload: { text: "hello" },
+    });
+
+  test("初回送信で相手公開鍵をピン留めする", async () => {
+    const sender = makePair(10);
+    const peer = makePair(20);
+    const { client, store } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+    });
+    await sendText(client);
+    const pin = await getPeerKeyPin(client, PEER_MID);
+    expect(pin?.keyId).toBe(peer.keyId);
+    expect(pin?.fingerprint).toBe(computePeerKeyFingerprint(peer.pubBuf));
+    expect(store.get(`e2eePeerPins:${PEER_MID}`)).toContain(`"keyId":${peer.keyId}`);
+  });
+
+  test("ピンと一致する鍵での送信は通る", async () => {
+    const sender = makePair(10);
+    const peer = makePair(20);
+    const { client } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+    });
+    const first = await sendText(client);
+    const second = await sendText(client);
+    expect(first.chunks.length).toBe(5);
+    expect(second.chunks.length).toBe(5);
+    // 2 回目は receiverKeyId が同じ
+    expect(second.chunks[4]?.readInt32BE(0)).toBe(peer.keyId);
+  });
+
+  test("ピンと違う鍵での送信は PeerKeyChangedError で止まり、ピンは変わらない", async () => {
+    const sender = makePair(10);
+    const peerOld = makePair(20);
+    const peerNew = makePair(21);
+    const { client, setPeerKeys } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peerOld.keyId, keyData: peerOld.pubBuf },
+    });
+    await sendText(client);
+
+    // 相手が鍵を変更 (再インストール等) — サーバは新鍵を返す
+    setPeerKeys([{ keyId: peerNew.keyId, pubBuf: peerNew.pubBuf }]);
+    let thrown: unknown;
+    try {
+      await sendText(client);
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(PeerKeyChangedError);
+    expect(isPeerKeyChangedError(thrown)).toBe(true);
+    const err = thrown as PeerKeyChangedError;
+    expect(err.code).toBe("E2EE_PEER_KEY_CHANGED");
+    expect(err.oldKeyId).toBe(peerOld.keyId);
+    expect(err.newKeyId).toBe(peerNew.keyId);
+    expect(err.oldFingerprint).toBe(computePeerKeyFingerprint(peerOld.pubBuf));
+    expect(err.newFingerprint).toBe(computePeerKeyFingerprint(peerNew.pubBuf));
+    // ピンは旧鍵のまま
+    const pin = await getPeerKeyPin(client, PEER_MID);
+    expect(pin?.keyId).toBe(peerOld.keyId);
+    // 変更は記録され、未確認のまま
+    const change = await getPeerKeyChange(client, PEER_MID);
+    expect(change?.oldKeyId).toBe(peerOld.keyId);
+    expect(change?.newKeyId).toBe(peerNew.keyId);
+    expect(change?.acknowledged).toBe(false);
+  });
+
+  test("ユーザー確認 (acceptPeerKeyChange) 後は新鍵で送信できる", async () => {
+    const sender = makePair(10);
+    const peerOld = makePair(20);
+    const peerNew = makePair(21);
+    const { client, setPeerKeys } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peerOld.keyId, keyData: peerOld.pubBuf },
+    });
+    await sendText(client);
+    setPeerKeys([{ keyId: peerNew.keyId, pubBuf: peerNew.pubBuf }]);
+    await expect(sendText(client)).rejects.toBeInstanceOf(PeerKeyChangedError);
+
+    // 確認したフィンガープリントと違う鍵なら受け入れない
+    await expect(
+      acceptPeerKeyChange(client, PEER_MID, computePeerKeyFingerprint(peerOld.pubBuf)),
+    ).rejects.toThrow("no longer matches");
+    expect((await getPeerKeyPin(client, PEER_MID))?.keyId).toBe(peerOld.keyId);
+
+    // 正しいフィンガープリントで確認すれば新鍵で送れる
+    const accepted = await acceptPeerKeyChange(
+      client,
+      PEER_MID,
+      computePeerKeyFingerprint(peerNew.pubBuf),
+    );
+    expect(accepted.pin?.keyId).toBe(peerNew.keyId);
+    const env = await sendText(client);
+    expect(env.chunks[4]?.readInt32BE(0)).toBe(peerNew.keyId);
+    expect((await getPeerKeyChange(client, PEER_MID))?.acknowledged).toBe(true);
+  });
+
+  test("受信: 正当にローテーションした新鍵での復号成功でピンが更新され、変更が記録される", async () => {
+    const sender = makePair(10);
+    const peerOld = makePair(20);
+    const peerNew = makePair(21);
+    // 送信側 (相手): 旧鍵で暗号化
+    const { client: sendClientOld } = makeClient({
+      myMid: PEER_MID,
+      selfKeys: [peerOld],
+      ownServerKeys: [{ keyId: peerOld.keyId, keyData: peerOld.pubBuf }],
+      peerPub: { mid: MY_MID, keyId: sender.keyId, keyData: sender.pubBuf },
+    });
+    const envOld = await encryptLetterSealingMessage(sendClientOld, {
+      to: MY_MID,
+      from: PEER_MID,
+      contentType: 0,
+      payload: { text: "old" },
+    });
+    // 受信側 (自分): 旧鍵で復号 → ピン留め
+    const { client, setPeerKeys } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peerOld.keyId, keyData: peerOld.pubBuf },
+    });
+    const resOld = await decryptLetterSealingMessage(client, {
+      to: MY_MID,
+      from: PEER_MID,
+      isSelf: false,
+      chunks: envOld.chunks,
+      contentType: 0,
+    });
+    expect(resOld.json).toEqual({ text: "old" });
+    expect((await getPeerKeyPin(client, PEER_MID))?.keyId).toBe(peerOld.keyId);
+
+    // 相手が新鍵へローテーションし、新鍵で暗号化したメッセージを受信
+    const { client: sendClientNew } = makeClient({
+      myMid: PEER_MID,
+      selfKeys: [peerNew],
+      ownServerKeys: [{ keyId: peerNew.keyId, keyData: peerNew.pubBuf }],
+      peerPub: { mid: MY_MID, keyId: sender.keyId, keyData: sender.pubBuf },
+    });
+    const envNew = await encryptLetterSealingMessage(sendClientNew, {
+      to: MY_MID,
+      from: PEER_MID,
+      contentType: 0,
+      payload: { text: "new" },
+    });
+    setPeerKeys([{ keyId: peerNew.keyId, pubBuf: peerNew.pubBuf }]);
+    const resNew = await decryptLetterSealingMessage(client, {
+      to: MY_MID,
+      from: PEER_MID,
+      isSelf: false,
+      chunks: envNew.chunks,
+      contentType: 0,
+    });
+    expect(resNew.json).toEqual({ text: "new" });
+    const pin = await getPeerKeyPin(client, PEER_MID);
+    expect(pin?.keyId).toBe(peerNew.keyId);
+    expect(pin?.fingerprint).toBe(computePeerKeyFingerprint(peerNew.pubBuf));
+    const change = await getPeerKeyChange(client, PEER_MID);
+    expect(change?.oldKeyId).toBe(peerOld.keyId);
+    expect(change?.newKeyId).toBe(peerNew.keyId);
+    expect(change?.acknowledged).toBe(false);
+  });
+
+  test("受信: すり替えられた鍵では復号に失敗し、ピンは変わらない", async () => {
+    const sender = makePair(10);
+    const peer = makePair(20);
+    const attacker = makePair(99);
+    // 受信側: 旧鍵で復号してピンを作る
+    const { client, store } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+    });
+    const { client: peerClient } = makeClient({
+      myMid: PEER_MID,
+      selfKeys: [peer],
+      ownServerKeys: [{ keyId: peer.keyId, keyData: peer.pubBuf }],
+      peerPub: { mid: MY_MID, keyId: sender.keyId, keyData: sender.pubBuf },
+    });
+    const env = await encryptLetterSealingMessage(peerClient, {
+      to: MY_MID,
+      from: PEER_MID,
+      contentType: 0,
+      payload: { text: "hello" },
+    });
+    const first = await decryptLetterSealingMessage(client, {
+      to: MY_MID,
+      from: PEER_MID,
+      isSelf: false,
+      chunks: env.chunks,
+      contentType: 0,
+    });
+    expect(first.json).toEqual({ text: "hello" });
+    expect((await getPeerKeyPin(client, PEER_MID))?.keyId).toBe(peer.keyId);
+
+    // サーバが同じ keyId で攻撃者の公開鍵を返す (すり替え)。復号は GCM で失敗する。
+    // ただし scoped キャッシュに旧鍵が残っているとそれが使われるため、
+    // キャッシュを消してからすり替え鍵で復号を試みる。
+    store.delete(`e2eePublicKeys:peer:${PEER_MID}:${peer.keyId}`);
+    const { client: swappedClient, store: swappedStore } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [{ keyId: sender.keyId, keyData: sender.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+      peerKeyByIdOverride: new Map([[peer.keyId, attacker.pubBuf]]),
+    });
+    // ピンを引き継ぐ (同一アカウントの storage 相当)
+    for (const [k, v] of store) swappedStore.set(k, v);
+    await expect(
+      decryptLetterSealingMessage(swappedClient, {
+        to: MY_MID,
+        from: PEER_MID,
+        isSelf: false,
+        chunks: env.chunks,
+        contentType: 0,
+      }),
+    ).rejects.toThrow();
+    // ピンは旧鍵のまま (すり替え鍵への更新は起きない)
+    const pin = await getPeerKeyPin(swappedClient, PEER_MID);
+    expect(pin?.keyId).toBe(peer.keyId);
+  });
+
+  test("フィンガープリントは 4 文字区切りで表示できる", () => {
+    expect(formatKeyFingerprint("abcdef0123456789")).toBe("abcd ef01 2345 6789");
+    expect(computePeerKeyFingerprint(Buffer.from("x"))).toHaveLength(64);
   });
 });

@@ -7,7 +7,6 @@ import { InternalError } from "../core/utils/error.js";
 import * as LINETypes from "@vyline/line-types";
 import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
-import CryptoJS from "crypto-js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import type { LooseType } from "@vyline/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
@@ -27,25 +26,51 @@ export class E2EE {
     return Buffer.from(derivedPub).equals(registeredPubKey);
   }
 
+  /**
+   * keychain 由来の自己鍵をサーバ登録公開鍵と照合する。
+   *
+   * - サーバ応答が取得でき、keyId が登録済みで、秘密鍵から導出した公開鍵が
+   *   一致する場合のみ true。
+   * - 不一致（公開鍵が違う／その keyId がサーバに無い）の場合は false。
+   * - サーバ応答自体が取得できない場合（ネットワーク障害・ログイン時の
+   *   auth 前など）は例外を伝播させる。「不明」を true とみなさない。
+   *   呼び出し側が「不明」時の扱い（保存しない／保存して事後検証に委譲する）
+   *   を決める。{@link decodeE2EEKeyV1} 参照。
+   */
   public async verifyStoredKeyAgainstServer(
     keyId: number | string,
     privKey: Buffer,
   ): Promise<boolean> {
-    try {
-      const registeredKeys = await this.client.talk.getE2EEPublicKeys();
-      for (const key of registeredKeys) {
-        const regKeyId = key.keyId ?? (key as unknown as { "2"?: number })[2];
-        if (String(regKeyId) === String(keyId)) {
-          const regKeyData = key.keyData ?? (key as unknown as { "4"?: string })[4];
-          if (!regKeyData) continue;
-          const registeredPubKey = Buffer.from(regKeyData);
-          return this.verifyE2EEKeyPair(privKey, registeredPubKey);
-        }
-      }
-    } catch (_e) {
-      this.e2eeLog("verifyStoredKeyAgainstServerFailed", _e);
+    const results = await this.verifyStoredKeysAgainstServer([{ keyId, privKey }]);
+    return results.get(String(keyId)) ?? false;
+  }
+
+  /**
+   * 複数の自己鍵をサーバ登録公開鍵と一括照合する（RPC は1回）。
+   * keyId -> 照合結果（true: 一致、false: 不一致またはサーバ未登録）。
+   * getE2EEPublicKeys() 自体が失敗した場合は例外を伝播させる。
+   */
+  public async verifyStoredKeysAgainstServer(
+    entries: Array<{ keyId: number | string; privKey: Buffer }>,
+  ): Promise<Map<string, boolean>> {
+    const registeredKeys = await this.client.talk.getE2EEPublicKeys();
+    const registeredById = new Map<string, Buffer>();
+    for (const key of registeredKeys) {
+      const regKeyId = key.keyId ?? (key as unknown as { "2"?: number })[2];
+      if (regKeyId == null) continue;
+      const regKeyData = key.keyData ?? (key as unknown as { "4"?: string })[4];
+      if (!regKeyData) continue;
+      registeredById.set(String(regKeyId), Buffer.from(regKeyData));
     }
-    return true;
+    const results = new Map<string, boolean>();
+    for (const { keyId, privKey } of entries) {
+      const registeredPubKey = registeredById.get(String(keyId));
+      results.set(
+        String(keyId),
+        registeredPubKey ? this.verifyE2EEKeyPair(privKey, registeredPubKey) : false,
+      );
+    }
+    return results;
   }
 
   public async getE2EESelfKeyData(mid: string): Promise<LooseType> {
@@ -94,13 +119,6 @@ export class E2EE {
       const scopedPeerKey = `e2eePublicKeys:peer:${mid}:${keyId}`;
       if (keyId !== undefined) {
         key = (await this.client.storage.get(scopedPeerKey)) as string;
-        if (!key) {
-          // 旧キャッシュ — 自分の keyId と衝突し得るので self 秘密鍵が無い場合のみ
-          const ownRaw = await this.client.storage.get(`e2eeKeys:${keyId}`);
-          if (!ownRaw) {
-            key = (await this.client.storage.get(`e2eePublicKeys:${keyId}`)) as string;
-          }
-        }
       }
       let receiverKeyData: LINETypes.E2EENegotiationResult;
       if (!key) {
@@ -191,6 +209,28 @@ export class E2EE {
         const decipher = crypto.createDecipheriv("aes-256-cbc", aes_key, aes_iv);
         const plainText = Buffer.concat([decipher.update(encryptedSharedKey), decipher.final()]);
         this.e2eeLog("getE2EELocalPublicKeyDecryptedLength", plainText.length);
+        // M5 緩和策: グループ鍵ラップは認証なし AES-CBC のため、改変された暗号文が
+        // たまたま有効なパディングで復号される場合がある。共有鍵は Curve25519
+        // スカラー 32B のはずなので、長さ・非ゼロを厳密に検査し、不正な鍵を
+        // 採用しない（改変検出時は例外にして呼び出し側の再取得に委ねる）。
+        // wire 形式は LINE 仕様のため変えられない。完全な改変検出は
+        // メッセージ復号時の GCM タグ検証に依存する。docs/security/e2ee-protocol-hardening.md 参照。
+        if (plainText.length !== 32 || plainText.every((b) => b === 0)) {
+          this.e2eeLog("getE2EELocalPublicKeyGroupKeyInvalid", {
+            mid,
+            keyId: groupKeyId,
+            length: plainText.length,
+          });
+          this.client.emit("e2ee:groupKeyInvalid" as LooseType, {
+            chatMid: mid,
+            groupKeyId,
+            reason: "unwrapped group key failed validation (length must be 32, non-zero)",
+          });
+          throw new InternalError(
+            "E2EE_GROUP_KEY_INVALID",
+            `unwrapped group key for ${mid} failed validation`,
+          );
+        }
         const decrypted = plainText.toString("base64");
         this.e2eeLog("getE2EELocalPublicKeyDecrypted", decrypted);
         const data = {
@@ -317,8 +357,26 @@ export class E2EE {
         });
         return undefined;
       }
-      const verified = await this.verifyStoredKeyAgainstServer(keyId, privKey);
-      if (!verified) {
+      const verified = await this.verifyStoredKeyAgainstServer(keyId, privKey).catch(
+        (error: unknown) => {
+          // 照合不能（ログイン時の auth 前で getE2EEPublicKeys が呼べない場合や
+          // 一時的なネットワーク障害）。保存しないとログイン時の keychain
+          // 取り込み自体が壊れるため保存はするが、未検証であることをイベントと
+          // ログで明示し、ログイン後の ensureValidE2EEIdentity によるサーバ照合
+          // に委譲する。未検証の鍵が送信鍵に選ばれることはない（同関数は
+          // サーバ一致鍵のみを送信鍵にする）。不一致が確定した場合は下で保存しない。
+          this.e2eeLog("decodeE2EEKeyV1ServerVerifyUnavailable", {
+            keyId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          this.client.emit("e2ee:keyUnverified" as LooseType, {
+            keyId,
+            reason: "server verification unavailable; deferred to post-login check",
+          });
+          return null;
+        },
+      );
+      if (verified === false) {
         this.e2eeLog("decodeE2EEKeyV1ServerKeyMismatch", {
           keyId,
           derivedPub: derivedPub.toString("base64"),
@@ -853,6 +911,16 @@ export class E2EE {
   }
 
   public decryptE2EEMessageV1(chunks: Buffer[], privK: Buffer, pubK: Buffer): LooseType {
+    // M6: V1（AES-256-CBC、認証なし）は既定で拒否する。現行 LINE は specVersion 2
+    // (AES-256-GCM) を送るため、通常の受信に V1 は不要。古い履歴の復号など
+    // 例外的に必要な場合のみ VYLINE_E2EE_ALLOW_V1=1 で明示的に許可する。
+    if (!isV1DecryptAllowed()) {
+      throw new InternalError(
+        "E2EE_V1_UNSUPPORTED",
+        "Letter Sealing specVersion 1 (AES-256-CBC, unauthenticated) is rejected by default; " +
+          "set VYLINE_E2EE_ALLOW_V1=1 to allow legacy decrypt",
+      );
+    }
     this.e2eeLog("decryptE2EEMessageV1_arg", {
       chunks,
       privK,
@@ -870,20 +938,15 @@ export class E2EE {
       message,
     });
 
-    let decrypted: Buffer | undefined;
+    // 単一試行のみ。パディングエラー時の setAutoPadding(false) 再試行は
+    // パディングオラクルの観測面になるため行わない（失敗時は例外）。
+    const decipher = crypto.createDecipheriv("aes-256-cbc", aes_key, aes_iv);
+    const decrypted = Buffer.concat([decipher.update(message), decipher.final()]);
 
-    // 最初の試行
-    try {
-      const decipher = crypto.createDecipheriv("aes-256-cbc", aes_key, aes_iv);
-      decrypted = Buffer.concat([decipher.update(message), decipher.final()]);
-    } catch (_error) {
-      // エラー時は新しい decipher オブジェクトを作成
-      const decipher2 = crypto.createDecipheriv("aes-256-cbc", aes_key, aes_iv);
-      decipher2.setAutoPadding(false);
-      decrypted = Buffer.concat([decipher2.update(message), decipher2.final()]);
-    }
-
-    this.e2eeLog("decryptE2EEMessageV1DecryptedMessage", decrypted.toString("utf-8"));
+    this.e2eeLog("decryptE2EEMessageV1DecryptedMessage", {
+      length: decrypted.length,
+      sha256: sha256HexPrefix(decrypted),
+    });
     return JSON.parse(decrypted.toString("utf-8"));
   }
 
@@ -931,14 +994,21 @@ export class E2EE {
       throw error;
     }
 
-    this.e2eeLog("decryptE2EEMessageV2DecryptedMessage", decrypted);
+    this.e2eeLog("decryptE2EEMessageV2DecryptedMessage", {
+      length: decrypted.length,
+      sha256: sha256HexPrefix(decrypted),
+    });
     return JSON.parse(decrypted.toString());
   }
 
   private e2eeLog(type: string, message: LooseType) {
-    // 平文メッセージ・鍵素材を含むため、明示的なデバッグ有効時のみログに出す
+    // 平文メッセージ・鍵素材を含むため、明示的なデバッグ有効時のみログに出す。
+    // 有効時でも鍵素材・平文は出さない（長さ・ハッシュ・keyId のみ）。
+    // redactE2EELogValue が Buffer / base64 らしい長い文字列を長さ＋
+    // SHA-256 先頭 16 桁に置き換える。平文 JSON 文字列は charset 判定を
+    // すり抜けるため、平文をログに出す呼び出し側も長さ＋ハッシュに直すこと。
     if (process.env["VYLINE_E2EE_DEBUG"] !== "1") return;
-    this.client.log("e2ee", { type, message });
+    this.client.log("e2ee", { type, message: redactE2EELogValue(message) });
   }
 
   public createSqrSecret(base64Only: boolean = false): [Uint8Array, string] {
@@ -1004,8 +1074,7 @@ export class E2EE {
       await globalThis.crypto.subtle.encrypt(
         {
           name: "AES-CTR",
-          // @ts-expect-error: will fix cuz typescript version change
-          counter: nonce,
+          counter: new Uint8Array(nonce),
           length: 32,
         },
         await globalThis.crypto.subtle.importKey(
@@ -1018,25 +1087,6 @@ export class E2EE {
         new Uint8Array(dataArrayBuffer as ArrayBuffer),
       ),
     );
-  }
-
-  ___encryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer {
-    // Convert Buffer to WordArray
-    const key = CryptoJS.lib.WordArray.create(aesKey);
-    const iv = CryptoJS.lib.WordArray.create(nonce);
-    const plaintext = CryptoJS.lib.WordArray.create(data);
-
-    // Encrypt using AES-CTR
-    const encrypted = CryptoJS.AES.encrypt(plaintext, key, {
-      iv: iv,
-      mode: CryptoJS.mode.CTR,
-      padding: CryptoJS.pad.NoPadding, // No padding for AES-CTR
-    });
-
-    // Convert WordArray ciphertext back to Buffer
-    const ciphertext = Buffer.from(encrypted.ciphertext.toString(CryptoJS.enc.Hex), "hex");
-
-    return ciphertext;
   }
 
   _decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer {
@@ -1059,27 +1109,6 @@ export class E2EE {
         new Uint8Array(data),
       ),
     );
-  }
-
-  __decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer {
-    const keyWordArray = CryptoJS.lib.WordArray.create(aesKey);
-    const nonceWordArray = CryptoJS.lib.WordArray.create(nonce);
-
-    const encryptedData = CryptoJS.lib.WordArray.create(data);
-
-    const decrypted = CryptoJS.AES.decrypt(
-      {
-        ciphertext: encryptedData,
-      } as CryptoJS.lib.CipherParams,
-      keyWordArray,
-      {
-        mode: CryptoJS.mode.CTR,
-        iv: nonceWordArray,
-        padding: CryptoJS.pad.NoPadding, // No padding
-      },
-    );
-
-    return Buffer.from(decrypted.toString(CryptoJS.enc.Hex), "hex");
   }
 
   signData(data: Buffer, key: Buffer): Buffer {
@@ -1212,6 +1241,50 @@ export class E2EE {
 // distinct type) into the plain Uint8Array view that @noble/ciphers expects.
 function toU8(b: Buffer | Uint8Array): Uint8Array {
   return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+}
+
+/** V1（AES-256-CBC、認証なし）の復号を許可するか。既定は拒否。 */
+function isV1DecryptAllowed(): boolean {
+  return process.env.VYLINE_E2EE_ALLOW_V1 === "1";
+}
+
+function sha256HexPrefix(data: Buffer | string): string {
+  return crypto.createHash("sha256").update(data).digest("hex").slice(0, 16);
+}
+
+/**
+ * E2EE デバッグログ用のサニタイザ（L1）。
+ *
+ * 鍵素材・平文がログに漏れないよう、Buffer / Uint8Array と base64・hex らしい
+ * 長い文字列を { bytes/length, sha256 } に置き換える。数値・短い文字列・
+ * keyId・Error の message はそのまま通す。平文 JSON 文字列は charset 判定を
+ * すり抜けるため、平文を渡す呼び出し側は別途 長さ＋ハッシュに直すこと。
+ */
+function redactE2EELogValue(value: unknown): unknown {
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+    const buf = Buffer.from(value);
+    return { bytes: buf.length, sha256: sha256HexPrefix(buf) };
+  }
+  if (typeof value === "string") {
+    if (value.length >= 24 && /^[A-Za-z0-9+/=_-]+$/.test(value)) {
+      return { redacted: true, length: value.length, sha256: sha256HexPrefix(value) };
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((v) => redactE2EELogValue(v));
+  }
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message };
+  }
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = redactE2EELogValue(v);
+    }
+    return out;
+  }
+  return value;
 }
 
 export default E2EE;
