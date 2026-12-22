@@ -11,23 +11,8 @@
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, expect, test } from "bun:test";
-import i18n from "i18next";
+import { expect, test } from "bun:test";
 import { E2EESelfKeyBannerView } from "./e2ee-self-key-banner.js";
-
-// tr() は i18n 未初期化だと補間なしの原文を返すため、ja で初期化する。
-// 空リソース + defaultValue により日本語原文が補間付きで返る。
-beforeAll(async () => {
-  if (!i18n.isInitialized) {
-    await i18n.init({
-      lng: "ja",
-      fallbackLng: "ja",
-      resources: { ja: { translation: {} } },
-      interpolation: { escapeValue: false },
-      returnEmptyString: false,
-    });
-  }
-});
 
 const noop = () => undefined;
 

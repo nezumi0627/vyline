@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { VylineApp } from "./pages/VylineApp.js";
-import { useTranslation } from "react-i18next";
+import { useUiLanguage } from "./i18n/index.js";
 
 // VylineApp は起動時に必ずマウントされるルート (/*) なので lazy 化しない。
 // lazy にすると描画直前に chunk 取得・評価の直列フェーズが増え、計測で起動が悪化した。
@@ -32,7 +32,7 @@ const SquareDemoPage = import.meta.env.DEV
 export function App() {
   // Subscribe once at the router root so non-hook leaf components also refresh
   // when the locale changes; active chat and draft stores are left untouched.
-  useTranslation();
+  useUiLanguage();
   return (
     <BrowserRouter>
       <Suspense fallback={null}>
