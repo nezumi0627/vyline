@@ -6,6 +6,9 @@ dist-landing/
 *.local
 *.tsbuildinfo
 
+# Playwright (E2E)
+test-results/
+
 # Logs
 logs/
 *.log
