@@ -5,12 +5,20 @@
  * (v2 claim), a password credential (v3 claim), or a previously obtained
  * shared seed.
  */
-import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
-import { type ECDH, X509Certificate, argon2Sync, createECDH, hkdfSync } from "node:crypto";
+import {
+  type ECDH,
+  X509Certificate,
+  argon2Sync,
+  createCipheriv,
+  createDecipheriv,
+  createECDH,
+  hkdfSync,
+} from "node:crypto";
 import { MpReader, MpWriter } from "./msgpack.js";
 
 const te = new TextEncoder();
 const EMPTY = new Uint8Array(0);
+const GCM_TAG_SIZE = 16;
 
 export type BackupKeyType = 1 | 2 | 3; // e2eeKey | backupPin | backupMasterKey
 export const BACKUP_KEY_TYPE = {
@@ -55,22 +63,36 @@ const validatePasscode = (passcode: string): boolean => /^\d{6}$/.test(passcode)
 const deriveKey = (key: Uint8Array, salt: Uint8Array, info: string, size: number): Uint8Array =>
   new Uint8Array(hkdfSync("sha256", key, salt, te.encode(info), size));
 
-const ctrCrypt = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array =>
-  aesCtr(key, iv).decrypt(src); // CTR: encryption == decryption
+const ctrCrypt = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array => {
+  // CTR: encryption == decryption
+  const cipher = createCipheriv("aes-128-ctr", key, iv);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final()]));
+};
 
 const aeadEncrypt = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).encrypt(src);
+): Uint8Array => {
+  const cipher = createCipheriv("aes-128-gcm", key, nonce, { authTagLength: GCM_TAG_SIZE });
+  cipher.setAAD(aad);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final(), cipher.getAuthTag()]));
+};
 
 const aeadDecrypt = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).decrypt(src);
+): Uint8Array => {
+  const decipher = createDecipheriv("aes-128-gcm", key, nonce, { authTagLength: GCM_TAG_SIZE });
+  decipher.setAAD(aad);
+  decipher.setAuthTag(src.subarray(-GCM_TAG_SIZE));
+  return new Uint8Array(
+    Buffer.concat([decipher.update(src.subarray(0, -GCM_TAG_SIZE)), decipher.final()]),
+  );
+};
 
 const randomBytes = (size: number): Uint8Array => crypto.getRandomValues(new Uint8Array(size));
 

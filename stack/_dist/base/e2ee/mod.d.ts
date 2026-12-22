@@ -87,29 +87,5 @@ export declare class E2EE {
         encryptedData: Buffer;
     }>;
     decryptByKeyMaterial(rawData: Buffer, keyMaterial: Buffer | string, mediaType?: MediaMacType): Promise<Buffer>;
-    /**
-     * AES-GCM-SIV authenticated decryption. RFC 8452.
-     *
-     * Used as a low-level primitive by {@link decryptEncryptedQrIdentifier}
-     * (LINE's newer secure-login / QR-identity flow). Matches CHRLINE-Patch's
-     * `e2ee._decryptAESGCMSIV`.
-     *
-     * @param gcmsivKey - 16 or 32-byte symmetric key.
-     * @param nonce     - 12-byte nonce.
-     * @param data      - ciphertext concatenated with the 16-byte tag.
-     * @param aad       - optional additional authenticated data.
-     */
-    decryptAESGCMSIV(gcmsivKey: Buffer, nonce: Buffer, data: Buffer, aad?: Buffer): Buffer;
-    /**
-     * Decrypt an encrypted QR identifier received during LINE's
-     * secure-login / secondary-device handshake.
-     *
-     * The wire layout is `<12-byte nonce><ciphertext+16-byte tag>` keyed by
-     * an ECDH-derived shared secret over Curve25519 (the same shared-secret
-     * helper {@link generateSharedSecret} returns).
-     *
-     * Mirrors CHRLINE-Patch's `e2ee.decryptEncryptedQrIdentifier`.
-     */
-    decryptEncryptedQrIdentifier(encryptedQrIdentifier: Buffer, privateKey: Buffer, publicKey: Buffer): Buffer;
 }
 export default E2EE;

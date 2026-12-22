@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createECDH, hkdfSync } from "node:crypto";
-import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
+import { createCipheriv, createDecipheriv, createECDH, hkdfSync } from "node:crypto";
 import { RestoreClaim, hashCredentialArgon2id, hashPinArgon2id } from "./mod.js";
 import { MpReader, MpWriter } from "./msgpack.js";
 
@@ -28,20 +27,31 @@ const unhex = (s: string): Uint8Array => {
 
 const hkdfSha256 = (key: Uint8Array, salt: Uint8Array, info: string, size: number): Uint8Array =>
   new Uint8Array(hkdfSync("sha256", key, salt, te.encode(info), size));
-const ctr = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array =>
-  aesCtr(key, iv).decrypt(src);
+const ctr = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array => {
+  const cipher = createCipheriv("aes-128-ctr", key, iv);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final()]));
+};
 const gcmOpen = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).decrypt(src);
+): Uint8Array => {
+  const decipher = createDecipheriv("aes-128-gcm", key, nonce, { authTagLength: 16 });
+  decipher.setAAD(aad);
+  decipher.setAuthTag(src.subarray(-16));
+  return new Uint8Array(Buffer.concat([decipher.update(src.subarray(0, -16)), decipher.final()]));
+};
 const gcmSeal = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).encrypt(src);
+): Uint8Array => {
+  const cipher = createCipheriv("aes-128-gcm", key, nonce, { authTagLength: 16 });
+  cipher.setAAD(aad);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final(), cipher.getAuthTag()]));
+};
 const be64 = (v: bigint): Uint8Array => {
   const out = new Uint8Array(8);
   let big = v;
@@ -176,6 +186,10 @@ describe("restore end-to-end (fake server)", () => {
       .buffer();
 
     // --- client: restore ---
+    const tampered = blob.slice();
+    tampered[tampered.length - 1] = (tampered[tampered.length - 1] as number) ^ 1;
+    expect(() => claim.restore(recoveryKey, tampered)).toThrow();
+
     const keys = claim.restore(recoveryKey, blob);
     expect(keys.passcode).toBe(PIN);
     expect(keys.masterKey && hex(keys.masterKey)).toBe(hex(masterKey));

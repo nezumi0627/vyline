@@ -54,7 +54,6 @@
     "build": "tsc -p stack/tsconfig.build.json"
   },
   "dependencies": {
-    "@noble/ciphers": "^2.2",
     "@vyline/line-types": "workspace:*",
     "@vyline/loose-types": "workspace:*",
     "node-int64": "^0.4.0",
