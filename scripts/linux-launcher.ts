@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 const installDir = dirname(realpathSync(process.execPath));
 const home = process.env.HOME ?? installDir;
 const dataRoot = join(process.env.XDG_DATA_HOME ?? join(home, ".local", "share"), "Vyline");
-const backend = join(installDir, "VylineBackend");
 const port = "18765";
 const url = `http://127.0.0.1:${port}`;
 async function isRunning(): Promise<boolean> {
@@ -20,7 +19,7 @@ function openBrowser() {
 }
 await mkdir(dataRoot, { recursive: true });
 if (!(await isRunning())) {
-  const child = Bun.spawn([backend], {
+  const child = Bun.spawn([process.execPath, "--backend"], {
     cwd: installDir,
     env: {
       ...process.env,

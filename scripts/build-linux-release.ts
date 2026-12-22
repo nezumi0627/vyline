@@ -63,16 +63,10 @@ try {
     throw new Error("Linux package is missing the required desktop profile fallback file");
 
   const args = ["build", "--compile", "--minify", "--target=bun-linux-x64", "--outfile"];
-  run("bun", [
-    ...args,
-    join(packageDir, "VylineBackend"),
-    join(root, "Vyline", "backend", "src", "index.ts"),
-  ]);
-  run("bun", [...args, join(packageDir, "Vyline"), join(root, "scripts", "linux-launcher.ts")]);
+  run("bun", [...args, join(packageDir, "Vyline"), join(root, "scripts", "standalone.ts")]);
   await cp(join(root, "installer", "install-linux.sh"), join(packageDir, "install.sh"));
   await chmod(join(packageDir, "install.sh"), 0o755);
   await chmod(join(packageDir, "Vyline"), 0o755);
-  await chmod(join(packageDir, "VylineBackend"), 0o755);
   const archivePath = join(stagingDir, `${packageName}.tar.gz`);
   run("tar", ["-czf", archivePath, "-C", stagingDir, packageName]);
   const archiveEntries = capture("tar", ["-tzf", archivePath]).split(/\r?\n/);

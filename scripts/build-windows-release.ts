@@ -67,16 +67,7 @@ try {
     `--windows-icon=${appIcon}`,
     "--outfile",
   ];
-  run("bun", [
-    ...args,
-    join(packageDir, "VylineBackend.exe"),
-    join(root, "Vyline", "backend", "src", "index.ts"),
-  ]);
-  run("bun", [
-    ...args,
-    join(packageDir, "Vyline.exe"),
-    join(root, "scripts", "windows-launcher.ts"),
-  ]);
+  run("bun", [...args, join(packageDir, "Vyline.exe"), join(root, "scripts", "standalone.ts")]);
   if (!skipInstaller) {
     run(findIscc(), [
       `/DAppVersion=${version}`,

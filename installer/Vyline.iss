@@ -31,9 +31,14 @@ RestartApplications=no
 Uninstallable=yes
 [Languages]
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+[InstallDelete]
+; Vite asset names are content-hashed. Remove obsolete bundles on upgrade,
+; while leaving the separate user data directory untouched.
+Type: filesandordirs; Name: "{app}\web"
+; 1.2.4 までの別ファイルのバックエンド。Vyline.exe に統合した。
+Type: files; Name: "{app}\VylineBackend.exe"
 [Files]
 Source: "{#SourceDir}\Vyline.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\VylineBackend.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\openapi.yaml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\data\desktop-profile.fallback.json"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "{#SourceDir}\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs

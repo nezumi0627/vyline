@@ -15,8 +15,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -z "$PACKAGE_DIR" || ! -x "$PACKAGE_DIR/Vyline" || ! -x "$PACKAGE_DIR/VylineBackend" ]]; then
-  echo "Linux package executables are missing" >&2
+if [[ -z "$PACKAGE_DIR" || ! -x "$PACKAGE_DIR/Vyline" ]]; then
+  echo "Linux package executable is missing" >&2
   exit 1
 fi
 test -s "$PACKAGE_DIR/data/desktop-profile.fallback.json"

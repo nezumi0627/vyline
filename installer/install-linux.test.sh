@@ -11,7 +11,6 @@ make_package() {
   local source="$1" version="$2"
   mkdir -p "$source"
   printf '%s\n' "$version" > "$source/Vyline"
-  printf '%s\n' "$version" > "$source/VylineBackend"
   mkdir -p "$source/data"
   printf '%s\n' 'fallback profile' > "$source/data/desktop-profile.fallback.json"
   cp "$INSTALLER" "$source/install.sh"
