@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -125,7 +126,7 @@ export async function startIosBackupRestore(
   const device = (await findBackups()).find((item) => item.udid === udid);
   if (!device) throw new Error("指定された iOS バックアップが見つかりません");
 
-  const id = `ios-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = `ios-${randomUUID()}`;
   const session: IosBackupSession = {
     id,
     accountId,
