@@ -348,9 +348,13 @@ function pollChatId(chatMid: string): string {
 export async function ladderMembers(accountId: string, chatMid: string): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.ladder, chatMid);
-  return liffFetch(`https://w.line.me/ladder/user-api/v1/member/list/${chatMid}`, creds, {
-    headers: { "X-LINE-ACCEPT-LANGUAGE": "ja" },
-  });
+  return liffFetch(
+    `https://w.line.me/ladder/user-api/v1/member/list/${encodeURIComponent(chatMid)}`,
+    creds,
+    {
+      headers: { "X-LINE-ACCEPT-LANGUAGE": "ja" },
+    },
+  );
 }
 
 export async function ladderGenerate(
@@ -380,9 +384,13 @@ export async function ladderResult(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.ladder, chatMid);
-  return liffFetch(`https://w.line.me/ladder/user-api/v1/ladder/result/${hash}?sort=end`, creds, {
-    headers: { "X-LINE-ACCEPT-LANGUAGE": "ja" },
-  });
+  return liffFetch(
+    `https://w.line.me/ladder/user-api/v1/ladder/result/${encodeURIComponent(hash)}?sort=end`,
+    creds,
+    {
+      headers: { "X-LINE-ACCEPT-LANGUAGE": "ja" },
+    },
+  );
 }
 
 /** 結果メッセージをグループに送信 */
@@ -433,7 +441,7 @@ export async function scheduleAnswer(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.schedule, chatMid);
-  return liffFetch(`${SCHEDULE_BASE}/events/${eventId}/answer`, creds, {
+  return liffFetch(`${SCHEDULE_BASE}/events/${encodeURIComponent(eventId)}/answer`, creds, {
     method: "POST",
     body: { answers, comment: comment ?? "" },
     tokenHeader: "liff-id",
@@ -450,7 +458,7 @@ export async function scheduleShare(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.schedule, chatMid);
-  return liffFetch(`${SCHEDULE_BASE}/events/${eventId}/share`, creds, {
+  return liffFetch(`${SCHEDULE_BASE}/events/${encodeURIComponent(eventId)}/share`, creds, {
     method: "POST",
     body: { groupEncIds, comment: comment ?? "" },
     tokenHeader: "liff-id",
@@ -465,7 +473,9 @@ export async function scheduleEvent(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.schedule, chatMid);
-  return liffFetch(`${SCHEDULE_BASE}/events/${eventId}`, creds, { tokenHeader: "liff-id" });
+  return liffFetch(`${SCHEDULE_BASE}/events/${encodeURIComponent(eventId)}`, creds, {
+    tokenHeader: "liff-id",
+  });
 }
 
 export async function scheduleGroups(accountId: string, chatMid: string): Promise<unknown> {
@@ -478,7 +488,7 @@ export async function scheduleGroups(accountId: string, chatMid: string): Promis
 export async function scheduleGroup(accountId: string, chatMid: string): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.schedule, chatMid);
-  return liffFetch(`${SCHEDULE_BASE}/graph/groups/${chatMid}`, creds, {
+  return liffFetch(`${SCHEDULE_BASE}/graph/groups/${encodeURIComponent(chatMid)}`, creds, {
     tokenHeader: "liff-id",
   });
 }
@@ -552,7 +562,7 @@ export async function pollVote(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.poll, chatMid);
-  return liffFetch(`${POLL_BASE}/${questionId}/vote`, creds, {
+  return liffFetch(`${POLL_BASE}/${encodeURIComponent(questionId)}/vote`, creds, {
     method: "POST",
     body: choiceIds,
     headers: {
@@ -572,7 +582,7 @@ export async function pollQuestion(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.poll, chatMid);
-  return liffFetch(`${POLL_BASE}/${questionId}`, creds, {
+  return liffFetch(`${POLL_BASE}/${encodeURIComponent(questionId)}`, creds, {
     headers: {
       "X-LINE-Chat-ID": pollChatId(chatMid),
       Region: "JP",
@@ -589,7 +599,7 @@ export async function pollClose(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.poll, chatMid);
-  return liffFetch(`${POLL_BASE}/${questionId}/close`, creds, {
+  return liffFetch(`${POLL_BASE}/${encodeURIComponent(questionId)}/close`, creds, {
     headers: {
       "X-LINE-Chat-ID": pollChatId(chatMid),
       Region: "JP",
@@ -606,7 +616,7 @@ export async function pollRemove(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.poll, chatMid);
-  return liffFetch(`${POLL_BASE}/${questionId}/remove`, creds, {
+  return liffFetch(`${POLL_BASE}/${encodeURIComponent(questionId)}/remove`, creds, {
     headers: {
       "X-LINE-Chat-ID": pollChatId(chatMid),
       Region: "JP",
@@ -623,7 +633,7 @@ export async function pollAnnounce(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.poll, chatMid);
-  return liffFetch(`${POLL_BASE}/${questionId}/announce`, creds, {
+  return liffFetch(`${POLL_BASE}/${encodeURIComponent(questionId)}/announce`, creds, {
     method: "POST",
     headers: {
       "X-LINE-Chat-ID": pollChatId(chatMid),
@@ -641,7 +651,7 @@ export async function pollRemind(
 ): Promise<unknown> {
   const client = requireClient(accountId);
   const creds = await getCreds(client, LIFF_APPS.poll, chatMid);
-  return liffFetch(`${POLL_BASE}/${questionId}/remind`, creds, {
+  return liffFetch(`${POLL_BASE}/${encodeURIComponent(questionId)}/remind`, creds, {
     method: "POST",
     headers: {
       "X-LINE-Chat-ID": pollChatId(chatMid),
