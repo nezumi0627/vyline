@@ -702,6 +702,28 @@ export async function saveRefreshToken(
   });
 }
 
+/**
+ * Wait for any in-flight credential mutation for the account to settle,
+ * without enqueueing a new one. Callers that decide based on the saved
+ * state (e.g. removeClient's protocol wipe) must call this first: the
+ * initial saveToken after login is fire-and-forget, so a logout right
+ * after login would otherwise read "no saved session" while the save
+ * is still queued and wipe rows the fresh session still needs.
+ */
+export async function waitForCredentialMutations(accountId: string): Promise<void> {
+  await (credentialMutationTails.get(accountId) ?? Promise.resolve());
+}
+
+/**
+ * How many times this account's credentials were deleted. watchAuthToken
+ * captures the value at login; a later persist skips its save when the
+ * generation moved, so a late profile-enrich or token-refresh write
+ * cannot resurrect a session the user deleted mid-login.
+ */
+export function credentialDeletionGenerationFor(accountId: string): number {
+  return credentialDeletionGeneration.get(accountId) ?? 0;
+}
+
 export async function deleteToken(accountId: string): Promise<void> {
   credentialDeletionGeneration.set(
     accountId,
@@ -716,6 +738,43 @@ export async function deleteToken(accountId: string): Promise<void> {
     await removeLegacyToken(accountId);
     log.info({ accountId }, "token deleted");
   });
+}
+
+/**
+ * Wipe the account's protocol credentials after its saved session is gone:
+ * protocol_kv rows (refreshToken, E2EE keys, peer pins, …) for the account
+ * and its content secondary namespace, plus the legacy protocol files and
+ * the ops cursor. Best-effort per item: a corrupt legacy file or an
+ * unavailable SQLite must never turn a session/account deletion into a
+ * failure, and must never leave a half-wiped state unreported.
+ *
+ * Callers must only invoke this when no live client needs the rows anymore
+ * (see removeClient / deleteAccountCredentials): a still-running client
+ * refreshes its token from protocol_kv, so wiping under it would break the
+ * live session. Chat history, message logs and media are not credentials
+ * and are intentionally left alone.
+ */
+export async function deleteAccountProtocolData(accountId: string): Promise<void> {
+  const base = storagePathForAccount(accountId);
+  for (const namespace of [accountId, `${accountId}:content`]) {
+    try {
+      const storage = new ProtocolSqliteStorage(namespace, base);
+      await storage.clearDirect();
+    } catch (err) {
+      log.warn(
+        { accountId, namespace, err },
+        "failed to clear protocol storage for deleted account",
+      );
+    }
+  }
+  for (const path of [base, `${base}.content-secondary`, `${base}.ops-cursor.json`]) {
+    try {
+      await unlink(path);
+    } catch {
+      // already absent
+    }
+  }
+  log.info({ accountId }, "account protocol data deleted");
 }
 
 export interface CredentialHandoffBundle {

@@ -416,6 +416,49 @@ describe("tokenStore account isolation and handoff", () => {
   );
 
   test(
+    "deleteAccountProtocolData clears protocol rows and legacy files, keeps credentials",
+    async () => {
+      // A missing account must not throw.
+      await tokenStore.deleteAccountProtocolData("wipe-missing");
+
+      const account = "wipe-acct";
+      await tokenStore.saveToken(account, "wipe-auth", { displayName: "Wipe" });
+      await tokenStore.saveRefreshToken(account, "wipe-refresh", 1890000000);
+      const { ProtocolSqliteStorage } = await import("./protocolSqliteStorage.js");
+      const storage = new ProtocolSqliteStorage(account, tokenStore.storagePathForAccount(account));
+      await storage.set("e2eeKeys:1", { keyId: 1, privateKey: "wipe-secret" });
+      const contentStorage = new ProtocolSqliteStorage(
+        `${account}:content`,
+        tokenStore.storagePathForAccount(account),
+      );
+      await contentStorage.set("refreshToken", "wipe-content-refresh");
+      // Legacy files the wipe must also remove.
+      const base = tokenStore.storagePathForAccount(account);
+      await writeFile(base, JSON.stringify({ refreshToken: "legacy-refresh" }));
+      await writeFile(
+        `${base}.content-secondary`,
+        JSON.stringify({ refreshToken: "legacy-content" }),
+      );
+      await writeFile(
+        `${base}.ops-cursor.json`,
+        JSON.stringify({ version: 1, revision: "9", globalRev: "0", individualRev: "0" }),
+      );
+
+      await tokenStore.deleteAccountProtocolData(account);
+
+      expect(await storage.get("refreshToken")).toBeUndefined();
+      expect(await storage.get("e2eeKeys:1")).toBeUndefined();
+      expect(await contentStorage.get("refreshToken")).toBeUndefined();
+      expect(existsSync(base)).toBe(false);
+      expect(existsSync(`${base}.content-secondary`)).toBe(false);
+      expect(existsSync(`${base}.ops-cursor.json`)).toBe(false);
+      // The saved credentials themselves are untouched by the protocol wipe.
+      expect((await tokenStore.getToken(account))?.authToken).toBe("wipe-auth");
+    },
+    credentialTestTimeout,
+  );
+
+  test(
     "legacy plaintext protocol.json still reports a refresh token",
     async () => {
       const accountId = "refresh-legacy";

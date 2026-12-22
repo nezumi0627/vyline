@@ -177,6 +177,17 @@ export class ProtocolSqliteStorage implements BaseStorage {
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=?").run(this.accountId);
   }
 
+  /**
+   * Delete this account's rows without running the legacy import. For
+   * account deletion: importing a legacy protocol.json first would
+   * re-create rows that are about to be deleted, and a corrupt legacy
+   * file must not block the wipe.
+   */
+  async clearDirect(): Promise<void> {
+    ensureSchema();
+    sqlite.query("DELETE FROM protocol_kv WHERE account_id=?").run(this.accountId);
+  }
+
   async migrate(target: BaseStorage): Promise<void> {
     await ensureLegacyImported(this.accountId, this.legacyPath);
     const rows = sqlite

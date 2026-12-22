@@ -25,6 +25,9 @@ import {
   storagePathForAccount,
   loadTokens,
   deleteToken,
+  deleteAccountProtocolData,
+  waitForCredentialMutations,
+  credentialDeletionGenerationFor,
   updateSessionMeta,
   getProtocolTokenState,
 } from "../storage/tokenStore.js";
@@ -510,6 +513,9 @@ export function stopFetchOpsLoop(accountId: string): void {
 }
 
 function watchAuthToken(client: VylineClient, accountId: string): void {
+  // このログイン時点の削除世代を記録する。persist が遅れて走ったとき、
+  // その後に削除が入っていれば保存をスキップする（下記 persist 参照）。
+  const deletionGenerationAtWatch = credentialDeletionGenerationFor(accountId);
   try {
     patchGroupKeyLookup(client);
   } catch (err) {
@@ -545,6 +551,13 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
   });
 
   const persist = async (reason: string) => {
+    // ログイン後にセッションが削除された場合、遅れて届いた enrich /
+    // リフレッシュの保存が削除済みセッションを復活させないようにする。
+    // 復活は removeClient のワイプ判定も狂わせる。
+    if (credentialDeletionGenerationFor(accountId) !== deletionGenerationAtWatch) {
+      log.debug({ accountId, reason }, "session deleted after login; skipping persist");
+      return;
+    }
     const token = client.authToken ?? client.base.authToken;
     const profile = client.base.profile;
     const meta: {
@@ -1120,5 +1133,23 @@ export async function removeClient(accountId: string): Promise<void> {
   });
   closeSquareStore(accountId);
   releaseMediaStorageCache(accountId);
+  // 保存セッションが残っている通常ログアウトでは protocol_kv を残し、
+  // 次回復元に使えるようにする。保存済みセッションが無い場合だけ
+  // （セッション/アカウント削除済み、または復元時 auth 失敗）資格情報の
+  // 残骸を消す。ログイン直後の初回保存は fire-and-forget のため、判定前に
+  // 実行中の資格情報書き込みが終わるのを待つ。getToken の読み取りに
+  // 失敗した場合は残す側に倒す。
+  await waitForCredentialMutations(accountId);
+  let hasSavedToken = true;
+  try {
+    hasSavedToken = Boolean(await getToken(accountId));
+  } catch {
+    hasSavedToken = true;
+  }
+  if (!hasSavedToken) {
+    await deleteAccountProtocolData(accountId).catch((err) => {
+      log.warn({ accountId, err }, "account protocol data could not be deleted");
+    });
+  }
   log.info({ accountId }, "client removed");
 }

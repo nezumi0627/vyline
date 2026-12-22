@@ -107,6 +107,29 @@ test("legacy protocol.json refreshTokenEncrypted imports as refreshToken", async
   expect(await storage.get("refreshTokenEncrypted")).toBeUndefined();
 });
 
+test("clearDirect deletes only that account without a legacy import", async () => {
+  const { sqlite } = await import("./sqlite.js");
+  const corruptPath = join(dataDir, "storage-clear-direct-corrupt.json");
+  await writeFile(corruptPath, "{broken");
+  const storage = new ProtocolSqliteStorage("offline-protocol-clear-direct", corruptPath);
+  await storage.setDirect("own-key", "own-value");
+  const other = new ProtocolSqliteStorage(
+    "offline-protocol-clear-direct-other",
+    join(dataDir, "other-clear-direct.json"),
+  );
+  await other.set("own-key", "other-value");
+  // clear() would throw on the corrupt legacy file; clearDirect must not,
+  // and must not import the legacy file or touch the other account.
+  await storage.clearDirect();
+  expect(
+    sqlite
+      .query("SELECT COUNT(*) AS count FROM protocol_kv WHERE account_id=?")
+      .get("offline-protocol-clear-direct"),
+  ).toEqual({ count: 0 });
+  expect(await other.get("own-key")).toBe("other-value");
+  expect(await readFile(corruptPath, "utf8")).toBe("{broken");
+});
+
 test("delete and clear affect only the selected protocol account", async () => {
   const storage = new ProtocolSqliteStorage(accountId, storagePath);
   await storage.set("remove-me", "x");
