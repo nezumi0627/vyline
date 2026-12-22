@@ -5,9 +5,9 @@
  * VYLINE_JWT_* が共用する。resolveProxyJwtState は VYLINE_JWT_* を読む。
  * 設定の手順は docs/selfhosting.md を参照。
  */
-import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from "node:crypto";
+import { createPublicKey, verify as cryptoVerify, type webcrypto } from "node:crypto";
 
-interface Jwk extends JsonWebKey {
+interface Jwk extends webcrypto.JsonWebKey {
   kid?: string;
 }
 
@@ -28,6 +28,16 @@ const KEY_MATCHES_ALG = {
 };
 type JwtAlgorithm = keyof typeof KEY_MATCHES_ALG;
 
+/** 鍵の種類に加え、JWKS に用途 (use・alg・key_ops) が書いてあればそれも照らす。 */
+function isKeyFor(alg: JwtAlgorithm, key: Jwk): boolean {
+  return (
+    KEY_MATCHES_ALG[alg](key) &&
+    (key.use ?? "sig") === "sig" &&
+    (key.alg ?? alg) === alg &&
+    (key.key_ops ?? ["verify"]).includes("verify")
+  );
+}
+
 export interface JwtVerifierOptions {
   /** iss と完全に一致させる値 */
   issuer: string;
@@ -37,6 +47,8 @@ export interface JwtVerifierOptions {
   jwksUrl?: string | undefined;
   /** "error" ならリダイレクトを失敗として扱う (別のホストの鍵を使わないため) */
   redirect?: "error" | "follow";
+  /** 公開鍵の取得に失敗したときに呼ぶ */
+  onFetchError?: (err: unknown) => void;
 }
 
 const JWKS_TTL_MS = 10 * 60 * 1000;
@@ -48,6 +60,9 @@ const JWKS_FETCH_TIMEOUT_MS = 5_000;
 // S-04: 未知の kid による強制再取得の最短間隔 (60秒)。ランダムな kid を
 // 持つ JWT の大量送信で JWKS 取得が蓄積するのを防ぐ。
 const FORCED_JWKS_REFETCH_MIN_INTERVAL_MS = 60 * 1000;
+
+/** 取得に失敗した後、次の取得までに空ける間隔。 */
+const JWKS_FAILURE_RETRY_MS = 10 * 1000;
 
 /** nbf の確認で許す時計のずれ。 */
 const NBF_CLOCK_SKEW_MS = 60 * 1000;
@@ -71,10 +86,12 @@ export function createJwtVerifier(
   const { issuer, audience, algorithms, redirect = "error" } = options;
   let cache: { keys: Jwk[]; fetchedAt: number } | null = null;
   let lastForcedAt = 0;
+  let lastFailedAt = 0;
+  let pending: Promise<Jwk[]> | null = null;
 
   async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
     const res = await fetch(url, { signal, redirect });
-    if (!res.ok) throw new Error(`fetch failed: ${res.status}`);
+    if (!res.ok) throw new Error(`${new URL(url).pathname} returned ${res.status}`);
     return res.json();
   }
 
@@ -88,12 +105,7 @@ export function createJwtVerifier(
     return jwksUrl.href;
   }
 
-  async function fetchJwks(force: boolean): Promise<Jwk[]> {
-    if (!force && cache && Date.now() - cache.fetchedAt < JWKS_TTL_MS) return cache.keys;
-    if (force) {
-      if (!isForcedJwksRefetchAllowed(lastForcedAt, Date.now())) return cache?.keys ?? [];
-      lastForcedAt = Date.now();
-    }
+  async function loadJwks(): Promise<Jwk[]> {
     const signal = AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS);
     const url = options.jwksUrl ?? (await discoverJwksUrl(signal));
     const body = (await fetchJson(url, signal)) as { keys?: Jwk[] };
@@ -102,11 +114,36 @@ export function createJwtVerifier(
     return keys;
   }
 
+  async function fetchJwks(force: boolean): Promise<Jwk[]> {
+    if (!force && cache && Date.now() - cache.fetchedAt < JWKS_TTL_MS) return cache.keys;
+    // 同時に来たリクエストは、進行中の 1 回の取得を待つ。
+    if (pending) return pending;
+    if (Date.now() - lastFailedAt < JWKS_FAILURE_RETRY_MS) {
+      throw new Error("JWKS fetch failed recently");
+    }
+    if (force) {
+      if (!isForcedJwksRefetchAllowed(lastForcedAt, Date.now())) return cache?.keys ?? [];
+      lastForcedAt = Date.now();
+    }
+    pending = loadJwks()
+      .catch((err: unknown) => {
+        // 失敗した強制再取得は回数に数えず、短い間隔のほうで抑える。
+        lastFailedAt = Date.now();
+        lastForcedAt = 0;
+        options.onFetchError?.(err);
+        throw err;
+      })
+      .finally(() => {
+        pending = null;
+      });
+    return pending;
+  }
+
   return async (token) => {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
     const [headerSeg, payloadSeg, signatureSeg] = parts as [string, string, string];
-    let header: { alg?: string; kid?: string };
+    let header: { alg?: string; kid?: string; crit?: unknown };
     let claims: JwtClaims;
     try {
       header = JSON.parse(base64UrlDecode(headerSeg).toString("utf8")) as typeof header;
@@ -116,12 +153,14 @@ export function createJwtVerifier(
     }
     const alg = algorithms.find((name) => name === header.alg);
     if (!alg || !header.kid) return null;
+    // 理解できない必須の拡張は拒否する (RFC 7515 4.1.11)。ここで扱う拡張は無い。
+    if (header.crit !== undefined) return null;
     if (claims.iss !== issuer) return null;
     const audiences: unknown[] = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
     if (!audiences.includes(audience)) return null;
 
     const findKey = (keys: Jwk[]) =>
-      keys.find((key) => key.kid === header.kid && KEY_MATCHES_ALG[alg](key));
+      keys.find((key) => key.kid === header.kid && isKeyFor(alg, key));
     // 鍵ローテーション直後に備え、未知の kid では再取得する。ただし
     // S-04: 強制再取得は 60 秒に 1 回まで (fetchJwks 側で制限)。
     const jwk = findKey(await fetchJwks(false)) ?? findKey(await fetchJwks(true));
@@ -170,13 +209,18 @@ function isHttpsUrl(value: string): boolean {
   return URL.canParse(value) && new URL(value).protocol === "https:";
 }
 
+/** ASCII だけを小文字にする。toLowerCase() は別の文字 (U+212A など) も k などに変えてしまう。 */
+function lowerAscii(value: string): string {
+  return value.replace(/[A-Z]/g, (c) => c.toLowerCase());
+}
+
 /** "sub:…,email:…" を読む。形の違う値が 1 つでもあれば null。 */
 function parseAllowed(value: string): Set<string> | null {
   const allowed = new Set<string>();
   for (const entry of value.split(",").map((part) => part.trim())) {
     if (!entry) continue;
     if (/^sub:./.test(entry)) allowed.add(entry);
-    else if (/^email:[^@]+@[^@]+$/.test(entry)) allowed.add(entry.toLowerCase());
+    else if (/^email:[^@]+@[^@]+$/.test(entry)) allowed.add(lowerAscii(entry));
     else return null;
   }
   return allowed.size > 0 ? allowed : null;
@@ -228,6 +272,6 @@ export function isAllowedIdentity(claims: JwtClaims, allowed: ReadonlySet<string
   return (
     claims.email_verified === true &&
     typeof claims.email === "string" &&
-    allowed.has(`email:${claims.email.toLowerCase()}`)
+    allowed.has(`email:${lowerAscii(claims.email)}`)
   );
 }

@@ -4,13 +4,22 @@ import {
   createPublicKey,
   generateKeyPairSync,
   sign,
-  type JsonWebKey,
   type KeyObject,
+  type webcrypto,
 } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import { Hono } from "hono";
 import { resolveProxyJwtState } from "./proxyJwt.js";
 
@@ -35,7 +44,7 @@ interface Key {
   kid: string;
   alg: string;
   privateKey: KeyObject;
-  jwk: JsonWebKey & { kid: string };
+  jwk: webcrypto.JsonWebKey & { kid: string };
 }
 
 function newKey(kid: string, alg: "RS256" | "ES256" | "ES384"): Key {
@@ -89,6 +98,10 @@ function setEnv(entries: Iterable<readonly [string, string | undefined]>) {
     else process.env[name] = value;
   }
 }
+
+afterEach(() => {
+  setSystemTime();
+});
 
 afterAll(() => {
   globalThis.fetch = originalFetch;
@@ -176,6 +189,18 @@ describe("the allowed people", () => {
     expect(await status(person({ email: "me@example.com", email_verified: "true" }))).toBe(401);
   });
 
+  test("email folds the case of ASCII letters only", async () => {
+    const status = await appWith({ VYLINE_JWT_ALLOWED: "email:kei@example.com" });
+    expect(await status(person({ email: "KEI@example.com", email_verified: true }))).toBe(200);
+    // U+212A (ケルビン記号) は toLowerCase() で k になる、別の文字。
+    expect(await status(person({ email: "\u212Aei@example.com", email_verified: true }))).toBe(401);
+    expect(
+      await (
+        await appWith({ VYLINE_JWT_ALLOWED: "email:\u212Aei@example.com" })
+      )(person({ email: "kei@example.com", email_verified: true })),
+    ).toBe(401);
+  });
+
   test("a sub that looks like an allowed email is not that email", async () => {
     const status = await appWith();
     expect(await status(jwt({ sub: "me@example.com" }))).toBe(401);
@@ -214,6 +239,22 @@ describe("signatures", () => {
     expect(await status(jwt({}, rsa, { alg: "ES256" }))).toBe(401);
     expect(await status(jwt({}, p384, { alg: "ES256" }))).toBe(401);
     expect(await status(jwt({}, p384))).toBe(401);
+  });
+
+  test("rejects tokens with critical extensions", async () => {
+    const status = await appWith();
+    expect(await status(jwt({}, ec, { crit: ["b64"], b64: false }))).toBe(401);
+    expect(await status(jwt({}, ec, { crit: [] }))).toBe(401);
+  });
+
+  test.each([
+    ["use", { use: "enc" }, 401],
+    ["alg", { alg: "ES384" }, 401],
+    ["key_ops", { key_ops: ["sign"] }, 401],
+    ["nothing wrong", { use: "sig", alg: "ES256", key_ops: ["verify"] }, 200],
+  ])("honours the purpose of a published key: %s", async (_name, purpose, expected) => {
+    responses[JWKS] = () => Response.json({ keys: [{ ...ec.jwk, ...purpose }] });
+    expect(await (await appWith())(jwt())).toBe(expected);
   });
 
   test("rejects RSA-PSS, and ES256 signatures in the DER form", async () => {
@@ -255,17 +296,83 @@ describe("fetching the keys", () => {
     expect(fetched).toEqual([DISCOVERY]);
   });
 
-  test("answers 401 when the keys cannot be read, and recovers later", async () => {
+  test.each([
+    ["an error status", () => new Response("down", { status: 500 })],
+    ["no connection", () => Promise.reject(new Error("unreachable"))],
+    ["a broken body", () => new Response("not json")],
+  ])("answers 401 on %s, waits 10 seconds, and then recovers", async (_name, failure) => {
     const keys = responses[JWKS]!;
     const status = await appWith();
+    responses[JWKS] = failure;
+    for (let i = 0; i < 20; i++) expect(await status(jwt())).toBe(401);
+    expect(fetched).toEqual([DISCOVERY, JWKS]);
+
+    responses[JWKS] = keys;
+    setSystemTime(Date.now() + 10_000);
+    expect(await status(jwt())).toBe(200);
+  });
+
+  test("accepts a rotated key 10 seconds after a failed refetch, not 60", async () => {
+    const status = await appWith();
+    responses[JWKS] = () => Response.json({ keys: [rsa.jwk] });
+    expect(await status(jwt({}, rsa))).toBe(200);
     responses[JWKS] = () => new Response("down", { status: 500 });
     expect(await status(jwt())).toBe(401);
-    responses[JWKS] = () => Promise.reject(new Error("unreachable"));
-    expect(await status(jwt())).toBe(401);
-    responses[JWKS] = () => new Response("not json");
-    expect(await status(jwt())).toBe(401);
-    responses[JWKS] = keys;
+    // 手元の鍵で確かめられる人は、取得の失敗の間も通れる。
+    expect(await status(jwt({}, rsa))).toBe(200);
+
+    responses[JWKS] = () => Response.json({ keys: [ec.jwk] });
+    setSystemTime(Date.now() + 10_000);
     expect(await status(jwt())).toBe(200);
+  });
+
+  test("keeps people with a known key in while the issuer stays down", async () => {
+    const status = await appWith();
+    responses[JWKS] = () => Response.json({ keys: [ec.jwk] });
+    expect(await status(jwt())).toBe(200);
+    responses = {};
+    fetched = [];
+    const start = Date.now();
+    for (let seconds = 0; seconds < 60; seconds += 5) {
+      setSystemTime(start + seconds * 1000);
+      expect(await status(jwt({}, rsa))).toBe(401);
+      expect(await status(jwt())).toBe(200);
+    }
+    // 失敗が続く間は 10 秒に 1 回だけ。
+    expect(fetched).toEqual(Array(6).fill(DISCOVERY));
+  });
+
+  test("logs why the fetch failed, without the token", async () => {
+    const write = spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      const status = await appWith();
+      responses[JWKS] = () => new Response("down", { status: 500 });
+      const token = jwt();
+      for (let i = 0; i < 5; i++) await status(token);
+      const lines = write.mock.calls
+        .map(([line]) => String(line))
+        .filter((l) => l.includes("jwks"));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain("/tenant/keys returned 500");
+      expect(lines[0]).not.toContain(token.split(".")[1]!);
+      expect(lines[0]).not.toContain("owner-1");
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  test("shares one fetch between simultaneous requests", async () => {
+    const status = await appWith();
+    const all = (token: string) =>
+      Promise.all(Array.from({ length: 10 }, () => status(token))).then((r) => new Set(r));
+    responses[JWKS] = () => Response.json({ keys: [rsa.jwk] });
+    expect(await all(jwt({}, rsa))).toEqual(new Set([200]));
+    expect(fetched).toEqual([DISCOVERY, JWKS]);
+
+    // 鍵の入れ替わりの直後も、全員が同じ再取得を待って通る。
+    responses[JWKS] = () => Response.json({ keys: [ec.jwk] });
+    expect(await all(jwt())).toEqual(new Set([200]));
+    expect(fetched).toEqual([DISCOVERY, JWKS, DISCOVERY, JWKS]);
   });
 
   test("does not fetch again and again for unknown keys", async () => {

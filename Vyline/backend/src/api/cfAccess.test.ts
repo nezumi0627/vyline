@@ -1,4 +1,4 @@
-import { type JsonWebKey, generateKeyPairSync, sign } from "node:crypto";
+import { type webcrypto, generateKeyPairSync, sign } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 
@@ -208,7 +208,7 @@ function newKey(kid: string) {
 
 const current = newKey("current");
 const rotated = newKey("rotated");
-let published: (JsonWebKey & { kid: string })[] = [];
+let published: (webcrypto.JsonWebKey & { kid: string })[] = [];
 let fetched: string[] = [];
 
 beforeEach(() => {

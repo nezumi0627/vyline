@@ -27,6 +27,7 @@
  * (cf-connecting-ip を信じてよいのは Access を通ったときだけのため)。
  */
 import type { Context, Next } from "hono";
+import { childLogger } from "../logger.js";
 import { createJwtVerifier, isAllowedIdentity, resolveProxyJwtState } from "./proxyJwt.js";
 
 export { isForcedJwksRefetchAllowed } from "./proxyJwt.js";
@@ -72,6 +73,7 @@ function loadState(): CfAccessState {
   });
 }
 
+const log = childLogger("api:proxy-jwt");
 const state = loadState();
 const proxyJwt = resolveProxyJwtState(process.env);
 
@@ -87,7 +89,12 @@ const verifyAccessJwt =
 
 const verifyProxyJwt =
   proxyJwt.kind === "enabled" &&
-  createJwtVerifier({ ...proxyJwt.config, algorithms: ["RS256", "ES256"] });
+  createJwtVerifier({
+    ...proxyJwt.config,
+    algorithms: ["RS256", "ES256"],
+    onFetchError: (err) =>
+      log.warn({ reason: err instanceof Error ? err.message : "unknown" }, "jwks fetch failed"),
+  });
 
 /**
  * 全リクエスト (/healthz を除く) の Access JWT をバックエンドで検証しているか。
