@@ -56,8 +56,8 @@ export function accountFile(accountId: string, filename: string): string {
   return join(accountDir(accountId), filename);
 }
 
-/** レジストリにアカウントを記録（冪等・軽量） */
-export function ensureAccount(accountId: string): void {
+/** レジストリにアカウントを記録（冪等・軽量）。書き込みの完了を待てる（失敗しても reject しない） */
+export function ensureAccount(accountId: string): Promise<void> {
   // Capture the path now: the write is async and must not follow later
   // VYLINE_DATA_DIR changes (tests re-point it between files).
   const path = registryPath();
@@ -80,6 +80,7 @@ export function ensureAccount(accountId: string): void {
     .catch(() => {
       /* 更新失敗時は旧レジストリを保持し、読み込み側で所有者を確認する。 */
     });
+  return registryWrite;
 }
 
 let registryWrite: Promise<void> = Promise.resolve();
@@ -93,8 +94,7 @@ export async function readAccountJson<T>(
   filename: string,
   legacyPath: string,
 ): Promise<T | null> {
-  ensureAccount(accountId);
-  await registryWrite;
+  await ensureAccount(accountId);
   const newPath = accountFile(accountId, filename);
   let accounts: AccountRegistryEntry[] = [];
   if (existsSync(registryPath())) {

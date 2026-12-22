@@ -115,7 +115,7 @@ async function writeQuarantineRecord(
   attempts: number,
 ): Promise<boolean> {
   try {
-    ensureAccount(accountId);
+    await ensureAccount(accountId);
     await mkdir(accountDir(accountId), { recursive: true });
     const raw =
       op.message !== null && typeof op.message === "object"

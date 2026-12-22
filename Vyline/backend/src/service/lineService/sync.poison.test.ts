@@ -9,10 +9,15 @@ process.env.VYLINE_OPS_POISON_THRESHOLD = "3";
 
 const clientManager = await import("../../line/clientManager.js");
 const chatStore = await import("../../storage/chatStore.js");
+const messages = await import("./messages.js");
 const { processFetchedOperations } = await import("./sync.js");
 const { isOpQuarantined, opKeyOf } = await import("./opQuarantine.js");
 
+// 完了を待てないログ書き込みが、後片付けと競合しないようにする
+const logMessage = spyOn(messages, "logMessageAsync").mockImplementation(() => undefined);
+
 afterAll(async () => {
+  logMessage.mockRestore();
   await rm(testRoot, { recursive: true, force: true });
 });
 

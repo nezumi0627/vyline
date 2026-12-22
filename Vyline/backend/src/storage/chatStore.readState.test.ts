@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -153,6 +153,12 @@ describe("soft deletion", () => {
     await releaseAccountChatCache(accountId);
     await rm(accountDir(accountId), { recursive: true, force: true });
   });
+});
+
+test("finishes registering the account before the first write resolves", async () => {
+  const accountId = `register-${crypto.randomUUID()}`;
+  await upsertMessages(accountId, "u-register", []);
+  expect(await readFile(join(dataDir, "accounts.json"), "utf8")).toContain(accountId);
 });
 
 describe("bounded account cache", () => {

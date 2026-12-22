@@ -132,11 +132,15 @@ mock.module("../vyline/profileBridge.js", () => ({
 const { loginWithAuthToken, loginContentWithQRCode, getContentQrState, removeClient } =
   await import("./clientManager.js");
 const { ProtocolSqliteStorage } = await import("../storage/protocolSqliteStorage.js");
-const { storagePathForAccount } = await import("../storage/tokenStore.js");
+const { storagePathForAccount, waitForCredentialMutations } = await import(
+  "../storage/tokenStore.js"
+);
 const { closeSqlite } = await import("../storage/sqlite.js");
 
 afterAll(async () => {
   await removeClient("acct-main").catch(() => undefined);
+  // プロフィール取得後の保存は removeClient の待機後に積まれることがある
+  await waitForCredentialMutations("acct-main");
   mock.restore();
   closeSqlite();
   await rm(dataDir, { recursive: true, force: true });
