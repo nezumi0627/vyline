@@ -22,7 +22,6 @@ async function isRunning(): Promise<boolean> {
 const backendEnv = {
   ...process.env,
   NODE_ENV: "production",
-  VYLINE_PRETTY_LOGS: "0",
   PORT: port,
   VYLINE_HOST: "127.0.0.1",
   VYLINE_CORS_ORIGIN: url,

@@ -12,8 +12,7 @@
       ]
     },
     "Vyline/backend": {
-      "entry": ["src/tools/*.ts", "src/**/*.test.ts", "src/**/*.fixture.ts"],
-      "ignoreDependencies": ["pino-pretty"]
+      "entry": ["src/tools/*.ts", "src/**/*.test.ts", "src/**/*.fixture.ts"]
     },
     "Vyline/apps/desktop": {
       "entry": ["scripts/*.ts", "src/**/*.test.{ts,tsx}"]
