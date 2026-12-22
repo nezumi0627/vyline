@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { generateKeyPair } from "curve25519-js";
+import { x25519 } from "@noble/curves/ed25519.js";
 import { MemoryStorage } from "@vyline/protocol/stack/storage";
 import { loginWithToken } from "../client/VylineClient.js";
 import { loadCachedOrFallback } from "../desktop/persist.js";
@@ -32,9 +32,7 @@ const DATA = join(REPO, "Vyline", "backend", "data");
 
 function verifyPair(privB64: string, pubB64: string): boolean {
   try {
-    const derived = Buffer.from(
-      generateKeyPair(Uint8Array.from(Buffer.from(privB64, "base64"))).public,
-    );
+    const derived = Buffer.from(x25519.getPublicKey(Buffer.from(privB64, "base64")));
     return derived.equals(Buffer.from(pubB64, "base64"));
   } catch {
     return false;

@@ -1,4 +1,3 @@
-import { sharedKey } from "curve25519-js";
 import crypto from "node:crypto";
 import { Buffer } from "node:buffer";
 import type { Location, Message } from "@vyline/line-types";
@@ -8,6 +7,7 @@ import * as LINETypes from "@vyline/line-types";
 import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
+import { x25519 } from "@noble/curves/ed25519.js";
 import type { LooseType } from "@vyline/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
 
@@ -289,7 +289,7 @@ export class E2EE {
       privateKey: privateKey.length,
       publicKey: publicKey.length,
     });
-    return sharedKey(Uint8Array.from(privateKey), Uint8Array.from(publicKey));
+    return x25519.getSharedSecret(privateKey, publicKey);
   }
 
   public xor(buf: Buffer): Buffer {

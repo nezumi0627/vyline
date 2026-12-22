@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
-import { generateKeyPair } from "curve25519-js";
+import { x25519 } from "@noble/curves/ed25519.js";
 import { E2EE } from "@vyline/protocol/stack/base/e2ee";
 import { patchDesktopLogin } from "./patchLogin.js";
 
@@ -15,13 +15,13 @@ import { patchDesktopLogin } from "./patchLogin.js";
 
 function makePair(keyId: number) {
   const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = generateKeyPair(seed);
+  const pair = x25519.keygen(seed);
   return {
     keyId,
-    privBuf: Buffer.from(pair.private),
-    pubBuf: Buffer.from(pair.public),
-    privKey: Buffer.from(pair.private).toString("base64"),
-    pubKey: Buffer.from(pair.public).toString("base64"),
+    privBuf: Buffer.from(pair.secretKey),
+    pubBuf: Buffer.from(pair.publicKey),
+    privKey: Buffer.from(pair.secretKey).toString("base64"),
+    pubKey: Buffer.from(pair.publicKey).toString("base64"),
   };
 }
 

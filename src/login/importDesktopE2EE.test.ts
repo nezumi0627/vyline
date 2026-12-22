@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { generateKeyPair } from "curve25519-js";
+import { x25519 } from "@noble/curves/ed25519.js";
 import {
   derivePubKey,
   loadDesktopE2EEKeyDump,
@@ -14,10 +14,10 @@ import { join } from "node:path";
 
 function makePair(): { privB64: string; pubB64: string } {
   const seed = new Uint8Array(32).map((_, i) => (i * 7 + 3) % 256);
-  const pair = generateKeyPair(seed);
+  const pair = x25519.keygen(seed);
   return {
-    privB64: Buffer.from(pair.private).toString("base64"),
-    pubB64: Buffer.from(pair.public).toString("base64"),
+    privB64: Buffer.from(pair.secretKey).toString("base64"),
+    pubB64: Buffer.from(pair.publicKey).toString("base64"),
   };
 }
 

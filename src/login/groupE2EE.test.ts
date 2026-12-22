@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
-import { generateKeyPair } from "curve25519-js";
+import { x25519 } from "@noble/curves/ed25519.js";
 import { ensureGroupKeyById } from "./groupE2EE.js";
 import { generateSharedSecret, getSHA256Sum, xorHalves } from "../e2ee/primitives.js";
 
@@ -15,13 +15,13 @@ const CHAT_MID = "c-group0000000000000000000000000000";
 
 function makePair(keyId: number) {
   const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = generateKeyPair(seed);
+  const pair = x25519.keygen(seed);
   return {
     keyId,
-    privBuf: Buffer.from(pair.private),
-    pubBuf: Buffer.from(pair.public),
-    privKey: Buffer.from(pair.private).toString("base64"),
-    pubKey: Buffer.from(pair.public).toString("base64"),
+    privBuf: Buffer.from(pair.secretKey),
+    pubBuf: Buffer.from(pair.publicKey),
+    privKey: Buffer.from(pair.secretKey).toString("base64"),
+    pubKey: Buffer.from(pair.publicKey).toString("base64"),
   };
 }
 
