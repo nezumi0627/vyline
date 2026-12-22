@@ -109,13 +109,16 @@ async function runReactionRefetch(accountId: string, chatMid: string): Promise<v
     log.warn({ accountId, chatMid, err }, "reaction refetch failed");
   } finally {
     state.fetching = false;
-    if (state.dirty || state.messageIds.size > 0) {
-      // 取得中に届いた op がある: 蓄積された対象 ID で再取得を予約する。
-      state.dirty = false;
-      scheduleReactionRefetch(accountId, chatMid);
-    } else {
-      reactionRefetchStates.delete(key);
-    }
+  }
+  // detachFetchOps で破棄されたエントリは再予約しない（ログアウト後に
+  // タイマーが復活して存在しないクライアントを叩くのを防ぐ）。
+  if (reactionRefetchStates.get(key) !== state) return;
+  if (state.dirty || state.messageIds.size > 0) {
+    // 取得中に届いた op がある: 蓄積された対象 ID で再取得を予約する。
+    state.dirty = false;
+    scheduleReactionRefetch(accountId, chatMid);
+  } else {
+    reactionRefetchStates.delete(key);
   }
 }
 
@@ -434,6 +437,15 @@ async function processSingleOperation(
 
 export function detachFetchOps(accountId: string): void {
   clearTalkEvents(accountId);
+  // デバウンス待機中のリアクション再取得も止める。止めないとタイマー発火時に
+  // 存在しないクライアントの fetchMessages を叩いて警告ログを出し続ける
+  // （取得中のものは runReactionRefetch の finally で再予約されない）。
+  const prefix = `${accountId}:`;
+  for (const [key, state] of reactionRefetchStates) {
+    if (!key.startsWith(prefix)) continue;
+    if (state.timer) clearTimeout(state.timer);
+    reactionRefetchStates.delete(key);
+  }
 }
 
 export async function pollTalkEvents(
