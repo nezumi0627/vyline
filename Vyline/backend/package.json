@@ -15,7 +15,7 @@
     "@vyline/protocol": "workspace:*",
     "@vyline/types": "workspace:*",
     "fflate": "^0.8.3",
-    "hono": "^4.13.24",
+    "hono": "^5.0.0",
     "zod": "^4.2.0"
   },
   "devDependencies": {
