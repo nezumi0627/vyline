@@ -774,3 +774,11 @@ export async function acceptPeerKeyChangeForAccount(
 }
 
 export { isPeerKeyChangedError };
+
+/** 相手の公開鍵が変わったか不正で、平文にも落とさず送信を止めるべきエラーか。 */
+export function isPeerKeyBlockedError(err: unknown): boolean {
+  return (
+    isPeerKeyChangedError(err) ||
+    (err as { code?: unknown } | null)?.code === "E2EE_PEER_KEY_INVALID"
+  );
+}

@@ -17,6 +17,7 @@ import {
   groupKeyWarmFailed,
   isGroupKeyRecreateError,
   isMissingGroupKeyError,
+  isPeerKeyBlockedError,
   isSenderKeyError,
   noE2eePeers,
   PlainSendConfirmRequiredError,
@@ -95,6 +96,8 @@ export async function sendMediaBatch(
             await ensureGroupKeyReadyForSend(client, accountId, chatMid);
           }
         } catch (err) {
+          // 不正な相手公開鍵では送信を止める。平文フォールバックへは落とさない。
+          if (isPeerKeyBlockedError(err)) throw err;
           log.warn(
             { accountId, chatMid, err: err instanceof Error ? err.message : String(err) },
             "group E2EE key setup failed — sending media batch as plain",

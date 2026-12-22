@@ -58,6 +58,12 @@ export function handleError(err: unknown, c: Context<any, any, any>) {
     if (code === "PROTECTED_CONTACT_DELETE") {
       return c.json({ ok: false, error: "この友だちは保護対象のため削除できません", code }, 403);
     }
+    if (code === "E2EE_PEER_KEY_INVALID") {
+      return c.json(
+        { ok: false, error: "相手の暗号化鍵が不正なため、送信しませんでした。", code },
+        409,
+      );
+    }
   }
   if (err instanceof NotLoggedInError || err instanceof LiffNotLoggedInError) {
     return c.json({ ok: false, error: "not logged in" }, 401);

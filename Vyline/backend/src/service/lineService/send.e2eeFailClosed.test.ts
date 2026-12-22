@@ -25,6 +25,7 @@ const sentE2ee: Array<Record<string, unknown>> = [];
 const client = {
   base: {
     profile: { mid: MY_MID },
+    log: () => {},
     storage: {
       get: (_k: string) => Promise.resolve(null),
       set: (_k: string, _v: string) => Promise.resolve(),
@@ -42,6 +43,7 @@ const client = {
           to: args.to,
         };
       },
+      getE2EEPublicKeys: async () => [],
       getLastE2EEGroupSharedKey: async () => {
         if (groupKeyError) throw groupKeyError;
         return { groupKeyId: 55 };
@@ -123,7 +125,8 @@ mock.module("./messages.js", () => ({
   }),
 }));
 
-const { sendMessage, sendSticker } = await import("./send.js");
+const { sendLineEmoji, sendMedia, sendMediaBatch, sendMessage, sendSticker } =
+  await import("./send.js");
 const { e2eeChatCacheKey, markNoE2eePeer, noE2eePeers, PlainSendConfirmRequiredError } =
   await import("./e2ee.js");
 
@@ -247,6 +250,37 @@ describe("sendMessage — fail-closed plaintext fallback", () => {
     expect(sentE2ee).toHaveLength(1);
     expect(sentPlain).toHaveLength(0);
   });
+});
+
+describe("相手の公開鍵が不正", () => {
+  for (const allowPlain of [false, true]) {
+    test(`平文にも落とさず止める (allowPlain: ${allowPlain})`, async () => {
+      resetScenario();
+      const chatMid = `u${"9".repeat(32)}`;
+      const code = "E2EE_PEER_KEY_INVALID";
+      encryptError = Object.assign(new Error(code), { code });
+      const emoji = { packageId: "1", sticonId: "1", allowPlain };
+      await expect(sendMessage("acct-fc9", chatMid, "hello", { allowPlain })).rejects.toBe(
+        encryptError,
+      );
+      await expect(sendSticker("acct-fc9", chatMid, { allowPlain })).rejects.toBe(encryptError);
+      await expect(sendLineEmoji("acct-fc9", chatMid, emoji)).rejects.toBe(encryptError);
+      expect(encryptCalls).toBe(3);
+      expect(sentPlain).toHaveLength(0);
+      expect(sentE2ee).toHaveLength(0);
+    });
+
+    test(`グループのメディアも平文にせず止める (allowPlain: ${allowPlain})`, async () => {
+      resetScenario();
+      const code = "E2EE_PEER_KEY_INVALID";
+      groupKeyError = Object.assign(new Error(code), { code });
+      const single = sendMedia("acct-fc10", `c${"8".repeat(32)}`, "AA==", { allowPlain });
+      await expect(single).rejects.toBe(groupKeyError);
+      const items = [{ dataBase64: "AA==", mediaType: "image" as const }];
+      const batch = sendMediaBatch("acct-fc10", `c${"9".repeat(32)}`, items, { allowPlain });
+      await expect(batch).rejects.toBe(groupKeyError);
+    });
+  }
 });
 
 describe("sendSticker — fail-closed plaintext fallback", () => {

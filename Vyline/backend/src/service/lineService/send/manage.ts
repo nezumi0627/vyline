@@ -17,7 +17,7 @@ import { assertChatUnlocked, log, requireClient, resolveMyMid, withTimeout } fro
 import {
   e2eeChatCacheKey,
   ensureE2EEIdentityCached,
-  isPeerKeyChangedError,
+  isPeerKeyBlockedError,
   noE2eePeers,
   PlainSendConfirmRequiredError,
 } from "../e2ee.js";
@@ -94,8 +94,8 @@ export async function sendLineEmoji(
       });
       e2ee = true;
     } catch (err) {
-      // TOFU ピンと違う相手公開鍵では送信を止める。平文フォールバックへは落とさない。
-      if (isPeerKeyChangedError(err)) throw err;
+      // TOFU ピンと違うか不正な相手公開鍵では送信を止める。平文フォールバックへは落とさない。
+      if (isPeerKeyBlockedError(err)) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
       // fail-closed: 明示の allowPlain なしに平文では送らない。
       if (!opts.allowPlain) {

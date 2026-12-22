@@ -23,6 +23,19 @@ function fakeContext() {
   return { c, get: () => ({ body, status }) };
 }
 
+test("handleError — 不正な相手公開鍵は、平文の確認を出さない 409 にする", () => {
+  const { c, get } = fakeContext();
+  handleError(Object.assign(new Error("x"), { code: "E2EE_PEER_KEY_INVALID" }), c);
+  expect(get()).toEqual({
+    status: 409,
+    body: {
+      ok: false,
+      error: "相手の暗号化鍵が不正なため、送信しませんでした。",
+      code: "E2EE_PEER_KEY_INVALID",
+    },
+  });
+});
+
 describe("handleError — PeerKeyChangedError", () => {
   test("409 + E2EE_PEER_KEY_CHANGED + 新旧フィンガープリントを返す", () => {
     const err = new PeerKeyChangedError({
