@@ -16,7 +16,7 @@
  */
 
 import { randomInt, randomUUID } from "node:crypto";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import { childLogger } from "../logger.js";
 import {
   loginWithEmail,
@@ -50,6 +50,88 @@ import {
 
 const log = childLogger("api:auth");
 export const authRouter = new Hono();
+
+// ログイン試行のレート制限: 認証情報の総当たりを防ぐ。/v1・/mcp は
+// Bearer トークン単位の制限があるが、/auth のログイン開始は未認証の
+// まま叩けるため、IP 単位の制限を別に設ける。対象は認証情報を送る
+// POST (メール・QR・トークンログイン、コンテンツ QR、復元) のみ。
+// ステータス確認の GET はログイン試行 ID が推測不能なため対象外。
+const AUTH_LOGIN_RATE_LIMIT_WINDOW_MS = 60_000;
+const AUTH_LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 10;
+const AUTH_LOGIN_RATE_LIMIT_MAX_KEYS = 4_096;
+const AUTH_LOGIN_ATTEMPT_PATH = /\/(?:login\/(?:email|qr|token)|content\/qr|restore)$/;
+const authLoginRateWindows = new Map<string, { startedAt: number; count: number }>();
+
+function authLoginClientIp(c: Context): string {
+  const connectingIp = c.req.header("cf-connecting-ip")?.trim();
+  if (connectingIp) return connectingIp;
+  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwardedFor) return forwardedFor;
+  try {
+    const server = c.env as {
+      requestIP?: (req: Request) => { address?: string } | null;
+    };
+    const address = server?.requestIP?.(c.req.raw)?.address?.trim();
+    if (address) return address;
+  } catch {
+    // テスト用の app.request() など、接続情報がない場合は unknown に倒す。
+  }
+  return "unknown";
+}
+
+function pruneAuthLoginRateWindows(now: number): void {
+  if (authLoginRateWindows.size <= AUTH_LOGIN_RATE_LIMIT_MAX_KEYS) return;
+  for (const [key, window] of authLoginRateWindows) {
+    if (now - window.startedAt >= AUTH_LOGIN_RATE_LIMIT_WINDOW_MS) {
+      authLoginRateWindows.delete(key);
+    }
+  }
+  if (authLoginRateWindows.size <= AUTH_LOGIN_RATE_LIMIT_MAX_KEYS) return;
+  const oldest = [...authLoginRateWindows.entries()]
+    .sort(([, left], [, right]) => left.startedAt - right.startedAt)
+    .slice(0, authLoginRateWindows.size - AUTH_LOGIN_RATE_LIMIT_MAX_KEYS);
+  for (const [key] of oldest) authLoginRateWindows.delete(key);
+}
+
+/** ログイン試行のレート制限ミドルウェア。超過時は 429 を返す。 */
+export async function authLoginRateLimit(c: Context, next: Next): Promise<Response | undefined> {
+  if (c.req.method !== "POST" || !AUTH_LOGIN_ATTEMPT_PATH.test(c.req.path)) {
+    await next();
+    return undefined;
+  }
+  const now = Date.now();
+  const key = authLoginClientIp(c);
+  pruneAuthLoginRateWindows(now);
+  const current = authLoginRateWindows.get(key);
+  if (!current || now - current.startedAt >= AUTH_LOGIN_RATE_LIMIT_WINDOW_MS) {
+    authLoginRateWindows.set(key, { startedAt: now, count: 1 });
+    await next();
+    return undefined;
+  }
+  current.count += 1;
+  if (current.count > AUTH_LOGIN_RATE_LIMIT_MAX_ATTEMPTS) {
+    c.header(
+      "Retry-After",
+      String(
+        Math.max(
+          1,
+          Math.ceil((AUTH_LOGIN_RATE_LIMIT_WINDOW_MS - (now - current.startedAt)) / 1000),
+        ),
+      ),
+    );
+    return c.json({ ok: false, error: "too many login attempts, try again later" }, 429);
+  }
+  await next();
+  return undefined;
+}
+
+/** テスト用: レート制限の状態をリセットする。 */
+export function resetAuthLoginRateLimits(): void {
+  authLoginRateWindows.clear();
+}
+
+authRouter.use(authLoginRateLimit);
+
 type EmailLoginStatus = "idle" | "pending" | "completed" | "failed";
 const EMAIL_LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
 type EmailLoginState = {
