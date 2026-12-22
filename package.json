@@ -33,7 +33,7 @@
     "typecheck": "bun run --cwd Vyline/packages/protocol typecheck && bun run --cwd Vyline/backend typecheck && bun run --cwd Vyline/apps/desktop typecheck && bun run --cwd Vyline/packages/cli typecheck && bun run --cwd Vyline/packages/vyl typecheck && bun run --cwd Vyline/packages/ios-backup typecheck && bun run --cwd tools typecheck",
     "lint": "biome check Vyline/apps Vyline/backend Vyline/packages/cli Vyline/packages/vyl Vyline/packages/ios-backup Vyline/packages/line-types Vyline/packages/loose-types Vyline/packages/themes Vyline/packages/types tools",
     "check:unused": "bunx knip@5.88.1",
-    "check:deps": "depcruise Vyline/backend/src",
+    "check:deps": "bun test Vyline/backend/src/layers.test.ts",
     "test:tooling": "bun test Vyline/packages/cli/src/snapshotSecurity.test.ts Vyline/packages/ios-backup/src",
     "vyline:delta": "bun Vyline/packages/protocol/src/tools/reportDesktopDelta.ts",
     "vyline:find-native": "bun tools/src/findNativeSymbol.ts",
@@ -65,7 +65,6 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@types/bun": "^1.5.0",
-    "dependency-cruiser": "18",
     "typescript": "5"
   },
   "overrides": {
