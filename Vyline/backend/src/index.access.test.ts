@@ -172,6 +172,25 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
     expect(upgrades).toBe(1);
   });
 
+  // 上のテストは upgrade を差し替えているため、本物の接続はここで確かめる。
+  test("the call WebSocket connects on a real server", async () => {
+    const real = Bun.serve({ ...server, port: 0, hostname: "127.0.0.1" });
+    try {
+      const ws = new WebSocket(`ws://127.0.0.1:${real.port}/line/account-a/call/ws?sessionId=none`);
+      let opened = false;
+      ws.onopen = () => {
+        opened = true;
+      };
+      const closed = await new Promise<CloseEvent>((resolve) => {
+        ws.onclose = resolve;
+      });
+      // つながった後、通話の処理が知らない sessionId として閉じる。
+      expect({ opened, code: closed.code }).toEqual({ opened: true, code: 4403 });
+    } finally {
+      await real.stop(true);
+    }
+  });
+
   describe("the public API", () => {
     const send = (token: string, account = "account-a") =>
       remote(`/v1/accounts/${account}/sendMessage/chat`, {

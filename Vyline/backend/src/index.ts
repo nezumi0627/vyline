@@ -522,7 +522,8 @@ export default {
         return new Response("invalid call media", { status: 400 });
       }
       const media = mediaParam === "video" ? "video" : "audio";
-      const ok = server.upgrade(request, { data: { accountId, sessionId, media } });
+      // Bun は複製した Request をアップグレードできないため、元の req を渡す。
+      const ok = server.upgrade(req, { data: { accountId, sessionId, media } });
       if (ok) return undefined as unknown as Response;
       return new Response("WebSocket upgrade failed", { status: 500 });
     }
