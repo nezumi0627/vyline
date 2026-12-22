@@ -75,10 +75,6 @@
     text-spacing-trim: trim-start;
     -webkit-font-smoothing: antialiased;
   }
-  h1,
-  h2 {
-    letter-spacing: -0.02em;
-  }
   ::selection {
     background: color-mix(in oklab, var(--vy-accent) 40%, transparent);
   }
@@ -574,7 +570,6 @@ header,
 .vy-chat-header-title {
   font-size: calc(1rem * var(--vy-font-scale, 1)) !important;
   line-height: 1.4;
-  letter-spacing: -0.02em;
 }
 .vy-chat-messages {
   font-size: calc(1rem * var(--vy-font-scale, 1));

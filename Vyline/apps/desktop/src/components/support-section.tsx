@@ -158,7 +158,7 @@ export function SupportSection() {
   return (
     <section className="vy-fade-in">
       <div className="border-b border-[var(--vy-border)] pb-4">
-        <h2 className="text-xl font-bold tracking-tight">{uiText("サポート")}</h2>
+        <h2 className="text-xl font-bold">{uiText("サポート")}</h2>
         <p className="mt-1 text-sm text-[var(--vy-text-dim)]">
           {uiText("症状を整理して、解決方法を探すか開発者へ共有できます。")}{" "}
         </p>
