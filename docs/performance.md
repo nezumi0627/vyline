@@ -62,7 +62,7 @@ TTL 超過または明示 refresh の場合だけ remote sync する。
 
 `useVylineSync` の既存 scheduler と単一フライト制御を維持し、短い固定 timer を追加しない。store hydrate は連続更新をまとめ、メッセージ一覧は仮想化して全件 DOM 化を避ける。
 
-## Bun 1.4 方針
+## Bun 1.5 方針
 
 - 通常開発は `bun --watch` を使い、別 watcher を重ねない。
 - `--smol` はメモリ削減と引き換えに性能を落とすため既定値にはしない。

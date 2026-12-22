@@ -69,7 +69,9 @@ describe("API request safety helpers", () => {
 
   test("converts bounded bytes to a typed Blob", async () => {
     const blob = bytesToBlob(new Uint8Array([65, 66]), "text/plain");
-    expect(blob.type).toBe("text/plain;charset=utf-8");
+    // Bun 1.5 keeps the given type as-is (spec/Node behavior); Bun 1.4
+    // used to append ";charset=utf-8" to text/* types.
+    expect(blob.type).toBe("text/plain");
     expect(await blob.text()).toBe("AB");
   });
 });

@@ -3,7 +3,7 @@
   "version": "1.2.4",
   "private": true,
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "workspaces": [
     "Vyline/packages/*",
@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "dependency-cruiser": "18",
     "knip": "5",
     "typescript": "5"
