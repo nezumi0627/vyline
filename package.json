@@ -10,10 +10,7 @@
       "types": "./stack/_dist/client/mod.d.ts",
       "default": "./stack/client/mod.ts"
     },
-    "./stack/assert": {
-      "types": "./stack/assert.ts",
-      "default": "./stack/assert.ts"
-    },
+    "./stack/assert": "./stack/assert.ts",
     "./stack/base": {
       "types": "./stack/_dist/base/mod.d.ts",
       "default": "./stack/base/mod.ts"
@@ -46,7 +43,7 @@
     "decrypt-edb": "bun ./src/tools/decryptDesktopEdb.ts",
     "extract-desktop-e2ee-keys": "bun ./src/tools/extractDesktopE2EEKeys.ts",
     "stack:types": "tsc -p stack/tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc",
     "lint": "biome ci src",
     "struct:generate": "bun scripts/generate-struct.ts",
     "struct:check": "bun scripts/generate-struct.ts --check",

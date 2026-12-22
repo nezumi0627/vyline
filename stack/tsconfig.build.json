@@ -9,9 +9,8 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "types": ["node"],
-    "outDir": "_dist",
-    "rootDir": "."
+    "outDir": "_dist"
   },
   "include": ["base/**/*.ts", "client/**/*.ts"],
-  "exclude": ["**/*.test.ts", "_dist/**"]
+  "exclude": ["**/*.test.ts"]
 }
