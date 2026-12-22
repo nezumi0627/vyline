@@ -49,6 +49,8 @@ export async function buildStandalone(
     "build",
     "--compile",
     "--minify",
+    // 使わない bun コマンド (パッケージ管理・テストなど) を外す。実験的な機能なので、問題が出たら次の行を消す。
+    "--trim",
     // 置いた場所の .env や bunfig.toml を読み込ませない。
     "--no-compile-autoload-dotenv",
     "--no-compile-autoload-bunfig",

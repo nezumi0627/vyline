@@ -81,6 +81,8 @@ run("bun", [
   "build",
   "--compile",
   "--minify",
+  // 使わない bun コマンド (パッケージ管理・テストなど) を外す。実験的な機能なので、問題が出たら次の行を消す。
+  "--trim",
   `--target=${target}`,
   "--outfile",
   join(resourcesDir, "VylineBackend"),
