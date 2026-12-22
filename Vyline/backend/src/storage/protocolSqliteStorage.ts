@@ -64,7 +64,7 @@ async function ensureLegacyImported(accountId: string, legacyPath: string): Prom
         "could not decrypt legacy refreshToken; importing remaining protocol keys without it",
       );
     }
-    // biome-ignore lint/performance/noDelete: the envelope must not be imported as a protocol key.
+    // the envelope must not be imported as a protocol key.
     delete legacy.refreshTokenEncrypted;
   }
 

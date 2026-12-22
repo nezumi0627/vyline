@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# pre-push hook: biome lint + format check before every git push
+# pre-push hook: lint + format check before every git push
 # 注意: このファイルは旧版で、現在は配線されていない。以前は
 # `git config core.hooksPath scripts/hooks` で導入していたが、ルート
 # package.json の `postinstall` が `git config core.hooksPath .githooks` を
@@ -9,14 +9,14 @@
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
-echo "🔍 Running biome check..."
+echo "🔍 Running lint..."
 if ! bun run lint; then
   echo ""
-  echo "❌ Biome check failed. Fix errors/formatting before pushing."
-  echo "   Tip: run 'bun x biome check --write Vyline' to auto-fix safe issues."
+  echo "❌ Lint failed. Fix errors/formatting before pushing."
+  echo "   Tip: run 'bun lint --no-script --fix <file>' or 'bun fmt <file>'."
   exit 1
 fi
 
-echo "✅ Biome check passed"
+echo "✅ Lint passed"
 echo "🚀 Pushing..."
 

@@ -9,7 +9,6 @@
     "build": "bun build src/index.ts --outdir dist --target node",
     "dev": "bun run src/cli.ts",
     "test": "bun test",
-    "lint": "biome check src",
     "typecheck": "bun check"
   },
   "engines": {

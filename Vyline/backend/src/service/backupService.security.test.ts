@@ -23,11 +23,11 @@ afterAll(async () => {
   for (const id of getChatCacheStats().cachedAccountIds) await releaseAccountChatCache(id);
   closeSqlite();
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    // assigning undefined recreates the data-dir bug as a literal path.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   if (previousBackupDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the backup-dir bug as a literal path.
+    // assigning undefined recreates the backup-dir bug as a literal path.
     delete process.env.VYLINE_BACKUP_DIR;
   } else process.env.VYLINE_BACKUP_DIR = previousBackupDir;
   await rm(testRoot, { recursive: true, force: true });

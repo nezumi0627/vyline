@@ -28,7 +28,6 @@ beforeAll(async () => {
 afterAll(async () => {
   closeSqlite();
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: テスト後始末
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(dataDir, { recursive: true, force: true });

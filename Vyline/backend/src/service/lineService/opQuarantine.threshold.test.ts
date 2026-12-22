@@ -13,10 +13,9 @@ process.env.VYLINE_OPS_POISON_THRESHOLD = "3";
 const { parseOpsPoisonThreshold } = await import("./opQuarantine.js");
 
 afterAll(async () => {
-  // biome-ignore lint/performance/noDelete: undefined 代入は文字列化されるため、未設定だった変数は delete で除去する
+  // undefined 代入は文字列化されるため、未設定だった変数は delete で除去する
   if (prevDataDir === undefined) delete process.env.VYLINE_DATA_DIR;
   else process.env.VYLINE_DATA_DIR = prevDataDir;
-  // biome-ignore lint/performance/noDelete: 同上
   if (prevThreshold === undefined) delete process.env.VYLINE_OPS_POISON_THRESHOLD;
   else process.env.VYLINE_OPS_POISON_THRESHOLD = prevThreshold;
   await rm(testRoot, { recursive: true, force: true });

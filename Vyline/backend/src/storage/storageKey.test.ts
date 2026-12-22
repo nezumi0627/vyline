@@ -10,7 +10,7 @@ const previousEnvKey = process.env.VYLINE_STORAGE_KEY;
 async function freshModule(dataDir: string, envKey?: string) {
   process.env.VYLINE_DATA_DIR = dataDir;
   if (envKey === undefined) {
-    // biome-ignore lint/performance/noDelete: the env key must be absent, not empty.
+    // the env key must be absent, not empty.
     delete process.env.VYLINE_STORAGE_KEY;
   } else {
     process.env.VYLINE_STORAGE_KEY = envKey;
@@ -20,11 +20,11 @@ async function freshModule(dataDir: string, envKey?: string) {
 
 afterAll(async () => {
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: restoring the prior environment.
+    // restoring the prior environment.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   if (previousEnvKey === undefined) {
-    // biome-ignore lint/performance/noDelete: restoring the prior environment.
+    // restoring the prior environment.
     delete process.env.VYLINE_STORAGE_KEY;
   } else process.env.VYLINE_STORAGE_KEY = previousEnvKey;
 });

@@ -68,7 +68,7 @@ describe("Android LINE backup import", () => {
       expect(latest.error).toContain("ZIPエントリ数");
     } finally {
       if (previous === undefined) {
-        // biome-ignore lint/performance/noDelete: assigning undefined leaves a literal "undefined" env value.
+        // assigning undefined leaves a literal "undefined" env value.
         delete process.env.VYLINE_ANDROID_BACKUP_MAX_ENTRIES;
       } else process.env.VYLINE_ANDROID_BACKUP_MAX_ENTRIES = previous;
     }

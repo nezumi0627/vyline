@@ -47,7 +47,7 @@ afterAll(async () => {
   await store?.releaseAccountChatCache(accountId);
   closeSqlite?.();
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    // assigning undefined recreates the data-dir bug as a literal path.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(dataDir, { recursive: true, force: true });

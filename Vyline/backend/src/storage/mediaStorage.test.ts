@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  // biome-ignore lint/performance/noDelete: the storage override must be absent after this test.
+  // the storage override must be absent after this test.
   delete process.env.VYLINE_MEDIA_STORAGE_DIR;
   await rm(storageRoot, { recursive: true, force: true });
 });
