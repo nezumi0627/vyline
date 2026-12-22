@@ -202,7 +202,7 @@ export function AdvancedSection() {
             {restoring ? uiText("復元中…") : uiText("復元")}
           </button>
         </Row>
-        <div className="border-b border-[var(--vy-border)] py-4">
+        <div className="py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{uiText("LINE Desktopのトーク履歴を取り込む")}</p>

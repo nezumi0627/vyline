@@ -762,7 +762,7 @@ export function NoteModal({
         <summary className="cursor-pointer text-xs font-medium text-[var(--vy-text-dim)]">
           {uiText("詳細オプション")}{" "}
         </summary>
-        <div className="mt-3 space-y-3">
+        <div className="mt-3 space-y-3 *:last:mb-0">
           <div className="grid grid-cols-2 gap-2">
             <Field label={uiText("スタンプID")}>
               <input
