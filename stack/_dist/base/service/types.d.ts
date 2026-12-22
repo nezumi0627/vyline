@@ -1,5 +1,5 @@
-import type { BaseClient } from "../core/mod.ts";
-import type { ProtocolKey } from "../thrift/mod.ts";
+import type { BaseClient } from "../core/mod.js";
+import type { ProtocolKey } from "../thrift/mod.js";
 export interface BaseService {
     client: BaseClient;
     protocolType: ProtocolKey;

@@ -1,4 +1,4 @@
-import type { ParsedThrift } from "../readwrite/declares.ts";
+import type { ParsedThrift } from "../readwrite/declares.js";
 export declare class ThriftRenameParser {
     #private;
     def: Record<string, Record<string, string> | any[]>;

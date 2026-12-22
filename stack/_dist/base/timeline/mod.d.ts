@@ -1,4 +1,4 @@
-import type { BaseClient } from "../mod.ts";
+import type { BaseClient } from "../mod.js";
 import type { LooseType } from "@vyline/loose-types";
 export type TimelineResponse<T = LooseType> = {
     code: number;

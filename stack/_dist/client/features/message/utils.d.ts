@@ -1,4 +1,4 @@
-import type { DecorationsData } from "./types.ts";
+import type { DecorationsData } from "./types.js";
 /**
  * Build text decorations (emoji,mention)
  */

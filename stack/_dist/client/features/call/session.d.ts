@@ -1,4 +1,4 @@
-import type { Client } from "../../mod.ts";
+import type { Client } from "../../mod.js";
 import type * as LINETypes from "@vyline/line-types";
 import type { AudioSink, AudioSource, CodecFactory, PcmFrame } from "./audio.js";
 import { TypedEventEmitter } from "../../../base/core/typed-event-emitter/index.js";

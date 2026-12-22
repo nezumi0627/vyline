@@ -1,7 +1,7 @@
 import { type Device, type DeviceDetails } from "./utils/devices.js";
 import { type BaseStorage } from "../storage/mod.js";
 import { TypedEventEmitter } from "./typed-event-emitter/index.js";
-import type { ClientEvents, Log } from "./utils/events.ts";
+import type { ClientEvents, Log } from "./utils/events.js";
 import { InternalError } from "./utils/error.js";
 import { type Continuable, continueRequest } from "./utils/continue.js";
 export type { Continuable, Device, DeviceDetails, Log };
@@ -10,7 +10,7 @@ import { AuthService, CallService, ChannelService, LiffService, RelationService,
 import { Login } from "../login/mod.js";
 import { Thrift } from "../thrift/mod.js";
 import { RequestClient } from "../request/mod.js";
-import type { AuthTokenInput } from "../request/auth_token.ts";
+import type { AuthTokenInput } from "../request/auth_token.js";
 import { E2EE } from "../e2ee/mod.js";
 import { LineObs } from "../obs/mod.js";
 import { Timeline } from "../timeline/mod.js";
@@ -19,7 +19,7 @@ import { Polling } from "../polling/mod.js";
 import { ConnManager } from "../push/mod.js";
 import { ChannelTokenManager } from "../channel-token/mod.js";
 import type * as LINETypes from "@vyline/line-types";
-import type { Fetch, FetchLike } from "../types.ts";
+import type { Fetch, FetchLike } from "../types.js";
 import type { LooseType } from "@vyline/loose-types";
 export interface LoginOption {
     email?: string;

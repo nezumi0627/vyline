@@ -4,7 +4,7 @@
  */
 import type { FetchLike } from "../base/mod.js";
 import type { Device } from "../base/mod.js";
-import type { BaseStorage } from "../base/storage/mod.ts";
+import type { BaseStorage } from "../base/storage/mod.js";
 import { type AuthTokenInput } from "../base/request/auth_token.js";
 import { Client } from "./client.js";
 export interface InitOptions {

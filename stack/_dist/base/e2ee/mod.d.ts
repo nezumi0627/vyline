@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import type { Location, Message } from "@vyline/line-types";
 import * as LINETypes from "@vyline/line-types";
-import type { BaseClient } from "../core/mod.ts";
+import type { BaseClient } from "../core/mod.js";
 import type { LooseType } from "@vyline/loose-types";
 import { type MediaMacType } from "./mediaMac.js";
 interface GroupKey {

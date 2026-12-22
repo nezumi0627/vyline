@@ -1,6 +1,6 @@
-import type { Client } from "../../mod.ts";
+import type { Client } from "../../mod.js";
 import type * as LINETypes from "@vyline/line-types";
-import type { DeviceDetails } from "../../../base/mod.ts";
+import type { DeviceDetails } from "../../../base/mod.js";
 import type { CodecFactory } from "./audio.js";
 import { CallSession, type CallSessionOpts } from "./session.js";
 export type { CallAudioProfile, CallSession, CallSessionEvents, CallSessionOpts, CallSessionState, CallTransport, CallVideoState, } from "./session.js";
@@ -25,18 +25,18 @@ export interface CallClient {
         callType?: CallType;
         fromEnvInfo?: Record<string, string>;
     }): Promise<LINETypes.CallRoute>;
-    acquireGroupRoute(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["acquireGroupCallRoute"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["acquireGroupCallRoute"]>;
-    acquireOARoute(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["acquireOACallRoute"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["acquireOACallRoute"]>;
+    acquireGroupRoute(...args: Parameters<import("../../../base/service/call/mod.js").CallService["acquireGroupCallRoute"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["acquireGroupCallRoute"]>;
+    acquireOARoute(...args: Parameters<import("../../../base/service/call/mod.js").CallService["acquireOACallRoute"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["acquireOACallRoute"]>;
     getGroupCall(chatMid: string): Promise<LINETypes.GroupCall>;
-    createGroupCallUrl(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["createGroupCallUrl"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["createGroupCallUrl"]>;
-    getGroupCallUrl(ticket: string): ReturnType<import("../../../base/service/call/mod.ts").CallService["getGroupCallUrlInfo"]>;
-    listGroupCallUrls(): ReturnType<import("../../../base/service/call/mod.ts").CallService["getGroupCallUrls"]>;
-    updateGroupCallUrl(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["updateGroupCallUrl"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["updateGroupCallUrl"]>;
-    deleteGroupCallUrl(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["deleteGroupCallUrl"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["deleteGroupCallUrl"]>;
+    createGroupCallUrl(...args: Parameters<import("../../../base/service/call/mod.js").CallService["createGroupCallUrl"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["createGroupCallUrl"]>;
+    getGroupCallUrl(ticket: string): ReturnType<import("../../../base/service/call/mod.js").CallService["getGroupCallUrlInfo"]>;
+    listGroupCallUrls(): ReturnType<import("../../../base/service/call/mod.js").CallService["getGroupCallUrls"]>;
+    updateGroupCallUrl(...args: Parameters<import("../../../base/service/call/mod.js").CallService["updateGroupCallUrl"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["updateGroupCallUrl"]>;
+    deleteGroupCallUrl(...args: Parameters<import("../../../base/service/call/mod.js").CallService["deleteGroupCallUrl"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["deleteGroupCallUrl"]>;
     joinChatByUrl(ticket: string): Promise<unknown>;
-    invite(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["inviteIntoGroupCall"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["inviteIntoGroupCall"]>;
-    kick(...args: Parameters<import("../../../base/service/call/mod.ts").CallService["kickoutFromGroupCall"]>): ReturnType<import("../../../base/service/call/mod.ts").CallService["kickoutFromGroupCall"]>;
-    readonly service: import("../../../base/service/call/mod.ts").CallService;
+    invite(...args: Parameters<import("../../../base/service/call/mod.js").CallService["inviteIntoGroupCall"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["inviteIntoGroupCall"]>;
+    kick(...args: Parameters<import("../../../base/service/call/mod.js").CallService["kickoutFromGroupCall"]>): ReturnType<import("../../../base/service/call/mod.js").CallService["kickoutFromGroupCall"]>;
+    readonly service: import("../../../base/service/call/mod.js").CallService;
     startSession(opts: CallSessionOpts): CallSession;
     setCodecFactory(factory: CodecFactory): void;
 }

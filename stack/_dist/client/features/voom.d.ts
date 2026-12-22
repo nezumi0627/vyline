@@ -1,4 +1,4 @@
-import type { Client } from "../mod.ts";
+import type { Client } from "../mod.js";
 /** Channel ids from smali t98.a$b. */
 export declare const VoomChannelId: {
     readonly TIMELINE: "1341209950";

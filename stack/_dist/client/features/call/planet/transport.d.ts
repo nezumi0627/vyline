@@ -14,7 +14,7 @@
  *   6. close(): send REL_REQ
  */
 import type * as LINETypes from "@vyline/line-types";
-import type { CallAudioProfile, CallKind, CallTransport } from "../session.ts";
+import type { CallAudioProfile, CallKind, CallTransport } from "../session.js";
 import { type ConferenceMember } from "./conference.js";
 import type { CallAudioPacket } from "../groupAudio.js";
 import { type EncodedVideoFrame } from "./evs3.js";
@@ -87,6 +87,7 @@ export interface PlanetLocalMediaOffer {
     material: PlanetSetupOfferMaterial;
     offer: Uint8Array;
 }
+export declare function callSetupFailure(setupRsp: ReturnType<typeof decodeCcSetupRsp>): Error | null;
 export declare class PlanetTransport implements CallTransport {
     #private;
     onConference?: (members: ConferenceMember[]) => void;

@@ -1,5 +1,5 @@
 import type * as LINETypes from "@vyline/line-types";
-import type { CallTransport } from "./session.ts";
+import type { CallTransport } from "./session.js";
 export interface AndromedaTransportOpts {
     localMid: string;
     userAgent?: string;

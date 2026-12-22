@@ -1,5 +1,5 @@
 import type * as LINETypes from "@vyline/line-types";
-import type { SyncData } from "../../polling/mod.ts";
+import type { SyncData } from "../../polling/mod.js";
 import type { LooseType } from "@vyline/loose-types";
 type LogType = "login" | "request" | "response" | (string & {});
 export interface Log {

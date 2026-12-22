@@ -1,4 +1,4 @@
-import type { BaseClient } from "../core/mod.ts";
+import type { BaseClient } from "../core/mod.js";
 export type ChannelTokenIssuance = "issue" | "approve-and-issue";
 /** Per-account channel-token lifecycle backed by the client's account storage. */
 export declare class ChannelTokenManager {

@@ -1,4 +1,4 @@
-import type { Client } from "../mod.ts";
+import type { Client } from "../mod.js";
 export type LiffMessage = LiffTextMessage | LiffStickerMessage | LiffImageMessage | LiffFlexMessage | LiffTemplateMessage | Record<string, any>;
 export interface LiffTextMessage {
     type: "text";
@@ -75,10 +75,10 @@ export interface LiffClient {
         liffId?: string;
         lang?: string;
     }): Promise<import("@vyline/line-types").LiffViewResponse>;
-    issueSubView(...args: Parameters<import("../../base/service/liff/mod.ts").LiffService["issueSubLiffView"]>): ReturnType<import("../../base/service/liff/mod.ts").LiffService["issueSubLiffView"]>;
+    issueSubView(...args: Parameters<import("../../base/service/liff/mod.js").LiffService["issueSubLiffView"]>): ReturnType<import("../../base/service/liff/mod.js").LiffService["issueSubLiffView"]>;
     shareMessages(to: string, messages: LiffSendMessage[], opts?: LiffSendOptions): Promise<unknown>;
     shareMessage(to: string, message: LiffSendMessage, opts?: LiffSendOptions): Promise<unknown>;
     sendLiff(to: string, message: LiffSendMessage, opts?: LiffSendOptions): Promise<unknown>;
-    readonly service: import("../../base/service/liff/mod.ts").LiffService;
+    readonly service: import("../../base/service/liff/mod.js").LiffService;
 }
 export declare function createLiffClient(client: Client): LiffClient;

@@ -1,4 +1,4 @@
-import type { BaseClient } from "../core/mod.ts";
+import type { BaseClient } from "../core/mod.js";
 import type { Operation, SquareEvent } from "@vyline/line-types";
 export interface SyncData {
     square?: string;

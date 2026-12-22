@@ -6,29 +6,18 @@ import type { LooseType } from "@vyline/loose-types";
  * Author: YinMo (https://github.com/WEDeach)
  * Source: CHRLINE (https://github.com/DeachSword/CHRLINE))
  */
-interface DummyProtocolData {
-    fid: number | null;
-    ftype: number;
-    data: unknown;
-    subType: number[] | null;
-}
-interface DummyProtocol {
-    data?: DummyProtocolData;
-}
 export declare class TMoreCompactProtocol {
     huffmanTree: number[];
     huffmanPatterns: string[][];
     buildHuffmanNode: (cArr: string[], typeId: number) => void;
     typeSequence: number[];
     stringTable: string[];
-    reserved: unknown[];
     bufferToHexArray: (data: Buffer) => string[];
     lastFieldId: number;
     currentPosition: number;
     lastStringId: bigint;
     data: Buffer;
     res: LooseType;
-    dummyProtocol?: DummyProtocol;
     baseException: {
         [key: string]: number;
     };
@@ -57,4 +46,3 @@ export declare class TMoreCompactProtocol {
     convertCompactTypeToTType(compactType: number): number;
     unsignedRightShift(value: number, shiftAmount: number): number;
 }
-export {};
