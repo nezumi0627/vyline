@@ -94,7 +94,7 @@ URL がログに出ても、待受 bind・ファイアウォール・サブデ�
 
 ## 3b. ポートフォワード / リバースプロキシ
 
-自宅ルーターで `3001` を外部公開するのは避けてください。**Tailscale（推奨）か Cloudflare Access か認証プロキシ（後述）か、最低でもリバースプロキシ + Basic 認証**を挟むことを強く推奨します。
+自宅ルーターで `3001` を外部公開するのは避けてください。**Tailscale（推奨）、Cloudflare Access、認証プロキシ（後述）のどれか、最低でもリバースプロキシ + Basic 認証**を挟むことを強く推奨します。
 
 ### Nginx 例
 
@@ -169,7 +169,7 @@ Cloudflare Access（OTP 認証）
 | `VYLINE_JWT_ISSUER` | はい | 発行元。`iss` と完全に一致するものだけ通す |
 | `VYLINE_JWT_AUD` | はい | `aud`。oauth2-proxy ではクライアント ID |
 | `VYLINE_JWT_HEADER` | はい | JWT が入る専用のヘッダー名。`Authorization`・`Cookie`・`Cf-*`・`X-Vyline-*`・`X-Forwarded-*` などは使えない |
-| `VYLINE_JWT_ALLOWED` | はい | 通す人。`sub:<値>` か `email:<アドレス>` をカンマで区切る |
+| `VYLINE_JWT_ALLOWED` | はい | 通す人。`sub:<値>` か `email:<アドレス>` をカンマで区切る。ワイルドカードは使えない |
 | `VYLINE_JWT_JWKS_URL` | 発行元による | 公開鍵の URL（`https` だけ）。省略すると、発行元の `/.well-known/openid-configuration` から調べる |
 
 - **許可した人は、持ち主と同じ権限になります。** 保存済みの全アカウントを操作でき、トークンも読めます。自分だけを指定してください。
@@ -187,7 +187,7 @@ v7.15.6 で確かめた手順です。JWT を渡すのに使う [alpha 設定](h
 
 ```yaml
 server:
-  bindAddress: 0.0.0.0:4180
+  bindAddress: 127.0.0.1:4180
 providers:
   - id: oidc
     provider: oidc
@@ -220,7 +220,7 @@ redirect_url = "https://vyline.example.com/oauth2/callback"
 skip_provider_button = true
 ```
 
-`oauth2-proxy --config oauth2-proxy.cfg --alpha-config alpha.yaml` で起動します。TLS を前段のプロキシで終端するときは、`Host` をそのまま渡してください。Vyline の環境変数（Docker Compose では `docker-compose.yml` の `environment` に足す）:
+`oauth2-proxy --config oauth2-proxy.cfg --alpha-config alpha.yaml` で起動します。TLS を前段のプロキシで終端するときは、`Host` をそのまま渡してください。Vyline の環境変数（Docker Compose では `.env` に書く）:
 
 ```bash
 VYLINE_JWT_ISSUER=https://idp.example.com
@@ -231,14 +231,15 @@ VYLINE_JWT_ALLOWED=sub:<自分の sub>
 
 - **期限切れ**: ID トークンの期限が切れると 401 になります。`cookie_refresh` を ID トークンの有効期間より短くすると、oauth2-proxy が自動で更新します。IdP がリフレッシュトークンを発行し、更新のときに ID トークンも返すことが前提です。
 - **Entra ID**: `issuerURL` と `VYLINE_JWT_ISSUER` は、テナント ID を入れた v2.0 の `https://login.microsoftonline.com/<テナント ID>/v2.0` にします。v1.0（`sts.windows.net`）と `common` は使えません。ID トークンに `email_verified` が無いため、許可は `sub` で指定します。`email` も無くログインに失敗するときは、`emailClaim: sub` にします。
-- **`sub` の調べ方**: IdP の管理画面で見られないときは、ID トークンの中身（`.` で区切った 2 番目を Base64URL で復号したもの）で確かめます。Entra ID の `sub` はアプリごとに違う値で、オブジェクト ID とは別です。
+- **`sub` の調べ方**: ログインした後に `https://vyline.example.com/oauth2/userinfo` を開き、`user` の値を使います。Entra ID の `sub` はアプリごとに違う値で、オブジェクト ID とは別です。
 
 ### Pomerium
 
-v0.34.4 で確かめた手順です。Pomerium 自身が署名する `X-Pomerium-Jwt-Assertion` を使います。
+v0.34.4 で確かめた手順です。Pomerium 自身が署名する `X-Pomerium-Jwt-Assertion` を使います。次は、今の設定に追加する部分だけの例です。
 
 ```yaml
-signing_key_file: /pomerium/ec_private.pem # openssl ecparam -genkey -name prime256v1 -noout
+# openssl ecparam -genkey -name prime256v1 -noout -out ec_private.pem
+signing_key_file: /pomerium/ec_private.pem
 routes:
   - from: https://vyline.example.com
     to: http://127.0.0.1:3000
@@ -262,7 +263,17 @@ VYLINE_JWT_ALLOWED=sub:<自分の sub>
 VYLINE_JWT_JWKS_URL=https://vyline.example.com/.well-known/pomerium/jwks.json
 ```
 
-Pomerium の JWT には真偽値の `email_verified` が入らないため、許可は `sub` で指定します。
+Pomerium の JWT には真偽値の `email_verified` が入らないため、許可は `sub` で指定します。値は、ログインした後に `https://vyline.example.com/.pomerium/user` を開くと見られます。
+
+### 設定できたかの確認
+
+Vyline を動かしているホストで、プロキシを通さずにアクセスします。
+
+```bash
+curl -i http://127.0.0.1:3000/api/auth/accounts
+```
+
+401 なら検証が効いています。200 が返るときは、環境変数が Vyline に届いていません。直すまで公開しないでください。
 
 ---
 

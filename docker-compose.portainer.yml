@@ -11,6 +11,12 @@ services:
     environment:
       VYLINE_HOST: 0.0.0.0
       VYLINE_LAN_ACCESS: ${VYLINE_LAN_ACCESS:-false}
+      # 認証プロキシの JWT の検証 (docs/selfhosting.md の 4a)
+      VYLINE_JWT_ISSUER: ${VYLINE_JWT_ISSUER:-}
+      VYLINE_JWT_AUD: ${VYLINE_JWT_AUD:-}
+      VYLINE_JWT_HEADER: ${VYLINE_JWT_HEADER:-}
+      VYLINE_JWT_ALLOWED: ${VYLINE_JWT_ALLOWED:-}
+      VYLINE_JWT_JWKS_URL: ${VYLINE_JWT_JWKS_URL:-}
       PORT: 3000
       VYLINE_DATA_DIR: /app/data
       VYLINE_STORAGE_DIR: /app/storage
