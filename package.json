@@ -44,10 +44,10 @@
     "extract-desktop-e2ee-keys": "bun ./src/tools/extractDesktopE2EEKeys.ts",
     "stack:types": "tsc -p stack/tsconfig.build.json",
     "typecheck": "tsc",
-    "lint": "biome ci src",
+    "lint": "bun lint src && bun fmt --check src",
     "struct:generate": "bun scripts/generate-struct.ts",
     "struct:check": "bun scripts/generate-struct.ts --check",
-    "format": "biome check --write src",
+    "format": "bun lint --fix src && bun fmt src",
     "build": "tsc -p stack/tsconfig.build.json"
   },
   "dependencies": {
@@ -56,7 +56,6 @@
     "opusscript": "^0.1.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
     "@types/bun": "latest",
     "@types/node": "^26.0.0",
     "typescript": "^5.8.3"

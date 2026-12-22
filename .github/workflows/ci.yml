@@ -82,7 +82,7 @@ jobs:
       - name: Typecheck (src)
         run: bun run --cwd packages/protocol typecheck
 
-      - name: Lint (biome)
+      - name: Lint / Format
         run: bun run --cwd packages/protocol lint
 
       - name: Build (stack .d.ts)

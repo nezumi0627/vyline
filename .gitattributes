@@ -1,2 +1,2 @@
-# biome (formatter) の既定は LF。Windows チェックアウトでも一貫させる
+# Windows チェックアウトでも改行を LF にそろえる
 * text=auto eol=lf
