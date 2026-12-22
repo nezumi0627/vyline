@@ -49,6 +49,9 @@ export async function buildStandalone(
     "build",
     "--compile",
     "--minify",
+    // 置いた場所の .env や bunfig.toml を読み込ませない。
+    "--no-compile-autoload-dotenv",
+    "--no-compile-autoload-bunfig",
     ...compileArgs,
     // 埋め込んだファイルを元の相対パスのまま読めるようにする。
     `--root=${workDir}`,

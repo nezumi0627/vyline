@@ -7,7 +7,7 @@
 import { join } from "node:path";
 
 if (process.argv[2] === "--backend") {
-  // 直下に置いたファイルは Bun 1.4 では埋め込み後に開けないので、フォルダーに分けている。
+  // 直下に置いたファイルは Bun 1.4.0・1.5.0 とも埋め込み後に開けないので、フォルダーに分けている。
   const data = join(import.meta.dir, "data");
   process.env.VYLINE_STATIC_DIR = join(import.meta.dir, "web");
   process.env.VYLINE_OPENAPI_PATH = join(data, "openapi.yaml");
