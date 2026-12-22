@@ -72,3 +72,30 @@ test("sticker LIFF credentials are scoped to the VylineClient session", async ()
     getClient.mockRestore();
   }
 });
+
+test("LIFF request URLs encode path parameters instead of splicing them raw", async () => {
+  const calls: string[] = [];
+  const client = fakeClient("url-encode", calls);
+  const getClient = spyOn(clientManager, "getClient").mockImplementation(() => client);
+  const urls: string[] = [];
+  const fetchMock = spyOn(globalThis, "fetch").mockImplementation((async (input) => {
+    urls.push(String(input));
+    return new Response("{}", { status: 200 });
+  }) as typeof globalThis.fetch);
+
+  try {
+    const liff = await import(`./liffFeatures.ts?url-encode=${crypto.randomUUID()}`);
+
+    await liff.ladderMembers("main", "c1/../x?y=1");
+    await liff.scheduleEvent("main", "c1", "e1/2?z=3");
+    await liff.pollQuestion("main", "c1", "q1/../..");
+
+    expect(urls).toHaveLength(3);
+    expect(urls[0]).toBe("https://w.line.me/ladder/user-api/v1/member/list/c1%2F..%2Fx%3Fy%3D1");
+    expect(urls[1]).toBe("https://schedule-web.line.me/api/events/e1%2F2%3Fz%3D3");
+    expect(urls[2]).toBe("https://w.line.me/poll/ajax/poll/question/q1%2F..%2F..");
+  } finally {
+    fetchMock.mockRestore();
+    getClient.mockRestore();
+  }
+});
