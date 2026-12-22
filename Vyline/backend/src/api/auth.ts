@@ -40,6 +40,7 @@ import {
   saveToken,
 } from "../storage/tokenStore.js";
 import { getSubdeviceSession } from "../storage/subdeviceStore.js";
+import { IS_CF_ACCESS_ENABLED } from "./cfAccess.js";
 import { isLanAccessActive } from "./lanSubdeviceAuth.js";
 import { clearRegisteredAccountCaches } from "../service/lineService/cache.js";
 import {
@@ -62,21 +63,11 @@ const AUTH_LOGIN_RATE_LIMIT_MAX_KEYS = 4_096;
 const AUTH_LOGIN_ATTEMPT_PATH = /\/(?:login\/(?:email|qr|token)|content\/qr|restore)$/;
 const authLoginRateWindows = new Map<string, { startedAt: number; count: number }>();
 
+// cf-connecting-ip は Access の JWT を検証できた構成でだけ使う。それ以外では
+// 送信側が自由に書けるため、index.ts が上書きする接続元アドレスで数える。
 function authLoginClientIp(c: Context): string {
-  const connectingIp = c.req.header("cf-connecting-ip")?.trim();
-  if (connectingIp) return connectingIp;
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor) return forwardedFor;
-  try {
-    const server = c.env as {
-      requestIP?: (req: Request) => { address?: string } | null;
-    };
-    const address = server?.requestIP?.(c.req.raw)?.address?.trim();
-    if (address) return address;
-  } catch {
-    // テスト用の app.request() など、接続情報がない場合は unknown に倒す。
-  }
-  return "unknown";
+  const connectingIp = IS_CF_ACCESS_ENABLED && c.req.header("cf-connecting-ip")?.trim();
+  return connectingIp || c.req.header("x-vyline-remote-address") || "unknown";
 }
 
 function pruneAuthLoginRateWindows(now: number): void {
