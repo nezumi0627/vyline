@@ -3,8 +3,7 @@
 ## How to use
 
 ```ts
-import * as thrift from "thrift";
-import { Thrift } from "./mod.ts";
+import { Protocols, Thrift } from "./mod.ts";
 
 const thriftFile = `
 struct test_arg {
@@ -32,7 +31,7 @@ parser.add_def(thriftFile);
 const reqdata: Uint8Array = client.writeThrift(
   [[12, 1, [[11, 1, "text"]]]],
   "test",
-  thrift.TCompactProtocol,
+  Protocols[4],
 );
 
 const response = await fetch("https://example.com/api/", {

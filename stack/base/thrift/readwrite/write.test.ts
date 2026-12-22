@@ -14,7 +14,7 @@ const hex = (data: Uint8Array): string =>
 const i64Field = (fid: number, value: bigint): NestedArray => [[I64, fid, value]] as NestedArray;
 
 // Regression for #193: bigint I64 fields (e.g. a message ID in talk.react)
-// were passed to node-int64 as a decimal string, which the library parses as
+// were passed to node-int64 as a decimal string, which that library parsed as
 // hex, silently corrupting the value and making LINE return MESSAGE_NOT_FOUND.
 Deno.test("writeThrift round-trips a large bigint I64 without corruption", () => {
   // 618946633287860670 > Number.MAX_SAFE_INTEGER, taken straight from #193.

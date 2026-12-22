@@ -1,7 +1,6 @@
-// @ts-types="thrift-types"
-import * as thrift from "thrift";
 import { Buffer } from "node:buffer";
 import type { LooseType } from "@vyline/loose-types";
+import { TBinaryProtocol, TCompactProtocol, type TMessage } from "./protocol.js";
 
 export const genHeader = {
   3: (name: string) => {
@@ -24,8 +23,8 @@ export const genHeader = {
 };
 
 export const Protocols = {
-  4: thrift.TCompactProtocol,
-  3: thrift.TBinaryProtocol,
+  4: TCompactProtocol,
+  3: TBinaryProtocol,
 };
 
 export type ProtocolKey = keyof typeof Protocols;
@@ -61,5 +60,5 @@ export type NestedArray = Array<
 >;
 export interface ParsedThrift {
   data: LooseType;
-  _info: thrift.TMessage;
+  _info: TMessage;
 }

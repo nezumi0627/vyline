@@ -6,8 +6,7 @@ import { MimeType } from "./mime.js";
 import crypto from "node:crypto";
 import type { ContentType, Message } from "@vyline/line-types";
 import { writeStruct } from "../thrift/readwrite/write.js";
-// @ts-types="thrift-types"
-import * as thrift from "thrift";
+import { TBinaryProtocol } from "../thrift/readwrite/protocol.js";
 import { createMediaMac, type MediaMacType } from "../e2ee/mediaMac.js";
 
 export type ObjType = "image" | "gif" | "video" | "audio" | "file";
@@ -459,7 +458,7 @@ export class LineObs {
                         ],
                       ],
                     ],
-                    thrift.TBinaryProtocol,
+                    TBinaryProtocol,
                   ),
                 ).toString("base64"),
               }),
@@ -1069,7 +1068,7 @@ export class LineObs {
               [11, 4, id],
               [15, 27, [12, []]],
             ],
-            thrift.TBinaryProtocol,
+            TBinaryProtocol,
           ),
         ).toString("base64"),
       }),

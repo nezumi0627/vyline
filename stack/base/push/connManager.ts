@@ -1,8 +1,7 @@
 import type { LegyH2PushFrame } from "./connData.ts";
 import { Conn } from "./conn.js";
 import type { BaseClient } from "../mod.ts";
-/* @ts-types="npm:@types/thrift@^0.10.17" */ import { TCompactProtocol } from "thrift";
-
+import { TCompactProtocol } from "../thrift/readwrite/protocol.js";
 import { TMoreCompactProtocol } from "../thrift/readwrite/tmc.js";
 
 import {

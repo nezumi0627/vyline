@@ -56,16 +56,12 @@
   "dependencies": {
     "@vyline/line-types": "workspace:*",
     "@vyline/loose-types": "workspace:*",
-    "node-int64": "^0.4.0",
-    "opusscript": "^0.1.1",
-    "thrift": "^0.23.0"
+    "opusscript": "^0.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@types/bun": "latest",
     "@types/node": "^26.0.0",
-    "@types/node-int64": "^0.4.32",
-    "@types/thrift": "^0.10.17",
     "typescript": "^5.8.3"
   }
 }
