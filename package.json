@@ -42,13 +42,13 @@
     "delta": "bun ./src/tools/reportDesktopDelta.ts",
     "decrypt-edb": "bun ./src/tools/decryptDesktopEdb.ts",
     "extract-desktop-e2ee-keys": "bun ./src/tools/extractDesktopE2EEKeys.ts",
-    "stack:types": "tsc -p stack/tsconfig.build.json",
-    "typecheck": "tsc",
+    "stack:types": "bun scripts/build-types.ts",
+    "typecheck": "bun check",
     "lint": "bun lint src && bun fmt --check src",
     "struct:generate": "bun scripts/generate-struct.ts",
     "struct:check": "bun scripts/generate-struct.ts --check",
     "format": "bun lint --fix src && bun fmt src",
-    "build": "tsc -p stack/tsconfig.build.json"
+    "build": "bun run stack:types"
   },
   "dependencies": {
     "@vyline/line-types": "workspace:*",
@@ -57,7 +57,6 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "@types/node": "^26.0.0",
-    "typescript": "^5.8.3"
+    "@types/node": "^26.0.0"
   }
 }

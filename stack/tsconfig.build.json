@@ -1,16 +1,8 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
     "strict": false,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "types": ["node"],
-    "outDir": "_dist"
-  },
-  "include": ["base/**/*.ts", "client/**/*.ts"],
-  "exclude": ["**/*.test.ts"]
+    "types": ["node"]
+  }
 }
