@@ -9,7 +9,7 @@ const accountId = "offline-chat-migration";
 const previousDataDir = process.env.VYLINE_DATA_DIR;
 let dataDir: string;
 let chatStore: typeof import("./chatStore.js");
-let closeSqlite: typeof import("./sqlite.js")["closeSqlite"];
+let closeSqlite: (typeof import("./sqlite.js"))["closeSqlite"];
 
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "vyline-chat-sqlite-"));
@@ -161,7 +161,7 @@ afterAll(async () => {
     await chatStore.releaseAccountChatCache(id);
   closeSqlite();
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    // assigning undefined recreates the data-dir bug as a literal path.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(dataDir, { recursive: true, force: true });
@@ -346,14 +346,16 @@ test("message paging uses the account/chat index and an exclusive timestamp/id c
   }>;
   expect(indexes.some((index) => index.name === "chat_messages_v2_order_idx")).toBe(true);
   const plan = sqlite
-    .query(`EXPLAIN QUERY PLAN SELECT message_id FROM chat_messages_v2
+    .query(
+      `EXPLAIN QUERY PLAN SELECT message_id FROM chat_messages_v2
     WHERE account_id = ? AND chat_mid = ?
       AND (created_time < ? OR (created_time = ? AND
         (message_id GLOB '*[^0-9]*' OR message_id = '' OR length(message_id) < length(?) OR
           (length(message_id) = length(?) AND message_id < ?))))
     ORDER BY created_time DESC, CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 1 ELSE 0 END DESC,
       CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-      message_id DESC LIMIT ?`)
+      message_id DESC LIMIT ?`,
+    )
     .all(accountId, "c1", 2, 2, "102", "102", "102", 1) as Array<{ detail: string }>;
   expect(plan.some((step) => step.detail.includes("chat_messages_v2_order_idx"))).toBe(true);
   expect(plan.some((step) => step.detail.includes("TEMP B-TREE"))).toBe(false);

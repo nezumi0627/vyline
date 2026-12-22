@@ -49,9 +49,7 @@ export function extractStickerId(
  * 画像取得失敗時に壊れた画像アイコンを出さない共通ハンドラ。
  * 要素を非表示にする（フォールバック文字やプレースホルダは呼び出し側が用意）。
  */
-export function hideBrokenMedia(e: {
-  currentTarget: HTMLImageElement;
-}): void {
+export function hideBrokenMedia(e: { currentTarget: HTMLImageElement }): void {
   const el = e.currentTarget;
   el.onerror = null; // 再帰防止
   el.style.display = "none";

@@ -382,14 +382,7 @@ export interface CallParticipant {
 }
 
 export type CallSessionState =
-  | "idle"
-  | "acquiring"
-  | "connecting"
-  | "ringing"
-  | "in-call"
-  | "ending"
-  | "ended"
-  | "failed";
+  "idle" | "acquiring" | "connecting" | "ringing" | "in-call" | "ending" | "ended" | "failed";
 
 export interface CallSessionInfo {
   sessionId: string;

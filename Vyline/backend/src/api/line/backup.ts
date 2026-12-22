@@ -77,9 +77,8 @@ lineRouter.post("/:accountId/restore/android-backup/chunked", async (c) => {
       includeMedia?: boolean;
       expectedBytes?: number;
     }>();
-    const { createAndroidBackupChunkUpload } = await import(
-      "../../service/androidBackupService.js"
-    );
+    const { createAndroidBackupChunkUpload } =
+      await import("../../service/androidBackupService.js");
     const upload = await createAndroidBackupChunkUpload(
       accountId,
       body.sourceName ?? "naver_line",
@@ -114,9 +113,8 @@ lineRouter.post("/:accountId/restore/android-backup/chunked/:uploadId/chunks/:in
 lineRouter.post("/:accountId/restore/android-backup/chunked/:uploadId/complete", async (c) => {
   const accountId = c.req.param("accountId");
   try {
-    const { completeAndroidBackupChunkUpload } = await import(
-      "../../service/androidBackupService.js"
-    );
+    const { completeAndroidBackupChunkUpload } =
+      await import("../../service/androidBackupService.js");
     const session = await completeAndroidBackupChunkUpload(accountId, c.req.param("uploadId"));
     return c.json({ ok: true, sessionId: session.id });
   } catch (err) {

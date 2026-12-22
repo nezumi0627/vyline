@@ -1,2 +1,10 @@
 [test]
 preload = ["./Vyline/packages/protocol/stack/test-preload.ts"]
+
+[fmt]
+printWidth = 100
+
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "off"
+"@typescript-eslint/no-empty-object-type" = "off"
+"react-hooks/exhaustive-deps" = "off"

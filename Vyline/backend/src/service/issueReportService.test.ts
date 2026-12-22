@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+  // assigning undefined recreates the data-dir bug as a literal path.
   delete process.env.VYLINE_DATA_DIR;
   await rm(dataDir, { recursive: true, force: true });
 });

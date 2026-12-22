@@ -2,8 +2,6 @@
   "name": "@vyline/ios-backup",
   "version": "0.1.0",
   "description": "iOS encrypted backup extraction for LINE chat history",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -11,17 +9,14 @@
     "build": "bun build src/index.ts --outdir dist --target node",
     "dev": "bun run src/cli.ts",
     "test": "bun test",
-    "lint": "biome check src",
     "typecheck": "bun check"
-  },
-  "dependencies": {},
-  "devDependencies": {
-    "@types/node": "^20.10.0"
   },
   "engines": {
     "bun": ">=1.0.0"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "access": "public"
   }

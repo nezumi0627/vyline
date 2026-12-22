@@ -24,7 +24,7 @@ test("SQLite database and WAL sidecars are created with mode 0600", async () => 
     }
   } finally {
     if (previousDataDir === undefined) {
-      // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+      // assigning undefined recreates the data-dir bug as a literal path.
       delete process.env.VYLINE_DATA_DIR;
     } else process.env.VYLINE_DATA_DIR = previousDataDir;
     await rm(dataDir, { recursive: true, force: true });

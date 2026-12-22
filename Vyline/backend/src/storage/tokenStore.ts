@@ -649,7 +649,7 @@ async function writeLegacyRefreshToken(
     }
   }
   protocol.refreshTokenEncrypted = await encryptValue(refreshToken);
-  // biome-ignore lint/performance/noDelete: the plaintext field must be gone from the file.
+  // the plaintext field must be gone from the file.
   delete protocol.refreshToken;
   if (typeof expire === "number" && Number.isFinite(expire)) protocol.expire = expire;
   await ensurePrivateDirectory(accountDir(accountId));
@@ -906,7 +906,7 @@ export async function importCredentialHandoff(
       fallbackProtocol.refreshToken.length > 0
     ) {
       fallbackProtocol.refreshTokenEncrypted = await encryptValue(fallbackProtocol.refreshToken);
-      // biome-ignore lint/performance/noDelete: the plaintext field must be gone from the file.
+      // the plaintext field must be gone from the file.
       delete fallbackProtocol.refreshToken;
     }
     await writeJsonAtomic(target, fallbackProtocol);

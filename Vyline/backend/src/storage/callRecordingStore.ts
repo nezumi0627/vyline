@@ -119,8 +119,10 @@ export class CallRecordingStore {
   }
   usage(owner: string) {
     return this.db
-      .query(`SELECT COALESCE(SUM(json_extract(data, '$.bytes')), 0) AS recordingBytes,
-      COALESCE(SUM(CASE WHEN state = 'recording' THEN json_extract(data, '$.maxBytes') - json_extract(data, '$.bytes') ELSE 0 END), 0) AS recordingReservedBytes FROM recordings WHERE owner = ?`)
+      .query(
+        `SELECT COALESCE(SUM(json_extract(data, '$.bytes')), 0) AS recordingBytes,
+      COALESCE(SUM(CASE WHEN state = 'recording' THEN json_extract(data, '$.maxBytes') - json_extract(data, '$.bytes') ELSE 0 END), 0) AS recordingReservedBytes FROM recordings WHERE owner = ?`,
+      )
       .get(owner) as { recordingBytes: number; recordingReservedBytes: number };
   }
   async create(

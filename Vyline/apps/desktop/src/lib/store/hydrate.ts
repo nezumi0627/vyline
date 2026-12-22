@@ -165,9 +165,9 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
       }
       const resolveInitialScroll = Boolean(
         chatId &&
-          readyChatId === chatId &&
-          get().activeChatId === chatId &&
-          get().initialChatScrollPending,
+        readyChatId === chatId &&
+        get().activeChatId === chatId &&
+        get().initialChatScrollPending,
       );
       const initialUnreadCount = get().initialChatScrollUnreadCount;
       const hasUnreadWindow =

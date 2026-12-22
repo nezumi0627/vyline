@@ -1,10 +1,71 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@layer theme, base;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+/* utilities はレイヤーに入れない。入れると、下の .vy-* などが詳細度に関係なく勝ってしまう */
+@import "tailwindcss/utilities.css";
+
+@theme {
+  --font-sans: var(--vy-font-family);
+
+  /* 角丸は 4/8/12/16/20/24px の固定スケール。テーマの --vy-radius は
+     メッセージバブル (--vy-message-radius) 専用。 */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+
+  /* 以下は Tailwind v4 で変わった既定値。見た目を変えないため v3 の値にする */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --blur-sm: 4px;
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-yellow-100: #fef9c3;
+  --color-yellow-200: #fef08a;
+  --color-yellow-500: #eab308;
+  --color-green-400: #4ade80;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-950: #022c22;
+  --color-sky-400: #38bdf8;
+  --color-indigo-300: #a5b4fc;
+  --color-indigo-500: #6366f1;
+  --color-indigo-600: #4f46e5;
+  --color-violet-400: #a78bfa;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-neutral-500: #737373;
+  --color-neutral-700: #404040;
+}
+
+@theme inline {
+  --drop-shadow-md: 0 4px 3px rgb(0 0 0 / 0.07), 0 2px 2px rgb(0 0 0 / 0.06);
+}
+
+/* v4 の hover: はタッチ端末で効かないため、v3 と同じ常に効く形にする */
+@custom-variant hover (&:hover);
+
+/* ハイコントラスト表示ではフォーカス枠を残す (v3 と同じ) */
+@utility outline-none {
+  @media (forced-colors: active) {
+    outline: 2px solid transparent !important;
+  }
+}
 
 /*
   VyTheme (Telegram Night default). ThemeApplier が実行時に上書き。
-  Tailwind v3 — @tailwind base/components/utilities
 */
 :root {
   color-scheme: dark;
@@ -27,7 +88,7 @@
   --vy-chat-bg: #0e1621;
   --vy-chat-pattern: 1;
 
-  /* Legacy aliases (tailwind.config / 既存コンポーネント互換) */
+  /* Legacy aliases (既存コンポーネント互換) */
   --vy-accent-primary: var(--vy-accent);
   --vy-accent-secondary: #229ed9;
   --vy-accent-hover: #3bb8f5;
@@ -56,13 +117,30 @@
   --vy-motion-fast: 120ms;
   --vy-motion-ui: 180ms;
   --vy-ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --vy-font-family: -apple-system, "SF Pro Text", "IBM Plex Sans JP", "IBM Plex Sans",
-    "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+  --vy-font-family:
+    -apple-system, "SF Pro Text", "IBM Plex Sans JP", "IBM Plex Sans", "Hiragino Sans",
+    "Noto Sans JP", "Segoe UI", sans-serif;
 }
 
 @layer base {
   * {
     border-color: var(--vy-border);
+  }
+  /* ここから ::file-selector-button までは Tailwind v3 と同じ既定に戻すもの */
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: default;
+    opacity: revert;
+  }
+  ::placeholder {
+    color: #9ca3af;
+  }
+  ::file-selector-button {
+    all: revert;
+    font: inherit;
   }
   body {
     font-family: var(--vy-font-family);
@@ -95,8 +173,10 @@
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
-  transition: background-color var(--vy-motion-fast) var(--vy-ease-ui), border-color
-    var(--vy-motion-fast) var(--vy-ease-ui), color var(--vy-motion-fast) var(--vy-ease-ui),
+  transition:
+    background-color var(--vy-motion-fast) var(--vy-ease-ui),
+    border-color var(--vy-motion-fast) var(--vy-ease-ui),
+    color var(--vy-motion-fast) var(--vy-ease-ui),
     box-shadow var(--vy-motion-fast) var(--vy-ease-ui);
 }
 .vy-button[data-size="sm"] {
@@ -155,8 +235,10 @@
   padding: 0 0.75rem;
   font-size: 0.875rem;
   line-height: 1.25;
-  transition: border-color var(--vy-motion-fast) var(--vy-ease-ui), box-shadow var(--vy-motion-fast)
-    var(--vy-ease-ui), background-color var(--vy-motion-fast) var(--vy-ease-ui);
+  transition:
+    border-color var(--vy-motion-fast) var(--vy-ease-ui),
+    box-shadow var(--vy-motion-fast) var(--vy-ease-ui),
+    background-color var(--vy-motion-fast) var(--vy-ease-ui);
 }
 .vy-text-field::placeholder {
   /* dim そのままだと surface-2 上で 4.44:1 と AA 4.5:1 にわずかに届かないため、
@@ -522,7 +604,10 @@ html.vy-compact .vy-input-row {
 .vy-input-row {
   padding-inline: 0.625rem;
   border-color: color-mix(in srgb, var(--vy-border) 84%, transparent);
-  transition: border-color 140ms ease, background-color 140ms ease, padding 180ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    padding 180ms ease;
 }
 .vy-input-row:focus-within {
   border-color: color-mix(in srgb, var(--vy-accent) 62%, var(--vy-border));
@@ -596,8 +681,6 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
 .vy-bubble-pad {
   padding: var(--vy-msg-pad-y) var(--vy-msg-pad-x);
 }
-/* 角丸は tailwind.config の固定スケール (4/8/12/16/20/24px) が正本。
-   テーマの --vy-radius はメッセージバブル (--vy-message-radius) 専用。 */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -626,7 +709,8 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
 .pr-demo {
   position: relative;
   isolation: isolate;
-  background: radial-gradient(circle at 72% 40%, rgba(42, 171, 238, 0.22), transparent 30%), #09111c;
+  background:
+    radial-gradient(circle at 72% 40%, rgba(42, 171, 238, 0.22), transparent 30%), #09111c;
 }
 .pr-demo::before {
   content: "";
@@ -634,7 +718,8 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
   inset: 0;
   z-index: -1;
   opacity: 0.18;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: linear-gradient(to bottom, black, transparent 80%);
@@ -658,10 +743,10 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
   animation-delay: -5s;
 }
 .pr-demo-copy {
-  animation: pr-demo-copy-in .55s ease both;
+  animation: pr-demo-copy-in 0.55s ease both;
 }
 .pr-demo-device {
-  animation: pr-demo-device-in .7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: pr-demo-device-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes pr-demo-copy-in {
   from {

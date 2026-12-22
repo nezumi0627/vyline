@@ -152,8 +152,7 @@ export function incomingWatermarkPageResult(
   if (id) return { id, complete: true };
   if (messages.length < INCOMING_WATERMARK_PAGE_SIZE) return { complete: true };
   const oldest = messages.at(-1) as
-    | { id?: unknown; deliveredTime?: unknown; createdTime?: unknown }
-    | undefined;
+    { id?: unknown; deliveredTime?: unknown; createdTime?: unknown } | undefined;
   if (oldest?.id == null) return { complete: true };
   return {
     cursor: {

@@ -2,6 +2,7 @@
   "name": "vyline",
   "version": "1.2.4",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "engines": {
     "bun": ">=1.5.0"
   },
@@ -31,7 +32,7 @@
     "package:mac": "bun scripts/build-macos-release.ts",
     "test": "bun run scripts/test.ts",
     "typecheck": "bun check -p Vyline/packages/protocol && bun run --cwd Vyline/backend typecheck && bun run --cwd Vyline/apps/desktop typecheck && bun run --cwd Vyline/packages/cli typecheck && bun run --cwd Vyline/packages/vyl typecheck && bun run --cwd Vyline/packages/ios-backup typecheck && bun check -p tools",
-    "lint": "biome check Vyline/apps Vyline/backend Vyline/packages/cli Vyline/packages/vyl Vyline/packages/ios-backup Vyline/packages/line-types Vyline/packages/loose-types Vyline/packages/themes Vyline/packages/types tools",
+    "lint": "bun lint Vyline tools '!Vyline/packages/protocol' && bun fmt --check Vyline/apps Vyline/backend Vyline/packages '!Vyline/packages/protocol'",
     "check:unused": "bunx knip@5.88.1",
     "check:deps": "bun test Vyline/backend/src/layers.test.ts",
     "test:tooling": "bun test Vyline/packages/cli/src/snapshotSecurity.test.ts Vyline/packages/ios-backup/src",
@@ -63,28 +64,9 @@
     "postinstall": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
-    "@types/bun": "^1.5.0",
-    "typescript": "5"
+    "@types/bun": "^1.5.0"
   },
   "overrides": {
-    "brace-expansion": "^5.0.12",
-    "browserslist": "^4.28.7",
-    "hono": "^5.0.0",
-    "nanoid": "^3.3.18",
-    "minimatch": "^11.0.1",
-    "postcss": "^8.5.23",
-    "postcss-selector-parser": "^6.1.3",
-    "node-abi": {
-      "semver": "^7.8.6"
-    },
-    "shell-quote": "^1.9.0",
-    "thrift": "^0.23.0",
-    "undici": "^7.29.1",
-    "vite": "^8.4.5",
     "ws": "^8.21.0"
-  },
-  "trustedDependencies": [
-    "@biomejs/biome"
-  ]
+  }
 }

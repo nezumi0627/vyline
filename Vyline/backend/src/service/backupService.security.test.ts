@@ -9,12 +9,10 @@ const testRoot = await mkdtemp(join(tmpdir(), "vyline-backup-security-"));
 process.env.VYLINE_DATA_DIR = join(testRoot, "data");
 process.env.VYLINE_BACKUP_DIR = join(testRoot, "backups");
 
-const { createBackup, deleteBackup, listBackups, readBackup, restoreBackup } = await import(
-  "./backupService.js"
-);
-const { exportChatDb, upsertChats, upsertMessages, markStoredMessagesReadThrough } = await import(
-  "../storage/chatStore.js"
-);
+const { createBackup, deleteBackup, listBackups, readBackup, restoreBackup } =
+  await import("./backupService.js");
+const { exportChatDb, upsertChats, upsertMessages, markStoredMessagesReadThrough } =
+  await import("../storage/chatStore.js");
 const { closeSqlite } = await import("../storage/sqlite.js");
 const { getChatCacheStats, releaseAccountChatCache } = await import("../storage/chatStore.js");
 
@@ -23,11 +21,11 @@ afterAll(async () => {
   for (const id of getChatCacheStats().cachedAccountIds) await releaseAccountChatCache(id);
   closeSqlite();
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    // assigning undefined recreates the data-dir bug as a literal path.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   if (previousBackupDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the backup-dir bug as a literal path.
+    // assigning undefined recreates the backup-dir bug as a literal path.
     delete process.env.VYLINE_BACKUP_DIR;
   } else process.env.VYLINE_BACKUP_DIR = previousBackupDir;
   await rm(testRoot, { recursive: true, force: true });

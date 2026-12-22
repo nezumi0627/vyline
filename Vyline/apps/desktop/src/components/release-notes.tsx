@@ -31,7 +31,7 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
 export function ReleaseNotes({ markdown }: { markdown: string }) {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const nodes: React.ReactNode[] = [];
-  for (let i = 0; i < lines.length; ) {
+  for (let i = 0; i < lines.length;) {
     const line = lines[i]!.trim();
     if (!line) {
       i++;

@@ -12,7 +12,10 @@ import { previewUrlsForText } from "@/lib/messageUrls";
 export function LinkPreviewCard({
   preview,
   accountId,
-}: { preview: NonNullable<Message["linkPreview"]>; accountId: string | null }) {
+}: {
+  preview: NonNullable<Message["linkPreview"]>;
+  accountId: string | null;
+}) {
   const [thumbnail, setThumbnail] = useState<string>();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -147,7 +150,12 @@ export function MessageLinkPreviews({
   accountId,
   disabled,
   excludeUrl,
-}: { text: string; accountId: string | null; disabled: boolean; excludeUrl?: string }) {
+}: {
+  text: string;
+  accountId: string | null;
+  disabled: boolean;
+  excludeUrl?: string;
+}) {
   const limit = useStore((state) => state.settings.linkPreviewLimit ?? 3);
   const urls = previewUrlsForText(text, limit).filter((url) => url !== excludeUrl);
   const [found, setFound] = useState<Record<string, NonNullable<Message["linkPreview"]>>>({});

@@ -14,7 +14,7 @@ const { completePairing, createPairing } = await import("../storage/subdeviceSto
 
 afterEach(() => {
   if (previousLanAccess === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined leaves a literal "undefined" env value.
+    // assigning undefined leaves a literal "undefined" env value.
     delete process.env.VYLINE_LAN_ACCESS;
   } else process.env.VYLINE_LAN_ACCESS = previousLanAccess;
   globalThis.fetch = previousFetch;
@@ -22,7 +22,7 @@ afterEach(() => {
 
 afterAll(async () => {
   if (previousDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined leaves a literal "undefined" env value.
+    // assigning undefined leaves a literal "undefined" env value.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = previousDataDir;
   await rm(testDataDir, { recursive: true, force: true });

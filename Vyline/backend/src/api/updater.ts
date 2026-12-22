@@ -17,9 +17,9 @@ function isValidVersion(value: string): boolean {
   const match = VERSION.exec(value);
   return Boolean(
     match &&
-      !match[4]
-        ?.split(".")
-        .some((part) => /^\d+$/.test(part) && part.length > 1 && part.startsWith("0")),
+    !match[4]
+      ?.split(".")
+      .some((part) => /^\d+$/.test(part) && part.length > 1 && part.startsWith("0")),
   );
 }
 

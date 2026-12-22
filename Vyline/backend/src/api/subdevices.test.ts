@@ -6,7 +6,7 @@ const previousPublicHost = process.env.VYLINE_PUBLIC_HOST;
 
 afterEach(() => {
   if (previousLanAccess === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined leaves a literal "undefined" env value.
+    // assigning undefined leaves a literal "undefined" env value.
     delete process.env.VYLINE_LAN_ACCESS;
   } else process.env.VYLINE_LAN_ACCESS = previousLanAccess;
   if (previousPublicHost === undefined) process.env.VYLINE_PUBLIC_HOST = undefined;
@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe("subdevice pairing URL", () => {
   test("does not issue a LAN QR URL while loopback access is disabled", () => {
-    // biome-ignore lint/performance/noDelete: this test needs the variable to be absent, not stringified.
+    // this test needs the variable to be absent, not stringified.
     delete process.env.VYLINE_LAN_ACCESS;
 
     expect(buildPairingUrl("http://127.0.0.1:5173", "vyp_test")).toBeUndefined();
@@ -31,7 +31,7 @@ describe("subdevice pairing URL", () => {
   });
 
   test("keeps an already reachable origin unchanged", () => {
-    // biome-ignore lint/performance/noDelete: this test needs the variable to be absent, not stringified.
+    // this test needs the variable to be absent, not stringified.
     delete process.env.VYLINE_LAN_ACCESS;
 
     expect(buildPairingUrl("http://192.0.2.10:5173", "vyp_test")).toBe(

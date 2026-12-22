@@ -5,8 +5,7 @@ import { IconClose, IconShield } from "@/components/icons";
 import { useStore } from "@/lib/store";
 
 export type E2EESelfKeyDialogNote =
-  | { kind: "remains"; senderKeyId: number | string }
-  | { kind: "failed"; message: string };
+  { kind: "remains"; senderKeyId: number | string } | { kind: "failed"; message: string };
 
 export type E2EESelfKeyDialogMismatch = {
   keyId: number | string;

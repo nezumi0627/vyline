@@ -37,7 +37,8 @@ export class RecordingSettings {
       ...(process.env.VYLINE_RECORDING_ALLOWED_ROOTS?.split(delimiter).filter(Boolean) ?? []),
     ],
   ) {
-    store.db.exec(`CREATE TABLE IF NOT EXISTS recording_settings(owner TEXT PRIMARY KEY, data TEXT NOT NULL);
+    store.db
+      .exec(`CREATE TABLE IF NOT EXISTS recording_settings(owner TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS recording_targets(id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS recording_target_owner ON recording_targets(owner);`);
   }

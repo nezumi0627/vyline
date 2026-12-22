@@ -88,10 +88,7 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
           </p>
         ) : (
           backups.slice(0, 5).map((backup) => (
-            <div
-              key={backup.id}
-              className="flex items-center justify-between gap-3 border-t border-[var(--vy-border)] py-3"
-            >
+            <div key={backup.id} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium">
                   {new Date(backup.createdAt).toLocaleString(getIntlLocale())}

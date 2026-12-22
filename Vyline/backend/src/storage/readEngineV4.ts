@@ -175,11 +175,13 @@ export function ensureReadEngineV4Schema(): void {
       (account_id,chat_mid,reader_mid,start_message_id,end_message_id,start_order_key,end_order_key,
        start_time,end_time,observed_at) VALUES (?,?,?,?,?,?,?,NULL,NULL,'legacy')`);
     const readers = sqlite
-      .query(`SELECT r.account_id,r.chat_mid,r.reader_mid,m.message_id
+      .query(
+        `SELECT r.account_id,r.chat_mid,r.reader_mid,m.message_id
       FROM chat_message_readers_v2 r JOIN chat_messages_v2 m
         ON m.account_id=r.account_id AND m.chat_mid=r.chat_mid AND m.message_id=r.message_id
       WHERE r.owner='main' AND m.message_id GLOB '[0-9]*'
-        AND m.message_id NOT GLOB '*[^0-9]*'`)
+        AND m.message_id NOT GLOB '*[^0-9]*'`,
+      )
       .all() as Array<{
       account_id: string;
       chat_mid: string;
@@ -200,9 +202,11 @@ export function ensureReadEngineV4Schema(): void {
         );
     }
     const directSeen = sqlite
-      .query(`SELECT account_id,chat_mid,message_id FROM chat_messages_v2
+      .query(
+        `SELECT account_id,chat_mid,message_id FROM chat_messages_v2
       WHERE is_my_message=1 AND seen=1 AND substr(chat_mid,1,1)='u'
-        AND message_id GLOB '[0-9]*' AND message_id NOT GLOB '*[^0-9]*'`)
+        AND message_id GLOB '[0-9]*' AND message_id NOT GLOB '*[^0-9]*'`,
+      )
       .all() as Array<{
       account_id: string;
       chat_mid: string;
@@ -226,8 +230,10 @@ export function ensureReadEngineV4Schema(): void {
       .get();
     if (kvExists) {
       const cachedRanges = sqlite
-        .query(`SELECT account_id AS accountId,key,payload FROM vyline_kv
-        WHERE namespace='readRanges'`)
+        .query(
+          `SELECT account_id AS accountId,key,payload FROM vyline_kv
+        WHERE namespace='readRanges'`,
+        )
         .all() as Array<{ accountId: string; key: string; payload: string }>;
       const migratedCacheRows: Array<{ accountId: string; key: string }> = [];
       for (const row of cachedRanges) {
@@ -255,9 +261,11 @@ export function ensureReadEngineV4Schema(): void {
             );
           }
           sqlite
-            .query(`INSERT OR IGNORE INTO read_chat_v4
+            .query(
+              `INSERT OR IGNORE INTO read_chat_v4
             (account_id,chat_mid,state_version,source,observed_at,attempted_at,fail_streak,stale)
-            VALUES (?,?,1,'legacy-range-cache',?,?,0,1)`)
+            VALUES (?,?,1,'legacy-range-cache',?,?,0,1)`,
+            )
             .run(row.accountId, row.key, at, at);
           migratedCacheRows.push({ accountId: row.accountId, key: row.key });
         } catch {
@@ -276,9 +284,11 @@ export function ensureReadEngineV4Schema(): void {
       if (!accountId || !chatMid) continue;
       const at = new Date(0).toISOString();
       sqlite
-        .query(`INSERT OR IGNORE INTO read_chat_v4
+        .query(
+          `INSERT OR IGNORE INTO read_chat_v4
         (account_id,chat_mid,state_version,source,observed_at,attempted_at,fail_streak,stale)
-        VALUES (?,?,1,'legacy-explicit',?,?,0,1)`)
+        VALUES (?,?,1,'legacy-explicit',?,?,0,1)`,
+        )
         .run(accountId, chatMid, at, at);
     }
     const legacyReaders = sqlite
@@ -286,9 +296,11 @@ export function ensureReadEngineV4Schema(): void {
       .all() as Array<{ account_id: string; chat_mid: string; reader_mid: string }>;
     for (const row of legacyReaders) {
       const summary = sqlite
-        .query(`SELECT end_message_id AS id,end_order_key AS orderKey,end_time AS endTime,
+        .query(
+          `SELECT end_message_id AS id,end_order_key AS orderKey,end_time AS endTime,
           COUNT(*) OVER() AS intervalCount FROM read_interval_v4
-        WHERE account_id=? AND chat_mid=? AND reader_mid=? ORDER BY end_order_key DESC LIMIT 1`)
+        WHERE account_id=? AND chat_mid=? AND reader_mid=? ORDER BY end_order_key DESC LIMIT 1`,
+        )
         .get(row.account_id, row.chat_mid, row.reader_mid) as {
         id: string;
         orderKey: string;
@@ -297,9 +309,11 @@ export function ensureReadEngineV4Schema(): void {
       } | null;
       if (!summary) continue;
       sqlite
-        .query(`INSERT OR IGNORE INTO read_reader_v4
+        .query(
+          `INSERT OR IGNORE INTO read_reader_v4
         (account_id,chat_mid,reader_mid,latest_end_message_id,latest_end_order_key,latest_end_time,interval_count)
-        VALUES (?,?,?,?,?,?,?)`)
+        VALUES (?,?,?,?,?,?,?)`,
+        )
         .run(
           row.account_id,
           row.chat_mid,
@@ -330,9 +344,11 @@ export function replaceReadSnapshotV4(
   ensureReadEngineV4Schema();
   const incoming = intervals.map(asRow);
   const old = sqlite
-    .query(`SELECT reader_mid AS readerMid,start_message_id AS startMessageId,
+    .query(
+      `SELECT reader_mid AS readerMid,start_message_id AS startMessageId,
       end_message_id AS endMessageId,start_time AS startTime,end_time AS endTime
-    FROM read_interval_v4 WHERE account_id=? AND chat_mid=?`)
+    FROM read_interval_v4 WHERE account_id=? AND chat_mid=?`,
+    )
     .all(accountId, chatMid) as ReadIntervalV4[];
   const keyOf = (item: ReadIntervalV4) =>
     `${item.readerMid}\0${item.startMessageId}\0${item.endMessageId}`;
@@ -362,8 +378,10 @@ export function replaceReadSnapshotV4(
       for (const [key, item] of oldByKey) {
         if (newByKey.has(key)) continue;
         sqlite
-          .query(`DELETE FROM read_interval_v4 WHERE account_id=? AND chat_mid=? AND reader_mid=?
-        AND start_message_id=? AND end_message_id=?`)
+          .query(
+            `DELETE FROM read_interval_v4 WHERE account_id=? AND chat_mid=? AND reader_mid=?
+        AND start_message_id=? AND end_message_id=?`,
+          )
           .run(accountId, chatMid, item.readerMid, item.startMessageId, item.endMessageId);
         readersAffected.add(item.readerMid);
       }
@@ -387,10 +405,12 @@ export function replaceReadSnapshotV4(
       }
       for (const readerMid of readersAffected) {
         const summary = sqlite
-          .query(`SELECT end_message_id AS id,end_order_key AS orderKey,end_time AS endTime,
+          .query(
+            `SELECT end_message_id AS id,end_order_key AS orderKey,end_time AS endTime,
           COUNT(*) OVER() AS intervalCount
         FROM read_interval_v4 WHERE account_id=? AND chat_mid=? AND reader_mid=?
-        ORDER BY end_order_key DESC LIMIT 1`)
+        ORDER BY end_order_key DESC LIMIT 1`,
+          )
           .get(accountId, chatMid, readerMid) as {
           id: string;
           orderKey: string;
@@ -403,11 +423,13 @@ export function replaceReadSnapshotV4(
             .run(accountId, chatMid, readerMid);
         } else {
           sqlite
-            .query(`INSERT INTO read_reader_v4
+            .query(
+              `INSERT INTO read_reader_v4
           (account_id,chat_mid,reader_mid,latest_end_message_id,latest_end_order_key,latest_end_time,interval_count)
           VALUES (?,?,?,?,?,?,?) ON CONFLICT(account_id,chat_mid,reader_mid) DO UPDATE SET
             latest_end_message_id=excluded.latest_end_message_id,latest_end_order_key=excluded.latest_end_order_key,
-            latest_end_time=excluded.latest_end_time,interval_count=excluded.interval_count`)
+            latest_end_time=excluded.latest_end_time,interval_count=excluded.interval_count`,
+            )
             .run(
               accountId,
               chatMid,
@@ -420,12 +442,14 @@ export function replaceReadSnapshotV4(
         }
       }
       sqlite
-        .query(`INSERT INTO read_chat_v4
+        .query(
+          `INSERT INTO read_chat_v4
       (account_id,chat_mid,state_version,source,observed_at,attempted_at,fail_streak,stale)
       VALUES (?,?,?,'line-range',?,?,0,0)
       ON CONFLICT(account_id,chat_mid) DO UPDATE SET state_version=excluded.state_version,
         source=excluded.source,observed_at=excluded.observed_at,attempted_at=excluded.attempted_at,
-        fail_streak=0,stale=0`)
+        fail_streak=0,stale=0`,
+        )
         .run(accountId, chatMid, version, observedAt, observedAt);
     })
     .immediate();
@@ -436,15 +460,19 @@ export function markReadSnapshotV4Stale(accountId: string, chatMid: string): num
   ensureReadEngineV4Schema();
   const attemptedAt = new Date().toISOString();
   sqlite
-    .query(`INSERT INTO read_chat_v4
+    .query(
+      `INSERT INTO read_chat_v4
     (account_id,chat_mid,state_version,source,observed_at,attempted_at,fail_streak,stale)
     VALUES (?, ?, 0, 'line-range', ?, ?, 1, 1)
     ON CONFLICT(account_id,chat_mid) DO UPDATE SET stale=1,attempted_at=excluded.attempted_at,
-      fail_streak=read_chat_v4.fail_streak+1`)
+      fail_streak=read_chat_v4.fail_streak+1`,
+    )
     .run(accountId, chatMid, new Date(0).toISOString(), attemptedAt);
   const row = sqlite
-    .query(`SELECT fail_streak AS failStreak FROM read_chat_v4
-    WHERE account_id=? AND chat_mid=?`)
+    .query(
+      `SELECT fail_streak AS failStreak FROM read_chat_v4
+    WHERE account_id=? AND chat_mid=?`,
+    )
     .get(accountId, chatMid) as { failStreak: number };
   return row.failStreak;
 }
@@ -452,9 +480,11 @@ export function markReadSnapshotV4Stale(accountId: string, chatMid: string): num
 export function getReadSnapshotV4(accountId: string, chatMid: string): ReadSnapshotV4 | undefined {
   ensureReadEngineV4Schema();
   const state = sqlite
-    .query(`SELECT state_version AS version,observed_at AS observedAt,
+    .query(
+      `SELECT state_version AS version,observed_at AS observedAt,
       attempted_at AS attemptedAt,fail_streak AS failStreak,stale
-    FROM read_chat_v4 WHERE account_id=? AND chat_mid=?`)
+    FROM read_chat_v4 WHERE account_id=? AND chat_mid=?`,
+    )
     .get(accountId, chatMid) as {
     version: number;
     observedAt: string;
@@ -464,14 +494,18 @@ export function getReadSnapshotV4(accountId: string, chatMid: string): ReadSnaps
   } | null;
   if (!state) return undefined;
   const intervals = sqlite
-    .query(`SELECT reader_mid AS readerMid,start_message_id AS startMessageId,
+    .query(
+      `SELECT reader_mid AS readerMid,start_message_id AS startMessageId,
       end_message_id AS endMessageId,start_time AS startTime,end_time AS endTime
     FROM read_interval_v4 WHERE account_id=? AND chat_mid=?
-    ORDER BY reader_mid,start_order_key,end_order_key`)
+    ORDER BY reader_mid,start_order_key,end_order_key`,
+    )
     .all(accountId, chatMid) as ReadIntervalV4[];
   const readers = sqlite
-    .query(`SELECT reader_mid AS mid,latest_end_message_id AS latestEndMessageId,
-      interval_count AS intervalCount FROM read_reader_v4 WHERE account_id=? AND chat_mid=?`)
+    .query(
+      `SELECT reader_mid AS mid,latest_end_message_id AS latestEndMessageId,
+      interval_count AS intervalCount FROM read_reader_v4 WHERE account_id=? AND chat_mid=?`,
+    )
     .all(accountId, chatMid) as Array<{
     mid: string;
     latestEndMessageId: string;

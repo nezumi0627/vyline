@@ -25,17 +25,17 @@ bun run vyl:snapshot -- create manual
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `vyl init` | Interactive setup |
-| `vyl install` | Shallow clone with required submodules |
-| `vyl register [--project <path>]` | Register `vyl` globally and remember the default checkout |
-| `vyl unregister` | Remove the global command and saved checkout |
-| `vyl doctor` | Lightweight local health check |
-| `vyl fix` | Repair common local setup issues |
-| `vyl dev` | Start backend and frontend |
-| `vyl start` | Start backend server |
-| `vyl snapshot create/list/restore/schedule` | Manage local data snapshots |
+| Command                                     | Purpose                                                   |
+| ------------------------------------------- | --------------------------------------------------------- |
+| `vyl init`                                  | Interactive setup                                         |
+| `vyl install`                               | Shallow clone with required submodules                    |
+| `vyl register [--project <path>]`           | Register `vyl` globally and remember the default checkout |
+| `vyl unregister`                            | Remove the global command and saved checkout              |
+| `vyl doctor`                                | Lightweight local health check                            |
+| `vyl fix`                                   | Repair common local setup issues                          |
+| `vyl dev`                                   | Start backend and frontend                                |
+| `vyl start`                                 | Start backend server                                      |
+| `vyl snapshot create/list/restore/schedule` | Manage local data snapshots                               |
 
 `vyl install` requires Git and a destination directory that does not already exist. GitHub source archives omit Vyline's required submodules, so the CLI installs through a shallow recursive clone.
 

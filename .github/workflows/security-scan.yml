@@ -28,8 +28,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - name: Resolve dependency overrides
         run: bun install --ignore-scripts
       - name: Run OSV-Scanner
@@ -47,8 +45,6 @@ jobs:
         with:
           submodules: recursive
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
       - name: Resolve dependency overrides
         run: bun install --ignore-scripts
       - name: Run Trivy filesystem scan

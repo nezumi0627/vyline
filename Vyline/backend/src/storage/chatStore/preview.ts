@@ -126,9 +126,9 @@ export function shouldPreserveResolvedLastMessagePreview(
         existing.lastMessageTime === incoming.lastMessageTime;
   return Boolean(
     sameMessage &&
-      existing.lastMessagePreview &&
-      !isUnresolvedLastMessagePreview(existing.lastMessagePreview) &&
-      isUnresolvedLastMessagePreview(incoming.lastMessagePreview),
+    existing.lastMessagePreview &&
+    !isUnresolvedLastMessagePreview(existing.lastMessagePreview) &&
+    isUnresolvedLastMessagePreview(incoming.lastMessagePreview),
   );
 }
 

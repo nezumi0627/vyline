@@ -524,7 +524,7 @@ describe("tokenStore account isolation and handoff", () => {
       process.env.VYLINE_STORAGE_KEY = otherKey;
       const otherKeyModule = await import(`./storageKey.ts?other-key=${crypto.randomUUID()}`);
       const envelope = await otherKeyModule.encryptValue("undecryptable-token");
-      // biome-ignore lint/performance/noDelete: the env key must be absent afterwards.
+      // the env key must be absent afterwards.
       delete process.env.VYLINE_STORAGE_KEY;
 
       await mkdir(join(isolatedDir, "accounts", "aaa-broken-enc"), { recursive: true });

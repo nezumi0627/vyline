@@ -36,13 +36,7 @@ import { createPollingSlice } from "./store/polling.js";
 import { sessionOpenedChats } from "./store/runtime.js";
 import { PRODUCT_VERSION } from "./productVersion.js";
 
-export type {
-  Chat,
-  ChatSort,
-  Message,
-  Member,
-  VyTheme,
-} from "./store-types.js";
+export type { Chat, ChatSort, Message, Member, VyTheme } from "./store-types.js";
 
 export const UPDATE_NOTES = {
   version: PRODUCT_VERSION,

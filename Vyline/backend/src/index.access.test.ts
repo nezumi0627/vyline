@@ -48,9 +48,8 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
   }) as unknown as typeof fetch;
 
   const { default: server } = await import("./index.js");
-  const { completePairing, createPairing, setSubdeviceBlocked } = await import(
-    "./storage/subdeviceStore.js"
-  );
+  const { completePairing, createPairing, setSubdeviceBlocked } =
+    await import("./storage/subdeviceStore.js");
   const { createToken } = await import("./storage/apiTokenStore.js");
 
   let upgrades = 0;

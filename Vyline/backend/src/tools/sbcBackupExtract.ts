@@ -135,8 +135,7 @@ async function main(): Promise<void> {
 
   // ── 1) 証明書 ──
   const certs = (await backupRpc(base, "getE2EEKeyBackupCertificates", {}, "/EKBS4")) as
-    | { urlHashList?: string[] }
-    | undefined;
+    { urlHashList?: string[] } | undefined;
   const urlHashList: string[] = certs?.urlHashList ?? [];
   console.log(`[cert] urlHashList: ${JSON.stringify(urlHashList)}`);
   const certPem = await downloadCertPem(urlHashList);

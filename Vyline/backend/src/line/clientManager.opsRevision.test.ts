@@ -13,7 +13,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   if (originalDataDir === undefined) {
-    // biome-ignore lint/performance/noDelete: assigning undefined recreates the data-dir bug as a literal path.
+    // assigning undefined recreates the data-dir bug as a literal path.
     delete process.env.VYLINE_DATA_DIR;
   } else process.env.VYLINE_DATA_DIR = originalDataDir;
   await rm(dataDir, { recursive: true, force: true });
@@ -96,9 +96,8 @@ describe("persistent fetchOps cursor", () => {
   });
 
   test("does not persist or apply a cursor when operation processing fails", async () => {
-    const { loadOpsRevisionCursor, processAndCommitOpsRevision } = await import(
-      "./clientManager.js"
-    );
+    const { loadOpsRevisionCursor, processAndCommitOpsRevision } =
+      await import("./clientManager.js");
     const current = { revision: 50, globalRev: 60, individualRev: 70 } as const;
 
     await expect(
