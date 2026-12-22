@@ -365,20 +365,55 @@ describe("不正な公開鍵 (共有鍵が全ゼロになる)", () => {
     return b;
   };
 
-  test("相手の鍵が不正なら送信しない", async () => {
-    const sender = makePair(10);
-    const { client } = makeClient({
-      selfKeys: [sender],
+  test("相手の鍵が不正なら専用のエラーで止め、ピンは変えない", async () => {
+    const peer = makePair(20);
+    const { client, store, setPeerKeys } = makeClient({
+      selfKeys: [makePair(10)],
       ownServerKeys: [],
-      peerPub: { mid: PEER_MID, keyId: 20, keyData: ZERO_KEY },
     });
-    const sent = encryptLetterSealingMessage(client, {
-      to: PEER_MID,
-      from: MY_MID,
-      contentType: 0,
-      payload: { text: "hello" },
-    });
-    await expect(sent).rejects.toThrow();
+    const send = () =>
+      encryptLetterSealingMessage(client, {
+        to: PEER_MID,
+        from: MY_MID,
+        contentType: 0,
+        payload: { text: "hello" },
+      });
+    const invalid = { code: "E2EE_PEER_KEY_INVALID" };
+    const pinKey = `e2eePeerPins:${PEER_MID}`;
+
+    for (const pubBuf of [ZERO_KEY, Buffer.alloc(31, 9)]) {
+      setPeerKeys([{ keyId: 20, pubBuf }]);
+      await expect(send()).rejects.toMatchObject(invalid);
+      expect(store.has(pinKey)).toBe(false);
+    }
+
+    setPeerKeys([peer]);
+    await send();
+    const pin = store.get(pinKey);
+    expect(pin).toBeDefined();
+    setPeerKeys([{ keyId: 21, pubBuf: ZERO_KEY }]);
+    await expect(send()).rejects.toMatchObject(invalid);
+    expect(store.get(pinKey)).toBe(pin);
+  });
+
+  test("相手の鍵が空なら不正な鍵とは扱わず、ピン留め済みなら鍵の変更で止める", async () => {
+    const { client, setPeerKeys } = makeClient({ selfKeys: [makePair(10)], ownServerKeys: [] });
+    const send = (to: string) =>
+      encryptLetterSealingMessage(client, {
+        to,
+        from: MY_MID,
+        contentType: 0,
+        payload: { text: "hello" },
+      });
+    const empty = { keyId: 21, pubBuf: Buffer.alloc(0) };
+
+    setPeerKeys([empty]);
+    await expect(send("u-other")).rejects.not.toHaveProperty("code");
+
+    setPeerKeys([makePair(20)]);
+    await send(PEER_MID);
+    setPeerKeys([empty]);
+    await expect(send(PEER_MID)).rejects.toMatchObject({ code: "E2EE_PEER_KEY_CHANGED" });
   });
 
   test("自分の他端末の鍵が 1 つ不正でも、残りの端末向けコピーは付ける", async () => {

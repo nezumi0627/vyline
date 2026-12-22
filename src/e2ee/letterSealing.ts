@@ -30,7 +30,11 @@ import type { BaseClient } from "@vyline/protocol/stack/base";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { ensureGroupKeyById, loadGroupKey } from "../login/groupE2EE.js";
 import { peerPubCacheKey } from "./pubCacheKeys.js";
-import { confirmPeerKeyAfterDecrypt, verifyPeerKeyForSend } from "./peerKeyPins.js";
+import {
+  confirmPeerKeyAfterDecrypt,
+  InvalidPeerKeyError,
+  verifyPeerKeyForSend,
+} from "./peerKeyPins.js";
 
 export { selfPubCacheKey, peerPubCacheKey } from "./pubCacheKeys.js";
 
@@ -380,6 +384,12 @@ export async function encryptLetterSealingMessage(
     const publicKey = negotiated.publicKey as unknown as { keyId: number; keyData: Uint8Array };
     receiverKeyId = Number(publicKey.keyId);
     const peerPubKey = Buffer.from(publicKey.keyData);
+    // 不正な鍵なら送信を止める。ピン留めより先に確かめ、不正な鍵をピンに残さない。
+    // 相手の鍵が空か、自分の鍵が壊れているときは、不正な相手鍵とは扱わず今までの流れに任せる。
+    const canCheck = peerPubKey.length > 0 && privKey.length === 32;
+    if (canCheck && !trySharedSecret(privKey, peerPubKey)) {
+      throw new InvalidPeerKeyError(to, receiverKeyId);
+    }
     // TOFU ピンニング: ピンと違う鍵なら送信を止める (PeerKeyChangedError)。
     // 初回はこの鍵をピン留めする。
     await verifyPeerKeyForSend(client, to, receiverKeyId, peerPubKey);

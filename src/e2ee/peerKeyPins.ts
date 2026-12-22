@@ -234,6 +234,19 @@ export function isPeerKeyChangedError(error: unknown): error is PeerKeyChangedEr
 }
 
 /**
+ * 相手公開鍵が不正 (共有鍵が全ゼロになる、または長さが違う) なときに投げる。
+ * 平文にも落とさず送信を止めるための合図で、呼び出し側は code で見分ける。
+ */
+export class InvalidPeerKeyError extends Error {
+  readonly code = "E2EE_PEER_KEY_INVALID";
+
+  constructor(mid: string, keyId: number) {
+    super(`E2EE_PEER_KEY_INVALID: invalid peer public key for ${mid} (keyId ${keyId})`);
+    this.name = "InvalidPeerKeyError";
+  }
+}
+
+/**
  * 送信時: negotiate した相手公開鍵をピンと照合する。
  * - ピン無し (初回): その鍵をピン留めして通す (TOFU)。
  * - 一致: 通す。
