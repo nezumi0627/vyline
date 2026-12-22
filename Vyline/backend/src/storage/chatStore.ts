@@ -34,6 +34,7 @@ export {
   upsertChats,
   reconcileStoredUnreadWithReadPosition,
   upsertMessages,
+  comparableStoredMessage,
 } from "./chatStore/merge.js";
 export {
   mergeRestoredMessageContent,
