@@ -33,7 +33,7 @@ export default defineConfig({
           if (!id.includes("node_modules")) return undefined;
           if (/\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
           if (/\/zustand\//.test(id)) return "vendor-state";
-          if (/\/(tailwind-merge|clsx)\//.test(id)) return "vendor-utils";
+          if (/\/tailwind-merge\//.test(id)) return "vendor-utils";
           return undefined;
         },
       },
