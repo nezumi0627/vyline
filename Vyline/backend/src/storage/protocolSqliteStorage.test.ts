@@ -130,6 +130,22 @@ test("malformed legacy protocol storage stays recoverable and can be retried", a
   expect(await storage.get("key")).toBe("recovered");
 });
 
+test("direct read decrypts rows written by set()", async () => {
+  const directPath = join(dataDir, "storage-offline-protocol-direct-encrypted.json");
+  await writeFile(directPath, JSON.stringify({}));
+  const storage = new ProtocolSqliteStorage("offline-protocol-direct-encrypted", directPath);
+  await storage.setDirect("plain-key", "plain-value");
+  expect(await storage.getDirect("plain-key")).toBe("plain-value");
+  // set() stores an enc:v1: envelope; getDirect must decrypt it instead of
+  // JSON.parse throwing (which made the token-state fallback report "no
+  // refresh token" while protocol_kv held a valid encrypted one).
+  await storage.set("refreshToken", "encrypted-refresh-token");
+  await storage.set("expire", 1890000000);
+  expect(await storage.getDirect("refreshToken")).toBe("encrypted-refresh-token");
+  expect(await storage.getDirect("expire")).toBe(1890000000);
+  expect(await storage.getDirect("missing")).toBeUndefined();
+});
+
 test("direct read/write bypasses a broken legacy import", async () => {
   const brokenPath = join(dataDir, "storage-offline-protocol-direct.json");
   await writeFile(brokenPath, "{broken");
