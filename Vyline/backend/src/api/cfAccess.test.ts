@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { type JsonWebKey, generateKeyPairSync, sign } from "node:crypto";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { Hono } from "hono";
 
 process.env.VYLINE_CF_ACCESS_TEAM_DOMAIN = "https://team.example";
 process.env.VYLINE_CF_ACCESS_AUD = "test-aud";
@@ -188,4 +190,122 @@ describe("JWKS fetch timeout (S-04)", () => {
     expect(status).toBe("401");
     expect(Number(elapsed)).toBeLessThan(15_000);
   }, 20_000);
+});
+
+const TEAM = "https://team.cloudflareaccess.com";
+const AUDIENCE = "vyline-app";
+
+const originalFetch = globalThis.fetch;
+const originalEnv = {
+  VYLINE_CF_ACCESS_TEAM_DOMAIN: process.env.VYLINE_CF_ACCESS_TEAM_DOMAIN,
+  VYLINE_CF_ACCESS_AUD: process.env.VYLINE_CF_ACCESS_AUD,
+};
+
+function newKey(kid: string) {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return { kid, privateKey, jwk: { ...publicKey.export({ format: "jwk" }), kid } };
+}
+
+const current = newKey("current");
+const rotated = newKey("rotated");
+let published: (JsonWebKey & { kid: string })[] = [];
+let fetched: string[] = [];
+
+beforeEach(() => {
+  published = [current.jwk];
+  fetched = [];
+  globalThis.fetch = (async (input: string) => {
+    fetched.push(input);
+    return Response.json({ keys: published });
+  }) as unknown as typeof fetch;
+});
+
+afterAll(() => {
+  globalThis.fetch = originalFetch;
+  for (const [name, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+});
+
+/** 設定は読み込み時に決まるため、設定ごとに読み込み直す。 */
+async function appWith(env: { domain?: string; aud?: string }) {
+  process.env.VYLINE_CF_ACCESS_TEAM_DOMAIN = env.domain ?? "";
+  process.env.VYLINE_CF_ACCESS_AUD = env.aud ?? "";
+  const { requireCfAccess } = (await import(
+    `./cfAccess.ts?test=${crypto.randomUUID()}`
+  )) as typeof import("./cfAccess.js");
+  const app = new Hono();
+  app.use("*", requireCfAccess);
+  app.get("*", (c) => c.text("ok"));
+  return async (token?: string, path = "/api/line") => {
+    const headers = token ? { "cf-access-jwt-assertion": token } : undefined;
+    return (await app.request(path, headers ? { headers } : {})).status;
+  };
+}
+
+const configured = () => appWith({ domain: TEAM, aud: AUDIENCE });
+
+function jwt(payload: Record<string, unknown> = {}, key = current, header = {}): string {
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const claims = { iss: TEAM, aud: [AUDIENCE], exp: Date.now() / 1000 + 60, ...payload };
+  const input = `${encode({ alg: "RS256", kid: key.kid, ...header })}.${encode(claims)}`;
+  return `${input}.${sign("RSA-SHA256", Buffer.from(input), key.privateKey).toString("base64url")}`;
+}
+
+test("accepts a token signed for this application", async () => {
+  const status = await configured();
+  expect(await status(jwt())).toBe(200);
+});
+
+test("rejects requests without a token, except the health check", async () => {
+  const status = await configured();
+  expect(await status()).toBe(401);
+  expect(await status(undefined, "/healthz")).toBe(200);
+});
+
+test("rejects tokens for another application or team, and expired ones", async () => {
+  const status = await configured();
+  expect(await status(jwt({ aud: ["another-app"] }))).toBe(401);
+  expect(await status(jwt({ iss: "https://another.cloudflareaccess.com" }))).toBe(401);
+  expect(await status(jwt({ exp: Date.now() / 1000 - 1 }))).toBe(401);
+  expect(await status(jwt({ exp: undefined }))).toBe(401);
+});
+
+test("rejects tokens that the team key did not sign", async () => {
+  const status = await configured();
+  expect(await status(jwt({}, { ...rotated, kid: "current" }))).toBe(401);
+
+  const [header, , signature] = jwt().split(".");
+  const forged = Buffer.from(
+    JSON.stringify({ iss: TEAM, aud: [AUDIENCE], exp: Date.now() / 1000 + 9999 }),
+  ).toString("base64url");
+  expect(await status(`${header}.${forged}.${signature}`)).toBe(401);
+  expect(await status(jwt({}, current, { alg: "none" }))).toBe(401);
+});
+
+test("fetches the keys again once when the team rotates them", async () => {
+  const status = await configured();
+  expect(await status(jwt())).toBe(200);
+  expect(await status(jwt({}, rotated))).toBe(401);
+
+  published = [rotated.jwk];
+  fetched = [];
+  // S-04: 同一プロセス内の強制再取得は 60 秒に 1 回までなので、回転後の
+  // 鍵は新しいモジュール読み込み (スロットル解除後と等価) で確認する。
+  const rotatedStatus = await configured();
+  expect(await rotatedStatus(jwt({}, rotated))).toBe(200);
+  expect(fetched).toHaveLength(1);
+});
+
+test("reads the keys over https even when the domain is written with http", async () => {
+  const status = await appWith({ domain: TEAM.replace("https", "http"), aud: AUDIENCE });
+  expect(await status(jwt())).toBe(200);
+  expect(fetched).toEqual([`${TEAM}/cdn-cgi/access/certs`]);
+});
+
+test("refuses everything when only half of the settings are present", async () => {
+  expect(await (await appWith({ domain: TEAM }))(jwt())).toBe(503);
+  expect(await (await appWith({ aud: AUDIENCE }))(jwt())).toBe(503);
+  expect(await (await appWith({}))()).toBe(200);
 });

@@ -1,0 +1,137 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { access, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, expect, test } from "bun:test";
+import type { PluginMessage } from "@vyline/plugin-sdk";
+import { strToU8, zipSync } from "fflate";
+
+// 保存先は読み込み時の作業フォルダーで決まるので、その間だけ一時フォルダーへ移る。
+const root = mkdtempSync(join(tmpdir(), "vyline-plugins-"));
+const cwd = process.cwd();
+process.chdir(root);
+const platform: typeof import("./pluginPlatform.js") = await import(
+  `./pluginPlatform.ts?test=${crypto.randomUUID()}`
+);
+process.chdir(cwd);
+
+const received: string[] = [];
+Object.assign(globalThis, { pluginTestReceived: received });
+
+afterAll(() => {
+  Reflect.deleteProperty(globalThis, "pluginTestReceived");
+  rmSync(root, { recursive: true, force: true });
+});
+
+const RECORD_MESSAGES = (name: string) =>
+  `export default { activate(ctx) {
+    globalThis.pluginTestReceived.push("${name}:started");
+    ctx.onMessage((m) => { globalThis.pluginTestReceived.push("${name}:" + m.text); });
+  } };`;
+
+function pluginZip(
+  id: string,
+  source: string,
+  options: { permissions?: string[]; files?: Record<string, Uint8Array> } = {},
+): Uint8Array {
+  return zipSync({
+    "manifest.json": strToU8(
+      JSON.stringify({
+        id,
+        name: id,
+        version: "1.0.0",
+        main: "index.js",
+        permissions: options.permissions ?? ["messages:read"],
+      }),
+    ),
+    "index.js": strToU8(source),
+    ...options.files,
+  });
+}
+
+function deliver(text: string): string[] {
+  received.length = 0;
+  const message: PluginMessage = {
+    id: "1",
+    chatId: "c",
+    authorId: "u",
+    text,
+    contentType: "NONE",
+    createdAt: 0,
+  };
+  platform.dispatchInstalledPluginMessage("account", message);
+  return [...received];
+}
+
+async function start(id: string, source: string, permissions?: string[]) {
+  await platform.installPluginFromZip(pluginZip(id, source, permissions ? { permissions } : {}));
+  await platform.activatePlugin(id);
+}
+
+test("a plugin receives messages until it is disabled", async () => {
+  await start("echo", RECORD_MESSAGES("echo"));
+  expect(deliver("one")).toEqual(["echo:one"]);
+
+  await platform.setPluginEnabled("echo", false);
+  await platform.deactivatePlugin("echo");
+  expect(deliver("two")).toEqual([]);
+  // 次の起動でも、無効なプラグインのコードは動かさない
+  await platform.initPlugins();
+  expect(received).toEqual([]);
+});
+
+test("a package replaced after installation is not run", async () => {
+  await platform.installPluginFromZip(pluginZip("swapped", RECORD_MESSAGES("original")));
+  await writeFile(
+    join(root, "data/plugins/swapped/plugin.zip"),
+    pluginZip("swapped", RECORD_MESSAGES("replaced")),
+  );
+  await expect(platform.activatePlugin("swapped")).rejects.toThrow("integrity check failed");
+  expect(platform.isPluginActive("swapped")).toBe(false);
+});
+
+test("a plugin can use only the permissions it declares", async () => {
+  await expect(start("nosy", RECORD_MESSAGES("nosy"), [])).rejects.toThrow("messages:read");
+  const readSetting = "export default { activate: (ctx) => ctx.settings.get('x') };";
+  await expect(start("reader", readSetting, ["settings:write"])).rejects.toThrow("settings:read");
+  const writeSetting = "export default { activate: (ctx) => ctx.settings.set('x', 1) };";
+  await expect(start("writer", writeSetting, ["settings:read"])).rejects.toThrow("settings:write");
+  expect(deliver("secret")).toEqual([]);
+});
+
+test("a package cannot write outside its own folder", async () => {
+  const zip = pluginZip("escape", RECORD_MESSAGES("escape"), {
+    files: { "../../outside.js": strToU8("") },
+  });
+  await expect(platform.installPluginFromZip(zip)).rejects.toThrow("unsafe path");
+  expect(await platform.getInstalledPlugin("escape")).toBeNull();
+  await expect(access(join(root, "data/outside.js"))).rejects.toThrow();
+});
+
+test("a package that declares a huge extracted size is refused before extraction", async () => {
+  const zip = pluginZip("bomb", RECORD_MESSAGES("bomb"));
+  const view = new DataView(zip.buffer, zip.byteOffset);
+  const directory = view.getUint32(zip.length - 22 + 16, true);
+  view.setUint32(directory + 24, 60 * 1024 * 1024, true);
+  await expect(platform.installPluginFromZip(zip)).rejects.toThrow("too large");
+});
+
+test("a failed update leaves the running version in place", async () => {
+  await start("stable", RECORD_MESSAGES("v1"));
+  const broken = pluginZip("stable", "", { files: { "../x.js": strToU8("") } });
+  await expect(platform.installPluginFromZip(broken)).rejects.toThrow("unsafe path");
+  expect(deliver("hi")).toEqual(["v1:hi"]);
+
+  await start("stable", RECORD_MESSAGES("v2"));
+  expect(deliver("hi")).toEqual(["v2:hi"]);
+});
+
+test("one failing plugin does not stop the others", async () => {
+  const failing = `export default { activate(ctx) {
+    ctx.onMessage(() => { throw new Error("sync"); });
+    ctx.onMessage(async () => { throw new Error("async"); });
+  } };`;
+  await start("a-failing", failing);
+  await start("b-healthy", RECORD_MESSAGES("healthy"));
+  expect(deliver("hi")).toContain("healthy:hi");
+});
