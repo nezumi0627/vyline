@@ -122,8 +122,10 @@ export async function completeOperationInboxBatch(
       }
       if (events.length > 0) {
         sqlite
-          .query(`INSERT INTO talk_event_outbox_state_v1(account_id,last_seq) VALUES (?,?)
-        ON CONFLICT(account_id) DO UPDATE SET last_seq=excluded.last_seq`)
+          .query(
+            `INSERT INTO talk_event_outbox_state_v1(account_id,last_seq) VALUES (?,?)
+        ON CONFLICT(account_id) DO UPDATE SET last_seq=excluded.last_seq`,
+          )
           .run(accountId, nextSeq);
         sqlite
           .query("DELETE FROM talk_event_outbox_v1 WHERE account_id=? AND seq<=?")
@@ -148,8 +150,10 @@ export async function getTalkEventOutbox<T>(
 ): Promise<{ events: Array<{ seq: number; event: T }>; seq: number }> {
   await ensureChatDbImported(accountId);
   const rows = sqlite
-    .query(`SELECT seq,payload_json AS payload FROM talk_event_outbox_v1
-    WHERE account_id=? ORDER BY seq`)
+    .query(
+      `SELECT seq,payload_json AS payload FROM talk_event_outbox_v1
+    WHERE account_id=? ORDER BY seq`,
+    )
     .all(accountId) as Array<{ seq: number; payload: string }>;
   const state = sqlite
     .query("SELECT last_seq AS lastSeq FROM talk_event_outbox_state_v1 WHERE account_id=?")

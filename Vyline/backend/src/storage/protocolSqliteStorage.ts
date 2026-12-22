@@ -122,8 +122,10 @@ export class ProtocolSqliteStorage implements BaseStorage {
     if (serialized === undefined)
       throw new TypeError(`Unsupported protocol storage value for key: ${key}`);
     sqlite
-      .query(`INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)
-      ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value`)
+      .query(
+        `INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)
+      ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value`,
+      )
       .run(this.accountId, key, await encryptValue(serialized));
   }
 
@@ -167,8 +169,10 @@ export class ProtocolSqliteStorage implements BaseStorage {
     if (serialized === undefined)
       throw new TypeError(`Unsupported protocol storage value for key: ${key}`);
     sqlite
-      .query(`INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)
-      ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value`)
+      .query(
+        `INSERT INTO protocol_kv(account_id,key,value) VALUES(?,?,?)
+      ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value`,
+      )
       .run(this.accountId, key, serialized);
   }
 

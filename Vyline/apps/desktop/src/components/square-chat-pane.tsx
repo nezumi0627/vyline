@@ -821,8 +821,7 @@ export function SquareChatPane({
                       <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs text-[var(--vy-text)]">
                         {(
                           item.contents as
-                            | { textMessageAnnouncementContents?: { text?: string } }
-                            | undefined
+                            { textMessageAnnouncementContents?: { text?: string } } | undefined
                         )?.textMessageAnnouncementContents?.text ??
                           uiText("このアナウンスの本文は表示できません")}
                       </p>

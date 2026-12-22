@@ -42,8 +42,10 @@ export async function getMessageHistory(
     return (await getDb(accountId)).messages[chatMid]?.[messageId]?.history ?? [];
   await ensureChatDbImported(accountId);
   return sqlite
-    .query(`SELECT state, text, content_type AS contentType, updated_time AS updatedTime
-    FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id=? ORDER BY position`)
+    .query(
+      `SELECT state, text, content_type AS contentType, updated_time AS updatedTime
+    FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id=? ORDER BY position`,
+    )
     .all(accountId, chatMid, messageId) as Message["history"];
 }
 
@@ -79,23 +81,27 @@ export async function getMessages(
   let rows: Array<{ message_id: string }>;
   if (beforeTime == null) {
     rows = sqlite
-      .query(`SELECT message_id FROM chat_messages_v2
+      .query(
+        `SELECT message_id FROM chat_messages_v2
       WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0)
       ORDER BY created_time DESC, CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = ''
         THEN 1 ELSE 0 END DESC,
         CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-        message_id DESC LIMIT ?`)
+        message_id DESC LIMIT ?`,
+      )
       .all(accountId, chatMid, Number(Boolean(opts?.includeDeleted)), queryLimit) as Array<{
       message_id: string;
     }>;
   } else {
     if (beforeId == null) {
       rows = sqlite
-        .query(`SELECT message_id FROM chat_messages_v2 WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0) AND created_time < ?
+        .query(
+          `SELECT message_id FROM chat_messages_v2 WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0) AND created_time < ?
           ORDER BY created_time DESC, CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = ''
             THEN 1 ELSE 0 END DESC,
             CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-            message_id DESC LIMIT ?`)
+            message_id DESC LIMIT ?`,
+        )
         .all(
           accountId,
           chatMid,
@@ -105,14 +111,16 @@ export async function getMessages(
         ) as Array<{ message_id: string }>;
     } else if (/^\d+$/.test(beforeId)) {
       rows = sqlite
-        .query(`SELECT message_id FROM chat_messages_v2 WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0)
+        .query(
+          `SELECT message_id FROM chat_messages_v2 WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0)
           AND (created_time < ? OR (created_time = ? AND
             (message_id != '' AND message_id NOT GLOB '*[^0-9]*' AND (length(message_id) < length(?) OR
               (length(message_id) = length(?) AND message_id < ?)))))
           ORDER BY created_time DESC, CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = ''
             THEN 1 ELSE 0 END DESC,
             CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-            message_id DESC LIMIT ?`)
+            message_id DESC LIMIT ?`,
+        )
         .all(
           accountId,
           chatMid,
@@ -126,14 +134,16 @@ export async function getMessages(
         ) as Array<{ message_id: string }>;
     } else {
       rows = sqlite
-        .query(`SELECT message_id FROM chat_messages_v2 WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0)
+        .query(
+          `SELECT message_id FROM chat_messages_v2 WHERE account_id = ? AND chat_mid = ? AND (? = 1 OR is_deleted = 0)
           AND (created_time < ? OR (created_time = ? AND
             (message_id = '' OR message_id GLOB '*[^0-9]*') AND message_id < ? OR
             (created_time = ? AND message_id != '' AND message_id NOT GLOB '*[^0-9]*')))
           ORDER BY created_time DESC, CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = ''
             THEN 1 ELSE 0 END DESC,
             CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-            message_id DESC LIMIT ?`)
+            message_id DESC LIMIT ?`,
+        )
         .all(
           accountId,
           chatMid,
@@ -192,8 +202,10 @@ export async function findStoredMessageById(
 
   await ensureChatDbImported(accountId);
   const row = sqlite
-    .query(`SELECT chat_mid FROM chat_messages_v2
-    WHERE account_id = ? AND message_id = ? LIMIT 1`)
+    .query(
+      `SELECT chat_mid FROM chat_messages_v2
+    WHERE account_id = ? AND message_id = ? LIMIT 1`,
+    )
     .get(accountId, messageId) as { chat_mid: string } | null;
   const message = row ? readStoredMessage(accountId, row.chat_mid, messageId) : undefined;
   return row && message ? { chatMid: row.chat_mid, message } : null;

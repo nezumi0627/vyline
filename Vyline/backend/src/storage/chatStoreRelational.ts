@@ -261,11 +261,13 @@ export function searchStoredMessageRows(
     try {
       const phrase = `"${q.replaceAll('"', '""')}"`;
       return sqlite
-        .query(`SELECT m.message_id,m.text FROM chat_messages_fts_v1
+        .query(
+          `SELECT m.message_id,m.text FROM chat_messages_fts_v1
         JOIN chat_messages_v2 m ON m.account_id=chat_messages_fts_v1.account_id
           AND m.chat_mid=chat_messages_fts_v1.chat_mid AND m.message_id=chat_messages_fts_v1.message_id
         WHERE chat_messages_fts_v1 MATCH ? AND chat_messages_fts_v1.account_id=? AND chat_messages_fts_v1.chat_mid=?
-        ORDER BY m.created_time DESC,m.message_id DESC LIMIT ?`)
+        ORDER BY m.created_time DESC,m.message_id DESC LIMIT ?`,
+        )
         .all(phrase, accountId, chatMid, limit) as MessageSearchRow[];
     } catch {
       // FTS query syntax may be unavailable in an older SQLite runtime.
@@ -273,11 +275,13 @@ export function searchStoredMessageRows(
   }
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   return sqlite
-    .query(`SELECT message_id,text FROM (
+    .query(
+      `SELECT message_id,text FROM (
       SELECT message_id,text,created_time FROM chat_messages_v2
       WHERE account_id=? AND chat_mid=? AND text IS NOT NULL
       ORDER BY created_time DESC,message_id DESC LIMIT 10000
-    ) WHERE text LIKE ? ESCAPE '\\' ORDER BY created_time DESC,message_id DESC LIMIT ?`)
+    ) WHERE text LIKE ? ESCAPE '\\' ORDER BY created_time DESC,message_id DESC LIMIT ?`,
+    )
     .all(accountId, chatMid, pattern, limit) as MessageSearchRow[];
 }
 
@@ -287,9 +291,11 @@ export function scanStoredMessageRows(
   limit: number,
 ): MessageSearchRow[] {
   return sqlite
-    .query(`SELECT message_id,text FROM chat_messages_v2
+    .query(
+      `SELECT message_id,text FROM chat_messages_v2
     WHERE account_id=? AND chat_mid=? AND text IS NOT NULL
-    ORDER BY created_time DESC,message_id DESC LIMIT ?`)
+    ORDER BY created_time DESC,message_id DESC LIMIT ?`,
+    )
     .all(accountId, chatMid, limit) as MessageSearchRow[];
 }
 
@@ -369,7 +375,8 @@ function migrateOldSqliteRows(): void {
 
 export function writeStoredChat(accountId: string, chat: StoredChat): void {
   sqlite
-    .query(`INSERT INTO chat_records_v2
+    .query(
+      `INSERT INTO chat_records_v2
     (account_id, mid, name, kind, has_messages, last_message_time, last_message_id,
       last_message_preview, thumbnail_url, unread_count, is_official, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -377,7 +384,8 @@ export function writeStoredChat(accountId: string, chat: StoredChat): void {
       has_messages=excluded.has_messages, last_message_time=excluded.last_message_time,
       last_message_id=excluded.last_message_id, last_message_preview=excluded.last_message_preview,
       thumbnail_url=excluded.thumbnail_url, unread_count=excluded.unread_count,
-      is_official=excluded.is_official, updated_at=excluded.updated_at`)
+      is_official=excluded.is_official, updated_at=excluded.updated_at`,
+    )
     .run(
       accountId,
       chat.mid,
@@ -425,7 +433,8 @@ function writeVariant(
     reactions_present${snapshot ? ", saved_at, message_state" : ", saved_at, message_state, history_present, is_deleted, deleted_at"}`;
   const values = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${snapshot ? "" : ", ?, ?, ?"}`;
   sqlite
-    .query(`INSERT INTO ${table} (${fields}) VALUES (${values})
+    .query(
+      `INSERT INTO ${table} (${fields}) VALUES (${values})
     ON CONFLICT(account_id, chat_mid, message_id) DO UPDATE SET
       from_mid=excluded.from_mid, to_mid=excluded.to_mid, text=excluded.text,
       content_type=excluded.content_type, created_time=excluded.created_time,
@@ -435,7 +444,8 @@ function writeVariant(
       related_message_present=excluded.related_message_present,
       sticker_animated=excluded.sticker_animated, sticker_sticky=excluded.sticker_sticky,
       reactions_present=excluded.reactions_present, saved_at=excluded.saved_at,
-      message_state=excluded.message_state${snapshot ? "" : ", history_present=excluded.history_present, is_deleted=MAX(chat_messages_v2.is_deleted,excluded.is_deleted), deleted_at=COALESCE(chat_messages_v2.deleted_at,excluded.deleted_at)"}`)
+      message_state=excluded.message_state${snapshot ? "" : ", history_present=excluded.history_present, is_deleted=MAX(chat_messages_v2.is_deleted,excluded.is_deleted), deleted_at=COALESCE(chat_messages_v2.deleted_at,excluded.deleted_at)"}`,
+    )
     .run(
       accountId,
       chatMid,
@@ -480,8 +490,10 @@ function writeVariant(
     )
   ) {
     sqlite
-      .query(`DELETE FROM chat_message_metadata_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=?`)
+      .query(
+        `DELETE FROM chat_message_metadata_v2
+      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=?`,
+      )
       .run(...relationKey);
     const insert = sqlite.query(`INSERT INTO chat_message_metadata_v2
       (account_id, chat_mid, message_id, owner, key, value) VALUES (?, ?, ?, ?, ?, ?)`);
@@ -493,8 +505,10 @@ function writeVariant(
   const currentReaders = batch.readers.get(batchKey(message.id, owner)) ?? [];
   if (!isDeepStrictEqual(currentReaders, nextReaders)) {
     sqlite
-      .query(`DELETE FROM chat_message_readers_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=?`)
+      .query(
+        `DELETE FROM chat_message_readers_v2
+      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=?`,
+      )
       .run(...relationKey);
     const insert = sqlite.query(`INSERT INTO chat_message_readers_v2
       (account_id, chat_mid, message_id, owner, position, reader_mid) VALUES (?, ?, ?, ?, ?, ?)`);
@@ -507,8 +521,10 @@ function writeVariant(
   const currentReactions = batch.reactions.get(batchKey(message.id, owner)) ?? [];
   if (!isDeepStrictEqual(currentReactions, nextReactions)) {
     sqlite
-      .query(`DELETE FROM chat_message_reactions_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=?`)
+      .query(
+        `DELETE FROM chat_message_reactions_v2
+      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=?`,
+      )
       .run(...relationKey);
     const insert = sqlite.query(`INSERT INTO chat_message_reactions_v2
       (account_id, chat_mid, message_id, owner, position, from_mid, at_millis, reaction_type)
@@ -532,8 +548,10 @@ function writeVariant(
     const currentHistory = batch.history.get(message.id) ?? [];
     if (!isDeepStrictEqual(currentHistory, nextHistory)) {
       sqlite
-        .query(`DELETE FROM chat_message_history_v2
-        WHERE account_id=? AND chat_mid=? AND message_id=?`)
+        .query(
+          `DELETE FROM chat_message_history_v2
+        WHERE account_id=? AND chat_mid=? AND message_id=?`,
+        )
         .run(accountId, chatMid, message.id);
       const insert = sqlite.query(`INSERT INTO chat_message_history_v2
         (account_id, chat_mid, message_id, position, state, text, content_type, updated_time)
@@ -641,8 +659,10 @@ export function isStoredMessageDeleted(
 ): boolean {
   return Boolean(
     sqlite
-      .query(`SELECT 1 FROM chat_message_tombstones_v2
-    WHERE account_id=? AND chat_mid=? AND message_id=?`)
+      .query(
+        `SELECT 1 FROM chat_message_tombstones_v2
+    WHERE account_id=? AND chat_mid=? AND message_id=?`,
+      )
       .get(accountId, chatMid, messageId),
   );
 }
@@ -668,8 +688,10 @@ export function getDeletedMessageIds(
   for (const ids of chunkStrings(uniqueIds)) {
     const placeholders = ids.map(() => "?").join(",");
     const rows = sqlite
-      .query(`SELECT message_id FROM chat_message_tombstones_v2
-    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`)
+      .query(
+        `SELECT message_id FROM chat_message_tombstones_v2
+    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`,
+      )
       .all(accountId, chatMid, ...ids) as Array<{ message_id: string }>;
     for (const row of rows) deleted.add(row.message_id);
   }
@@ -727,8 +749,10 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
     const placeholders = ids.map(() => "?").join(",");
     const params = [accountId, chatMid, ...ids];
     const metadata = sqlite
-      .query(`SELECT message_id,owner,key,value FROM chat_message_metadata_v2
-    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY key`)
+      .query(
+        `SELECT message_id,owner,key,value FROM chat_message_metadata_v2
+    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY key`,
+      )
       .all(...params) as Array<{ message_id: string; owner: Owner; key: string; value: string }>;
     for (const row of metadata) {
       const key = batchKey(row.message_id, row.owner);
@@ -737,8 +761,10 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
       batch.metadata.set(key, entries);
     }
     const readers = sqlite
-      .query(`SELECT message_id,owner,position,reader_mid FROM chat_message_readers_v2
-    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`)
+      .query(
+        `SELECT message_id,owner,position,reader_mid FROM chat_message_readers_v2
+    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`,
+      )
       .all(...params) as Array<{ message_id: string; owner: Owner; reader_mid: string }>;
     for (const row of readers) {
       const key = batchKey(row.message_id, row.owner);
@@ -747,9 +773,11 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
       batch.readers.set(key, values);
     }
     const reactions = sqlite
-      .query(`SELECT message_id,owner,from_mid AS fromMid,at_millis AS atMillis,
+      .query(
+        `SELECT message_id,owner,from_mid AS fromMid,at_millis AS atMillis,
     reaction_type AS type FROM chat_message_reactions_v2
-    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`)
+    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`,
+      )
       .all(...params) as Array<{
       message_id: string;
       owner: Owner;
@@ -764,8 +792,10 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
       batch.reactions.set(key, values);
     }
     const history = sqlite
-      .query(`SELECT message_id,state,text,content_type AS contentType,updated_time AS updatedTime
-    FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`)
+      .query(
+        `SELECT message_id,state,text,content_type AS contentType,updated_time AS updatedTime
+    FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders}) ORDER BY position`,
+      )
       .all(...params) as Array<{
       message_id: string;
       state: NonNullable<StoredMessage["history"]>[number]["state"];
@@ -784,8 +814,10 @@ function loadMessageBatch(accountId: string, chatMid: string, messageIds: string
       batch.history.set(row.message_id, values);
     }
     const snapshots = sqlite
-      .query(`SELECT * FROM chat_message_snapshots_v2
-    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`)
+      .query(
+        `SELECT * FROM chat_message_snapshots_v2
+    WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`,
+      )
       .all(...params) as MessageRow[];
     for (const row of snapshots) batch.snapshots.set(row.message_id, row);
   }
@@ -851,23 +883,29 @@ function readVariant(
     if (reactions_present) out.reactions = batch.reactions.get(key) ?? [];
   } else if (metadata_state === 2 || read_by_present || reactions_present) {
     const metadata = sqlite
-      .query(`SELECT key, value FROM chat_message_metadata_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY key`)
+      .query(
+        `SELECT key, value FROM chat_message_metadata_v2
+      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY key`,
+      )
       .all(account_id, chat_mid, message_id, owner) as Array<{ key: string; value: string }>;
     if (metadata_state === 2)
       out.contentMetadata = Object.fromEntries(metadata.map((item) => [item.key, item.value]));
     if (read_by_present)
       out.readBy = (
         sqlite
-          .query(`SELECT reader_mid FROM chat_message_readers_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`)
+          .query(
+            `SELECT reader_mid FROM chat_message_readers_v2
+      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`,
+          )
           .all(account_id, chat_mid, message_id, owner) as Array<{ reader_mid: string }>
       ).map((item) => item.reader_mid);
     if (reactions_present)
       out.reactions = sqlite
-        .query(`SELECT from_mid AS fromMid, at_millis AS atMillis,
+        .query(
+          `SELECT from_mid AS fromMid, at_millis AS atMillis,
       reaction_type AS type FROM chat_message_reactions_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`)
+      WHERE account_id=? AND chat_mid=? AND message_id=? AND owner=? ORDER BY position`,
+        )
         .all(account_id, chat_mid, message_id, owner) as MessageReaction[];
   }
   if (owner === "main") {
@@ -875,16 +913,20 @@ function readVariant(
     if (messageRow.history_present && batch) out.history = batch.history.get(message_id) ?? [];
     else if (messageRow.history_present) {
       out.history = sqlite
-        .query(`SELECT state, text, content_type AS contentType, updated_time AS updatedTime
-        FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id=? ORDER BY position`)
+        .query(
+          `SELECT state, text, content_type AS contentType, updated_time AS updatedTime
+        FROM chat_message_history_v2 WHERE account_id=? AND chat_mid=? AND message_id=? ORDER BY position`,
+        )
         .all(account_id, chat_mid, message_id) as StoredMessage["history"];
     }
     const snapshot =
       batch?.snapshots.get(message_id) ??
       (!batch
         ? (sqlite
-            .query(`SELECT * FROM chat_message_snapshots_v2
-      WHERE account_id=? AND chat_mid=? AND message_id=?`)
+            .query(
+              `SELECT * FROM chat_message_snapshots_v2
+      WHERE account_id=? AND chat_mid=? AND message_id=?`,
+            )
             .get(account_id, chat_mid, message_id) as MessageRow | null)
         : null);
     if (snapshot) out.revokedSnapshot = readVariant(snapshot, "snapshot", batch);
@@ -900,8 +942,10 @@ export function setStoredMessageSoftDeleted(
   deletedAt: string | null,
 ): boolean {
   const result = sqlite
-    .query(`UPDATE chat_messages_v2 SET is_deleted=?, deleted_at=?
-      WHERE account_id=? AND chat_mid=? AND message_id=?`)
+    .query(
+      `UPDATE chat_messages_v2 SET is_deleted=?, deleted_at=?
+      WHERE account_id=? AND chat_mid=? AND message_id=?`,
+    )
     .run(Number(deleted), deleted ? deletedAt : null, accountId, chatMid, messageId);
   return result.changes > 0;
 }
@@ -922,18 +966,21 @@ export function readLatestStoredMessage(
   chatMid: string,
 ): StoredMessage | undefined {
   const row = sqlite
-    .query(`SELECT * FROM chat_messages_v2 WHERE account_id=? AND chat_mid=? AND is_deleted=0
+    .query(
+      `SELECT * FROM chat_messages_v2 WHERE account_id=? AND chat_mid=? AND is_deleted=0
     ORDER BY created_time DESC,
       CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 1 ELSE 0 END DESC,
       CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-      message_id DESC LIMIT 1`)
+      message_id DESC LIMIT 1`,
+    )
     .get(accountId, chatMid) as MessageRow | null;
   return row ? (readVariant(row, "main") as StoredMessage) : undefined;
 }
 
 export function readLatestIncomingMessageIds(accountId: string): Record<string, string> {
   const rows = sqlite
-    .query(`SELECT chat_mid, message_id FROM (
+    .query(
+      `SELECT chat_mid, message_id FROM (
       SELECT chat_mid, message_id,
         ROW_NUMBER() OVER (PARTITION BY chat_mid ORDER BY
           CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 1 ELSE 0 END ASC,
@@ -942,7 +989,8 @@ export function readLatestIncomingMessageIds(accountId: string): Record<string, 
       FROM chat_messages_v2
       WHERE account_id=? AND is_my_message=0 AND is_deleted=0
         AND upper(content_type) NOT IN ('CHATEVENT', '18')
-    ) WHERE message_rank=1`)
+    ) WHERE message_rank=1`,
+    )
     .all(accountId) as Array<{ chat_mid: string; message_id: string }>;
   return Object.fromEntries(rows.map((row) => [row.chat_mid, row.message_id]));
 }
@@ -999,9 +1047,11 @@ export function readStoredChats(accountId: string): StoredChat[] {
 
 export function writeChatMeta(accountId: string, meta: Meta): void {
   sqlite
-    .query(`INSERT INTO chat_account_state_v2 (account_id,last_op_revision,chats_synced_at)
+    .query(
+      `INSERT INTO chat_account_state_v2 (account_id,last_op_revision,chats_synced_at)
     VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET
-      last_op_revision=excluded.last_op_revision,chats_synced_at=excluded.chats_synced_at`)
+      last_op_revision=excluded.last_op_revision,chats_synced_at=excluded.chats_synced_at`,
+    )
     .run(accountId, meta.lastOpRevision ?? null, meta.chatsSyncedAt ?? null);
   writeChatBoxOrder(accountId, meta.boxOrder ?? []);
   sqlite.query("DELETE FROM chat_messages_synced_v2 WHERE account_id=?").run(accountId);
@@ -1032,17 +1082,21 @@ export function writeChatSyncState(
   chatsSyncedAt: string,
 ): void {
   sqlite
-    .query(`INSERT INTO chat_account_state_v2 (account_id,last_op_revision,chats_synced_at)
+    .query(
+      `INSERT INTO chat_account_state_v2 (account_id,last_op_revision,chats_synced_at)
     VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET
       last_op_revision=COALESCE(excluded.last_op_revision,chat_account_state_v2.last_op_revision),
-      chats_synced_at=excluded.chats_synced_at`)
+      chats_synced_at=excluded.chats_synced_at`,
+    )
     .run(accountId, lastOpRevision ?? null, chatsSyncedAt);
 }
 
 export function readOperationSyncCursor(accountId: string): OperationSyncCursor | undefined {
   const row = sqlite
-    .query(`SELECT revision,global_revision,individual_revision
-    FROM chat_operation_sync_cursor_v1 WHERE account_id=?`)
+    .query(
+      `SELECT revision,global_revision,individual_revision
+    FROM chat_operation_sync_cursor_v1 WHERE account_id=?`,
+    )
     .get(accountId) as {
     revision: string;
     global_revision: string;
@@ -1065,14 +1119,16 @@ export function readOperationSyncCursor(accountId: string): OperationSyncCursor 
 
 export function writeOperationSyncCursor(accountId: string, cursor: OperationSyncCursor): void {
   sqlite
-    .query(`INSERT INTO chat_operation_sync_cursor_v1
+    .query(
+      `INSERT INTO chat_operation_sync_cursor_v1
     (account_id,revision,global_revision,individual_revision,updated_at)
     VALUES (?,?,?,?,?)
     ON CONFLICT(account_id) DO UPDATE SET
       revision=excluded.revision,
       global_revision=excluded.global_revision,
       individual_revision=excluded.individual_revision,
-      updated_at=excluded.updated_at`)
+      updated_at=excluded.updated_at`,
+    )
     .run(
       accountId,
       cursor.revision,
@@ -1089,9 +1145,11 @@ export function insertOperationInboxBatch(
   cursor: OperationSyncCursor,
 ): void {
   sqlite
-    .query(`INSERT OR IGNORE INTO chat_operation_inbox_v1
+    .query(
+      `INSERT OR IGNORE INTO chat_operation_inbox_v1
     (account_id,batch_id,payload_json,revision,global_revision,individual_revision,created_at)
-    VALUES (?,?,?,?,?,?,?)`)
+    VALUES (?,?,?,?,?,?,?)`,
+    )
     .run(
       accountId,
       batchId,
@@ -1106,8 +1164,10 @@ export function insertOperationInboxBatch(
 export function readOperationInboxBatches(accountId: string): StoredOperationInboxBatch[] {
   return (
     sqlite
-      .query(`SELECT batch_id,payload_json,revision,global_revision,individual_revision,created_at
-    FROM chat_operation_inbox_v1 WHERE account_id=? ORDER BY rowid`)
+      .query(
+        `SELECT batch_id,payload_json,revision,global_revision,individual_revision,created_at
+    FROM chat_operation_inbox_v1 WHERE account_id=? ORDER BY rowid`,
+      )
       .all(accountId) as Array<{
       batch_id: string;
       payload_json: string;
@@ -1160,15 +1220,19 @@ export function writeLocalReadPosition(
   at: string,
 ): void {
   sqlite
-    .query(`INSERT INTO chat_local_read_v2 (account_id,chat_mid,message_id,at) VALUES (?,?,?,?)
-    ON CONFLICT(account_id,chat_mid) DO UPDATE SET message_id=excluded.message_id,at=excluded.at`)
+    .query(
+      `INSERT INTO chat_local_read_v2 (account_id,chat_mid,message_id,at) VALUES (?,?,?,?)
+    ON CONFLICT(account_id,chat_mid) DO UPDATE SET message_id=excluded.message_id,at=excluded.at`,
+    )
     .run(accountId, chatMid, messageId, at);
 }
 
 export function writeMessagesSyncedAt(accountId: string, chatMid: string, syncedAt: string): void {
   sqlite
-    .query(`INSERT INTO chat_messages_synced_v2 (account_id,chat_mid,synced_at) VALUES (?,?,?)
-    ON CONFLICT(account_id,chat_mid) DO UPDATE SET synced_at=excluded.synced_at`)
+    .query(
+      `INSERT INTO chat_messages_synced_v2 (account_id,chat_mid,synced_at) VALUES (?,?,?)
+    ON CONFLICT(account_id,chat_mid) DO UPDATE SET synced_at=excluded.synced_at`,
+    )
     .run(accountId, chatMid, syncedAt);
 }
 
@@ -1212,11 +1276,13 @@ export function markMessagesReadThrough(
   if (!/^\d+$/.test(messageId)) return;
   const cursor = messageId.replace(/^0+/, "") || "0";
   sqlite
-    .query(`UPDATE chat_messages_v2 SET seen=1
+    .query(
+      `UPDATE chat_messages_v2 SET seen=1
     WHERE account_id=? AND chat_mid=? AND is_my_message=0 AND COALESCE(seen,0)=0
       AND message_id!='' AND message_id NOT GLOB '*[^0-9]*'
       AND (length(CASE WHEN ltrim(message_id,'0')='' THEN '0' ELSE ltrim(message_id,'0') END) < length(?)
         OR (length(CASE WHEN ltrim(message_id,'0')='' THEN '0' ELSE ltrim(message_id,'0') END)=length(?)
-          AND CASE WHEN ltrim(message_id,'0')='' THEN '0' ELSE ltrim(message_id,'0') END <= ?))`)
+          AND CASE WHEN ltrim(message_id,'0')='' THEN '0' ELSE ltrim(message_id,'0') END <= ?))`,
+    )
     .run(accountId, chatMid, cursor, cursor, cursor);
 }

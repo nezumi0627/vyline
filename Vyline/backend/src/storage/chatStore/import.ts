@@ -391,10 +391,12 @@ export async function listChatsWithCounts(
   }
   await ensureChatDbImported(accountId);
   return sqlite
-    .query(`SELECT c.mid, c.name,
+    .query(
+      `SELECT c.mid, c.name,
       COUNT(m.message_id) AS messageCount
     FROM chat_records_v2 c LEFT JOIN chat_messages_v2 m
       ON m.account_id = c.account_id AND m.chat_mid = c.mid
-    WHERE c.account_id = ? GROUP BY c.mid ORDER BY c.rowid`)
+    WHERE c.account_id = ? GROUP BY c.mid ORDER BY c.rowid`,
+    )
     .all(accountId) as Array<{ mid: string; name: string; messageCount: number }>;
 }

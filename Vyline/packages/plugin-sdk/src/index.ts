@@ -86,8 +86,7 @@ export function normalizeAuthor(author: unknown): PluginAuthor | undefined {
 }
 
 export type ManifestValidation =
-  | { ok: true; manifest: NormalizedPluginManifest }
-  | { ok: false; errors: string[] };
+  { ok: true; manifest: NormalizedPluginManifest } | { ok: false; errors: string[] };
 
 export function validateManifest(input: unknown): ManifestValidation {
   const errors: string[] = [];
@@ -102,7 +101,9 @@ export function validateManifest(input: unknown): ManifestValidation {
   const version = typeof raw.version === "string" ? raw.version.trim() : "";
   if (!VERSION_PATTERN.test(version)) errors.push("version must be semver (e.g. 1.0.0)");
   const main =
-    typeof raw.main === "string" && raw.main.trim() ? raw.main.trim().replace(/^\.\//, "") : "index.ts";
+    typeof raw.main === "string" && raw.main.trim()
+      ? raw.main.trim().replace(/^\.\//, "")
+      : "index.ts";
   if (main.includes("..") || main.startsWith("/") || main.includes("\\")) {
     errors.push("main must be a relative path inside the package");
   }
@@ -134,9 +135,13 @@ export function validateManifest(input: unknown): ManifestValidation {
     ...(typeof raw.createdAt === "string" && raw.createdAt.trim()
       ? { createdAt: raw.createdAt.trim() }
       : {}),
-    ...(typeof raw.license === "string" && raw.license.trim() ? { license: raw.license.trim() } : {}),
+    ...(typeof raw.license === "string" && raw.license.trim()
+      ? { license: raw.license.trim() }
+      : {}),
     main,
-    ...(raw.engines && typeof raw.engines === "object" ? { engines: raw.engines as { vyline?: string } } : {}),
+    ...(raw.engines && typeof raw.engines === "object"
+      ? { engines: raw.engines as { vyline?: string } }
+      : {}),
     permissions,
   };
   return { ok: true, manifest };

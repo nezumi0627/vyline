@@ -14,7 +14,9 @@
   "engines": {
     "bun": ">=1.0.0"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "access": "public"
   }

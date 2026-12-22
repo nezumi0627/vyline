@@ -7,7 +7,7 @@ let accountId: string;
 let chatMid: string;
 let dataDir: string;
 let store: typeof import("./chatStore.js");
-let closeSqlite: typeof import("./sqlite.js")["closeSqlite"];
+let closeSqlite: (typeof import("./sqlite.js"))["closeSqlite"];
 const previousDataDir = process.env.VYLINE_DATA_DIR;
 
 beforeAll(async () => {

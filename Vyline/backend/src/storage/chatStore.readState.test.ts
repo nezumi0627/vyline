@@ -194,20 +194,17 @@ describe("bounded account cache", () => {
   test("pages large histories without losing messages evicted from the hot cache", async () => {
     const accountId = `paging-${crypto.randomUUID()}`;
     const chatMid = "u-paging";
-    const messages = Array.from(
-      { length: 650 },
-      (_, index): StoredMessage => ({
-        id: String(10_000 + index),
-        chatMid,
-        from: "u-peer",
-        to: "u-me",
-        text: `message-${index}`,
-        contentType: "NONE",
-        createdTime: index + 1,
-        isMyMessage: false,
-        savedAt: new Date().toISOString(),
-      }),
-    );
+    const messages = Array.from({ length: 650 }, (_, index): StoredMessage => ({
+      id: String(10_000 + index),
+      chatMid,
+      from: "u-peer",
+      to: "u-me",
+      text: `message-${index}`,
+      contentType: "NONE",
+      createdTime: index + 1,
+      isMyMessage: false,
+      savedAt: new Date().toISOString(),
+    }));
 
     try {
       await upsertMessages(accountId, chatMid, messages);

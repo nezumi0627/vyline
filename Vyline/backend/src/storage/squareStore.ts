@@ -133,18 +133,22 @@ export class SquareStore {
 
   setRoomSyncCursor(roomId: string, cursor: string | null): void {
     this.db
-      .query(`INSERT INTO square_room_sync_state(room_id,sync_cursor,updated_at)
+      .query(
+        `INSERT INTO square_room_sync_state(room_id,sync_cursor,updated_at)
       VALUES(?,?,?) ON CONFLICT(room_id) DO UPDATE SET
-      sync_cursor=excluded.sync_cursor,updated_at=excluded.updated_at`)
+      sync_cursor=excluded.sync_cursor,updated_at=excluded.updated_at`,
+      )
       .run(roomId, cursor, new Date().toISOString());
   }
 
   setRoomSyncState(roomId: string, cursor: string | null, continuationToken: string | null): void {
     this.db
-      .query(`INSERT INTO square_room_sync_state(room_id,sync_cursor,continuation_token,updated_at)
+      .query(
+        `INSERT INTO square_room_sync_state(room_id,sync_cursor,continuation_token,updated_at)
       VALUES(?,?,?,?) ON CONFLICT(room_id) DO UPDATE SET
       sync_cursor=excluded.sync_cursor,continuation_token=excluded.continuation_token,
-      updated_at=excluded.updated_at`)
+      updated_at=excluded.updated_at`,
+      )
       .run(roomId, cursor, continuationToken, new Date().toISOString());
   }
 
@@ -157,9 +161,11 @@ export class SquareStore {
     if (!id || id.length > 512) throw new Error("invalid Square entity id");
     const encoded = serialize(payload);
     this.db
-      .query(`INSERT INTO square_entities(kind,entity_id,parent_id,payload,updated_at)
+      .query(
+        `INSERT INTO square_entities(kind,entity_id,parent_id,payload,updated_at)
         VALUES(?,?,?,?,?) ON CONFLICT(kind,entity_id) DO UPDATE SET
-        parent_id=excluded.parent_id, payload=excluded.payload, updated_at=excluded.updated_at`)
+        parent_id=excluded.parent_id, payload=excluded.payload, updated_at=excluded.updated_at`,
+      )
       .run(kind, id, parentId ?? null, encoded, new Date().toISOString());
   }
 
@@ -212,8 +218,10 @@ export class SquareStore {
         }
         const payload = serialize(message.payload);
         const tombstoned = this.db
-          .query(`SELECT 1 FROM square_message_tombstones
-          WHERE room_id=? AND message_id=?`)
+          .query(
+            `SELECT 1 FROM square_message_tombstones
+          WHERE room_id=? AND message_id=?`,
+          )
           .get(message.roomId, message.id);
         if (tombstoned) continue;
         const createdAt =
@@ -241,15 +249,19 @@ export class SquareStore {
     const boundedLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
     const rows = before
       ? (this.db
-          .query(`SELECT payload FROM square_messages WHERE room_id=?
+          .query(
+            `SELECT payload FROM square_messages WHERE room_id=?
           AND (created_at < ? OR (created_at = ? AND message_id < ?))
-          ORDER BY created_at DESC, message_id DESC LIMIT ?`)
+          ORDER BY created_at DESC, message_id DESC LIMIT ?`,
+          )
           .all(roomId, before.createdAt, before.createdAt, before.id, boundedLimit) as Array<{
           payload: string;
         }>)
       : (this.db
-          .query(`SELECT payload FROM square_messages WHERE room_id=?
-          ORDER BY created_at DESC, message_id DESC LIMIT ?`)
+          .query(
+            `SELECT payload FROM square_messages WHERE room_id=?
+          ORDER BY created_at DESC, message_id DESC LIMIT ?`,
+          )
           .all(roomId, boundedLimit) as Array<{ payload: string }>);
     return rows.map((row) => JSON.parse(row.payload) as T).reverse();
   }
@@ -290,8 +302,10 @@ export class SquareStore {
       const retryAfterMs = previous ? cooldownMs - (now - previous.sent_at) : 0;
       if (retryAfterMs > 0) return { status: "cooldown" as const, retryAfterMs };
       this.db
-        .query(`INSERT INTO square_send_rate(room_id,sent_at) VALUES(?,?)
-        ON CONFLICT(room_id) DO UPDATE SET sent_at=excluded.sent_at`)
+        .query(
+          `INSERT INTO square_send_rate(room_id,sent_at) VALUES(?,?)
+        ON CONFLICT(room_id) DO UPDATE SET sent_at=excluded.sent_at`,
+        )
         .run(roomId, now);
       this.db
         .query("INSERT INTO square_send_operations(operation_id,room_id,created_at) VALUES(?,?,?)")
@@ -312,8 +326,10 @@ export class SquareStore {
       const retryAfterMs = previous ? minimumIntervalMs - (now - previous.searched_at) : 0;
       if (retryAfterMs > 0) return retryAfterMs;
       this.db
-        .query(`INSERT INTO square_search_rate(id,searched_at) VALUES(1,?)
-        ON CONFLICT(id) DO UPDATE SET searched_at=excluded.searched_at`)
+        .query(
+          `INSERT INTO square_search_rate(id,searched_at) VALUES(1,?)
+        ON CONFLICT(id) DO UPDATE SET searched_at=excluded.searched_at`,
+        )
         .run(now);
       return 0;
     });
@@ -325,9 +341,11 @@ export class SquareStore {
       throw new Error("invalid Square tombstone identity");
     const tx = this.db.transaction(() => {
       this.db
-        .query(`INSERT INTO square_message_tombstones(room_id,message_id,destroyed_at)
+        .query(
+          `INSERT INTO square_message_tombstones(room_id,message_id,destroyed_at)
         VALUES(?,?,?) ON CONFLICT(room_id,message_id) DO UPDATE SET
-        destroyed_at=MAX(square_message_tombstones.destroyed_at,excluded.destroyed_at)`)
+        destroyed_at=MAX(square_message_tombstones.destroyed_at,excluded.destroyed_at)`,
+        )
         .run(roomId, messageId, destroyedAt);
       this.db
         .query("DELETE FROM square_messages WHERE room_id=? AND message_id=?")

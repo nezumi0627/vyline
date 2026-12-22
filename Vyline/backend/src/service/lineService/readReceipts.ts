@@ -57,8 +57,7 @@ export async function markAsRead(
         "markAsRead.getMessageBoxes",
       );
       const box = boxesResult.messageBoxes.find((b: { id: string }) => b.id === chatMid) as
-        | { lastDeliveredMessageId?: { messageId?: string | bigint | number } }
-        | undefined;
+        { lastDeliveredMessageId?: { messageId?: string | bigint | number } } | undefined;
       const rawId = box?.lastDeliveredMessageId?.messageId;
       if (rawId != null && String(rawId).trim() !== "") {
         messageId = String(rawId);

@@ -14,7 +14,12 @@ export function VylineSetup({
   accountId,
   profileName,
   onComplete,
-}: { mid: string; accountId: string | null; profileName: string; onComplete: () => void }) {
+}: {
+  mid: string;
+  accountId: string | null;
+  profileName: string;
+  onComplete: () => void;
+}) {
   const [step, setStep] = useState(0);
   const [settings, setSettings] = useState<AccountSettings | null>(null);
   const [backups, setBackups] = useState<Backup[]>([]);

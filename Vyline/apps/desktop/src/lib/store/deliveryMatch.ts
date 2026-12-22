@@ -70,9 +70,7 @@ export type EmojiDeliveryCriteria = BaseCriteria & {
 };
 
 export type DeliveryCriteria =
-  | TextDeliveryCriteria
-  | StickerDeliveryCriteria
-  | EmojiDeliveryCriteria;
+  TextDeliveryCriteria | StickerDeliveryCriteria | EmojiDeliveryCriteria;
 
 function matchesBase(m: Message, c: BaseCriteria): boolean {
   if (m.authorId !== "me") return false;

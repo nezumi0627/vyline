@@ -8,12 +8,7 @@ export {
   type ClassKey,
 } from "./keybag.js";
 
-export {
-  openBackup,
-  closeBackup,
-  type BackupManifest,
-  type ManifestPlist,
-} from "./manifest.js";
+export { openBackup, closeBackup, type BackupManifest, type ManifestPlist } from "./manifest.js";
 
 export {
   extractBackup,
@@ -37,12 +32,7 @@ export {
   type ParseProgress,
 } from "./parse.js";
 
-export {
-  parseBplist,
-  parseContentMetadata,
-  bplistToJson,
-  type BplistValue,
-} from "./bplist.js";
+export { parseBplist, parseContentMetadata, bplistToJson, type BplistValue } from "./bplist.js";
 
 import { join } from "node:path";
 import type { ExtractedBackup } from "./extract.js";

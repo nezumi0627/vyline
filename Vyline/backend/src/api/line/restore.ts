@@ -46,9 +46,8 @@ lineRouter.get("/:accountId/restore/desktop/history", async (c) => {
     return c.json({ ok: true, supported: false, databases: [] });
   }
   try {
-    const { getDesktopHistoryDatabaseOptions } = await import(
-      "../../service/desktopMessagesRestore.js"
-    );
+    const { getDesktopHistoryDatabaseOptions } =
+      await import("../../service/desktopMessagesRestore.js");
     return c.json({ ok: true, ...getDesktopHistoryDatabaseOptions() });
   } catch (err) {
     return handleError(err, c);
@@ -80,9 +79,8 @@ lineRouter.post("/:accountId/restore/desktop/history", async (c) => {
   } catch (err) {
     // Decryption/SQLite exceptions may include local paths or implementation details.
     // Keep them out of the API response; the user can retry after checking the guidance.
-    const { classifyDesktopHistoryRestoreFailure } = await import(
-      "../../service/desktopMessagesRestore.js"
-    );
+    const { classifyDesktopHistoryRestoreFailure } =
+      await import("../../service/desktopMessagesRestore.js");
     const failure = classifyDesktopHistoryRestoreFailure(err);
     log.warn({ code: failure.code, stage: failure.stage }, "Desktop history restore failed");
     return c.json(

@@ -117,8 +117,9 @@
   --vy-motion-fast: 120ms;
   --vy-motion-ui: 180ms;
   --vy-ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --vy-font-family: -apple-system, "SF Pro Text", "IBM Plex Sans JP", "IBM Plex Sans",
-    "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+  --vy-font-family:
+    -apple-system, "SF Pro Text", "IBM Plex Sans JP", "IBM Plex Sans", "Hiragino Sans",
+    "Noto Sans JP", "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -172,8 +173,10 @@
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
-  transition: background-color var(--vy-motion-fast) var(--vy-ease-ui), border-color
-    var(--vy-motion-fast) var(--vy-ease-ui), color var(--vy-motion-fast) var(--vy-ease-ui),
+  transition:
+    background-color var(--vy-motion-fast) var(--vy-ease-ui),
+    border-color var(--vy-motion-fast) var(--vy-ease-ui),
+    color var(--vy-motion-fast) var(--vy-ease-ui),
     box-shadow var(--vy-motion-fast) var(--vy-ease-ui);
 }
 .vy-button[data-size="sm"] {
@@ -232,8 +235,10 @@
   padding: 0 0.75rem;
   font-size: 0.875rem;
   line-height: 1.25;
-  transition: border-color var(--vy-motion-fast) var(--vy-ease-ui), box-shadow var(--vy-motion-fast)
-    var(--vy-ease-ui), background-color var(--vy-motion-fast) var(--vy-ease-ui);
+  transition:
+    border-color var(--vy-motion-fast) var(--vy-ease-ui),
+    box-shadow var(--vy-motion-fast) var(--vy-ease-ui),
+    background-color var(--vy-motion-fast) var(--vy-ease-ui);
 }
 .vy-text-field::placeholder {
   /* dim そのままだと surface-2 上で 4.44:1 と AA 4.5:1 にわずかに届かないため、
@@ -599,7 +604,10 @@ html.vy-compact .vy-input-row {
 .vy-input-row {
   padding-inline: 0.625rem;
   border-color: color-mix(in srgb, var(--vy-border) 84%, transparent);
-  transition: border-color 140ms ease, background-color 140ms ease, padding 180ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    padding 180ms ease;
 }
 .vy-input-row:focus-within {
   border-color: color-mix(in srgb, var(--vy-accent) 62%, var(--vy-border));
@@ -701,7 +709,8 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
 .pr-demo {
   position: relative;
   isolation: isolate;
-  background: radial-gradient(circle at 72% 40%, rgba(42, 171, 238, 0.22), transparent 30%), #09111c;
+  background:
+    radial-gradient(circle at 72% 40%, rgba(42, 171, 238, 0.22), transparent 30%), #09111c;
 }
 .pr-demo::before {
   content: "";
@@ -709,7 +718,8 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
   inset: 0;
   z-index: -1;
   opacity: 0.18;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: linear-gradient(to bottom, black, transparent 80%);
@@ -733,10 +743,10 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
   animation-delay: -5s;
 }
 .pr-demo-copy {
-  animation: pr-demo-copy-in .55s ease both;
+  animation: pr-demo-copy-in 0.55s ease both;
 }
 .pr-demo-device {
-  animation: pr-demo-device-in .7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: pr-demo-device-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes pr-demo-copy-in {
   from {

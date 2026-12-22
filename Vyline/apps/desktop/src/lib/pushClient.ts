@@ -7,8 +7,7 @@
 import { captureBackendFetch } from "@/api/client";
 
 type WebPushEnableResult =
-  | { ok: true }
-  | { ok: false; reason: "unsupported" | "denied" | "server" };
+  { ok: true } | { ok: false; reason: "unsupported" | "denied" | "server" };
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);

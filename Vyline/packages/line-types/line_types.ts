@@ -3217,14 +3217,7 @@ export type AR0_g =
 export type AR0_q = 0 | "NOT_PURCHASED" | 1 | "SUBSCRIPTION";
 
 export type AccountMigrationPincodeType =
-  | 0
-  | "NOT_APPLICABLE"
-  | 1
-  | "NOT_SET"
-  | 2
-  | "SET"
-  | 3
-  | "NEED_ENFORCED_INPUT";
+  0 | "NOT_APPLICABLE" | 1 | "NOT_SET" | 2 | "SET" | 3 | "NEED_ENFORCED_INPUT";
 
 export type ApplicationType =
   | 16
@@ -3665,14 +3658,7 @@ export type ContentType =
 export type Eg_EnumC8927a = 1 | "NEW" | 2 | "UPDATE" | 3 | "EVENT";
 
 export type EmailConfirmationStatus =
-  | 0
-  | "NOT_SPECIFIED"
-  | 1
-  | "NOT_YET"
-  | 3
-  | "DONE"
-  | 4
-  | "NEED_ENFORCED_INPUT";
+  0 | "NOT_SPECIFIED" | 1 | "NOT_YET" | 3 | "DONE" | 4 | "NEED_ENFORCED_INPUT";
 
 export type ErrorCode =
   | 0
@@ -3945,14 +3931,7 @@ export type Fg_a =
   | "NO_CONTENT";
 
 export type FriendRequestStatus =
-  | 0
-  | "NONE"
-  | 1
-  | "AVAILABLE"
-  | 2
-  | "ALREADY_REQUESTED"
-  | 3
-  | "UNAVAILABLE";
+  0 | "NONE" | 1 | "AVAILABLE" | 2 | "ALREADY_REQUESTED" | 3 | "UNAVAILABLE";
 
 export type IdentityProvider = 0 | "UNKNOWN" | 1 | "LINE" | 2 | "NAVER_KR" | 3 | "LINE_PHONE";
 
@@ -3993,22 +3972,7 @@ export type MIDType =
   | "SQUARE_THREAD";
 
 export type NZ0_B0 =
-  | 0
-  | "PAY"
-  | 1
-  | "POI"
-  | 2
-  | "FX"
-  | 3
-  | "SEC"
-  | 4
-  | "BIT"
-  | 5
-  | "LIN"
-  | 6
-  | "SCO"
-  | 7
-  | "POC";
+  0 | "PAY" | 1 | "POI" | 2 | "FX" | 3 | "SEC" | 4 | "BIT" | 5 | "LIN" | 6 | "SCO" | 7 | "POC";
 
 export type NZ0_C0 =
   | 0
@@ -4033,14 +3997,7 @@ export type NZ0_EnumC12169g1 = 101 | "WALLET" | 201 | "ASSET" | 301 | "SHOPPING"
 export type NZ0_EnumC12170h = 0 | "HIDE_BADGE" | 1 | "SHOW_BADGE";
 
 export type NZ0_EnumC12188n =
-  | 0
-  | "OK"
-  | 1
-  | "UNAVAILABLE"
-  | 2
-  | "DUPLICATAE_REGISTRATION"
-  | 3
-  | "INTERNAL_ERROR";
+  0 | "OK" | 1 | "UNAVAILABLE" | 2 | "DUPLICATAE_REGISTRATION" | 3 | "INTERNAL_ERROR";
 
 export type NZ0_EnumC12192o0 = 0 | "LV1" | 1 | "LV2" | 2 | "LV3" | 3 | "LV9";
 
@@ -4173,16 +4130,7 @@ export type Ob1_D0 = 0 | "PURCHASE_ONLY" | 1 | "PURCHASE_OR_SUBSCRIPTION" | 2 | 
 export type Ob1_EnumC12607a1 = 1 | "DEFAULT" | 2 | "VIEW_VIDEO";
 
 export type Ob1_EnumC12610b1 =
-  | 0
-  | "NONE"
-  | 2
-  | "BUDDY"
-  | 3
-  | "INSTALL"
-  | 4
-  | "MISSION"
-  | 5
-  | "MUSTBUY";
+  0 | "NONE" | 2 | "BUDDY" | 3 | "INSTALL" | 4 | "MISSION" | 5 | "MUSTBUY";
 
 export type Ob1_EnumC12631i1 = 0 | "UNKNOWN" | 1 | "PRODUCT" | 2 | "USER" | 3 | "PREMIUM_USER";
 
@@ -4377,14 +4325,7 @@ export type Ob1_M1 =
 export type Ob1_O0 = 1 | "STICKER" | 2 | "THEME" | 3 | "STICON";
 
 export type Ob1_O1 =
-  | 0
-  | "AVAILABLE"
-  | 1
-  | "DIFFERENT_STORE"
-  | 2
-  | "NOT_STUDENT"
-  | 3
-  | "ALREADY_PURCHASED";
+  0 | "AVAILABLE" | 1 | "DIFFERENT_STORE" | 2 | "NOT_STUDENT" | 3 | "ALREADY_PURCHASED";
 
 export type Ob1_P1 = 1 | "GENERAL" | 2 | "STUDENT";
 
@@ -4741,22 +4682,7 @@ export type OpType =
 export type P70_g = 1000 | "INVALID_REQUEST" | 1001 | "RETRY_REQUIRED";
 
 export type PaidCallType =
-  | 0
-  | "OUT"
-  | 1
-  | "IN"
-  | 2
-  | "TOLLFREE"
-  | 3
-  | "RECORD"
-  | 4
-  | "AD"
-  | 5
-  | "CS"
-  | 6
-  | "OA"
-  | 7
-  | "OAM";
+  0 | "OUT" | 1 | "IN" | 2 | "TOLLFREE" | 3 | "RECORD" | 4 | "AD" | 5 | "CS" | 6 | "OA" | 7 | "OAM";
 
 export type PayloadType =
   | 101
@@ -4793,16 +4719,7 @@ export type Pb1_D0 = 0 | "RICH_MENU_ID" | 1 | "STATUS_BAR" | 2 | "BUDDY_CAUTION_
 export type Pb1_D4 = 1 | "AUDIO" | 2 | "VIDEO" | 3 | "FACEPLAY";
 
 export type Pb1_D6 =
-  | 0
-  | "GOOGLE"
-  | 1
-  | "BAIDU"
-  | 2
-  | "FOURSQUARE"
-  | 3
-  | "YAHOOJAPAN"
-  | 4
-  | "KINGWAY";
+  0 | "GOOGLE" | 1 | "BAIDU" | 2 | "FOURSQUARE" | 3 | "YAHOOJAPAN" | 4 | "KINGWAY";
 
 export type Pb1_E7 = 0 | "UNKNOWN" | 1 | "TALK" | 2 | "SQUARE";
 
@@ -5069,14 +4986,7 @@ export type Pb1_F0 = 0 | "NA" | 1 | "FRIEND_VIEW" | 2 | "OFFICIAL_ACCOUNT_VIEW";
 export type Pb1_F4 = 1 | "INCOMING" | 2 | "OUTGOING";
 
 export type Pb1_F5 =
-  | 0
-  | "UNKNOWN"
-  | 1
-  | "SUCCESS"
-  | 2
-  | "REQUIRE_SERVER_SIDE_EMAIL"
-  | 3
-  | "REQUIRE_CLIENT_SIDE_EMAIL";
+  0 | "UNKNOWN" | 1 | "SUCCESS" | 2 | "REQUIRE_SERVER_SIDE_EMAIL" | 3 | "REQUIRE_CLIENT_SIDE_EMAIL";
 
 export type Pb1_F6 = 0 | "JBU" | 1 | "LIP";
 
@@ -5345,14 +5255,7 @@ export type Q70_r =
   | "APP_UPGRADE_REQUIRED";
 
 export type Qj_EnumC13584a =
-  | 0
-  | "NOT_DETERMINED"
-  | 1
-  | "RESTRICTED"
-  | 2
-  | "DENIED"
-  | 3
-  | "AUTHORIZED";
+  0 | "NOT_DETERMINED" | 1 | "RESTRICTED" | 2 | "DENIED" | 3 | "AUTHORIZED";
 
 export type Qj_EnumC13585b = 1 | "WHITE" | 2 | "BLACK";
 
@@ -5977,18 +5880,7 @@ export type T70_C =
 export type T70_EnumC14390b = 0 | "UNKNOWN" | 1 | "PHONE_NUMBER" | 2 | "EMAIL";
 
 export type T70_EnumC14392c =
-  | 0
-  | "UNKNOWN"
-  | 1
-  | "SKIP"
-  | 2
-  | "PASSWORD"
-  | 3
-  | "WEB_BASED"
-  | 4
-  | "EMAIL_BASED"
-  | 11
-  | "NONE";
+  0 | "UNKNOWN" | 1 | "SKIP" | 2 | "PASSWORD" | 3 | "WEB_BASED" | 4 | "EMAIL_BASED" | 11 | "NONE";
 
 export type T70_EnumC14406j =
   | 0
@@ -6011,12 +5903,7 @@ export type T70_EnumC14406j =
 export type T70_K = 0 | "UNKNOWN" | 1 | "SMS" | 2 | "IVR" | 3 | "SMSPULL";
 
 export type T70_L =
-  | 0
-  | "PREMIUM_TYPE_UNSPECIFIED"
-  | 1
-  | "PREMIUM_TYPE_LYP"
-  | 2
-  | "PREMIUM_TYPE_LINE";
+  0 | "PREMIUM_TYPE_UNSPECIFIED" | 1 | "PREMIUM_TYPE_LYP" | 2 | "PREMIUM_TYPE_LINE";
 
 export type T70_Z0 = 1 | "PHONE_VERIF" | 2 | "EAP_VERIF";
 
@@ -6031,16 +5918,7 @@ export type Uf_EnumC14873o = 1 | "ANDROID" | 2 | "IOS";
 export type VR0_l = 1 | "DEFAULT" | 2 | "UEN";
 
 export type VerificationMethod =
-  | 0
-  | "NO_AVAILABLE"
-  | 1
-  | "PIN_VIA_SMS"
-  | 2
-  | "CALLERID_INDIGO"
-  | 4
-  | "PIN_VIA_TTS"
-  | 10
-  | "SKIP";
+  0 | "NO_AVAILABLE" | 1 | "PIN_VIA_SMS" | 2 | "CALLERID_INDIGO" | 4 | "PIN_VIA_TTS" | 10 | "SKIP";
 
 export type VerificationResult =
   | 0
@@ -6291,16 +6169,7 @@ export type MessageReactionType =
 export type NotifiedMessageType = 1 | "MENTION" | 2 | "REPLY";
 
 export type PopupAttribute =
-  | 1
-  | "NAME"
-  | 2
-  | "ACTIVATED"
-  | 3
-  | "STARTS_AT"
-  | 4
-  | "ENDS_AT"
-  | 5
-  | "CONTENT";
+  1 | "NAME" | 2 | "ACTIVATED" | 3 | "STARTS_AT" | 4 | "ENDS_AT" | 5 | "CONTENT";
 
 export type PopupType = 1 | "MAIN" | 2 | "CHATROOM";
 
@@ -6335,14 +6204,7 @@ export type SquareChatMemberAttribute =
   | "MESSAGE_LOCAL_ID_WHEN_BLOCK";
 
 export type SquareChatMembershipState =
-  | 1
-  | "JOINED"
-  | 2
-  | "LEFT"
-  | 3
-  | "JOIN_RESERVED"
-  | 4
-  | "JOIN_RESERVATION_EXPIRED";
+  1 | "JOINED" | 2 | "LEFT" | 3 | "JOIN_RESERVED" | 4 | "JOIN_RESERVATION_EXPIRED";
 
 export type SquareChatState = 0 | "ALIVE" | 1 | "DELETED" | 2 | "SUSPENDED";
 
@@ -6421,16 +6283,7 @@ export type SquareMetadataAttribute = 1 | "EXCLUDED" | 2 | "NO_AD";
 export type SquarePreferenceAttribute = 1 | "FAVORITE" | 2 | "NOTI_FOR_NEW_JOIN_REQUEST";
 
 export type SquareProviderType =
-  | 0
-  | "NONE"
-  | 1
-  | "UNKNOWN"
-  | 2
-  | "YOUTUBE"
-  | 3
-  | "OA_FANSPACE"
-  | 4
-  | "OA_SHOP";
+  0 | "NONE" | 1 | "UNKNOWN" | 2 | "YOUTUBE" | 3 | "OA_FANSPACE" | 4 | "OA_SHOP";
 
 export type SquareState = 0 | "ALIVE" | 1 | "DELETED" | 2 | "SUSPENDED";
 
@@ -6579,14 +6432,7 @@ export type fN0_q =
   | "AUTHENTICATION_FAILED";
 
 export type g80_EnumC24993a =
-  | 0
-  | "INTERNAL_ERROR"
-  | 1
-  | "ILLEGAL_ARGUMENT"
-  | 2
-  | "INVALID_CONTEXT"
-  | 3
-  | "TOO_MANY_REQUESTS";
+  0 | "INTERNAL_ERROR" | 1 | "ILLEGAL_ARGUMENT" | 2 | "INVALID_CONTEXT" | 3 | "TOO_MANY_REQUESTS";
 
 export type h80_EnumC25645e =
   | 0
@@ -6603,16 +6449,7 @@ export type h80_EnumC25645e =
   | "NOT_SUPPORTED";
 
 export type I80_EnumC26392b =
-  | 0
-  | "UNKNOWN"
-  | 1
-  | "SKIP"
-  | 2
-  | "PASSWORD"
-  | 4
-  | "EMAIL_BASED"
-  | 11
-  | "NONE";
+  0 | "UNKNOWN" | 1 | "SKIP" | 2 | "PASSWORD" | 4 | "EMAIL_BASED" | 11 | "NONE";
 
 export type I80_EnumC26394c = 0 | "PHONE_NUMBER" | 1 | "APPLE" | 2 | "GOOGLE";
 
@@ -6663,14 +6500,7 @@ export type jO0_EnumC27535b =
 export type jO0_EnumC27559z = 0 | "PAYMENT_PG_NONE" | 1 | "PAYMENT_PG_AU" | 2 | "PAYMENT_PG_AL";
 
 export type jf_EnumC27712a =
-  | 1
-  | "NONE"
-  | 2
-  | "DOES_NOT_RESPOND"
-  | 3
-  | "RESPOND_MANUALLY"
-  | 4
-  | "RESPOND_AUTOMATICALLY";
+  1 | "NONE" | 2 | "DOES_NOT_RESPOND" | 3 | "RESPOND_MANUALLY" | 4 | "RESPOND_AUTOMATICALLY";
 
 export type jf_EnumC27717f =
   | 0
@@ -6849,18 +6679,7 @@ export type r80_EnumC34367g =
 export type r80_EnumC34368h = 1 | "CHARGE" | 2 | "WITHDRAW";
 
 export type r80_EnumC34370j =
-  | 0
-  | "UNKNOWN"
-  | 1
-  | "VISA"
-  | 2
-  | "MASTER"
-  | 3
-  | "AMEX"
-  | 4
-  | "DINERS"
-  | 5
-  | "JCB";
+  0 | "UNKNOWN" | 1 | "VISA" | 2 | "MASTER" | 3 | "AMEX" | 4 | "DINERS" | 5 | "JCB";
 
 export type r80_EnumC34371k = 0 | "NULL" | 1 | "ATM" | 2 | "CONVENIENCE_STORE";
 
@@ -6975,26 +6794,10 @@ export type r80_EnumC34374n =
   | "UNKNOWN_ERROR";
 
 export type r80_EnumC34376p =
-  | 1
-  | "TRANSFER"
-  | 2
-  | "TRANSFER_REQUEST"
-  | 3
-  | "DUTCH"
-  | 4
-  | "INVITATION";
+  1 | "TRANSFER" | 2 | "TRANSFER_REQUEST" | 3 | "DUTCH" | 4 | "INVITATION";
 
 export type r80_EnumC34377q =
-  | 0
-  | "NULL"
-  | 1
-  | "UNIDEN"
-  | 2
-  | "WAIT"
-  | 3
-  | "IDENTIFIED"
-  | 4
-  | "CHECKING";
+  0 | "NULL" | 1 | "UNIDEN" | 2 | "WAIT" | 3 | "IDENTIFIED" | 4 | "CHECKING";
 
 export type r80_EnumC34378s =
   | 0
@@ -7031,30 +6834,10 @@ export type r80_e0 =
 export type r80_g0 = 0 | "NULL" | 1 | "ATM" | 2 | "CONVENIENCE_STORE" | 3 | "ALL";
 
 export type r80_h0 =
-  | 1
-  | "READY"
-  | 2
-  | "COMPLETE"
-  | 3
-  | "WAIT"
-  | 4
-  | "CANCEL"
-  | 5
-  | "FAIL"
-  | 6
-  | "EXPIRE"
-  | 7
-  | "ALL";
+  1 | "READY" | 2 | "COMPLETE" | 3 | "WAIT" | 4 | "CANCEL" | 5 | "FAIL" | 6 | "EXPIRE" | 7 | "ALL";
 
 export type r80_i0 =
-  | 1
-  | "TRANSFER_ACCEPTABLE"
-  | 2
-  | "REMOVE_INVOICE"
-  | 3
-  | "INVOICE_CODE"
-  | 4
-  | "SHOW_ALWAYS_INVOICE";
+  1 | "TRANSFER_ACCEPTABLE" | 2 | "REMOVE_INVOICE" | 3 | "INVOICE_CODE" | 4 | "SHOW_ALWAYS_INVOICE";
 
 export type r80_m0 =
   | 1
@@ -20794,14 +20577,7 @@ export interface ContactEntry {
 }
 
 export type LoginResultType =
-  | 1
-  | "SUCCESS"
-  | 2
-  | "REQUIRE_QRCODE"
-  | 3
-  | "REQUIRE_DEVICE_CONFIRM"
-  | 4
-  | "REQUIRE_SMS_CONFIRM";
+  1 | "SUCCESS" | 2 | "REQUIRE_QRCODE" | 3 | "REQUIRE_DEVICE_CONFIRM" | 4 | "REQUIRE_SMS_CONFIRM";
 
 export interface LoginResult {
   authToken: string;
@@ -20989,34 +20765,13 @@ export interface SquareSubscriptionProduct {
 }
 
 export type SquareSubscriptionProductRegistrationStatus =
-  | 1
-  | "IN_REVIEW"
-  | 2
-  | "APPROVED"
-  | 3
-  | "REJECTED"
-  | 4
-  | "PENDING";
+  1 | "IN_REVIEW" | 2 | "APPROVED" | 3 | "REJECTED" | 4 | "PENDING";
 
 export type SquareSubscriptionStatus =
-  | 1
-  | "ACTIVE"
-  | 2
-  | "CANCELLED"
-  | 3
-  | "ON_HOLD"
-  | 4
-  | "EXPIRED"
-  | 5
-  | "REVOKED";
+  1 | "ACTIVE" | 2 | "CANCELLED" | 3 | "ON_HOLD" | 4 | "EXPIRED" | 5 | "REVOKED";
 
 export type TermsType =
-  | 1
-  | "AI_QNA_BOT"
-  | 2
-  | "PAID_SQUARE_SUBSCRIPTION"
-  | 3
-  | "PAID_SQUARE_CREATION";
+  1 | "AI_QNA_BOT" | 2 | "PAID_SQUARE_SUBSCRIPTION" | 3 | "PAID_SQUARE_CREATION";
 
 export interface ValidateTextsRequest {
   group: number;

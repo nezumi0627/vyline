@@ -7,7 +7,7 @@ const accountId = "blocked-diff-account";
 const previousDataDir = process.env.VYLINE_DATA_DIR;
 let dataDir: string;
 let store: typeof import("./blockedContactStore.js");
-let closeSqlite: typeof import("./sqlite.js")["closeSqlite"];
+let closeSqlite: (typeof import("./sqlite.js"))["closeSqlite"];
 const u1 = `u${"1".repeat(32)}`;
 const u2 = `u${"2".repeat(32)}`;
 const u3 = `u${"3".repeat(32)}`;

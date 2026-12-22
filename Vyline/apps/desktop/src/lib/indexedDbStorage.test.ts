@@ -20,9 +20,8 @@ beforeAll(async () => {
       },
     },
   });
-  ({ indexedDbStateStorage: storage, indexedDbPersistStorage: persistStorage } = await import(
-    "./indexedDbStorage.js"
-  ));
+  ({ indexedDbStateStorage: storage, indexedDbPersistStorage: persistStorage } =
+    await import("./indexedDbStorage.js"));
 });
 
 afterAll(() => {

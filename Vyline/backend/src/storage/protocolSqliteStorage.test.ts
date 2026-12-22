@@ -7,8 +7,8 @@ const accountId = "offline-protocol-kv";
 const previousDataDir = process.env.VYLINE_DATA_DIR;
 let dataDir: string;
 let storagePath: string;
-let ProtocolSqliteStorage: typeof import("./protocolSqliteStorage.js")["ProtocolSqliteStorage"];
-let closeSqlite: typeof import("./sqlite.js")["closeSqlite"];
+let ProtocolSqliteStorage: (typeof import("./protocolSqliteStorage.js"))["ProtocolSqliteStorage"];
+let closeSqlite: (typeof import("./sqlite.js"))["closeSqlite"];
 
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "vyline-protocol-kv-"));

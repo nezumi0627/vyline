@@ -375,7 +375,11 @@ function FlexSeparatorNode({
   c,
   horizontal,
   parentLayout,
-}: { c: FlexComponent; horizontal: boolean; parentLayout: FlexLayout }) {
+}: {
+  c: FlexComponent;
+  horizontal: boolean;
+  parentLayout: FlexLayout;
+}) {
   return (
     <div
       className={cn("MdSep", horizontal ? "MdSepB" : undefined, positionClass(c))}
@@ -425,7 +429,10 @@ function FlexVideoNode({ c, parentLayout }: { c: FlexComponent; parentLayout: Fl
 function FlexNode({
   c,
   parentLayout = "vertical",
-}: { c: FlexComponent; parentLayout?: FlexLayout }) {
+}: {
+  c: FlexComponent;
+  parentLayout?: FlexLayout;
+}) {
   switch (c.type) {
     case "box":
       return <FlexBoxNode c={c} parentLayout={parentLayout} />;

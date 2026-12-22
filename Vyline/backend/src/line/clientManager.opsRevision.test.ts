@@ -96,9 +96,8 @@ describe("persistent fetchOps cursor", () => {
   });
 
   test("does not persist or apply a cursor when operation processing fails", async () => {
-    const { loadOpsRevisionCursor, processAndCommitOpsRevision } = await import(
-      "./clientManager.js"
-    );
+    const { loadOpsRevisionCursor, processAndCommitOpsRevision } =
+      await import("./clientManager.js");
     const current = { revision: 50, globalRev: 60, individualRev: 70 } as const;
 
     await expect(

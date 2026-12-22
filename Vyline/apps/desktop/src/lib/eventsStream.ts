@@ -50,9 +50,7 @@ interface EventsStreamDeps {
   /** pollIncoming 相当。Promise を返してもよい（通知は直列化される） */
   triggerSync: () => unknown;
   /** テスト用差し替え。未指定ならグローバルの EventSource */
-  eventSourceImpl?: new (
-    url: string,
-  ) => EventSourceLike;
+  eventSourceImpl?: new (url: string) => EventSourceLike;
   now?: () => number;
   /** push の生き死にが変わった時に呼ぶ（poll 間隔の即時切替用） */
   onLivenessChange?: (live: boolean) => void;
@@ -70,9 +68,7 @@ export function createEventsStream(deps: EventsStreamDeps): EventsStreamControll
   const Impl =
     deps.eventSourceImpl ??
     (typeof EventSource !== "undefined"
-      ? (EventSource as unknown as new (
-          url: string,
-        ) => EventSourceLike)
+      ? (EventSource as unknown as new (url: string) => EventSourceLike)
       : undefined);
   const now = deps.now ?? (() => Date.now());
   const reconnectBaseDelayMs = deps.reconnectBaseDelayMs ?? RECONNECT_MIN_DELAY_MS;

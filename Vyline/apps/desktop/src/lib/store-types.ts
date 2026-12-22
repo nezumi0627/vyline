@@ -40,13 +40,7 @@ type MentionInfo = {
 };
 
 export type MessageStatus =
-  | "sending"
-  | "sent"
-  | "read"
-  | "failed"
-  | "uncertain"
-  | "rejected"
-  | "restricted";
+  "sending" | "sent" | "read" | "failed" | "uncertain" | "rejected" | "restricted";
 export type MessageKind =
   | "text"
   | "sticker"

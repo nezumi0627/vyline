@@ -24,16 +24,16 @@ export function shareImageMediaGroup(left: Message, right: Message): boolean {
   const rightGroup = right.mediaGroup;
   return Boolean(
     left.kind === "image" &&
-      right.kind === "image" &&
-      left.imageSrc &&
-      right.imageSrc &&
-      !left.replyToId &&
-      !right.replyToId &&
-      leftGroup &&
-      rightGroup &&
-      leftGroup.id === rightGroup.id &&
-      leftGroup.total === rightGroup.total &&
-      left.authorId === right.authorId &&
-      left.chatId === right.chatId,
+    right.kind === "image" &&
+    left.imageSrc &&
+    right.imageSrc &&
+    !left.replyToId &&
+    !right.replyToId &&
+    leftGroup &&
+    rightGroup &&
+    leftGroup.id === rightGroup.id &&
+    leftGroup.total === rightGroup.total &&
+    left.authorId === right.authorId &&
+    left.chatId === right.chatId,
   );
 }

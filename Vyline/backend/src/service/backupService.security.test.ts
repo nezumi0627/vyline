@@ -9,12 +9,10 @@ const testRoot = await mkdtemp(join(tmpdir(), "vyline-backup-security-"));
 process.env.VYLINE_DATA_DIR = join(testRoot, "data");
 process.env.VYLINE_BACKUP_DIR = join(testRoot, "backups");
 
-const { createBackup, deleteBackup, listBackups, readBackup, restoreBackup } = await import(
-  "./backupService.js"
-);
-const { exportChatDb, upsertChats, upsertMessages, markStoredMessagesReadThrough } = await import(
-  "../storage/chatStore.js"
-);
+const { createBackup, deleteBackup, listBackups, readBackup, restoreBackup } =
+  await import("./backupService.js");
+const { exportChatDb, upsertChats, upsertMessages, markStoredMessagesReadThrough } =
+  await import("../storage/chatStore.js");
 const { closeSqlite } = await import("../storage/sqlite.js");
 const { getChatCacheStats, releaseAccountChatCache } = await import("../storage/chatStore.js");
 
