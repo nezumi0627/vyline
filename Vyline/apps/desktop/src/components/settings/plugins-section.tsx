@@ -221,7 +221,7 @@ export function PluginsSection() {
                       type="button"
                       disabled={busy === plugin.id}
                       onClick={() => void remove(plugin)}
-                      className="rounded-lg px-2 py-1 text-xs text-red-400 hover:bg-red-400/10 disabled:opacity-50"
+                      className="rounded-lg px-2 py-1 text-xs text-[var(--vy-danger)] hover:bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)] disabled:opacity-50"
                     >
                       {uiText("削除")}
                     </button>

@@ -152,7 +152,11 @@ function ModalShell({
 
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
-  return <p className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{error}</p>;
+  return (
+    <p className="mb-3 rounded-lg bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)] px-3 py-2 text-xs text-[var(--vy-danger)]">
+      {error}
+    </p>
+  );
 }
 
 // ── スケジュール回答 ────────────────────────────────────────

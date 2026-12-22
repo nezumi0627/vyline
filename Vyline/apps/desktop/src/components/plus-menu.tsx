@@ -90,7 +90,11 @@ const inputCls =
 
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
-  return <p className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{error}</p>;
+  return (
+    <p className="mb-3 rounded-lg bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)] px-3 py-2 text-xs text-[var(--vy-danger)]">
+      {error}
+    </p>
+  );
 }
 
 function collectAlbums(value: unknown): Array<Record<string, unknown>> {
@@ -324,7 +328,7 @@ export function AlbumModal({
             <button
               type="button"
               disabled={busy}
-              className="rounded-lg border border-red-500/40 py-2 text-red-400 disabled:opacity-50"
+              className="rounded-lg border border-[color-mix(in_oklab,var(--vy-danger)_40%,transparent)] py-2 text-[var(--vy-danger)] disabled:opacity-50"
               onClick={() =>
                 void runAlbum(async () => {
                   await api.line.albums.remove(accountId, selectedId, chatId);
@@ -907,7 +911,7 @@ export function NoteModal({
                       <button
                         type="button"
                         disabled={busy}
-                        className="text-red-400"
+                        className="text-[var(--vy-danger)]"
                         onClick={() =>
                           void run(async () => {
                             await api.line.notes.deleteComment(accountId, selectedId, id, chatId);
@@ -1032,7 +1036,7 @@ export function NoteModal({
       <button
         type="button"
         disabled={busy}
-        className="w-full rounded-xl border border-red-500/40 py-2.5 text-sm text-red-400 disabled:opacity-50"
+        className="w-full rounded-xl border border-[color-mix(in_oklab,var(--vy-danger)_40%,transparent)] py-2.5 text-sm text-[var(--vy-danger)] disabled:opacity-50"
         onClick={() =>
           void run(async () => {
             await api.line.notes.remove(accountId, chatId, selectedId);
@@ -1409,7 +1413,7 @@ function ScheduleModal({
               />
               <button
                 type="button"
-                className="rounded px-1 text-[var(--vy-text-dim)] hover:text-red-400"
+                className="rounded px-1 text-[var(--vy-text-dim)] hover:text-[var(--vy-danger)]"
                 onClick={() => setCandidates((p) => p.filter((_, j) => j !== i))}
               >
                 {uiText("×")}{" "}
@@ -1524,7 +1528,7 @@ function PollModal({
               />
               <button
                 type="button"
-                className="rounded px-1 text-[var(--vy-text-dim)] hover:text-red-400"
+                className="rounded px-1 text-[var(--vy-text-dim)] hover:text-[var(--vy-danger)]"
                 onClick={() => setChoices((p) => (p.length > 2 ? p.filter((_, j) => j !== i) : p))}
               >
                 {uiText("×")}{" "}
