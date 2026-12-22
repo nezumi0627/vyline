@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { x25519 } from "@noble/curves/ed25519.js";
 import {
   derivePubKey,
   loadDesktopE2EEKeyDump,
@@ -11,13 +10,13 @@ import {
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 
 function makePair(): { privB64: string; pubB64: string } {
-  const seed = new Uint8Array(32).map((_, i) => (i * 7 + 3) % 256);
-  const pair = x25519.keygen(seed);
+  const priv = Buffer.from(new Uint8Array(32).map((_, i) => (i * 7 + 3) % 256));
   return {
-    privB64: Buffer.from(pair.secretKey).toString("base64"),
-    pubB64: Buffer.from(pair.publicKey).toString("base64"),
+    privB64: priv.toString("base64"),
+    pubB64: x25519PublicKey(priv).toString("base64"),
   };
 }
 

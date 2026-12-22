@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
-import { x25519 } from "@noble/curves/ed25519.js";
 import { E2EE } from "./mod.ts";
+import { x25519PublicKey } from "./x25519.ts";
 
 /**
  * プロトコル層 E2EE ハードニング（M4 / M5 / M6 / L1 / L3）のテスト。
@@ -22,14 +22,14 @@ const PEER_MID = "u-peer00000000000000000000000000000";
 const GROUP_MID = "c-group0000000000000000000000000000";
 
 function makePair(keyId: number) {
-  const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = x25519.keygen(seed);
+  const privBuf = Buffer.from(new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256));
+  const pubBuf = x25519PublicKey(privBuf);
   return {
     keyId,
-    privBuf: Buffer.from(pair.secretKey),
-    pubBuf: Buffer.from(pair.publicKey),
-    privKey: Buffer.from(pair.secretKey).toString("base64"),
-    pubKey: Buffer.from(pair.publicKey).toString("base64"),
+    privBuf,
+    pubBuf,
+    privKey: privBuf.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
   };
 }
 
@@ -482,7 +482,7 @@ describe("不正な公開鍵 (共有鍵が全ゼロになる)", () => {
       JSON.stringify({ keyId: 7, privKey: self.privKey, pubKey: self.pubKey }),
     );
     await expect(e2ee.tryRegisterE2EEGroupKey(GROUP_MID)).rejects.toThrow(
-      "invalid private or public key",
+      "diffieHellman",
     );
     expect(registered).toBe(false);
   });

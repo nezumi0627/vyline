@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { p256 } from "@noble/curves/nist.js";
+import { createECDH } from "node:crypto";
 import { argon2id } from "@noble/hashes/argon2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -111,8 +111,8 @@ describe("argon2id with associated data (LINE profile)", () => {
 describe("restore end-to-end (fake server)", () => {
   test("PIN -> claim -> verify -> backup keys", async () => {
     // --- fake service key ---
-    const serverPriv = p256.utils.randomSecretKey();
-    const serverPubRaw = p256.getPublicKey(serverPriv, false).subarray(1);
+    const server = createECDH("prime256v1");
+    const serverPubRaw = server.generateKeys().subarray(1);
 
     // --- client: build claim from PIN ---
     const claim = await RestoreClaim.createFromPin(MID, PIN, serverPubRaw, Number(TS));
@@ -139,8 +139,7 @@ describe("restore end-to-end (fake server)", () => {
     const encClaim = tail.bin();
 
     // --- fake server: unwrap seed, verify PIN ---
-    const sharedPoint = p256.getSharedSecret(serverPriv, concat(Uint8Array.of(4), tempKey));
-    const shared = sharedPoint.subarray(1, 33);
+    const shared = server.computeSecret(concat(Uint8Array.of(4), tempKey));
     const cs = hkdfSha256(shared, EMPTY, "CLAIM_SHARED", 0x20);
     const recoveredSeed = ctr(cs.subarray(0, 0x10), cs.subarray(0x10), ctSeed);
     expect(hex(recoveredSeed)).toBe(hex(seed));
@@ -207,8 +206,8 @@ describe("restore end-to-end (fake server)", () => {
   }, 60_000);
 
   test("shared secret path", async () => {
-    const serverPriv = p256.utils.randomSecretKey();
-    const serverPubRaw = p256.getPublicKey(serverPriv, false).subarray(1);
+    const server = createECDH("prime256v1");
+    const serverPubRaw = server.generateKeys().subarray(1);
     const claim = await RestoreClaim.createFromPin(MID, PIN, serverPubRaw, Number(TS));
     const seed = claim.seed();
 

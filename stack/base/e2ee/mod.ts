@@ -6,9 +6,9 @@ import * as LINETypes from "@vyline/line-types";
 import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
-import { x25519 } from "@noble/curves/ed25519.js";
 import type { LooseType } from "@vyline/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
+import { x25519KeyPair, x25519PublicKey, x25519SharedSecret } from "./x25519.js";
 
 interface GroupKey {
   privKey: string;
@@ -21,8 +21,7 @@ export class E2EE {
     this.client = client;
   }
   public verifyE2EEKeyPair(privKey: Buffer, registeredPubKey: Buffer): boolean {
-    const derivedPub = x25519.getPublicKey(privKey);
-    return Buffer.from(derivedPub).equals(registeredPubKey);
+    return x25519PublicKey(privKey).equals(registeredPubKey);
   }
 
   /**
@@ -288,7 +287,7 @@ export class E2EE {
       privateKey: privateKey.length,
       publicKey: publicKey.length,
     });
-    return x25519.getSharedSecret(privateKey, publicKey);
+    return x25519SharedSecret(privateKey, publicKey);
   }
 
   public xor(buf: Buffer): Buffer {
@@ -343,7 +342,7 @@ export class E2EE {
           e2eeVersion,
         },
       });
-      const derivedPub = Buffer.from(x25519.getPublicKey(privKey));
+      const derivedPub = x25519PublicKey(privKey);
       if (!derivedPub.equals(pubKey)) {
         this.e2eeLog("decodeE2EEKeyV1KeyMismatch", {
           keyId,
@@ -1011,22 +1010,20 @@ export class E2EE {
   }
 
   public createSqrSecret(base64Only: boolean = false): [Uint8Array, string] {
-    const { secretKey, publicKey } = x25519.keygen();
-    const secret = encodeURIComponent(Buffer.from(publicKey).toString("base64"));
+    const { privKey, pubKey } = x25519KeyPair();
+    const secret = encodeURIComponent(pubKey.toString("base64"));
     const version = 1;
 
     if (base64Only) {
-      return [Buffer.from(secretKey), Buffer.from(publicKey).toString("base64")];
+      return [privKey, pubKey.toString("base64")];
     }
-    return [Buffer.from(secretKey), `?secret=${secret}&e2eeVersion=${version}`];
+    return [privKey, `?secret=${secret}&e2eeVersion=${version}`];
   }
 
   public async registerE2EEKeyPair(): Promise<
     { keyId: number; privKey: Buffer; pubKey: Buffer; e2eeVersion: number } | undefined
   > {
-    const keyPair = x25519.keygen();
-    const privKey = Buffer.from(keyPair.secretKey);
-    const pubKey = Buffer.from(keyPair.publicKey);
+    const { privKey, pubKey } = x25519KeyPair();
     try {
       const registered = await this.client.talk.registerE2EEPublicKey({
         publicKey: {

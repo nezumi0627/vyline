@@ -55,7 +55,6 @@
   },
   "dependencies": {
     "@noble/ciphers": "^2.2",
-    "@noble/curves": "^2.3.0",
     "@noble/hashes": "^2.3.0",
     "@vyline/line-types": "workspace:*",
     "@vyline/loose-types": "workspace:*",

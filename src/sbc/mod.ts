@@ -6,11 +6,10 @@
  * shared seed.
  */
 import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
-import { p256 } from "@noble/curves/nist.js";
 import { argon2id } from "@noble/hashes/argon2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { X509Certificate } from "node:crypto";
+import { type ECDH, X509Certificate, createECDH } from "node:crypto";
 import { MpReader, MpWriter } from "./msgpack.js";
 
 const te = new TextEncoder();
@@ -129,12 +128,11 @@ const stripP256Prefix = (uncompressed: Uint8Array): Uint8Array => {
   return uncompressed.subarray(1);
 };
 
-const ecdhSharedSecret = (privRaw: Uint8Array, serverPubRaw: Uint8Array): Uint8Array => {
+const ecdhSharedSecret = (ecdh: ECDH, serverPubRaw: Uint8Array): Uint8Array => {
   const pub = new Uint8Array(65);
   pub[0] = 4;
   pub.set(serverPubRaw, 1);
-  const shared = p256.getSharedSecret(privRaw, pub);
-  return shared.length === 65 ? shared.subarray(1, 33) : shared.subarray(1);
+  return ecdh.computeSecret(pub);
 };
 
 interface KeyEnvelope {
@@ -147,9 +145,9 @@ const wrapBackupECDHKey = (
   seed: Uint8Array,
   info: string,
 ): KeyEnvelope => {
-  const priv = p256.utils.randomSecretKey();
-  const epk = stripP256Prefix(p256.getPublicKey(priv, false));
-  const secret = ecdhSharedSecret(priv, serverPubRaw);
+  const ecdh = createECDH("prime256v1");
+  const epk = stripP256Prefix(ecdh.generateKeys());
+  const secret = ecdhSharedSecret(ecdh, serverPubRaw);
   const cs = deriveKey(secret, EMPTY, info, 0x20);
   const ciphertext = ctrCrypt(cs.subarray(0, 0x10), cs.subarray(0x10), seed);
   const wrap = new MpWriter().arr(2).bin(serverPubRaw).bin(ciphertext).buffer();

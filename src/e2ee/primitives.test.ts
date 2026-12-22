@@ -29,6 +29,12 @@ describe("Curve25519", () => {
     expect(verifyE2EEKeyPair(priv.subarray(1), pub)).toBe(false);
   });
 
+  test.each([0, 31, 33])("32 バイトでない鍵は例外にする (%d)", (size) => {
+    const { privKey, pubKey } = createKeyPair();
+    expect(() => generateSharedSecret(Buffer.alloc(size, 9), pubKey)).toThrow("32 bytes");
+    expect(() => generateSharedSecret(privKey, Buffer.alloc(size, 9))).toThrow("32 bytes");
+  });
+
   test("生成した鍵ペア同士で同じ共有鍵になる", () => {
     const a = createKeyPair();
     const b = createKeyPair();

@@ -27,7 +27,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Client } from "@vyline/protocol/stack";
 import type { BaseClient } from "@vyline/protocol/stack/base";
-import { x25519 } from "@noble/curves/ed25519.js";
+import { x25519SharedSecret } from "../../stack/base/e2ee/x25519.js";
 import { ensureGroupKeyById, loadGroupKey } from "../login/groupE2EE.js";
 import { peerPubCacheKey } from "./pubCacheKeys.js";
 import {
@@ -86,7 +86,7 @@ function sha256Concat(...parts: (string | Buffer)[]): Buffer {
 
 /** Curve25519 ECDH 共有鍵。共有鍵が全ゼロになる不正な公開鍵 (小さい位数の点) では例外を投げる */
 export function generateSharedSecret(privKey: Buffer, pubKey: Buffer): Buffer {
-  return Buffer.from(x25519.getSharedSecret(privKey, pubKey));
+  return x25519SharedSecret(privKey, pubKey);
 }
 
 /** 不正な鍵なら null。複数の鍵を順に試すとき、1 つの不正な鍵で残りまで止めないために使う */

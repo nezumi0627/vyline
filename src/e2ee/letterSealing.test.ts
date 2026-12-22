@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { x25519 } from "@noble/curves/ed25519.js";
 import {
   decryptLetterSealingMessage,
   encryptLetterSealingMessage,
@@ -15,6 +14,7 @@ import {
   isPeerKeyChangedError,
   PeerKeyChangedError,
 } from "./peerKeyPins.js";
+import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 
 const MY_MID = "u-self00000000000000000000000000000";
 const PEER_MID = "u-peer00000000000000000000000000000";
@@ -22,14 +22,14 @@ const PEER_MID = "u-peer00000000000000000000000000000";
 type KeyMaterial = { privKey: string; pubKey: string; keyId: number };
 
 function makePair(keyId: number): KeyMaterial & { privBuf: Buffer; pubBuf: Buffer } {
-  const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = x25519.keygen(seed);
+  const privBuf = Buffer.from(new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256));
+  const pubBuf = x25519PublicKey(privBuf);
   return {
     keyId,
-    privBuf: Buffer.from(pair.secretKey),
-    pubBuf: Buffer.from(pair.publicKey),
-    privKey: Buffer.from(pair.secretKey).toString("base64"),
-    pubKey: Buffer.from(pair.publicKey).toString("base64"),
+    privBuf,
+    pubBuf,
+    privKey: privBuf.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
   };
 }
 
