@@ -35,10 +35,24 @@ GitHub Actions
 
 ### Browser / PWA ↔ Backend
 
-- LAN 公開は既定で無効。
+- LAN 公開は既定で無効。`VYLINE_LAN_ACCESS` が未設定の場合、非 loopback
+  への bind (`VYLINE_HOST=0.0.0.0` 等) だけで LAN モードが有効化される
+  (S-01)。明示の `"false"` だけが推論を無効化する。
 - LAN モードの `/line` と対象 `/api` は subdevice session と account scope を確認する。
 - `/debug/*` は LAN から利用不可。ただし loopback 上のローカルプロセスは信頼境界内として扱われる。
 - CORS はブラウザの読み取りを制御するが、local HTTP API 自体の認証代替ではない。
+
+### 公開デプロイ (S-01: fail-closed)
+
+- バックエンドをインターネットへ公開する場合は、Cloudflare Access
+  (`VYLINE_CF_ACCESS_TEAM_DOMAIN` / `VYLINE_CF_ACCESS_AUD`) を必須とする。
+  両変数なしでは公開デプロイは起動しない。
+- `VYLINE_CONTAINER=1` のデプロイ (Cloudflare Worker / Render) では、
+  Access 未設定・片方のみ設定のままバックエンドは起動せず、全リクエスト
+  は 503 になる。Worker は両変数未設定時に 403 を返し、コンテナへ転送しない
+  (`/healthz` を除く)。
+- 警告文だけに頼らないこと。公開 URL に認証なしのエッジを置く構成は、
+  コード上の強制がない限り fail-open とみなす。
 
 ### Public API
 

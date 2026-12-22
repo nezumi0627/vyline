@@ -19,6 +19,11 @@ primary_region = "nrt"
   # address, so the backend must listen on :: (dual-stack, still
   # accepts IPv4) instead of the image's IPv4-only default.
   VYLINE_HOST = "::"
+  # S-01: Fly プリセットは公開ポートを持たず、到達経路は Fly のプライベート
+  # ネットワーク (flyctl proxy / WireGuard) のみのため、ホスト由来の LAN
+  # モード推論を明示の false で無効化する。公開ポートを追加する場合は
+  # この行を外し、Cloudflare Access を前に置くこと。
+  VYLINE_LAN_ACCESS = "false"
   VYLINE_STORAGE_DIR = "/app/data/storage"
   VYLINE_CDN_CACHE_DIR = "/app/data/storage/cache/cdn-cache"
   VYLINE_ICON_CACHE_DIR = "/app/data/storage/cache/icons"
