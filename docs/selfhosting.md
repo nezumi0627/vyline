@@ -1,6 +1,6 @@
 # セルフホスティング（Docker 自宅サーバー）
 
-最終更新: 2026-11-03
+最終更新: 2026-12-23
 
 Vyline はバックエンド（BFF）とフロントエンド（React ビルド）を 1 つの Bun プロセスで配信できます。Docker で自宅サーバーに立てれば、**複数端末（PC・スマホ・タブレット）から同じ LINE セッションを Web ブラウザで使え**、チャット履歴・画像・トークンはサーバー側に永続化されます。端末を変えても履歴は消えません。
 
@@ -89,12 +89,12 @@ URL がログに出ても、待受 bind・ファイアウォール・サブデ�
 - **LAN は明示の opt-in**です。`VYLINE_LAN_ACCESS=true` のとき `0.0.0.0` で待ち受け、同一 LAN の端末からアクセスできるようになります。`VYLINE_LAN_ACCESS` が未設定のまま `VYLINE_HOST` を非 loopback にしただけでも LAN モードになります (S-01)。無効化には明示の `VYLINE_LAN_ACCESS=false` が必要です。
 - **LAN 通信は平文 HTTP** です。TLS はありません。同じネットワーク上の誰でもセッションやメッセージ内容を読み取れる可能性がある前提で使ってください。信頼できる自宅 LAN 内だけでの利用を想定しています。
 - **遠隔からの API はペアリング済みサブデバイスに限定**されます。未認証の端末からの API 呼び出しは拒否されます（`/auth/subdevices` のペアリングとハートビートを除く）。
-- **外出先からの利用は Tailscale 経由を推奨**します。ポートをインターネットへ直接公開しないでください。公開が要る場合は Cloudflare Access（後述）か、認証付き（Basic 認証など）の TLS 終端リバースプロキシを挟んでください。認証なしのプロキシで同一ホストのループバックへ転送すると、外部からの未認証リクエストがローカル扱いになり、保存済みアカウント一覧などが返ってしまいます。
+- **外出先からの利用は Tailscale 経由を推奨**します。ポートをインターネットへ直接公開しないでください。公開が要る場合は Cloudflare Access（後述）、JWT を確かめられる認証プロキシ（[4a](#4a-ほかの認証プロキシで外部公開する場合oauth2-proxypomerium-など)）、または認証付き（Basic 認証など）の TLS 終端リバースプロキシを挟んでください。認証なしのプロキシで同一ホストのループバックへ転送すると、外部からの未認証リクエストがローカル扱いになり、保存済みアカウント一覧などが返ってしまいます。
 - 起動時に LAN モードである旨の警告がログに出ます。設定画面のサブデバイス欄にも同じ注意を表示しています。
 
 ## 3b. ポートフォワード / リバースプロキシ
 
-自宅ルーターで `3001` を外部公開するのは避けてください。**Tailscale（推奨）か Cloudflare Access（後述）か、最低でもリバースプロキシ + Basic 認証**を挟むことを強く推奨します。
+自宅ルーターで `3001` を外部公開するのは避けてください。**Tailscale（推奨）、Cloudflare Access、認証プロキシ（後述）のどれか、最低でもリバースプロキシ + Basic 認証**を挟むことを強く推奨します。
 
 ### Nginx 例
 
@@ -157,6 +157,123 @@ Cloudflare Access（OTP 認証）
 ```
 
 接続後は、初めて使うブラウザをPC側のサブデバイス設定からQRで登録します。スマホはホーム画面に追加して使えます。
+
+---
+
+## 4a. ほかの認証プロキシで外部公開する場合（oauth2-proxy・Pomerium など）
+
+ログインの画面とセッションは認証プロキシに任せ、Vyline はプロキシが付ける JWT を全リクエストで確かめます。通話の WebSocket も含みます。例外は `/healthz` だけです。プロキシを通らずに届いたリクエストや、許可していない人のリクエストは 401 になります。
+
+| 変数 | 必須 | 説明 |
+| --- | --- | --- |
+| `VYLINE_JWT_ISSUER` | はい | 発行元。`iss` と完全に一致するものだけ通す |
+| `VYLINE_JWT_AUD` | はい | `aud`。oauth2-proxy ではクライアント ID |
+| `VYLINE_JWT_HEADER` | はい | JWT が入る専用のヘッダー名。`Authorization`・`Cookie`・`Cf-*`・`X-Vyline-*`・`X-Forwarded-*` などは使えない |
+| `VYLINE_JWT_ALLOWED` | はい | 通す人。`sub:<値>` か `email:<アドレス>` をカンマで区切る。ワイルドカードは使えない |
+| `VYLINE_JWT_JWKS_URL` | 発行元による | 公開鍵の URL（`https` だけ）。省略すると、発行元の `/.well-known/openid-configuration` から調べる |
+
+- **許可した人は、持ち主と同じ権限になります。** 保存済みの全アカウントを操作でき、トークンも読めます。自分だけを指定してください。
+- `VYLINE_JWT_ALLOWED` には、変わらない `sub` がおすすめです。`email` で通すのは、JWT の `email_verified` が `true` のときだけです。
+- 署名は RS256 と ES256 に対応します。
+- 発行元が `https` の URL でないとき（Pomerium の既定）と、公開鍵が発行元と別のホストにあるとき（Google など）は、`VYLINE_JWT_JWKS_URL` が必要です。
+- 設定が足りないとき、`VYLINE_CF_ACCESS_*` も設定したときは起動しません。
+- LAN モード（`VYLINE_LAN_ACCESS=true` など。[3a](#3a-lan-平文-http-の方針) を参照）で、プロキシが別のホストやコンテナにあるときは、サブデバイスの登録も必要です。
+
+### oauth2-proxy
+
+v7.15.6 で確かめた手順です。JWT を渡すのに使う [alpha 設定](https://oauth2-proxy.github.io/oauth2-proxy/configuration/alpha-config)は予告なく変わることがあるため、ほかの版では公式の文書も確認してください。`--set-authorization-header` は `Authorization` を使うため、Vyline では使えません。
+
+`alpha.yaml`:
+
+```yaml
+server:
+  bindAddress: 127.0.0.1:4180
+providers:
+  - id: oidc
+    provider: oidc
+    clientID: <クライアント ID>
+    clientSecret: <クライアントシークレット>
+    scope: openid email offline_access
+    oidcConfig:
+      issuerURL: https://idp.example.com
+      emailClaim: email
+      audienceClaims: [aud]
+upstreamConfig:
+  upstreams:
+    - id: vyline
+      path: /
+      uri: http://127.0.0.1:3000
+injectRequestHeaders:
+  - name: X-Id-Token
+    values:
+      - claimSource:
+          claim: id_token
+```
+
+`oauth2-proxy.cfg`:
+
+```toml
+cookie_secret = "<openssl rand -hex 16 の結果>"
+cookie_refresh = "30m"
+email_domains = ["*"] # 通す人は VYLINE_JWT_ALLOWED で絞る
+redirect_url = "https://vyline.example.com/oauth2/callback"
+skip_provider_button = true
+```
+
+`oauth2-proxy --config oauth2-proxy.cfg --alpha-config alpha.yaml` で起動します。TLS を前段のプロキシで終端するときは、`Host` をそのまま渡してください。Vyline の環境変数（Docker Compose では `.env` に書く）:
+
+```bash
+VYLINE_JWT_ISSUER=https://idp.example.com
+VYLINE_JWT_AUD=<クライアント ID>
+VYLINE_JWT_HEADER=X-Id-Token
+VYLINE_JWT_ALLOWED=sub:<自分の sub>
+```
+
+- **期限切れ**: ID トークンの期限が切れると 401 になります。`cookie_refresh` を ID トークンの有効期間より短くすると、oauth2-proxy が自動で更新します。IdP がリフレッシュトークンを発行し、更新のときに ID トークンも返すことが前提です。
+- **Entra ID**: `issuerURL` と `VYLINE_JWT_ISSUER` は、テナント ID を入れた v2.0 の `https://login.microsoftonline.com/<テナント ID>/v2.0` にします。v1.0（`sts.windows.net`）と `common` は使えません。ID トークンに `email_verified` が無いため、許可は `sub` で指定します。`email` も無くログインに失敗するときは、`emailClaim: sub` にします。
+- **`sub` の調べ方**: ログインした後に `https://vyline.example.com/oauth2/userinfo` を開き、`user` の値を使います。Entra ID の `sub` はアプリごとに違う値で、オブジェクト ID とは別です。
+
+### Pomerium
+
+v0.34.4 で確かめた手順です。Pomerium 自身が署名する `X-Pomerium-Jwt-Assertion` を使います。次は、今の設定に追加する部分だけの例です。
+
+```yaml
+# openssl ecparam -genkey -name prime256v1 -noout -out ec_private.pem
+signing_key_file: /pomerium/ec_private.pem
+routes:
+  - from: https://vyline.example.com
+    to: http://127.0.0.1:3000
+    pass_identity_headers: true
+    preserve_host_header: true # 通話の WebSocket の Origin の確認に必要
+    allow_websockets: true
+    policy:
+      - allow:
+          or:
+            - email:
+                is: me@example.com
+```
+
+既定では `iss` と `aud` がホスト名だけになる（`https://` が付かない）ため、公開鍵の URL も指定します。
+
+```bash
+VYLINE_JWT_ISSUER=vyline.example.com
+VYLINE_JWT_AUD=vyline.example.com
+VYLINE_JWT_HEADER=X-Pomerium-Jwt-Assertion
+VYLINE_JWT_ALLOWED=sub:<自分の sub>
+VYLINE_JWT_JWKS_URL=https://vyline.example.com/.well-known/pomerium/jwks.json
+```
+
+Pomerium の JWT には真偽値の `email_verified` が入らないため、許可は `sub` で指定します。値は、ログインした後に `https://vyline.example.com/.pomerium/user` を開くと見られます。
+
+### 設定できたかの確認
+
+Vyline を動かしているホストで、プロキシを通さずにアクセスします。
+
+```bash
+curl -i http://127.0.0.1:3000/api/auth/accounts
+```
+
+401 と `proxy jwt verification failed` が返れば、検証が効いています。200 や別の文面が返るときは、環境変数が Vyline に届いていません。直すまで公開しないでください。
 
 ---
 

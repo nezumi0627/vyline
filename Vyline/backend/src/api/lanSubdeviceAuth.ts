@@ -7,7 +7,7 @@
  * 同じ意味論: 非 loopback bind ⇒ LAN モード)。「LAN に出す」操作だけ
  * で認証が有効化されない fail-open を防ぐ。明示の "true"/"false" は
  * 推論より優先する。コンテナデプロイ (VYLINE_CONTAINER=1) では公開
- * アクセスの認証は Cloudflare Access が担うため、推論は適用しない。
+ * アクセスの認証は Cloudflare Access か VYLINE_JWT_* の検証が担うため、推論は適用しない。
  * (Docker Compose は VYLINE_HOST=0.0.0.0 固定だが公開ポート経由の
  * トラフィックがゲートウェイ IP で届くため、明示の既定 false を置く。
  * 詳細は docker-compose.yml のコメント参照。)

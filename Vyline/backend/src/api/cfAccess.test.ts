@@ -1,4 +1,4 @@
-import { type JsonWebKey, generateKeyPairSync, sign } from "node:crypto";
+import { type webcrypto, generateKeyPairSync, sign } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 
@@ -208,7 +208,7 @@ function newKey(kid: string) {
 
 const current = newKey("current");
 const rotated = newKey("rotated");
-let published: (JsonWebKey & { kid: string })[] = [];
+let published: (webcrypto.JsonWebKey & { kid: string })[] = [];
 let fetched: string[] = [];
 
 beforeEach(() => {
@@ -308,4 +308,10 @@ test("refuses everything when only half of the settings are present", async () =
   expect(await (await appWith({ domain: TEAM }))(jwt())).toBe(503);
   expect(await (await appWith({ aud: AUDIENCE }))(jwt())).toBe(503);
   expect(await (await appWith({}))()).toBe(200);
+});
+
+test("rejects tokens that are not valid yet, beyond 60 seconds of clock skew", async () => {
+  const status = await configured();
+  expect(await status(jwt({ nbf: Date.now() / 1000 + 30 }))).toBe(200);
+  expect(await status(jwt({ nbf: Date.now() / 1000 + 120 }))).toBe(401);
 });
