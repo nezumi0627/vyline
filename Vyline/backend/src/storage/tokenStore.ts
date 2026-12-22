@@ -919,6 +919,17 @@ export async function getToken(accountId: string): Promise<TokenEntry | undefine
   return tokens[accountId];
 }
 
+/**
+ * 保存セッションがあるか。復号できない（鍵束がロック中など）ものも「ある」と
+ * 数える。getToken は両者を区別しないため、削除の判断にはこちらを使う。
+ */
+export async function hasSavedSession(accountId: string): Promise<boolean> {
+  if (existsSync(accountTokenFile(accountId))) return true;
+  if (!existsSync(tokensFile())) return false;
+  const legacy = JSON.parse(await readFile(tokensFile(), "utf8")) as TokenMap;
+  return Object.hasOwn(legacy, accountId);
+}
+
 /** ログイン画面用のセッション一覧 */
 export async function listSavedSessions(): Promise<
   Array<{

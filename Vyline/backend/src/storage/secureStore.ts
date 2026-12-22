@@ -163,6 +163,9 @@ async function protectWithSecretService(
         else resolve();
       },
     );
+    // If the tool exits without reading stdin, the write fails with EPIPE.
+    // Without a listener that would crash the process.
+    child.stdin?.on("error", reject);
     child.stdin?.end(value);
   });
   return keyringHandle(options);

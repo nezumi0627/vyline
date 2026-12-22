@@ -8,7 +8,7 @@
  *   消えること（セッション削除 → 後のログアウトの経路）。
  */
 import { afterAll, expect, mock, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -137,6 +137,19 @@ test("removeClient keeps protocol rows while a saved session exists", async () =
   await storage.set("refreshToken", "live-refresh");
   await removeClient("wipe-live");
   expect(await storage.get("refreshToken")).toBe("live-refresh");
+});
+
+test("removeClient keeps protocol rows while the saved session is unreadable", async () => {
+  await loginWithAuthToken("wipe-locked", "locked-auth");
+  const storage = new ProtocolSqliteStorage("wipe-locked", storagePathForAccount("wipe-locked"));
+  await storage.set("e2eeKeys:1", "locked-key");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await writeFile(
+    join(dataDir, "accounts", "wipe-locked", "credentials.json"),
+    JSON.stringify({ authTokenEncrypted: "enc:v1:unreadable", storageFile: "", savedAt: "" }),
+  );
+  await removeClient("wipe-locked");
+  expect(await storage.get("e2eeKeys:1")).toBe("locked-key");
 });
 
 test("removeClient wipes protocol rows once the saved session is gone", async () => {
