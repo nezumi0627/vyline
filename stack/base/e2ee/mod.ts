@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { Buffer } from "node:buffer";
 import type { Location, Message } from "@vyline/line-types";
-import nacl from "tweetnacl";
 import { InternalError } from "../core/utils/error.js";
 import * as LINETypes from "@vyline/line-types";
 import type { BaseClient } from "../core/mod.ts";
@@ -22,7 +21,7 @@ export class E2EE {
     this.client = client;
   }
   public verifyE2EEKeyPair(privKey: Buffer, registeredPubKey: Buffer): boolean {
-    const derivedPub = nacl.scalarMult.base(new Uint8Array(privKey));
+    const derivedPub = x25519.getPublicKey(privKey);
     return Buffer.from(derivedPub).equals(registeredPubKey);
   }
 
@@ -344,7 +343,7 @@ export class E2EE {
           e2eeVersion,
         },
       });
-      const derivedPub = Buffer.from(nacl.scalarMult.base(new Uint8Array(privKey)));
+      const derivedPub = Buffer.from(x25519.getPublicKey(privKey));
       if (!derivedPub.equals(pubKey)) {
         this.e2eeLog("decodeE2EEKeyV1KeyMismatch", {
           keyId,
@@ -1012,7 +1011,7 @@ export class E2EE {
   }
 
   public createSqrSecret(base64Only: boolean = false): [Uint8Array, string] {
-    const { secretKey, publicKey } = nacl.box.keyPair();
+    const { secretKey, publicKey } = x25519.keygen();
     const secret = encodeURIComponent(Buffer.from(publicKey).toString("base64"));
     const version = 1;
 
@@ -1025,7 +1024,7 @@ export class E2EE {
   public async registerE2EEKeyPair(): Promise<
     { keyId: number; privKey: Buffer; pubKey: Buffer; e2eeVersion: number } | undefined
   > {
-    const keyPair = nacl.box.keyPair();
+    const keyPair = x25519.keygen();
     const privKey = Buffer.from(keyPair.secretKey);
     const pubKey = Buffer.from(keyPair.publicKey);
     try {
