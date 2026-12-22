@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { appendFile, mkdtemp, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -136,7 +137,7 @@ function createRestoreSession(
   includeMedia: boolean,
   totalBytes: number,
 ): AndroidBackupSession {
-  const id = `android-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = `android-${randomUUID()}`;
   return {
     id,
     accountId,
@@ -288,7 +289,7 @@ export async function createAndroidBackupChunkUpload(
   }
 
   await pruneStaleChunkUploads();
-  const id = `android-upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = `android-upload-${randomUUID()}`;
   const workDir = await mkdtemp(join(tmpdir(), `vyline-${id}-`));
   const sourcePath = join(workDir, "source.bin");
   await writeFile(sourcePath, new Uint8Array());

@@ -28,14 +28,18 @@ export async function writeTextAtomic(path: string, content: string, mode = 0o60
   }
 }
 
-export async function writeBinaryAtomic(path: string, data: Uint8Array): Promise<void> {
+export async function writeBinaryAtomic(
+  path: string,
+  data: Uint8Array,
+  mode = 0o600,
+): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temp = join(
     dirname(path),
     `.${safePathComponent(path.split(/[\\/]/).pop() ?? "data")}.${process.pid}.${Date.now()}.tmp`,
   );
   try {
-    await writeFile(temp, data);
+    await writeFile(temp, data, { mode });
     await rename(temp, path);
   } catch (error) {
     await unlink(temp).catch(() => undefined);

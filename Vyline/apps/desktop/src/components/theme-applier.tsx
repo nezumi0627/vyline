@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { useStore } from "@/lib/store";
 import { applyFontScale } from "@/lib/fontScale";
+import { resolveDangerColor } from "@/lib/themeDanger";
 
 /** Applies the active VyTheme + display settings to the document root. */
 export function ThemeApplier() {
@@ -22,6 +23,7 @@ export function ThemeApplier() {
       "--vy-text-dim": theme.textDim,
       "--vy-accent": theme.accent,
       "--vy-accent-contrast": theme.accentContrast,
+      "--vy-danger": resolveDangerColor(theme.id),
       "--vy-border": theme.border,
       "--vy-msg-in": theme.msgIn,
       "--vy-msg-out": theme.msgOut,

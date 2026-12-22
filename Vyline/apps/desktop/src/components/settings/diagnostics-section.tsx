@@ -243,7 +243,7 @@ export function DiagnosticsSection() {
                     setMessage(error instanceof Error ? error.message : "ログ削除に失敗しました"),
                   )
               }
-              className="rounded-xl border border-red-400/50 px-3.5 py-2 text-[13px] text-red-300"
+              className="rounded-xl border border-[color-mix(in_oklab,var(--vy-danger)_50%,transparent)] px-3.5 py-2 text-[13px] text-[var(--vy-danger)]"
             >
               {uiText("削除")}{" "}
             </button>

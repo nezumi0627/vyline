@@ -74,6 +74,30 @@ describe("Android LINE backup import", () => {
     }
   });
 
+  test("backup job IDs are unpredictable UUIDs, not time-plus-random suffixes", async () => {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const first = await createAndroidBackupChunkUpload("account-id-test", "backup.zip", false, 10);
+    const second = await createAndroidBackupChunkUpload("account-id-test", "backup.zip", false, 10);
+    expect(first.uploadId).toMatch(/^android-upload-/);
+    expect(first.uploadId.replace(/^android-upload-/, "")).toMatch(uuid);
+    expect(second.uploadId).not.toBe(first.uploadId);
+
+    const archive = zipSync({ "a.txt": new Uint8Array() });
+    const session = await startAndroidBackupRestore(
+      "account-id-test",
+      "backup.zip",
+      new Request("http://localhost", { method: "POST", body: archive }),
+      false,
+    );
+    expect(session.id.replace(/^android-/, "")).toMatch(uuid);
+    let latest = session;
+    for (let i = 0; i < 100 && latest.status !== "failed"; i++) {
+      await Bun.sleep(5);
+      latest = getAndroidBackupSession("account-id-test", session.id) ?? latest;
+    }
+    expect(latest.status).toBe("failed");
+  });
+
   test("parses a naver_line SQLite DB and preserves 64-bit reaction message IDs", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vyline-android-test-"));
     tempDirs.push(dir);

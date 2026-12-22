@@ -121,7 +121,7 @@ export function PeerKeyChangeDialog() {
           </div>
 
           {error && (
-            <p className="rounded-lg bg-[color-mix(in_oklab,#ef4444_12%,transparent)] px-3 py-2 text-xs text-[#ef4444]">
+            <p className="rounded-lg bg-[color-mix(in_oklab,var(--vy-danger)_12%,transparent)] px-3 py-2 text-xs text-[var(--vy-danger)]">
               {error}
             </p>
           )}
