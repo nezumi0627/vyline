@@ -9,7 +9,7 @@ The release files are attached below in **Assets** on this release page. File na
 | 配布物 / Asset | 対象 / Platform |
 | --- | --- |
 | Windows x64 インストーラー (`VylineSetup-X.Y.Z.exe`) | Windows x64 installer |
-| Windows x64 ポータブル版 (`Vyline-portable-X.Y.Z.zip`) | Windows x64 portable |
+| Windows x64 ポータブル版 (`Vyline-portable-X.Y.Z.exe`) | Windows x64 portable |
 | Linux / Ubuntu x64 (`Vyline-linux-x64-X.Y.Z.tar.gz`) | Linux / Ubuntu x64 |
 | macOS Apple Silicon (`Vyline-macos-arm64-X.Y.Z.zip`) | macOS Apple Silicon (arm64) |
 | macOS Intel (`Vyline-macos-x64-X.Y.Z.zip`) | macOS Intel (x64) |

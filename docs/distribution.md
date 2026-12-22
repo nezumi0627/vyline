@@ -6,13 +6,13 @@
 [Windows](./install/windows.md) / [Linux](./install/linux.md) / [macOS](./install/macos.md) / [Docker](./install/docker.md)
 このページでは配布の仕組みとローカルビルドを扱います。
 
-`v<version>` タグを push すると GitHub Actions が品質チェック後に Windows Setup.exe、Windows portable ZIP、macOS（Apple Silicon / Intel）ZIP、Linux x64 tar.gz、SHA-256チェックサム、GHCR Docker imageを作成します。なお、GHCR の `latest` はタグの push 時だけでなく `main` への push でも更新されます（`.github/workflows/container.yml`）。Dockerはlinux/amd64とlinux/arm64を各ネイティブRunnerでビルドし、単一のマルチアーキテクチャmanifestとして公開します。
+`v<version>` タグを push すると GitHub Actions が品質チェック後に Windows Setup.exe、Windows portable EXE、macOS（Apple Silicon / Intel）ZIP、Linux x64 tar.gz、SHA-256チェックサム、GHCR Docker imageを作成します。なお、GHCR の `latest` はタグの push 時だけでなく `main` への push でも更新されます（`.github/workflows/container.yml`）。Dockerはlinux/amd64とlinux/arm64を各ネイティブRunnerでビルドし、単一のマルチアーキテクチャmanifestとして公開します。
 
 アプリの情報画面はGitHub Releasesを確認し、対応する公式配布物・SHA-256・更新内容を表示します。Windowsのインストール版は、1.2.4より後の版なら、確認後に公式インストーラーを取得・検証し、画面を出さずに更新して起動し直します。Linuxは利用者がファイルをダウンロードし、展開先の `install.sh` を手動で実行して更新します。ダウンロードしたファイルをアプリが無確認で実行することはありません。
 
 バージョン表示は `V<version>(<7桁のGit commit SHA>)` です。括弧内のSHAからGitHubコミットを確認できます。リリースタグはGitHub Actionsとの互換性を保ち `v<version>` を使います。
 
-GitHub Releaseの `SHA256SUMS.txt` でWindows Setup.exe、Windows portable ZIP、macOS ZIP、Linux x64 tar.gzの完全性を確認できます。Docker manifestはリリース処理内で両platformを検証します。
+GitHub Releaseの `SHA256SUMS.txt` でWindows Setup.exe、Windows portable EXE、macOS ZIP、Linux x64 tar.gzの完全性を確認できます。Docker manifestはリリース処理内で両platformを検証します。
 
 ```bash
 docker compose pull
@@ -21,7 +21,7 @@ docker compose up -d
 
 ## OS別の利用方法
 
-- **Windows**: `VylineSetup-<version>.exe` でインストールするか、`Vyline-portable-<version>.zip` を展開して `Vyline.exe` を実行します。同じAppIdとインストール先を維持し、ユーザーデータ領域を更新対象に含めません。
+- **Windows**: `VylineSetup-<version>.exe` でインストールするか、`Vyline-portable-<version>.exe` をそのまま実行します。同じAppIdとインストール先を維持し、ユーザーデータ領域を更新対象に含めません。
 - **macOS**: CPUに合わせて `Vyline-macos-arm64-<version>.zip`（Apple Silicon）または `Vyline-macos-x64-<version>.zip`（Intel）を取得し、展開した `Vyline.app` を「アプリケーション」へ移動します。アプリはそのMac内でBackendを起動し、ブラウザで `127.0.0.1` のVylineを開きます。配布版はad-hoc署名されていますがDeveloper ID署名・公証はなく、初回にGatekeeperの確認が出る場合があります。
 - **Linux / Ubuntu x64**: `Vyline-linux-x64-<version>.tar.gz` を展開し、`./install.sh` を実行します。インストールスクリプトは新しいパッケージをステージングしてから切り替え、失敗時は直前の実行ファイルを戻します。
 

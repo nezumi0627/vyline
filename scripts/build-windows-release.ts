@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
-import { cp, mkdir, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
+import { buildStandalone } from "./standalone-entry.js";
 const root = resolve(import.meta.dir, "..");
 const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as {
   version: string;
@@ -10,8 +11,7 @@ const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"
 const releaseDir = join(root, "dist", "windows");
 const stagingDir = join(root, "dist", `windows-staging-${randomUUID()}`);
 const previousDir = join(root, "dist", "windows.previous");
-const packageDir = join(stagingDir, "Vyline");
-const webDir = join(packageDir, "web");
+const exeName = `Vyline-portable-${version}.exe`;
 const appIcon = join(root, "logo", "assets", "color", "vyline.ico");
 const skipInstaller = Bun.argv.includes("--skip-installer") || Bun.argv.includes("--portable");
 function run(command: string, args: string[]) {
@@ -37,27 +37,9 @@ async function sha256File(filePath: string): Promise<string> {
 await rm(stagingDir, { recursive: true, force: true });
 let previousMoved = false;
 try {
-  await mkdir(webDir, { recursive: true });
-  run("bun", ["run", "build"]);
-  await cp(join(root, "Vyline", "apps", "desktop", "dist"), webDir, { recursive: true });
-  await cp(join(root, "openapi.yaml"), join(packageDir, "openapi.yaml"));
-  await cp(appIcon, join(packageDir, "icon.ico"));
-  const fallbackProfile = join(
-    root,
-    "Vyline",
-    "packages",
-    "protocol",
-    "data",
-    "desktop-profile.fallback.json",
-  );
-  if (!existsSync(fallbackProfile))
-    throw new Error(`Required protocol data is missing: ${fallbackProfile}`);
-  await mkdir(join(packageDir, "data"), { recursive: true });
-  await cp(fallbackProfile, join(packageDir, "data", "desktop-profile.fallback.json"));
-  const args = [
-    "build",
-    "--compile",
-    "--minify",
+  await mkdir(stagingDir, { recursive: true });
+  const exePath = join(stagingDir, exeName);
+  await buildStandalone(exePath, join(stagingDir, "embed"), [
     // 指定しないと Bun が "development" に置き換え、アプリ内の更新が無効になる。
     "--define",
     'process.env.NODE_ENV="production"',
@@ -65,15 +47,13 @@ try {
     `--windows-version=${version.match(/^\d+\.\d+\.\d+/)?.[0] ?? "0.0.0"}.0`,
     "--windows-hide-console",
     `--windows-icon=${appIcon}`,
-    "--outfile",
-  ];
-  run("bun", [...args, join(packageDir, "Vyline.exe"), join(root, "scripts", "standalone.ts")]);
+  ]);
   if (!skipInstaller) {
     run(findIscc(), [
       `/DAppVersion=${version}`,
-      `/DSourceDir=${packageDir}`,
+      `/DSourceExe=${exePath}`,
       `/DOutputDir=${stagingDir}`,
-      `/DSetupIconFile=${join(packageDir, "icon.ico")}`,
+      `/DSetupIconFile=${appIcon}`,
       join(root, "installer", "Vyline.iss"),
     ]);
     const installerName = `VylineSetup-${version}.exe`;
@@ -98,7 +78,7 @@ try {
 }
 
 if (skipInstaller) {
-  console.log(`Portable Windows package created at ${join(releaseDir, "Vyline")}`);
+  console.log(`Portable Windows executable created at ${join(releaseDir, exeName)}`);
 } else {
   console.log(`Windows installer created at ${join(releaseDir, `VylineSetup-${version}.exe`)}`);
 }

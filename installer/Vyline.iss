@@ -1,14 +1,14 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0-dev"
 #endif
-#ifndef SourceDir
-  #define SourceDir "..\\dist\\windows\\Vyline"
+#ifndef SourceExe
+  #define SourceExe "..\\dist\\windows\\Vyline-portable-" + AppVersion + ".exe"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\\dist\\windows"
 #endif
 #ifndef SetupIconFile
-  #define SetupIconFile SourceDir + "\\icon.ico"
+  #define SetupIconFile "..\\logo\\assets\\color\\vyline.ico"
 #endif
 [Setup]
 AppId={{9B8C7F0E-4E4D-4E7A-9C9F-6D6E5E8C8A21}
@@ -38,10 +38,7 @@ Type: filesandordirs; Name: "{app}\web"
 ; 1.2.4 までの別ファイルのバックエンド。Vyline.exe に統合した。
 Type: files; Name: "{app}\VylineBackend.exe"
 [Files]
-Source: "{#SourceDir}\Vyline.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\openapi.yaml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\data\desktop-profile.fallback.json"; DestDir: "{app}\data"; Flags: ignoreversion
-Source: "{#SourceDir}\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "Vyline.exe"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\Vyline"; Filename: "{app}\Vyline.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Vyline"; Filename: "{app}\Vyline.exe"; WorkingDir: "{app}"
