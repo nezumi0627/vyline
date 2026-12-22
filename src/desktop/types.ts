@@ -70,11 +70,7 @@ export interface DesktopProfile {
 }
 
 export type WatchReason =
-  | "bin-folder-changed"
-  | "update-log-changed"
-  | "ini-changed"
-  | "manual-refresh"
-  | "cdn-check";
+  "bin-folder-changed" | "update-log-changed" | "ini-changed" | "manual-refresh" | "cdn-check";
 
 export interface DetectResult {
   profile: DesktopProfile;

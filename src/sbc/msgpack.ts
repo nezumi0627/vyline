@@ -1,12 +1,7 @@
 const ENC = new TextEncoder();
 
 export type MsgPackValue =
-  | number
-  | bigint
-  | Uint8Array
-  | string
-  | MsgPackValue[]
-  | { __raw__: Uint8Array };
+  number | bigint | Uint8Array | string | MsgPackValue[] | { __raw__: Uint8Array };
 
 export const raw = (bytes: Uint8Array): MsgPackValue => ({ __raw__: bytes });
 

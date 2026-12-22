@@ -471,8 +471,7 @@ export function patchGroupKeyLookup(client: AnyClient): void {
           (msg.includes("NOT_FOUND") && msg.toLowerCase().includes("group key"));
         if (!missing) throw err;
         const originalRegister = e2ee.__vylineOriginalTryRegisterE2EEGroupKey as
-          | ((chatMid: string) => Promise<unknown>)
-          | undefined;
+          ((chatMid: string) => Promise<unknown>) | undefined;
         if (typeof originalRegister !== "function") throw err;
         base.log("vyline:group-e2ee", {
           phase: "register-on-missing-for-lookup",
@@ -540,8 +539,7 @@ export async function recreateE2EEGroupKey(
   patchGroupKeyLookup(client);
   const e2ee = base.e2ee as any;
   const original = e2ee.__vylineOriginalTryRegisterE2EEGroupKey as
-    | ((mid: string) => Promise<unknown>)
-    | undefined;
+    ((mid: string) => Promise<unknown>) | undefined;
   if (typeof original !== "function") {
     throw new Error("recreateE2EEGroupKey: original tryRegister unavailable");
   }
