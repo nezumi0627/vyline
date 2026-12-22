@@ -7,7 +7,7 @@
 ## セットアップ
 
 ```powershell
-# Bun 1.4 以上 (推奨環境・engines で強制はしない)
+# Bun 1.5 以上 (推奨環境・engines で強制はしない)
 # https://bun.sh
 
 git clone https://github.com/nezumi0627/vyline.git

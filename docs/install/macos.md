@@ -13,7 +13,7 @@ ZIPを展開し、`Vyline.app` を「アプリケーション」へ移動して�
 
 ## ソースから起動する
 
-開発する場合はGitと **Bun 1.4.0以降** を準備してください。
+開発する場合はGitと **Bun 1.5.0以降** を準備してください。
 
 ```bash
 git clone --recurse-submodules --branch v1.2.4 https://github.com/nezumi0627/vyline.git

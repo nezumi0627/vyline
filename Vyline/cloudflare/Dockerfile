@@ -1,11 +1,11 @@
-FROM oven/bun:1.4.0 AS build
+FROM oven/bun:1.5.0 AS build
 WORKDIR /app
 COPY .build-context/package.json .build-context/bun.lock ./
 COPY .build-context/Vyline/ ./Vyline/
 RUN bun install --frozen-lockfile --ignore-scripts
 RUN bun run build
 
-FROM oven/bun:1.4.0
+FROM oven/bun:1.5.0
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl fuse3 mount \
   && rm -rf /var/lib/apt/lists/*

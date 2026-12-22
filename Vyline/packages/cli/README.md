@@ -4,7 +4,7 @@
 
 ## Register the cross-platform command
 
-From a Vyline checkout with Bun 1.4.0 or newer:
+From a Vyline checkout with Bun 1.5.0 or newer:
 
 ```bash
 bun install
