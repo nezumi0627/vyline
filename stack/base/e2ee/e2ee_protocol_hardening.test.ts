@@ -481,9 +481,9 @@ describe("不正な公開鍵 (共有鍵が全ゼロになる)", () => {
       "e2eeKeys:7",
       JSON.stringify({ keyId: 7, privKey: self.privKey, pubKey: self.pubKey }),
     );
-    await expect(e2ee.tryRegisterE2EEGroupKey(GROUP_MID)).rejects.toThrow(
-      "diffieHellman",
-    );
+    await expect(e2ee.tryRegisterE2EEGroupKey(GROUP_MID)).rejects.toMatchObject({
+      code: "E2EE_PEER_KEY_INVALID",
+    });
     expect(registered).toBe(false);
   });
 });

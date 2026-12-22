@@ -21,6 +21,8 @@ import { createHash } from "node:crypto";
 import type { Client } from "@vyline/protocol/stack";
 import type { BaseClient } from "@vyline/protocol/stack/base";
 
+export { InvalidPeerKeyError } from "../../stack/base/e2ee/x25519.js";
+
 type AnyClient = Client | BaseClient;
 
 function asBase(client: AnyClient): BaseClient {
@@ -231,19 +233,6 @@ export function isPeerKeyChangedError(error: unknown): error is PeerKeyChangedEr
   if (code === "E2EE_PEER_KEY_CHANGED") return true;
   const message = error instanceof Error ? error.message : String(error);
   return message.includes("E2EE_PEER_KEY_CHANGED");
-}
-
-/**
- * 相手公開鍵が不正 (共有鍵が全ゼロになる、または長さが違う) なときに投げる。
- * 平文にも落とさず送信を止めるための合図で、呼び出し側は code で見分ける。
- */
-export class InvalidPeerKeyError extends Error {
-  readonly code = "E2EE_PEER_KEY_INVALID";
-
-  constructor(mid: string, keyId: number) {
-    super(`E2EE_PEER_KEY_INVALID: invalid peer public key for ${mid} (keyId ${keyId})`);
-    this.name = "InvalidPeerKeyError";
-  }
 }
 
 /**

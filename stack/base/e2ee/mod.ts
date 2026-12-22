@@ -7,7 +7,12 @@ import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
 import type { LooseType } from "@vyline/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
-import { x25519KeyPair, x25519PublicKey, x25519SharedSecret } from "./x25519.js";
+import {
+  assertPeerPublicKey,
+  x25519KeyPair,
+  x25519PublicKey,
+  x25519SharedSecret,
+} from "./x25519.js";
 
 interface GroupKey {
   privKey: string;
@@ -264,6 +269,7 @@ export class E2EE {
         members.push(mid);
         const { keyId, keyData } = key;
         keyIds.push(keyId);
+        assertPeerPublicKey(mid, keyId, Buffer.from(keyData));
 
         const aesKey = this.generateSharedSecret(selfKey, Buffer.from(keyData));
         const aes_key = this.getSHA256Sum(Buffer.from(aesKey), "Key");

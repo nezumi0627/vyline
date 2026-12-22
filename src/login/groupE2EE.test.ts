@@ -123,4 +123,23 @@ describe("ensureGroupKeyById — group key unwrap validation (M5)", () => {
       "missing self privKey for group unwrap",
     );
   });
+
+  test("不正な公開鍵のメンバーが作ったグループ鍵は、平文にも落とさないエラーにする", async () => {
+    const { client } = makeClient({
+      groupKeyId: 55,
+      receiverKeyId: 7,
+      creatorKeyId: 9,
+      creator: "u-creator",
+      encryptedSharedKey: Buffer.alloc(48),
+    });
+    for (const [key, error] of [
+      [Buffer.alloc(32), { code: "E2EE_PEER_KEY_INVALID" }],
+      [Buffer.alloc(31, 9), { code: "E2EE_PEER_KEY_INVALID" }],
+      [Buffer.alloc(0), { message: expect.stringContaining("missing self privKey") }],
+      [makePair(9).pubBuf, { message: expect.stringContaining("missing self privKey") }],
+    ] as const) {
+      Object.assign(client, { e2ee: { getE2EELocalPublicKey: async () => key } });
+      await expect(ensureGroupKeyById(client, CHAT_MID, 55)).rejects.toMatchObject(error);
+    }
+  });
 });
