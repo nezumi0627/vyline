@@ -8,52 +8,23 @@
   "files": {
     "ignoreUnknown": true,
     "ignore": [
-      "**/node_modules/**",
-      "**/dist/**",
-      "**/dist-ssr/**",
-      "**/*.tsbuildinfo",
       "packages/protocol/stack/**",
       "packages/protocol/src/**",
       "packages/protocol/*.json",
-      "packages/protocol/*.jsonc",
       "packages/protocol/data/**",
-      "research/**",
-      "source/**",
-      "tools/data/**",
-      "data/**",
-      "backend/data/**",
       "**/cloudflare/worker-configuration.d.ts",
-      "Vyline/backend/src/index.ts",
-      "*.har"
+      "Vyline/backend/src/index.ts"
     ]
   },
   "formatter": {
-    "enabled": true,
     "indentStyle": "space",
-    "indentWidth": 2,
     "lineWidth": 100
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "double",
-      "semicolons": "always",
-      "trailingCommas": "all",
-      "arrowParentheses": "always"
-    }
-  },
-  "json": {
-    "formatter": {
-      "indentStyle": "space",
-      "indentWidth": 2
-    }
   },
   "organizeImports": {
     "enabled": false
   },
   "linter": {
-    "enabled": true,
     "rules": {
-      "recommended": true,
       "a11y": {
         "useSemanticElements": "off",
         "noSvgWithoutTitle": "off",

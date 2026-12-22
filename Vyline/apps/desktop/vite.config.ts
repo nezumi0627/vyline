@@ -39,12 +39,7 @@ export default defineConfig({
       },
     },
   },
-  resolve: {
-    alias: {
-      "@": resolve(import.meta.dirname, "src"),
-      "@vyline/types": resolve(import.meta.dirname, "../../packages/types/src/index.ts"),
-    },
-  },
+  resolve: { tsconfigPaths: true },
   server: {
     host: process.env.VYLINE_LAN_ACCESS === "true" ? "0.0.0.0" : "127.0.0.1",
     // preview_start (autoPort) は PORT 環境変数で空きポートを渡す。未設定なら通常どおり 5173
