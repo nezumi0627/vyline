@@ -6,10 +6,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { ActiveCall, CallUiState } from "@/utils/callAllowlist";
 
-const WS_BASE =
-  typeof location !== "undefined"
-    ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:3001`
-    : "ws://localhost:3001";
+/**
+ * 通話 WebSocket の URL。API と同じく、画面を配信しているオリジンへつなぐ。
+ * 開発時だけは、Vite が /line を中継しないため backend (:3001) へ直接つなぐ。
+ */
+export function callWsUrl(
+  page: Pick<Location, "protocol" | "host" | "hostname">,
+  dev: boolean,
+  accountId: string,
+  sessionId: string,
+): string {
+  const scheme = page.protocol === "https:" ? "wss" : "ws";
+  const host = dev ? `${page.hostname}:3001` : page.host;
+  return `${scheme}://${host}/line/${encodeURIComponent(accountId)}/call/ws?sessionId=${encodeURIComponent(sessionId)}`;
+}
 
 const PCM_FRAME_BYTES = 1920; // 960 samples × 2 @ 48kHz mono 20ms
 
@@ -131,8 +141,7 @@ export function useCall(accountId: string | null) {
 
   const connectWs = useCallback(
     (sessionId: string, accId: string) => {
-      const url = `${WS_BASE}/line/${encodeURIComponent(accId)}/call/ws?sessionId=${encodeURIComponent(sessionId)}`;
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(callWsUrl(location, import.meta.env.DEV, accId, sessionId));
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
       ws.onmessage = (ev) => {
