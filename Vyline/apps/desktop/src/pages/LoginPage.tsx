@@ -1,7 +1,7 @@
 import { tr as uiText } from "@/i18n";
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { navigate } from "../lib/navigation.js";
 import { QRCodeSVG } from "qrcode.react";
 import { useAuthStore } from "../stores/authStore.js";
 import { api } from "../api/client.js";
@@ -31,7 +31,6 @@ function formatSavedAt(iso: string): string {
 }
 
 export function LoginPage() {
-  const navigate = useNavigate();
   const setScreen = useStore((s) => s.setScreen);
   const setStoreAccountId = useStore((s) => s.setAccountId);
   const {
@@ -100,7 +99,7 @@ export function LoginPage() {
       setScreen(showNote ? "hub" : "chat");
       navigate("/");
     },
-    [onLoginSuccess, setScreen, navigate],
+    [onLoginSuccess, setScreen],
   );
 
   // 起動時: 保存セッション一覧を取得。既に active ならホームへ
@@ -118,7 +117,7 @@ export function LoginPage() {
       setScreen(showNote ? "hub" : "chat");
       navigate("/", { replace: true });
     }
-  }, [initialized, accounts.length, loginMode, setScreen, navigate]);
+  }, [initialized, accounts.length, loginMode, setScreen]);
 
   const backToChat = () => {
     if (accounts.length === 0) return;

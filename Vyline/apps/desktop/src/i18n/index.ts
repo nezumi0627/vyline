@@ -1,5 +1,4 @@
-import i18n from "i18next";
-import { initReactI18next } from "react-i18next";
+import { useSyncExternalStore } from "react";
 
 export const UI_LANGUAGES = [
   { code: "system", name: "システム設定" },
@@ -79,26 +78,19 @@ function getResolvedLanguage(language: UiLanguage): ResolvedUiLanguage {
   return language === "system" ? resolveSystemLanguage() : language;
 }
 
+let currentLanguage: ResolvedUiLanguage = "ja";
+const catalogs = new Map<ResolvedUiLanguage, Map<string, string>>();
+const languageListeners = new Set<() => void>();
+
 export async function initializeI18n(language: UiLanguage): Promise<void> {
   const resolved = getResolvedLanguage(language);
-  if (!i18n.isInitialized) {
-    i18n.use(initReactI18next);
-    await i18n.init({
-      lng: resolved,
-      fallbackLng: "ja",
-      supportedLngs: supportedLanguages,
-      load: "currentOnly",
-      resources: { ja: { translation: {} } },
-      interpolation: { escapeValue: false },
-      returnEmptyString: false,
-    });
-  }
   const loadCatalog = localeLoaders[`./locales/${resolved}.json`];
-  if (loadCatalog && !i18n.hasResourceBundle(resolved, "translation")) {
-    i18n.addResourceBundle(resolved, "translation", await loadCatalog(), true, true);
+  if (loadCatalog && !catalogs.has(resolved)) {
+    catalogs.set(resolved, new Map(Object.entries(await loadCatalog())));
   }
-  if (i18n.language !== resolved) {
-    await i18n.changeLanguage(resolved);
+  if (currentLanguage !== resolved) {
+    currentLanguage = resolved;
+    for (const listener of languageListeners) listener();
   }
   document.documentElement.lang = resolved;
 }
@@ -108,11 +100,22 @@ export async function changeUiLanguage(language: UiLanguage): Promise<void> {
 }
 
 export function getIntlLocale(): ResolvedUiLanguage {
-  return (i18n.language as ResolvedUiLanguage | undefined) ?? "ja";
+  return currentLanguage;
+}
+
+function subscribeLanguage(listener: () => void): () => void {
+  languageListeners.add(listener);
+  return () => languageListeners.delete(listener);
+}
+
+/** Current UI language; the calling component re-renders when it changes. */
+export function useUiLanguage(): ResolvedUiLanguage {
+  return useSyncExternalStore(subscribeLanguage, getIntlLocale, getIntlLocale);
 }
 
 /** Japanese source text is also the stable fallback key for untranslated UI. */
 export function tr(source: string, values?: Record<string, unknown>): string {
-  if (!i18n.isInitialized) return source;
-  return i18n.t(source, { defaultValue: source, ...values });
+  const text = catalogs.get(currentLanguage)?.get(source) || source;
+  if (!values) return text;
+  return text.replace(/\{\{(.+?)\}\}/g, (_, name: string) => String(values[name.trim()] ?? ""));
 }

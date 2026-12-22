@@ -1,4 +1,4 @@
-import { getIntlLocale, tr as uiText } from "@/i18n";
+import { tr as uiText, useUiLanguage } from "@/i18n";
 import {
   lazy,
   memo,
@@ -10,7 +10,6 @@ import {
   useCallback,
   type UIEvent,
 } from "react";
-import { useTranslation } from "react-i18next";
 import { useStore, displayName, shouldMaskStreamerAvatars, type Message } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { useCall } from "@/hooks/useCall";
@@ -115,8 +114,7 @@ function compareMessagesOldestFirst(left: Message, right: Message): number {
 }
 
 function ChatAreaBase() {
-  useTranslation();
-  const locale = getIntlLocale();
+  const locale = useUiLanguage();
   const activeChatId = useStore((s) => s.activeChatId);
   const chats = useStore((s) => s.chats);
   const chatMessagesSelector = useMemo(() => {

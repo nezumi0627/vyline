@@ -1,6 +1,5 @@
-import { tr as uiText } from "@/i18n";
+import { tr as uiText, useUiLanguage } from "@/i18n";
 import { lazy, memo, Suspense, useMemo, useState, useCallback, useRef, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import {
   useStore,
   displayName,
@@ -80,7 +79,6 @@ function buildPreviewMap(
   messages: ReturnType<typeof useStore.getState>["messages"],
   chats: Chat[],
   prev: Map<string, { text: string; time: number } | null>,
-  uiText: typeof import("@/i18n").tr,
 ): Map<string, { text: string; time: number } | null> {
   const previewForMessage = (m: (typeof messages)[number]): string => {
     if (m.messageState.startsWith("revoked")) {
@@ -153,7 +151,7 @@ function moveId(order: string[], fromId: string, toId: string): string[] {
 }
 
 function SidebarBase() {
-  const { t } = useTranslation();
+  const language = useUiLanguage();
   const chats = useStore((s) => s.chats);
   const messages = useStore((s) => s.messages);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
@@ -281,11 +279,8 @@ function SidebarBase() {
 
   const previewMapRef = useRef<Map<string, { text: string; time: number } | null>>(new Map());
   const previewMap = useMemo(
-    () =>
-      buildPreviewMap(messages, chats, previewMapRef.current, (key, values) =>
-        t(key, { defaultValue: key, ...values }),
-      ),
-    [messages, chats, t],
+    () => buildPreviewMap(messages, chats, previewMapRef.current),
+    [messages, chats, language],
   );
   useEffect(() => {
     previewMapRef.current = previewMap;

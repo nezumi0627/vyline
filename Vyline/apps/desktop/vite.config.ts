@@ -32,10 +32,8 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (/\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
-          if (/\/react-router(-dom)?\//.test(id)) return "vendor-router";
-          if (/\/(react-)?i18next\//.test(id)) return "vendor-i18n";
-          if (/\/(zustand|use-sync-external-store)\//.test(id)) return "vendor-state";
-          if (/\/(tailwind-merge|clsx)\//.test(id)) return "vendor-utils";
+          if (/\/zustand\//.test(id)) return "vendor-state";
+          if (/\/tailwind-merge\//.test(id)) return "vendor-utils";
           return undefined;
         },
       },

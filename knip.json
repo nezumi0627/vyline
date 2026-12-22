@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "bun": false,
-  "ignoreBinaries": ["lychee"],
+  "ignoreBinaries": ["check", "lychee"],
   "ignore": ["Vyline/packages/protocol/**", "tools/**", "Vyline/cloudflare/**", "examples/**"],
   "workspaces": {
     ".": {

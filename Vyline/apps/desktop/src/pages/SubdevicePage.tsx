@@ -1,6 +1,6 @@
 import { tr as uiText } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { navigate } from "@/lib/navigation";
 import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
 
@@ -12,11 +12,10 @@ const platform = /iPhone|iPad|iPod/i.test(navigator.userAgent)
     : "web";
 
 export function SubdevicePage() {
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("接続情報を確認しています…");
-  const pairingToken = params.get("pairing");
+  // 登録の後の navigate() で URL が変わっても、開いたときの値を使う
+  const [pairingToken] = useState(() => new URLSearchParams(window.location.search).get("pairing"));
   const savedToken = useMemo(() => localStorage.getItem(STORAGE_KEY), []);
   const setAccountId = useStore((s) => s.setAccountId);
 
@@ -47,7 +46,7 @@ export function SubdevicePage() {
     return () => {
       cancelled = true;
     };
-  }, [pairingToken, savedToken, navigate, setAccountId]);
+  }, [pairingToken, savedToken, setAccountId]);
 
   const complete = async () => {
     if (!pairingToken) return;

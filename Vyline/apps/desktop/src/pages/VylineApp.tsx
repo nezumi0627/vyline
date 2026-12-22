@@ -1,6 +1,6 @@
 import { tr as uiText } from "@/i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { navigate, Redirect } from "../lib/navigation.js";
 import { useAuthStore } from "../stores/authStore.js";
 import { useStore } from "../lib/store.js";
 import { useVylineSync } from "../hooks/useVylineSync.js";
@@ -36,7 +36,6 @@ export function VylineApp() {
   const openLogin = useAuthStore((s) => s.openLogin);
   const screen = useStore((s) => s.screen);
   const setScreen = useStore((s) => s.setScreen);
-  const navigate = useNavigate();
   const showUpdateNote = useStore((s) => s.showUpdateNote);
   const showManualWhatsNew = useStore((s) => s.showManualWhatsNew);
   const indexing = useStore((s) => s.indexing);
@@ -73,7 +72,7 @@ export function VylineApp() {
     if (screen !== "login") return;
     setScreen("hub");
     navigate("/login");
-  }, [screen, setScreen, navigate]);
+  }, [screen, setScreen]);
 
   useEffect(() => {
     if (!setupAccountId || !consented) return;
@@ -126,7 +125,7 @@ export function VylineApp() {
   }
 
   if (accounts.length === 0) {
-    return <Navigate to="/login" replace />;
+    return <Redirect to="/login" />;
   }
 
   // ログイン後・同意前は利用規約画面のみ（同意しない限りアプリは動作しない）

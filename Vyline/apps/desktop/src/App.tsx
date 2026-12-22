@@ -1,7 +1,7 @@
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { type ComponentType, lazy, Suspense } from "react";
+import { usePathname } from "./lib/navigation.js";
 import { VylineApp } from "./pages/VylineApp.js";
-import { useTranslation } from "react-i18next";
+import { useUiLanguage } from "./i18n/index.js";
 
 // VylineApp は起動時に必ずマウントされるルート (/*) なので lazy 化しない。
 // lazy にすると描画直前に chunk 取得・評価の直列フェーズが増え、計測で起動が悪化した。
@@ -29,22 +29,23 @@ const SquareDemoPage = import.meta.env.DEV
     )
   : null;
 
+const pages: Record<string, ComponentType> = {
+  ...(PrDemoPage ? { "/pr-demo": PrDemoPage } : {}),
+  ...(SquareDemoPage ? { "/square-demo": SquareDemoPage } : {}),
+  ...(UiCatalogPage ? { "/ui-catalog": UiCatalogPage } : {}),
+  "/login": LoginPage,
+  "/subdevice": SubdevicePage,
+};
+
 export function App() {
+  // 大文字小文字と末尾の / は区別しない
+  const Page = pages[usePathname().toLowerCase().replace(/\/+$/, "")] ?? VylineApp;
   // Subscribe once at the router root so non-hook leaf components also refresh
   // when the locale changes; active chat and draft stores are left untouched.
-  useTranslation();
+  useUiLanguage();
   return (
-    <BrowserRouter>
-      <Suspense fallback={null}>
-        <Routes>
-          {PrDemoPage ? <Route path="/pr-demo" element={<PrDemoPage />} /> : null}
-          {SquareDemoPage ? <Route path="/square-demo" element={<SquareDemoPage />} /> : null}
-          {UiCatalogPage ? <Route path="/ui-catalog" element={<UiCatalogPage />} /> : null}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/subdevice" element={<SubdevicePage />} />
-          <Route path="/*" element={<VylineApp />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    <Suspense fallback={null}>
+      <Page />
+    </Suspense>
   );
 }
