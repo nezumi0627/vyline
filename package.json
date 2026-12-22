@@ -48,6 +48,7 @@
     "vyline:call-test": "bun Vyline/backend/src/tools/callTest.ts",
     "vyline:sbc-extract": "bun Vyline/backend/src/tools/sbcBackupExtract.ts",
     "vyline:get-edited-json": "bun scripts/getEditedMessageJson.ts",
+    "test:e2e": "bun run --cwd Vyline/apps/desktop test:e2e",
     "test:media": "bun scripts/sendTestMediaBatch.ts",
     "test:api": "bun scripts/apiSmokeTest.ts",
     "update": "git submodule update --init --recursive && git pull --ff-only && bun install && bun run build",

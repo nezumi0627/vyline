@@ -15,7 +15,7 @@
       "entry": ["src/tools/*.ts", "src/**/*.test.ts", "src/**/*.fixture.ts"]
     },
     "Vyline/apps/desktop": {
-      "entry": ["scripts/*.ts", "src/**/*.test.{ts,tsx}"]
+      "entry": ["scripts/*.ts", "e2e/**/*.ts", "src/**/*.test.{ts,tsx}"]
     },
     "Vyline/packages/*": {
       "entry": ["src/**/*.test.ts"]
