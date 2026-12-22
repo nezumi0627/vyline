@@ -1062,5 +1062,14 @@
   "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "No matching key was found. Re-import your keys from LINE Desktop or log in again.",
   "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Couldn't verify the encryption key (key ID {{id}}). It will be rechecked after login.",
   "詳細": "Details",
-  "鍵 ID {{id}}": "Key ID {{id}}"
+  "鍵 ID {{id}}": "Key ID {{id}}",
+  "Vyline を開く": "Open Vyline",
+  "Vyline を終了": "Quit Vyline",
+  "Vyline {{version}} に更新": "Update to Vyline {{version}}",
+  "Vyline {{version}} を利用できます。トレイアイコンの右クリックから更新できます。": "Vyline {{version}} is available. Right-click the tray icon to update.",
+  "Vyline {{version}} に更新しています。終わると自動で起動し直します。": "Updating to Vyline {{version}}. It will restart automatically when finished.",
+  "Vyline {{version}} に更新しました。": "Updated to Vyline {{version}}.",
+  "更新を完了できませんでした。前の版をそのまま使えます。": "The update could not be completed. You can keep using the previous version.",
+  "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？": "Update to Vyline {{version}} {{channel}}? Vyline will close and restart automatically.",
+  "更新して再起動": "Update and restart"
 }

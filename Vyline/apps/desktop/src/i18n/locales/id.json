@@ -1060,5 +1060,14 @@
   "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Tidak ditemukan kunci yang cocok. Impor ulang kunci Anda dari LINE Desktop atau masuk lagi.",
   "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Kunci enkripsi tidak dapat diverifikasi (ID kunci {{id}}). Kunci akan diperiksa ulang setelah masuk.",
   "詳細": "Detail",
-  "鍵 ID {{id}}": "ID kunci {{id}}"
+  "鍵 ID {{id}}": "ID kunci {{id}}",
+  "Vyline を開く": "Buka Vyline",
+  "Vyline を終了": "Keluar dari Vyline",
+  "Vyline {{version}} に更新": "Perbarui ke Vyline {{version}}",
+  "Vyline {{version}} を利用できます。トレイアイコンの右クリックから更新できます。": "Vyline {{version}} tersedia. Klik kanan ikon baki untuk memperbarui.",
+  "Vyline {{version}} に更新しています。終わると自動で起動し直します。": "Memperbarui ke Vyline {{version}}. Aplikasi akan dimulai ulang otomatis setelah selesai.",
+  "Vyline {{version}} に更新しました。": "Telah diperbarui ke Vyline {{version}}.",
+  "更新を完了できませんでした。前の版をそのまま使えます。": "Pembaruan tidak dapat diselesaikan. Anda tetap dapat memakai versi sebelumnya.",
+  "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？": "Perbarui ke Vyline {{version}} {{channel}}? Vyline akan ditutup dan dimulai ulang otomatis.",
+  "更新して再起動": "Perbarui dan mulai ulang"
 }

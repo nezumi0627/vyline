@@ -1060,5 +1060,14 @@
   "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Nenhuma chave correspondente foi encontrada. Importe suas chaves novamente do LINE Desktop ou entre novamente.",
   "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Não foi possível verificar a chave de criptografia (ID da chave {{id}}). Ela será verificada novamente após o login.",
   "詳細": "Detalhes",
-  "鍵 ID {{id}}": "ID da chave {{id}}"
+  "鍵 ID {{id}}": "ID da chave {{id}}",
+  "Vyline を開く": "Abrir o Vyline",
+  "Vyline を終了": "Sair do Vyline",
+  "Vyline {{version}} に更新": "Atualizar para o Vyline {{version}}",
+  "Vyline {{version}} を利用できます。トレイアイコンの右クリックから更新できます。": "O Vyline {{version}} está disponível. Clique com o botão direito no ícone da bandeja para atualizar.",
+  "Vyline {{version}} に更新しています。終わると自動で起動し直します。": "Atualizando para o Vyline {{version}}. Ele será reiniciado automaticamente ao terminar.",
+  "Vyline {{version}} に更新しました。": "Atualizado para o Vyline {{version}}.",
+  "更新を完了できませんでした。前の版をそのまま使えます。": "Não foi possível concluir a atualização. Você pode continuar usando a versão anterior.",
+  "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？": "Atualizar para o Vyline {{version}} {{channel}}? O Vyline será fechado e reiniciado automaticamente.",
+  "更新して再起動": "Atualizar e reiniciar"
 }

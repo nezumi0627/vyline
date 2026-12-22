@@ -1,6 +1,6 @@
 # Windowsで使い始める
 
-最終更新: 2026-11-23
+最終更新: 2026-12-22
 
 安定版 **1.2.4** の手順です。
 Windows x64向けのSetupとポータブルZIPを公開しています。
@@ -19,6 +19,8 @@ SHA-256は[SHA256SUMS.txt](https://github.com/nezumi0627/vyline/releases/downloa
 ```powershell
 Get-FileHash .\VylineSetup-1.2.4.exe -Algorithm SHA256
 ```
+
+1.2.4 より後の版では、起動中は通知領域にVylineのアイコンが出ます。クリックで画面を開き、右クリックのメニューから更新の確認と終了ができます。
 
 ## インストールせず使う
 

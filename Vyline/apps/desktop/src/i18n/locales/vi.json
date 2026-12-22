@@ -1060,5 +1060,14 @@
   "一致する鍵が見つかりませんでした。LINE Desktop から鍵を再取り込みするか、再ログインしてください。": "Không tìm thấy khóa nào khớp. Hãy nhập lại khóa từ LINE Desktop hoặc đăng nhập lại.",
   "暗号化鍵を確認できませんでした（鍵 ID {{id}}）。ログイン後に再確認します。": "Không thể xác minh khóa mã hóa (ID khóa {{id}}). Khóa sẽ được kiểm tra lại sau khi đăng nhập.",
   "詳細": "Chi tiết",
-  "鍵 ID {{id}}": "ID khóa {{id}}"
+  "鍵 ID {{id}}": "ID khóa {{id}}",
+  "Vyline を開く": "Mở Vyline",
+  "Vyline を終了": "Thoát Vyline",
+  "Vyline {{version}} に更新": "Cập nhật lên Vyline {{version}}",
+  "Vyline {{version}} を利用できます。トレイアイコンの右クリックから更新できます。": "Đã có Vyline {{version}}. Nhấp chuột phải vào biểu tượng ở khay hệ thống để cập nhật.",
+  "Vyline {{version}} に更新しています。終わると自動で起動し直します。": "Đang cập nhật lên Vyline {{version}}. Ứng dụng sẽ tự khởi động lại khi hoàn tất.",
+  "Vyline {{version}} に更新しました。": "Đã cập nhật lên Vyline {{version}}.",
+  "更新を完了できませんでした。前の版をそのまま使えます。": "Không thể hoàn tất cập nhật. Bạn vẫn có thể dùng phiên bản trước.",
+  "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？": "Cập nhật lên Vyline {{version}} {{channel}}? Vyline sẽ tự đóng và khởi động lại.",
+  "更新して再起動": "Cập nhật và khởi động lại"
 }
