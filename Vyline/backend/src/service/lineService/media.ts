@@ -19,6 +19,7 @@ import {
   ensureE2EEIdentityCached,
   groupKeyWarm,
   groupKeyWarmFailed,
+  hasUnreadableKeyRow,
 } from "./e2ee.js";
 import { fetchMessageBoxesCached } from "./chatCache.js";
 
@@ -390,7 +391,7 @@ export async function fetchMessageMedia(
     } catch (err) {
       // E2EE に失敗していてグループ鍵がある場合のみ鍵クリアしてリトライ
       // プレーン OBS 失敗のみの場合はリトライ不要（サーバ側の問題）
-      if (gk != null && e2eeFailed) {
+      if (gk != null && e2eeFailed && !(await hasUnreadableKeyRow(client, found))) {
         await client.base.storage.delete(`e2eeGroupKeys:${chatMid}`).catch(() => undefined);
         await client.base.storage.delete(`e2eeGroupKeys:${chatMid}:${gk}`).catch(() => undefined);
         const e2eeKey = e2eeChatCacheKey(accountId, chatMid);

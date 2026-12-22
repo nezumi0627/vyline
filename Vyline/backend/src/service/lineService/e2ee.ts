@@ -228,6 +228,25 @@ async function decryptViaLetterSealingOrProtocol(
   }
 }
 
+/**
+ * グループの復号で読む自己鍵・相手鍵のピンの行が、保存用の鍵の問題で読めないか。
+ * 復号の失敗が E2EE の認証失敗に見えるため、グループ鍵を捨てる前に区別する。
+ */
+export async function hasUnreadableKeyRow(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  msg: any,
+): Promise<boolean> {
+  const { storage, profile } = client.base;
+  try {
+    await storage.get(`e2eeKeys:${chunkKeyId(msg?.chunks?.[3])}`);
+    await storage.get(`e2eeKeys:${profile?.mid}`);
+    await storage.get(`e2eePeerPins:${msg?.from}`);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export async function decryptE2EEMessageSafe(
   client: NonNullable<ReturnType<typeof getClient>>,
   accountId: string,
@@ -302,6 +321,14 @@ export async function decryptE2EEMessageSafe(
       return msg;
     }
     if (!isAuthFail) throw firstErr;
+    if (isGroupLike && (await hasUnreadableKeyRow(client, msg))) {
+      decryptRetryPoisoned.set(poisonKey, true);
+      log.warn(
+        { accountId, chatMid, msgId: String(msg.id) },
+        "stored key row is unreadable — keeping group keys",
+      );
+      return msg;
+    }
 
     const peerMid = isSelf ? String(msg.to ?? chatMid) : String(msg.from ?? chatMid);
     const peerKeyId = isSelf ? receiverKeyId : senderKeyId;

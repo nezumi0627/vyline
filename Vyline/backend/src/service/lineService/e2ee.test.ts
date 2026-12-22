@@ -57,7 +57,12 @@ function int4(v: number): Buffer {
 }
 
 /** letterSealing.ts と同じ手順でグループ向け chunks を組み立てる (specVersion=2, text) */
-function encryptGroupText(chatMid: string, senderKey: SelfKey, text: string): Buffer[] {
+function encryptGroupText(
+  chatMid: string,
+  senderKey: SelfKey,
+  text: string,
+  from = MY_MID,
+): Buffer[] {
   const salt = randomBytes(16);
   const nonce = randomBytes(12);
   const shared = letterSealingSharedSecret(
@@ -65,7 +70,7 @@ function encryptGroupText(chatMid: string, senderKey: SelfKey, text: string): Bu
     Buffer.from(senderKey.pubKey, "base64"),
   );
   const gcmKey = sha256Concat(Buffer.from(shared), salt, "Key");
-  const aad = letterSealingAAD(chatMid, MY_MID, senderKey.keyId, GROUP_KEY_ID, 2, 0);
+  const aad = letterSealingAAD(chatMid, from, senderKey.keyId, GROUP_KEY_ID, 2, 0);
   const cipher = createCipheriv("aes-256-gcm", gcmKey, nonce);
   cipher.setAAD(aad);
   const enc = Buffer.concat([
@@ -184,6 +189,33 @@ describe("decryptE2EEMessageSafe — group self history", () => {
     expect(b.text).toBe("second");
     expect(writes.filter((k) => k.includes(`e2eeKeys:${MY_MID}`))).toEqual([]);
     expect(store.get(`e2eeKeys:${MY_MID}`)).toBe(JSON.stringify(KEY11));
+  });
+
+  test.each([
+    ["self key", MY_MID, `e2eeKeys:${KEY7.keyId}`],
+    ["peer pin", PEER_MID, `e2eePeerPins:${PEER_MID}`],
+  ])("an unreadable %s does not discard readable group keys", async (name, from, unreadable) => {
+    const { client, store } = makeClient({ peerKeys: new Map([[KEY7.keyId, KEY7.pubKey]]) });
+    const chatMid = `ce2eetest-${name}`;
+    seedGroupSelfKeys(store, chatMid, [KEY7]);
+    const groupKeyRow = `e2eeGroupKeys:${chatMid}:${GROUP_KEY_ID}`;
+    const { storage } = (client as { base: { storage: { get(k: string): Promise<unknown> } } })
+      .base;
+    const get = storage.get;
+    storage.get = (k) =>
+      k === unreadable
+        ? Promise.reject(new Error("stored protocol value could not be decrypted"))
+        : get(k);
+    const msg = {
+      id: "m-unreadable",
+      from,
+      to: chatMid,
+      contentType: "NONE",
+      contentMetadata: {},
+      chunks: encryptGroupText(chatMid, KEY7, "secret", from),
+    };
+    expect(await decryptE2EEMessageSafe(client, "acct1", chatMid, msg)).toBe(msg);
+    expect(store.has(groupKeyRow)).toBe(true);
   });
 
   test("message without chunks passes through untouched", async () => {

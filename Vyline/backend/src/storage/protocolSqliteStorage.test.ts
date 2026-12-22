@@ -90,6 +90,33 @@ test("a tampered encrypted row fails closed instead of returning garbage", async
   await expect(storage.get("tamper-me")).rejects.toThrow("could not be decrypted");
 });
 
+test("an unreadable group key is kept, and only replaced by a new one", async () => {
+  const { sqlite } = await import("./sqlite.js");
+  const storage = new ProtocolSqliteStorage(accountId, storagePath);
+  const unreadable = `enc:v1:${Buffer.alloc(64).toString("base64")}`;
+  const keys = ["e2eeGroupKeys:c1", "e2eeGroupKeys:c1:7", "e2eePublicKeys:peer:u1:7"];
+  const rawValue = (key: string) =>
+    sqlite
+      .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+      .get(accountId, key) as { value: string } | null;
+  for (const key of keys) {
+    await storage.set(key, "old");
+    sqlite
+      .query("UPDATE protocol_kv SET value=? WHERE account_id=? AND key=?")
+      .run(unreadable, accountId, key);
+    expect(await storage.get(key)).toBeUndefined();
+  }
+  await storage.delete("e2eeGroupKeys:c1");
+  await storage.delete("e2eeGroupKeys:c1:7");
+  expect(rawValue("e2eeGroupKeys:c1")?.value).toBe(unreadable);
+  expect(rawValue("e2eeGroupKeys:c1:7")?.value).toBe(unreadable);
+
+  await storage.set("e2eeGroupKeys:c1:7", "fetched");
+  expect(await storage.get("e2eeGroupKeys:c1:7")).toBe("fetched");
+  await storage.delete("e2eeGroupKeys:c1:7");
+  expect(rawValue("e2eeGroupKeys:c1:7")).toBeNull();
+});
+
 test("legacy protocol.json refreshTokenEncrypted imports as refreshToken", async () => {
   const { encryptValue } = await import("./storageKey.js");
   const legacyPath = join(dataDir, "storage-refresh-encrypted.json");

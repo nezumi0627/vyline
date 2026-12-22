@@ -10,6 +10,14 @@ const log = childLogger("protocolSqliteStorage");
 
 type ProtocolValue = Storage["Value"];
 
+const GROUP_KEY_PREFIX = "e2eeGroupKeys:";
+const PUBLIC_KEY_PREFIX = "e2eePublicKeys:";
+
+/** Caches that callers fetch from LINE again when they are missing. */
+function isRefetchable(key: string): boolean {
+  return key.startsWith(GROUP_KEY_PREFIX) || key.startsWith(PUBLIC_KEY_PREFIX);
+}
+
 function ensureSchema(): void {
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS protocol_kv (
@@ -99,7 +107,16 @@ export class ProtocolSqliteStorage implements BaseStorage {
       .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
       .get(this.accountId, key) as { value: string } | null;
     if (!row) return undefined;
-    const plaintext = await decryptStoredValue(row.value);
+    let plaintext: string;
+    try {
+      plaintext = await decryptStoredValue(row.value);
+    } catch (err) {
+      // Report an unreadable cache as missing so it is fetched again; the
+      // row is only replaced once that succeeds.
+      if (!isRefetchable(key)) throw err;
+      log.debug({ err, key }, "cached key is unreadable; treating it as missing");
+      return undefined;
+    }
     // Lazy migration: a legacy plaintext row is re-encrypted on first read
     // so old installs converge to encrypted storage without re-login.
     // Best effort: the value is already readable, so a failed re-encrypt
@@ -127,8 +144,25 @@ export class ProtocolSqliteStorage implements BaseStorage {
       .run(this.accountId, key, await encryptValue(serialized));
   }
 
+  /**
+   * Delete a row. An unreadable group key is kept: callers delete it as a
+   * bad E2EE key, but the storage key is the problem, and LINE may not
+   * hand the group key out again.
+   */
   async delete(key: Storage["Key"]): Promise<void> {
     await ensureLegacyImported(this.accountId, this.legacyPath);
+    if (key.startsWith(GROUP_KEY_PREFIX)) {
+      const row = sqlite
+        .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
+        .get(this.accountId, key) as { value: string } | null;
+      if (!row) return;
+      try {
+        await decryptStoredValue(row.value);
+      } catch (err) {
+        log.warn({ err, key }, "group key is unreadable with the current storage key; keeping it");
+        return;
+      }
+    }
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=? AND key=?").run(this.accountId, key);
   }
 
