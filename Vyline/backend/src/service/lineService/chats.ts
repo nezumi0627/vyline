@@ -906,7 +906,9 @@ async function fetchChatsInner(accountId: string, opts?: { light?: boolean }): P
   // upsertChats は復元名・種別・最新履歴を保持するため、ここでディスク順を正本にして
   // live-only の left / official / profile 情報だけ重ねる。
   const liveByMid = new Map(result.map((chat) => [chat.mid, chat]));
-  const mergedResult = (await getStoredChats(accountId)).map((stored) => {
+  // 並びと新しい行は保存後から取る。比べる相手は、いまの保存で上書きされる前の行。
+  const mergedResult = (await getStoredChats(accountId)).map((saved) => {
+    const stored = storedChatsByMid.get(saved.mid) ?? saved;
     const live = liveByMid.get(stored.mid);
     if (!live) return stored;
     const storedTime = stored.lastMessageTime ?? 0;
