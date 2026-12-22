@@ -721,10 +721,19 @@ html.vy-compact .vy-chat-messages .mt-0\.5 {
   .vy-chat-pane header {
     padding-left: 0.5rem;
     padding-right: 0.5rem;
+    gap: 0.25rem;
   }
 
   .vy-chat-pane header > button:first-child {
     flex: 0 0 auto;
+  }
+}
+
+/* Narrow screens: hide the video-call button so the chat title stays readable.
+   Voice call, search and menu stay visible; video calling itself is unchanged. */
+@media (max-width: 640px) {
+  .vy-header-video-call {
+    display: none;
   }
 }
 
