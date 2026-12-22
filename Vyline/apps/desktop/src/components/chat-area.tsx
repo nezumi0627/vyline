@@ -1053,14 +1053,14 @@ function ChatAreaBase() {
                   type="button"
                   onClick={requestOlderMessages}
                   disabled={olderState.loading}
-                  className="rounded-xl bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--vy-text-dim)] transition-colors hover:text-[var(--vy-text)] disabled:cursor-wait disabled:opacity-70"
+                  className="rounded-xl bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--vy-text)] transition-colors disabled:cursor-wait disabled:opacity-70 disabled:cursor-wait disabled:opacity-70"
                 >
                   {olderState.loading
                     ? uiText("過去のメッセージを読み込み中…")
                     : uiText("↑ 過去のメッセージを読み込む")}
                 </button>
               ) : (
-                <span className="rounded-xl bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--vy-text-dim)]">
+                <span className="rounded-xl bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--vy-text)]">
                   {chat.type === "group"
                     ? uiText("▲ ここがトークの一番上です")
                     : uiText("▲ ここから会話が始まります")}
