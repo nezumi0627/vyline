@@ -217,25 +217,21 @@ export function ensureRelationalChatSchema(): void {
   }
   // FTS5 trigram index makes substring search independent of loaded UI pages.
   // Keep it additive and tolerate SQLite builds that omit FTS5.
+  // NOTE: the per-row triggers are intentionally NOT created anymore.
+  // FTS5 virtual tables cannot index account_id/chat_mid/message_id, so the
+  // DELETE inside the trigger scanned the whole FTS table for every single
+  // updated row (measured: ~40ms per changed message at 25,000 indexed rows;
+  // a 5,000-message re-import took ~93s). FTS maintenance is done explicitly
+  // in batched form by syncChatMessagesFts() from writeStoredMessages, and
+  // by deleteStoredMessage for hard deletes.
   try {
     sqlite.exec(`
       CREATE VIRTUAL TABLE IF NOT EXISTS chat_messages_fts_v1 USING fts5(
         account_id UNINDEXED, chat_mid UNINDEXED, message_id UNINDEXED, text, tokenize='trigram'
       );
-      CREATE TRIGGER IF NOT EXISTS chat_messages_fts_v1_insert AFTER INSERT ON chat_messages_v2 BEGIN
-        INSERT INTO chat_messages_fts_v1(account_id,chat_mid,message_id,text)
-          VALUES (new.account_id,new.chat_mid,new.message_id,new.text);
-      END;
-      CREATE TRIGGER IF NOT EXISTS chat_messages_fts_v1_delete AFTER DELETE ON chat_messages_v2 BEGIN
-        DELETE FROM chat_messages_fts_v1 WHERE account_id=old.account_id
-          AND chat_mid=old.chat_mid AND message_id=old.message_id;
-      END;
-      CREATE TRIGGER IF NOT EXISTS chat_messages_fts_v1_update AFTER UPDATE OF text ON chat_messages_v2 BEGIN
-        DELETE FROM chat_messages_fts_v1 WHERE account_id=old.account_id
-          AND chat_mid=old.chat_mid AND message_id=old.message_id;
-        INSERT INTO chat_messages_fts_v1(account_id,chat_mid,message_id,text)
-          VALUES (new.account_id,new.chat_mid,new.message_id,new.text);
-      END;
+      DROP TRIGGER IF EXISTS chat_messages_fts_v1_insert;
+      DROP TRIGGER IF EXISTS chat_messages_fts_v1_delete;
+      DROP TRIGGER IF EXISTS chat_messages_fts_v1_update;
     `);
     migrateOnce("chat-message-fts-trigram-v1", () => {
       sqlite.exec(`INSERT INTO chat_messages_fts_v1(account_id,chat_mid,message_id,text)
@@ -559,6 +555,33 @@ function writeVariant(
 }
 
 /** Batch writer: relation state is preloaded once per batch instead of per message. */
+/**
+ * FTS5 trigram index のチャンク単位メンテナンス。writeStoredMessages から呼ぶ。
+ * DELETE は FTS 全表走査になるため、行ごとではなくチャンク（最大 2,000件）
+ * あたり1回にまとめる。INSERT-SELECT は書き込み直後の main 行から読むので、
+ * トリガが行っていた内容（NULL text を含む）と等価になる。
+ * FTS5 が使えない SQLite では messageFtsReady が false なので何もしない
+ * （検索は LIKE フォールバックが担う）。
+ */
+function syncChatMessagesFts(accountId: string, chatMid: string, messageIds: string[]): void {
+  if (!messageFtsReady || !messageIds.length) return;
+  for (const ids of chunkStrings([...new Set(messageIds)])) {
+    const placeholders = ids.map(() => "?").join(",");
+    sqlite
+      .query(
+        `DELETE FROM chat_messages_fts_v1 WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`,
+      )
+      .run(accountId, chatMid, ...ids);
+    sqlite
+      .query(
+        `INSERT INTO chat_messages_fts_v1(account_id,chat_mid,message_id,text)
+        SELECT account_id,chat_mid,message_id,text FROM chat_messages_v2
+        WHERE account_id=? AND chat_mid=? AND message_id IN (${placeholders})`,
+      )
+      .run(accountId, chatMid, ...ids);
+  }
+}
+
 export function writeStoredMessages(
   accountId: string,
   chatMid: string,
@@ -599,6 +622,7 @@ export function writeStoredMessages(
         }
       }
     }
+    syncChatMessagesFts(accountId, chatMid, ids);
   }
 }
 
@@ -667,6 +691,12 @@ export function deleteStoredMessage(accountId: string, chatMid: string, messageI
   ]) {
     sqlite
       .query(`DELETE FROM ${table} WHERE account_id=? AND chat_mid=? AND message_id=?`)
+      .run(accountId, chatMid, messageId);
+  }
+  // FTS 行単位トリガを廃止したため、ここで明示的に消す（単発削除のみの経路）。
+  if (messageFtsReady) {
+    sqlite
+      .query("DELETE FROM chat_messages_fts_v1 WHERE account_id=? AND chat_mid=? AND message_id=?")
       .run(accountId, chatMid, messageId);
   }
 }
