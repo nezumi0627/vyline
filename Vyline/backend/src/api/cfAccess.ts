@@ -67,6 +67,9 @@ function loadState(): CfAccessState {
 
 const state = loadState();
 
+/** 全リクエスト (/healthz を除く) の Access JWT をバックエンドで検証しているか。 */
+export const IS_CF_ACCESS_ENABLED = state.kind === "enabled";
+
 /**
  * S-01: コンテナデプロイで Access 未設定・設定不備のまま起動しない。
  * ローカル実行 (マーカーなし) では何もしない。

@@ -483,6 +483,8 @@ export default {
     const local = address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
     const headers = new Headers(req.headers);
     headers.set("x-vyline-local-request", local ? "1" : "0");
+    // requestIP は複製した Request では引けないため、ここで求めた値を渡す。
+    headers.set("x-vyline-remote-address", address);
     const request = new Request(req, { headers });
     const url = new URL(request.url);
     const m = url.pathname.match(/^\/line\/([^/]+)\/call\/ws$/);
