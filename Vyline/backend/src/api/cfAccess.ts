@@ -14,6 +14,12 @@
  *   指定されても JWKS の取得と iss の照合は https で行う (平文で
  *   署名鍵を取得すると経路上の第三者に鍵を差し替えられ、検証
  *   そのものが無効化されるため)。
+ *
+ * S-01 (fail-closed 公開デプロイ): コンテナ実行を示すマーカー
+ * (VYLINE_CONTAINER=1。Cloudflare Worker / Render プリセットが設定)
+ * がある場合、Access の両変数なしでは起動拒否 (assertContainerAccessConfigured)
+ * かつ全リクエストを 503 にする。誤設定ひとつで /auth/token/:id を含む
+ * 全 API が無認証で公開されるのを、構造上防ぐ。
  */
 import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from "node:crypto";
 import type { Context, Next } from "hono";
@@ -27,18 +33,60 @@ interface CfAccessConfig {
 type CfAccessState =
   | { kind: "disabled" }
   | { kind: "misconfigured" }
+  | { kind: "containerWithoutAccess" }
   | { kind: "enabled"; config: CfAccessConfig };
 
-function loadState(): CfAccessState {
-  const rawDomain = process.env.VYLINE_CF_ACCESS_TEAM_DOMAIN?.trim() ?? "";
-  const audience = process.env.VYLINE_CF_ACCESS_AUD?.trim() ?? "";
-  if (!rawDomain && !audience) return { kind: "disabled" };
+/** コンテナ実行 (公開デプロイ) を示すマーカー。Worker / Render プリセットが設定する。 */
+export const IS_CONTAINER_DEPLOYMENT = process.env.VYLINE_CONTAINER === "1";
+
+export interface CfAccessEnvInput {
+  teamDomain: string;
+  audience: string;
+  container: boolean;
+}
+
+/** 環境変数の組み合わせから状態を決める純粋関数 (テスト用に分離)。 */
+export function resolveCfAccessState(input: CfAccessEnvInput): CfAccessState {
+  const rawDomain = input.teamDomain.trim();
+  const audience = input.audience.trim();
+  if (!rawDomain && !audience) {
+    return input.container ? { kind: "containerWithoutAccess" } : { kind: "disabled" };
+  }
   if (!rawDomain || !audience) return { kind: "misconfigured" };
   const host = rawDomain.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   return { kind: "enabled", config: { teamDomain: `https://${host}`, audience } };
 }
 
+function loadState(): CfAccessState {
+  return resolveCfAccessState({
+    teamDomain: process.env.VYLINE_CF_ACCESS_TEAM_DOMAIN ?? "",
+    audience: process.env.VYLINE_CF_ACCESS_AUD ?? "",
+    container: IS_CONTAINER_DEPLOYMENT,
+  });
+}
+
 const state = loadState();
+
+/**
+ * S-01: コンテナデプロイで Access 未設定・設定不備のまま起動しない。
+ * ローカル実行 (マーカーなし) では何もしない。
+ */
+export function assertContainerAccessConfigured(): void {
+  if (state.kind === "containerWithoutAccess") {
+    throw new Error(
+      "VYLINE_CONTAINER=1 is set but VYLINE_CF_ACCESS_TEAM_DOMAIN and " +
+        "VYLINE_CF_ACCESS_AUD are not both set; refusing to start a publicly " +
+        "reachable backend without Cloudflare Access verification. Set both " +
+        "variables (Cloudflare Access application) or unset VYLINE_CONTAINER.",
+    );
+  }
+  if (state.kind === "misconfigured") {
+    throw new Error(
+      "Only one of VYLINE_CF_ACCESS_TEAM_DOMAIN / VYLINE_CF_ACCESS_AUD is set; " +
+        "set both or neither.",
+    );
+  }
+}
 
 interface Jwk extends JsonWebKey {
   kid?: string;
@@ -109,6 +157,9 @@ function rejection(status: number, error: string): Response {
  */
 export async function checkCfAccess(req: Request): Promise<Response | null> {
   if (state.kind === "disabled") return null;
+  if (state.kind === "containerWithoutAccess") {
+    return rejection(503, "cloudflare access is not configured for this deployment");
+  }
   if (state.kind === "misconfigured") {
     return rejection(503, "cloudflare access is not fully configured");
   }

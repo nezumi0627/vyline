@@ -20,7 +20,7 @@ import { debugRouter } from "./api/debug.js";
 import { cdnRouter } from "./api/cdn.js";
 import { publicRouter } from "./api/public.js";
 import { mcpRouter } from "./api/mcp.js";
-import { checkCfAccess, requireCfAccess } from "./api/cfAccess.js";
+import { checkCfAccess, assertContainerAccessConfigured, requireCfAccess } from "./api/cfAccess.js";
 import { lineOpenApiSpec } from "./api/openapi.line.js";
 import { getClient, restoreAllSessions } from "./line/clientManager.js";
 import { initVylineProfile } from "./vyline/profileBridge.js";
@@ -61,6 +61,10 @@ setInterval(() => {
   void maintainCallRecordings().catch(() => undefined);
 }, 60_000).unref();
 
+// S-01: 公開デプロイ (VYLINE_CONTAINER=1) で Cloudflare Access 未設定の
+// まま起動しない。ローカル実行では何もしない。
+assertContainerAccessConfigured();
+
 const PORT = Number(process.env.PORT ?? 3001);
 const MAX_REQUEST_BODY_BYTES = Number(
   process.env.VYLINE_MAX_REQUEST_BODY_BYTES ??
@@ -69,8 +73,10 @@ const MAX_REQUEST_BODY_BYTES = Number(
 );
 const HOST = LAN_ACCESS ? "0.0.0.0" : (process.env.VYLINE_HOST ?? "127.0.0.1");
 if (LAN_ACCESS) {
+  // S-01: LAN_ACCESS は env だけでなく非 loopback bind からも推論される
+  // (lanSubdeviceAuth.ts)。文言は従来のまま。
   logger.warn(
-    "VYLINE_LAN_ACCESS=true: Vyline listens on all interfaces over plaintext HTTP. " +
+    "Vyline listens on all interfaces over plaintext HTTP. " +
       "Session tokens and message content can be read by anyone on the same network. " +
       "Prefer Tailscale or a TLS-terminating reverse proxy for remote access.",
   );

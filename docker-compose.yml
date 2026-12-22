@@ -11,6 +11,11 @@ services:
       - ./storage:/app/storage
     environment:
       - VYLINE_HOST=0.0.0.0
+      # S-01: 既定 false は明示の選択。コンテナ内では公開ポート経由の
+      # トラフィックが Docker ゲートウェイ IP で届くため、ホスト由来の
+      # LAN モード推論はここでは適用しない。LAN に出す場合
+      # (VYLINE_BIND_ADDRESS=0.0.0.0) は VYLINE_LAN_ACCESS=true も併せて
+      # 設定すること (docs/deployment/docker.md 参照)。
       - VYLINE_LAN_ACCESS=${VYLINE_LAN_ACCESS:-false}
       - PORT=3000
       - VYLINE_DATA_DIR=/app/data

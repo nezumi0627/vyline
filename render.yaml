@@ -3,6 +3,9 @@
 # edge (its management API can install plugins, which execute code with
 # the backend's privileges). Only use this preset together with
 # Cloudflare Access / Tunnel in front. See docs/deployment/paas.md.
+# S-01: VYLINE_CONTAINER=1 により、VYLINE_CF_ACCESS_TEAM_DOMAIN と
+# VYLINE_CF_ACCESS_AUD の両方が Render の環境変数に未設定だとバックエンド
+# は起動しない (fail-closed)。デプロイ前に両変数を設定すること。
 # Vyline on Render (Blueprint) — "Deploy to Render" reads this file.
 # One persistent disk holds everything: the storage env vars fold the
 # image's /app/storage tree into the disk mounted at /app/data.
@@ -15,6 +18,8 @@ services:
     region: singapore
     healthCheckPath: /healthz
     envVars:
+      - key: VYLINE_CONTAINER
+        value: "1"
       - key: VYLINE_STORAGE_DIR
         value: /app/data/storage
       - key: VYLINE_CDN_CACHE_DIR

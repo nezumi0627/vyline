@@ -17,10 +17,12 @@ import { removeSubscriptionsByInstallationHash } from "../push/pushStore.js";
 
 export const subdeviceRouter = new Hono();
 
+import { isLanAccessActive } from "./lanSubdeviceAuth.js";
+
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
 function isLanAccessEnabled() {
-  return process.env.VYLINE_LAN_ACCESS === "true";
+  return isLanAccessActive();
 }
 
 function canManageSubdevices(c: Context) {

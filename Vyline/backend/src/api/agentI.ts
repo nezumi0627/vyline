@@ -11,12 +11,13 @@ import {
   type AgentIHistoryItem,
 } from "../service/agentIService.js";
 import { getSubdeviceSession } from "../storage/subdeviceStore.js";
+import { isLanAccessActive } from "./lanSubdeviceAuth.js";
 
 export const agentIRouter = new Hono();
 const log = childLogger("bff:agent-i");
 
 function isLanAccessEnabled() {
-  return process.env.VYLINE_LAN_ACCESS === "true";
+  return isLanAccessActive();
 }
 
 function accountIdFromPath(path: string): string {

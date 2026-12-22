@@ -40,6 +40,7 @@ import {
   saveToken,
 } from "../storage/tokenStore.js";
 import { getSubdeviceSession } from "../storage/subdeviceStore.js";
+import { isLanAccessActive } from "./lanSubdeviceAuth.js";
 import { clearRegisteredAccountCaches } from "../service/lineService/cache.js";
 import {
   describeWindowsLineTokenInventory,
@@ -440,7 +441,7 @@ authRouter.post("/switch/:id", async (c) => {
 // 割り当てられたアカウント分だけに絞る (#432)。undefined は絞り込み不要
 // （ローカルリクエスト / LAN無効）、null は対応するデバイスが無い（空で返す）。
 async function subdeviceListScope(c: Context): Promise<string | null | undefined> {
-  if (process.env.VYLINE_LAN_ACCESS !== "true") return undefined;
+  if (!isLanAccessActive()) return undefined;
   if (c.req.header("x-vyline-local-request") === "1") return undefined;
   const auth = c.req.header("authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
