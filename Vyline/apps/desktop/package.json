@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "bun ./node_modules/vite/bin/vite.js",
-    "build": "tsc -b && vite build",
+    "build": "bun check && vite build",
     "preview": "vite preview",
-    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc --noEmit -p e2e",
+    "typecheck": "bun check && bun check -p e2e",
     "test:e2e": "playwright test -c e2e",
     "pr:video": "bun scripts/record-pr-video-openscreen.ts",
     "pr:video:openscreen": "bun scripts/record-pr-video-openscreen.ts",
@@ -33,7 +33,6 @@
     "autoprefixer": "^10.4.21",
     "postcss": "^8.5.23",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.8.3",
     "vite": "^8.4.5"
   }
 }
