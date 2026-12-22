@@ -17,12 +17,19 @@
  *
  * S-01 (fail-closed 公開デプロイ): コンテナ実行を示すマーカー
  * (VYLINE_CONTAINER=1。Cloudflare Worker / Render プリセットが設定)
- * がある場合、Access の両変数なしでは起動拒否 (assertContainerAccessConfigured)
- * かつ全リクエストを 503 にする。誤設定ひとつで /auth/token/:id を含む
- * 全 API が無認証で公開されるのを、構造上防ぐ。
+ * がある場合、Access の両変数か VYLINE_JWT_* なしでは起動拒否
+ * (assertContainerAccessConfigured) かつ全リクエストを 503 にする。
+ * 誤設定ひとつで /auth/token/:id を含む全 API が無認証で公開されるのを、
+ * 構造上防ぐ。
+ *
+ * Cloudflare Access 以外の認証プロキシでは、代わりに VYLINE_JWT_* の
+ * 検証 (proxyJwt.ts) を同じ場所で行う。両方を設定したら起動しない
+ * (cf-connecting-ip を信じてよいのは Access を通ったときだけのため)。
  */
-import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from "node:crypto";
 import type { Context, Next } from "hono";
+import { createJwtVerifier, isAllowedIdentity, resolveProxyJwtState } from "./proxyJwt.js";
+
+export { isForcedJwksRefetchAllowed } from "./proxyJwt.js";
 
 interface CfAccessConfig {
   /** 常に https://<host> 形式へ正規化したチームドメイン */
@@ -66,21 +73,42 @@ function loadState(): CfAccessState {
 }
 
 const state = loadState();
+const proxyJwt = resolveProxyJwtState(process.env);
 
-/** 全リクエスト (/healthz を除く) の Access JWT をバックエンドで検証しているか。 */
+const verifyAccessJwt =
+  state.kind === "enabled" &&
+  createJwtVerifier({
+    issuer: state.config.teamDomain,
+    audience: state.config.audience,
+    algorithms: ["RS256"],
+    jwksUrl: `${state.config.teamDomain}/cdn-cgi/access/certs`,
+    redirect: "follow",
+  });
+
+const verifyProxyJwt =
+  proxyJwt.kind === "enabled" &&
+  createJwtVerifier({ ...proxyJwt.config, algorithms: ["RS256", "ES256"] });
+
+/**
+ * 全リクエスト (/healthz を除く) の Access JWT をバックエンドで検証しているか。
+ * 汎用の VYLINE_JWT_* では false のまま (cf-connecting-ip を信じない)。
+ */
 export const IS_CF_ACCESS_ENABLED = state.kind === "enabled";
 
 /**
- * S-01: コンテナデプロイで Access 未設定・設定不備のまま起動しない。
- * ローカル実行 (マーカーなし) では何もしない。
+ * S-01: コンテナデプロイで Access も VYLINE_JWT_* も未設定のまま起動しない。
+ * 設定の不備は、ローカル実行 (マーカーなし) でも起動しない。
  */
 export function assertContainerAccessConfigured(): void {
+  if (proxyJwt.kind === "misconfigured") throw new Error(proxyJwt.reason);
+  if (proxyJwt.kind === "enabled") return;
   if (state.kind === "containerWithoutAccess") {
     throw new Error(
       "VYLINE_CONTAINER=1 is set but VYLINE_CF_ACCESS_TEAM_DOMAIN and " +
         "VYLINE_CF_ACCESS_AUD are not both set; refusing to start a publicly " +
         "reachable backend without Cloudflare Access verification. Set both " +
-        "variables (Cloudflare Access application) or unset VYLINE_CONTAINER.",
+        "variables (Cloudflare Access application), set VYLINE_JWT_* for another " +
+        "authenticating proxy, or unset VYLINE_CONTAINER.",
     );
   }
   if (state.kind === "misconfigured") {
@@ -91,112 +119,35 @@ export function assertContainerAccessConfigured(): void {
   }
 }
 
-interface Jwk extends JsonWebKey {
-  kid?: string;
-}
-
-let jwksCache: { keys: Jwk[]; fetchedAt: number } | null = null;
-const JWKS_TTL_MS = 10 * 60 * 1000;
-
-// S-04: JWKS 取得のタイムアウト (5秒)。タイムアウトなしでは取得先の
-// ハングがリクエスト処理を占有し続ける。
-const JWKS_FETCH_TIMEOUT_MS = 5_000;
-
-// S-04: 未知の kid による強制再取得の最短間隔 (60秒)。ランダムな kid を
-// 持つ JWT の大量送信で JWKS 取得が蓄積するのを防ぐ。
-const FORCED_JWKS_REFETCH_MIN_INTERVAL_MS = 60 * 1000;
-let lastForcedJwksFetchAt = 0;
-
-/** 強制再取得をしてよい間隔が空いているか (テスト用に分離)。 */
-export function isForcedJwksRefetchAllowed(lastForcedAtMs: number, nowMs: number): boolean {
-  return nowMs - lastForcedAtMs >= FORCED_JWKS_REFETCH_MIN_INTERVAL_MS;
-}
-
-async function fetchJwks(teamDomain: string, force: boolean): Promise<Jwk[]> {
-  if (!force && jwksCache && Date.now() - jwksCache.fetchedAt < JWKS_TTL_MS) {
-    return jwksCache.keys;
-  }
-  if (force) {
-    if (!isForcedJwksRefetchAllowed(lastForcedJwksFetchAt, Date.now())) {
-      return jwksCache?.keys ?? [];
-    }
-    lastForcedJwksFetchAt = Date.now();
-  }
-  const res = await fetch(`${teamDomain}/cdn-cgi/access/certs`, {
-    signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`JWKS fetch failed: ${res.status}`);
-  const body = (await res.json()) as { keys?: Jwk[] };
-  const keys = Array.isArray(body.keys) ? body.keys : [];
-  jwksCache = { keys, fetchedAt: Date.now() };
-  return keys;
-}
-
-function base64UrlDecode(segment: string): Buffer {
-  return Buffer.from(segment.replace(/-/g, "+").replace(/_/g, "/"), "base64");
-}
-
-async function verifyAccessJwt(token: string, config: CfAccessConfig): Promise<boolean> {
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  const [headerSeg, payloadSeg, signatureSeg] = parts as [string, string, string];
-  let header: { alg?: string; kid?: string };
-  let payload: { aud?: string | string[]; exp?: number; iss?: string };
-  try {
-    header = JSON.parse(base64UrlDecode(headerSeg).toString("utf8")) as typeof header;
-    payload = JSON.parse(base64UrlDecode(payloadSeg).toString("utf8")) as typeof payload;
-  } catch {
-    return false;
-  }
-  if (header.alg !== "RS256" || !header.kid) return false;
-  if (payload.iss !== config.teamDomain) return false;
-  const audiences = Array.isArray(payload.aud) ? payload.aud : payload.aud ? [payload.aud] : [];
-  if (!audiences.includes(config.audience)) return false;
-
-  let keys = await fetchJwks(config.teamDomain, false);
-  let jwk = keys.find((k) => k.kid === header.kid);
-  if (!jwk) {
-    // 鍵ローテーション直後に備え、未知の kid では再取得する。ただし
-    // S-04: 強制再取得は 60 秒に 1 回まで (fetchJwks 側で制限)。
-    keys = await fetchJwks(config.teamDomain, true);
-    jwk = keys.find((k) => k.kid === header.kid);
-  }
-  if (!jwk) return false;
-  const publicKey = createPublicKey({ key: jwk, format: "jwk" });
-  const signingInput = Buffer.from(`${headerSeg}.${payloadSeg}`, "utf8");
-  if (!cryptoVerify("RSA-SHA256", signingInput, publicKey, base64UrlDecode(signatureSeg))) {
-    return false;
-  }
-  // 有効期限は最後に照合する。JWKS の取得に時間がかかっても、取得中に
-  // 期限切れになったトークンを受理しないため。
-  return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
-}
-
 function rejection(status: number, error: string): Response {
   return Response.json({ ok: false, error }, { status });
 }
 
 /**
- * リクエストが Access 検証で拒否される場合はそのレスポンスを、
+ * リクエストが Access (または VYLINE_JWT_*) の検証で拒否される場合はそのレスポンスを、
  * 通過する場合は null を返す。Hono の外で処理する経路
  * (通話 WebSocket のアップグレード) からも使う。
  */
 export async function checkCfAccess(req: Request): Promise<Response | null> {
-  if (state.kind === "disabled") return null;
+  if (proxyJwt.kind === "misconfigured") {
+    return rejection(503, "proxy jwt verification is not configured correctly");
+  }
+  if (verifyProxyJwt && proxyJwt.kind === "enabled") {
+    const { header, allowed } = proxyJwt.config;
+    const claims = await verifyProxyJwt(req.headers.get(header) ?? "").catch(() => null);
+    if (claims && isAllowedIdentity(claims, allowed)) return null;
+    return rejection(401, "proxy jwt verification failed");
+  }
   if (state.kind === "containerWithoutAccess") {
     return rejection(503, "cloudflare access is not configured for this deployment");
   }
   if (state.kind === "misconfigured") {
     return rejection(503, "cloudflare access is not fully configured");
   }
-  const token = req.headers.get("cf-access-jwt-assertion");
-  if (!token) return rejection(401, "cloudflare access verification failed");
-  try {
-    const ok = await verifyAccessJwt(token, state.config);
-    return ok ? null : rejection(401, "cloudflare access verification failed");
-  } catch {
-    return rejection(401, "cloudflare access verification failed");
-  }
+  if (!verifyAccessJwt) return null;
+  const token = req.headers.get("cf-access-jwt-assertion") ?? "";
+  const claims = await verifyAccessJwt(token).catch(() => null);
+  return claims ? null : rejection(401, "cloudflare access verification failed");
 }
 
 export async function requireCfAccess(c: Context, next: Next): Promise<Response | undefined> {

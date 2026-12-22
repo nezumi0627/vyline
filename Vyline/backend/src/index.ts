@@ -61,8 +61,8 @@ setInterval(() => {
   void maintainCallRecordings().catch(() => undefined);
 }, 60_000).unref();
 
-// S-01: 公開デプロイ (VYLINE_CONTAINER=1) で Cloudflare Access 未設定の
-// まま起動しない。ローカル実行では何もしない。
+// S-01: 公開デプロイ (VYLINE_CONTAINER=1) で Cloudflare Access も VYLINE_JWT_* も
+// 未設定のまま起動しない。設定の不備はローカル実行でも起動しない。
 assertContainerAccessConfigured();
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -105,7 +105,7 @@ app.use(
   }),
 );
 
-// Cloudflare Access の JWT をバックエンドでも検証する (VYLINE_CF_ACCESS_* 設定時のみ有効)。
+// 認証プロキシの JWT をバックエンドでも検証する (VYLINE_CF_ACCESS_* か VYLINE_JWT_* の設定時のみ有効)。
 app.use("*", requireCfAccess);
 
 // S-02: ルートクラス別のボディ上限を content-length で事前判定する。

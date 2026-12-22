@@ -309,3 +309,9 @@ test("refuses everything when only half of the settings are present", async () =
   expect(await (await appWith({ aud: AUDIENCE }))(jwt())).toBe(503);
   expect(await (await appWith({}))()).toBe(200);
 });
+
+test("rejects tokens that are not valid yet, beyond 60 seconds of clock skew", async () => {
+  const status = await configured();
+  expect(await status(jwt({ nbf: Date.now() / 1000 + 30 }))).toBe(200);
+  expect(await status(jwt({ nbf: Date.now() / 1000 + 120 }))).toBe(401);
+});
