@@ -425,7 +425,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => setTab("subdevice")}
-              className={`w-full rounded-xl py-2.5 text-sm font-semibold transition-colors ${
+              className={`w-full rounded-xl py-3 text-sm font-semibold transition-colors ${
                 tab === "subdevice"
                   ? "text-[var(--vy-accent-contrast)]"
                   : "bg-[var(--vy-surface-2)] text-[var(--vy-text-dim)]"
@@ -466,7 +466,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)] disabled:opacity-50"
+                className="w-full py-3 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)] disabled:opacity-50"
                 style={{ background: "var(--vy-accent)" }}
               >
                 {loading ? "ログイン中..." : "ログイン"}
@@ -494,7 +494,7 @@ export function LoginPage() {
                   type="button"
                   onClick={() => void startQrLogin()}
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)]"
+                  className="w-full py-3 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)]"
                   style={{ background: "var(--vy-accent)" }}
                 >
                   {uiText("QR コードを生成")}{" "}
@@ -516,7 +516,7 @@ export function LoginPage() {
                     <button
                       type="button"
                       onClick={() => void startQrLogin()}
-                      className="w-full py-2.5 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)]"
+                      className="w-full py-3 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)]"
                       style={{ background: "var(--vy-accent)" }}
                     >
                       {uiText("QR コードを再生成")}{" "}
@@ -565,7 +565,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)] disabled:opacity-50"
+                className="w-full py-3 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)] disabled:opacity-50"
                 style={{ background: "var(--vy-accent)" }}
               >
                 {loading ? "ログイン中..." : "ログイン"}
@@ -610,7 +610,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={subdevicePending}
-                className="w-full py-2.5 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)] disabled:opacity-50"
+                className="w-full py-3 rounded-xl text-sm font-medium text-[var(--vy-accent-contrast)] disabled:opacity-50"
                 style={{ background: "var(--vy-accent)" }}
               >
                 {subdevicePending ? "接続中…" : "この端末を接続"}
