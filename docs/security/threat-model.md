@@ -97,7 +97,7 @@ GitHub Actions
 | シナリオ | 主な防御 | 残存事項 |
 | --- | --- | --- |
 | Public API token で別accountを操作 | `accountIds` allowlist、routeごとの照合 | token管理UIでallowlistを明示する |
-| token/PIN/E2EE情報のログ漏えい | raw log除去、Pino境界redaction | 新規logger呼び出しの継続監査 |
+| token/PIN/E2EE情報のログ漏えい | raw log除去、logger境界redaction | 新規logger呼び出しの継続監査 |
 | E2EE秘密鍵の漏洩 | 保管の暗号化は未対応（平文保存）。鍵漏洩時の被害限定は [forward-secrecy.md](./forward-secrecy.md) を参照 | 前方秘匿性なし。長期鍵1本の漏洩で過去・未来の全履歴が復号可能 |
 | error/stack/path disclosure | 5xx generic response、handoff/mediaの失敗も固定文言、内部のみsanitized log | 新規route追加時もclient-facing errorのallowlistを継続監査 |
 | malicious media URLによるSSRF | DOWNLOAD_URL/CDN URL検証 | DNS rebinding等はネットワーク層でも防御検討 |

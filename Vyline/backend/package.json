@@ -16,7 +16,6 @@
     "@vyline/types": "workspace:*",
     "fflate": "^0.8.3",
     "hono": "^4.13.24",
-    "pino": "^9.6.0",
     "zod": "^4.2.0"
   },
   "devDependencies": {

@@ -154,7 +154,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | Plugin            | **ES Modules**                                 | 動的ロード可能                             |
 | Theme             | **CSS Variables**                              | 完全テーマ化                               |
 | Storage           | **SQLite / JSON**                              | 軽量                                       |
-| Logging           | **pino**                                       | 高速                                       |
+| Logging           | **自前の JSON Lines** (`logger.ts`)            | 依存なし・秘匿を必ず通す                   |
 
 ### 避けるもの
 
