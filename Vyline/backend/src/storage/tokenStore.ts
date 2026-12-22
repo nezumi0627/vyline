@@ -24,10 +24,17 @@
  *   トークンは読めるままにし、警告を出す（締め出し防止）。
  */
 
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { chmod, mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { existsSync, type Dirent } from "node:fs";
-import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  pbkdf2Sync,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
 import { MemoryStorage, type Storage } from "@vyline/protocol/stack/storage";
 import { ProtocolSqliteStorage } from "./protocolSqliteStorage.js";
 import { childLogger } from "../logger.js";
@@ -370,6 +377,16 @@ async function decodePersistedEntry(
 }
 
 /**
+ * 鍵束の項目名。OS ユーザーで共有されるため、同じ accountId を使う別の
+ * データの場所を上書きしないよう、場所も含める。読み取りは保存済みの
+ * handle の名前で行うので、accountId だけの以前の項目もそのまま読める。
+ */
+function keyringAccount(accountId: string): string {
+  const location = createHash("sha256").update(resolve(getDataDir())).digest("hex").slice(0, 16);
+  return `${accountId}-${location}`;
+}
+
+/**
  * 永続化する直前に authToken の平文を取り除き、保護済み形式だけを残す。
  * 優先順位: 既存の authTokenProtected / authTokenEncrypted を維持し、
  * なければ OS セキュアストレージを試し、使えなければストレージ暗号化鍵で
@@ -388,10 +405,10 @@ async function protectAuthTokenForPersist(
   }
   if (!entry.authToken) return entry;
   try {
-    // OS キーリング側はアカウント単位のアイテムにする（既定のままでは全ア
-    // カウントが同じアイテムに衝突する）。Windows の DPAPI は blob 方式の
-    // ため options は無視される。
-    const protectedValue = await protectSecret(entry.authToken, { account: accountId });
+    // Windows の DPAPI は blob 方式のため options は無視される。
+    const protectedValue = await protectSecret(entry.authToken, {
+      account: keyringAccount(accountId),
+    });
     const { authToken: _plain, ...rest } = entry;
     return { ...rest, authTokenProtected: protectedValue };
   } catch (error) {

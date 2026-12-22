@@ -1,5 +1,15 @@
-import { afterAll, describe, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -560,5 +570,85 @@ describe("tokenStore account isolation and handoff", () => {
       else process.env.VYLINE_STORAGE_KEY = previousEnvKey;
       await rm(isolatedDir, { recursive: true, force: true });
     }
+  });
+});
+
+/** Runs in child processes so PATH can point at a fake `secret-tool`. */
+describe.skipIf(process.platform !== "linux")("authToken in a shared OS keyring", () => {
+  let root = "";
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "vyline-token-keyring-"));
+    await mkdir(join(root, "keyring"));
+    await mkdir(join(root, "bin"));
+    for (const command of ["which", "cat"])
+      await symlink(Bun.which(command) as string, join(root, "bin", command));
+    await writeFile(
+      join(root, "bin", "secret-tool"),
+      `#!/bin/sh
+case $1 in
+  store) cat > "$FAKE_KEYRING/$7" ;;
+  lookup) cat "$FAKE_KEYRING/$5" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+  });
+  afterEach(() => rm(root, { recursive: true, force: true }));
+
+  async function run(dir: string, expression: string): Promise<string> {
+    const script = `
+      const store = await import(${JSON.stringify(join(import.meta.dir, "tokenStore.ts"))});
+      const result = await (${expression});
+      await Bun.write(process.env.RESULT, String(result));
+      process.exit(0);`;
+    const result = join(root, "result");
+    const child = Bun.spawn([process.execPath, "-e", script], {
+      env: {
+        ...process.env,
+        PATH: join(root, "bin"),
+        FAKE_KEYRING: join(root, "keyring"),
+        VYLINE_DATA_DIR: join(root, dir),
+        RESULT: result,
+      },
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    const stderr = await new Response(child.stderr).text();
+    if ((await child.exited) !== 0) throw new Error(stderr);
+    return readFile(result, "utf8");
+  }
+  const save = (dir: string, token: string) =>
+    run(dir, `store.saveToken("main", ${JSON.stringify(token)})`);
+  const load = (dir: string) => run(dir, `store.getToken("main").then((t) => t?.authToken)`);
+
+  test("the same accountId in two data directories keeps both tokens", async () => {
+    await save("data-1", "token-1");
+    await save("data-2", "token-2");
+    expect(await load("data-1")).toBe("token-1");
+    expect(await load("data-2")).toBe("token-2");
+
+    // Saving again reuses the item instead of leaving one behind per refresh.
+    await save("data-1", "token-1b");
+    expect(await readdir(join(root, "keyring"))).toHaveLength(2);
+
+    await run("data-1", `store.deleteToken("main")`);
+    expect(await load("data-1")).toBe("undefined");
+    expect(await load("data-2")).toBe("token-2");
+  });
+
+  test("an item saved under the accountId alone stays readable", async () => {
+    await writeFile(join(root, "keyring", "main"), "old-token");
+    const accountDir = join(root, "data-1", "accounts", "main");
+    await mkdir(accountDir, { recursive: true });
+    await writeFile(
+      join(accountDir, "credentials.json"),
+      JSON.stringify({ authTokenProtected: "keychain:vyline:main", storageFile: "", savedAt: "" }),
+    );
+    expect(await load("data-1")).toBe("old-token");
+
+    // A new login moves to the new name and leaves the shared item alone.
+    await save("data-1", "new-token");
+    expect(await load("data-1")).toBe("new-token");
+    expect(await readFile(join(root, "keyring", "main"), "utf8")).toBe("old-token");
   });
 });
