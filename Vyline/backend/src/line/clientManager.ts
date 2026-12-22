@@ -994,8 +994,13 @@ export async function loginContentWithQRCode(
       },
       {
         profile: getVylineProfile(),
+        // 副セッションの protocol_kv はメインと別名前空間にする。
+        // 同じ accountId を使うと副ログインがメインの refreshToken /
+        // expire / e2eeKeys 行を上書きし、メインの自動リフレッシュが
+        // 副セッションのトークンで走ってしまう。トークン保存側は
+        // 既に contentTokenId を使っているので、ここも合わせる。
         storage: new ProtocolSqliteStorage(
-          accountId,
+          contentTokenId(accountId),
           `${storagePathForAccount(accountId)}.content-secondary`,
         ),
         deviceMode: "ANDROIDSECONDARY",
