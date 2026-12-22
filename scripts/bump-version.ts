@@ -41,6 +41,11 @@ const readmes = ["README.src.md", "README.en.src.md"].map((path) => {
   if (!/badge\/version-[\w.-]+-[\da-f]{6}/i.test(original))
     throw new Error(`${path} のバージョンバッジが見つかりません`);
   let content = original.replaceAll(current, next);
+  // portable 版は 1.2.4 までは ZIP だった。
+  content = content.replace(
+    /\[(ポータブル|Portable )ZIP\]\(([^)]*\/Vyline-portable-[\w.-]+)\.zip\)/g,
+    "[$1EXE]($2.exe)",
+  );
   content = content.replace(
     /alt="(?:安定版|プレリリース) [^"]+"/,
     `alt="${releaseLabelJa} ${next}"`,

@@ -11,9 +11,6 @@ make_package() {
   local source="$1" version="$2"
   mkdir -p "$source"
   printf '%s\n' "$version" > "$source/Vyline"
-  printf '%s\n' "$version" > "$source/VylineBackend"
-  mkdir -p "$source/data"
-  printf '%s\n' 'fallback profile' > "$source/data/desktop-profile.fallback.json"
   cp "$INSTALLER" "$source/install.sh"
 }
 
@@ -42,7 +39,6 @@ printf 'stale package file\n' > "$PREFIX/obsolete-file"
 
 run_install "$TEMP_ROOT/package-new" "$PREFIX" "$BIN" "$DATA"
 test "$(cat "$PREFIX/Vyline")" = new
-test "$(cat "$PREFIX/data/desktop-profile.fallback.json")" = 'fallback profile'
 test ! -e "$PREFIX/obsolete-file"
 test "$(cat "$DATA/Vyline/user-data.db")" = 'existing user data'
 case "$(uname -s)" in

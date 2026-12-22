@@ -15,11 +15,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -z "$PACKAGE_DIR" || ! -x "$PACKAGE_DIR/Vyline" || ! -x "$PACKAGE_DIR/VylineBackend" ]]; then
-  echo "Linux package executables are missing" >&2
+if [[ -z "$PACKAGE_DIR" || ! -x "$PACKAGE_DIR/Vyline" ]]; then
+  echo "Linux package executable is missing" >&2
   exit 1
 fi
-test -s "$PACKAGE_DIR/data/desktop-profile.fallback.json"
 mkdir -p "$TEMP_ROOT/bin" "$TEMP_ROOT/home" "$TEMP_ROOT/xdg-data"
 cat > "$TEMP_ROOT/bin/xdg-open" <<'EOF'
 #!/usr/bin/env sh
@@ -51,4 +50,11 @@ grep -q '"status":"ready"' "$TEMP_ROOT/health.json" || {
   echo "Packaged Linux backend did not report ready" >&2
   exit 1
 }
+curl --silent --fail http://127.0.0.1:18765/ >"$TEMP_ROOT/index.html"
+grep -q "<title>Vyline</title>" "$TEMP_ROOT/index.html"
+asset="$(grep -o "/assets/[^\"]*\.js" "$TEMP_ROOT/index.html" | head -n 1)"
+curl --silent --fail "http://127.0.0.1:18765$asset" >"$TEMP_ROOT/asset.js"
+test -s "$TEMP_ROOT/asset.js"
+curl --silent --fail http://127.0.0.1:18765/openapi.yaml >"$TEMP_ROOT/openapi.yaml"
+grep -q "^openapi:" "$TEMP_ROOT/openapi.yaml"
 echo "Packaged Linux launcher smoke test passed"

@@ -9,7 +9,6 @@ const appData =
 const dataRoot = join(appData, "Vyline");
 const logDir = join(dataRoot, "data", "logs");
 const backendLog = join(logDir, "backend.log");
-const backend = join(installDir, "VylineBackend.exe");
 const port = "18765";
 const url = `http://127.0.0.1:${port}`;
 
@@ -27,9 +26,6 @@ const backendEnv = {
   PORT: port,
   VYLINE_HOST: "127.0.0.1",
   VYLINE_CORS_ORIGIN: url,
-  VYLINE_STATIC_DIR: join(installDir, "web"),
-  VYLINE_OPENAPI_PATH: join(installDir, "openapi.yaml"),
-  VYLINE_DESKTOP_PROFILE_FALLBACK: join(installDir, "data", "desktop-profile.fallback.json"),
   VYLINE_DATA_DIR: join(dataRoot, "data"),
   VYLINE_STORAGE_DIR: join(dataRoot, "storage"),
   VYLINE_LOG_DIR: join(dataRoot, "data", "logs"),
@@ -70,7 +66,7 @@ const outputCaptures = new WeakMap<Bun.Subprocess, Promise<void>>();
 
 async function startBackend(): Promise<Bun.Subprocess> {
   await appendFile(backendLog, `\n--- Vyline backend launch ${new Date().toISOString()} ---\n`);
-  const child = Bun.spawn([backend], {
+  const child = Bun.spawn([process.execPath, "--backend"], {
     cwd: installDir,
     env: backendEnv,
     stdin: "ignore",

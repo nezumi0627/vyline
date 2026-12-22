@@ -52,21 +52,15 @@ jobs:
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
-          @("dist/windows/VylineSetup-$version.exe") | ForEach-Object {
+          @("dist/windows/VylineSetup-$version.exe", "dist/windows/Vyline-portable-$version.exe") | ForEach-Object {
             if (-not (Test-Path -LiteralPath $_)) { throw "Missing versioned release asset: $_" }
           }
-      - name: Create portable Windows archive
-        shell: pwsh
-        run: |
-          $version = node -p "require('./package.json').version"
-          Compress-Archive -Path "dist/windows/Vyline/*" -DestinationPath "dist/windows/Vyline-portable-$version.zip" -CompressionLevel Optimal
-          if (-not (Test-Path -LiteralPath "dist/windows/Vyline-portable-$version.zip")) { throw "Missing versioned portable archive" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           path: |
             dist/windows/VylineSetup-*.exe
-            dist/windows/Vyline-portable-*.zip
+            dist/windows/Vyline-portable-*.exe
 
   linux:
     needs: quality
@@ -237,7 +231,7 @@ jobs:
       - name: Generate SHA-256 checksums
         run: |
           cd dist
-          sha256sum VylineSetup-*.exe Vyline-portable-*.zip Vyline-linux-x64-*.tar.gz Vyline-macos-*.zip > SHA256SUMS.txt
+          sha256sum VylineSetup-*.exe Vyline-portable-*.exe Vyline-linux-x64-*.tar.gz Vyline-macos-*.zip > SHA256SUMS.txt
       - name: Fill version in release notes
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -251,7 +245,7 @@ jobs:
           generate_release_notes: true
           files: |
             dist/VylineSetup-*.exe
-            dist/Vyline-portable-*.zip
+            dist/Vyline-portable-*.exe
             dist/Vyline-linux-x64-*.tar.gz
             dist/Vyline-macos-*.zip
             dist/SHA256SUMS.txt
