@@ -22,6 +22,7 @@ import { childLogger } from "../logger.js";
 import {
   saveToken,
   getToken,
+  hasSavedSession,
   storagePathForAccount,
   loadTokens,
   deleteToken,
@@ -1137,16 +1138,11 @@ export async function removeClient(accountId: string): Promise<void> {
   // 次回復元に使えるようにする。保存済みセッションが無い場合だけ
   // （セッション/アカウント削除済み、または復元時 auth 失敗）資格情報の
   // 残骸を消す。ログイン直後の初回保存は fire-and-forget のため、判定前に
-  // 実行中の資格情報書き込みが終わるのを待つ。getToken の読み取りに
+  // 実行中の資格情報書き込みが終わるのを待つ。保存セッションの確認に
   // 失敗した場合は残す側に倒す。
   await waitForCredentialMutations(accountId);
-  let hasSavedToken = true;
-  try {
-    hasSavedToken = Boolean(await getToken(accountId));
-  } catch {
-    hasSavedToken = true;
-  }
-  if (!hasSavedToken) {
+  const keepProtocolData = await hasSavedSession(accountId).catch(() => true);
+  if (!keepProtocolData) {
     await deleteAccountProtocolData(accountId).catch((err) => {
       log.warn({ accountId, err }, "account protocol data could not be deleted");
     });
