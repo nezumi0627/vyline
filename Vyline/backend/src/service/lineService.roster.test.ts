@@ -82,6 +82,12 @@ test("joined MID remains active when group details are missing", async () => {
   expect(chats.find((c) => c.mid === mid)?.left).not.toBe(true);
 });
 
+test("the first sync of a new account returns the chats it just fetched", async () => {
+  joinedMids = [mid];
+  const chats = await fetchChats("offline-first-sync", { light: true });
+  expect(chats.map((c) => c.mid)).toContain(mid);
+});
+
 test("light chat fetch skips incoming-history pagination calls", async () => {
   previousMessageCalls = 0;
   await fetchChats("offline-light-watermark", { force: true, light: true });
