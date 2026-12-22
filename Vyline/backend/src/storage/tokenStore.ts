@@ -8,7 +8,9 @@
  * 一度だけ protocol_kv へ移行する移行元で、tokenStore からはもう書き込ま
  * ない。移行できない場合（破損した旧ファイルや SQLite 利用不可）は各関数
  * のフォールバックで新しいトークンを失わず、締め出しを防ぐ。
- * 旧 data/tokens.json は読み込み・移行互換のみ。
+ * 旧 data/tokens.json は読み込み・移行互換のみ。移行済み・上位のアカウント
+ * ファイルに置き換わったエントリはファイルから除き、空になったら
+ * ファイル自体を削除する。復号できないエントリだけが残る。
  *
  * 秘密情報の保護:
  * - authToken は OS セキュアストレージが使える環境では DPAPI / Keychain /
@@ -188,6 +190,33 @@ async function removeLegacyToken(accountId: string): Promise<void> {
         await hardenCredentialFile(legacyFile, true);
       } catch (error) {
         log.warn({ error, accountId }, "failed to remove legacy token entry");
+      }
+    });
+  legacyTokenMutationTail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  await run;
+}
+
+/**
+ * 空になった旧 tokens.json を削除する。removeLegacyToken と同じ直列化
+ * キューで動かすため、除去の書込みと削除が競合しない。エントリが残って
+ * いる (復号できない等) 場合は何もしない。
+ */
+async function removeLegacyFileIfEmpty(): Promise<void> {
+  const run = legacyTokenMutationTail
+    .catch(() => undefined)
+    .then(async () => {
+      const legacyFile = tokensFile();
+      if (!existsSync(legacyFile)) return;
+      try {
+        const parsed = JSON.parse(await readFile(legacyFile, "utf8")) as TokenMap;
+        if (Object.keys(parsed).length > 0) return;
+        await unlink(legacyFile);
+        log.info("removed empty legacy tokens.json");
+      } catch (error) {
+        log.warn({ error }, "failed to remove empty legacy tokens file");
       }
     });
   legacyTokenMutationTail = run.then(
@@ -456,15 +485,25 @@ async function readTokens(migrateLegacy: boolean): Promise<{
     }
   }
 
-  // Legacy shared tokens.json remains readable. Account files win, and a legacy
-  // entry is migrated lazily without deleting the recoverable source file.
+  // Legacy shared tokens.json remains readable. Account files win. A legacy
+  // entry is removed from the file once its account file holds the
+  // credentials (migration, or a newer login that superseded it), and
+  // the file itself is deleted once it holds no entries, so no
+  // plaintext token copy is left behind. Entries that cannot be
+  // decoded are kept as a recoverable source.
   const legacyFile = tokensFile();
   if (existsSync(legacyFile)) {
     try {
       await hardenCredentialFile(legacyFile);
       const parsed = JSON.parse(await readFile(legacyFile, "utf8")) as TokenMap;
       for (const [id, entry] of Object.entries(parsed)) {
-        if (cleaned[id]) continue;
+        if (cleaned[id]) {
+          // The account file already holds the winning credentials; the
+          // legacy entry is redundant. Read-only callers (migrateLegacy
+          // false) must not mutate the file.
+          if (migrateLegacy) await removeLegacyToken(id);
+          continue;
+        }
         const deletionGeneration = credentialDeletionGeneration.get(id) ?? 0;
         const decoded = await decodePersistedEntry(id, entry);
         if (decoded) {
@@ -493,8 +532,13 @@ async function readTokens(migrateLegacy: boolean): Promise<{
           // Never unlink outside it: that could remove a subsequent fresh login.
           if (migrated && (credentialDeletionGeneration.get(id) ?? 0) === deletionGeneration)
             cleaned[id] = migrated;
+          // Migration succeeded (or a newer login's account file won the
+          // race inside the mutation): the account file holds the
+          // credentials, so the plaintext legacy entry can go.
+          if (migrated) await removeLegacyToken(id);
         }
       }
+      await removeLegacyFileIfEmpty();
     } catch (err) {
       log.warn({ err }, "failed to parse legacy tokens.json");
     }
