@@ -95,11 +95,33 @@ interface Jwk extends JsonWebKey {
 let jwksCache: { keys: Jwk[]; fetchedAt: number } | null = null;
 const JWKS_TTL_MS = 10 * 60 * 1000;
 
+// S-04: JWKS 取得のタイムアウト (5秒)。タイムアウトなしでは取得先の
+// ハングがリクエスト処理を占有し続ける。
+const JWKS_FETCH_TIMEOUT_MS = 5_000;
+
+// S-04: 未知の kid による強制再取得の最短間隔 (60秒)。ランダムな kid を
+// 持つ JWT の大量送信で JWKS 取得が蓄積するのを防ぐ。
+const FORCED_JWKS_REFETCH_MIN_INTERVAL_MS = 60 * 1000;
+let lastForcedJwksFetchAt = 0;
+
+/** 強制再取得をしてよい間隔が空いているか (テスト用に分離)。 */
+export function isForcedJwksRefetchAllowed(lastForcedAtMs: number, nowMs: number): boolean {
+  return nowMs - lastForcedAtMs >= FORCED_JWKS_REFETCH_MIN_INTERVAL_MS;
+}
+
 async function fetchJwks(teamDomain: string, force: boolean): Promise<Jwk[]> {
   if (!force && jwksCache && Date.now() - jwksCache.fetchedAt < JWKS_TTL_MS) {
     return jwksCache.keys;
   }
-  const res = await fetch(`${teamDomain}/cdn-cgi/access/certs`);
+  if (force) {
+    if (!isForcedJwksRefetchAllowed(lastForcedJwksFetchAt, Date.now())) {
+      return jwksCache?.keys ?? [];
+    }
+    lastForcedJwksFetchAt = Date.now();
+  }
+  const res = await fetch(`${teamDomain}/cdn-cgi/access/certs`, {
+    signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`JWKS fetch failed: ${res.status}`);
   const body = (await res.json()) as { keys?: Jwk[] };
   const keys = Array.isArray(body.keys) ? body.keys : [];
@@ -131,7 +153,8 @@ async function verifyAccessJwt(token: string, config: CfAccessConfig): Promise<b
   let keys = await fetchJwks(config.teamDomain, false);
   let jwk = keys.find((k) => k.kid === header.kid);
   if (!jwk) {
-    // 鍵ローテーション直後に備え、未知の kid では1回だけ再取得する。
+    // 鍵ローテーション直後に備え、未知の kid では再取得する。ただし
+    // S-04: 強制再取得は 60 秒に 1 回まで (fetchJwks 側で制限)。
     keys = await fetchJwks(config.teamDomain, true);
     jwk = keys.find((k) => k.kid === header.kid);
   }
