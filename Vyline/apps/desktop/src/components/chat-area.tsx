@@ -890,7 +890,7 @@ function ChatAreaBase() {
                 setSearch((s) => ({ ...s, index: (s.index - 1 + matches.length) % matches.length }))
               }
               aria-label={uiText("前の一致")}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] disabled:opacity-30"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] disabled:opacity-30"
             >
               <IconChevron size={16} className="-rotate-90" />
             </button>
@@ -899,7 +899,7 @@ function ChatAreaBase() {
               disabled={!matches.length}
               onClick={() => setSearch((s) => ({ ...s, index: (s.index + 1) % matches.length }))}
               aria-label={uiText("次の一致")}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] disabled:opacity-30"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)] disabled:opacity-30"
             >
               <IconChevron size={16} className="rotate-90" />
             </button>
@@ -907,7 +907,7 @@ function ChatAreaBase() {
               type="button"
               onClick={() => setSearch({ open: false, q: "", index: 0 })}
               aria-label={uiText("検索を閉じる")}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]"
             >
               <IconClose size={16} />
             </button>
