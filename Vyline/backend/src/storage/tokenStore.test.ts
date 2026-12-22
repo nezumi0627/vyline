@@ -75,17 +75,17 @@ describe("tokenStore account isolation and handoff", () => {
       expect(legacyRaw).not.toContain("legacy-token");
       expect(legacyRaw).toMatch(/authTokenProtected|authTokenEncrypted/);
       if (process.platform !== "win32") {
-        expect(permissions((await stat(join(dataDir, "tokens.json"))).mode)).toBe(0o600);
         expect(permissions((await stat(join(dataDir, "accounts", "legacy"))).mode)).toBe(0o700);
         expect(
           permissions((await stat(join(dataDir, "accounts", "legacy", "credentials.json"))).mode),
         ).toBe(0o600);
       }
+      // The migrated legacy entry is removed and the now-empty legacy
+      // file is deleted, so no plaintext token copy remains on disk.
+      expect(existsSync(join(dataDir, "tokens.json"))).toBe(false);
       await tokenStore.deleteToken("legacy");
       expect(await tokenStore.getToken("legacy")).toBeUndefined();
-      expect(JSON.parse(await readFile(join(dataDir, "tokens.json"), "utf8"))).not.toHaveProperty(
-        "legacy",
-      );
+      expect(existsSync(join(dataDir, "tokens.json"))).toBe(false);
     },
     credentialTestTimeout,
   );
@@ -370,9 +370,13 @@ describe("tokenStore account isolation and handoff", () => {
       const newLogin = tokenStore.saveToken(account, "fresh-login");
       await Promise.all([migration, deletion, newLogin]);
       expect((await tokenStore.getToken(account))?.authToken).toBe("fresh-login");
-      expect(JSON.parse(await readFile(join(dataDir, "tokens.json"), "utf8"))).not.toHaveProperty(
-        account,
-      );
+      // The legacy entry is gone: either removed from the file or the
+      // now-empty file deleted.
+      if (existsSync(join(dataDir, "tokens.json"))) {
+        expect(JSON.parse(await readFile(join(dataDir, "tokens.json"), "utf8"))).not.toHaveProperty(
+          account,
+        );
+      }
     },
     credentialTestTimeout,
   );
