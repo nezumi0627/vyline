@@ -3,7 +3,13 @@ import { resolveCorsOrigin } from "./corsPolicy.js";
 import {
   bytesToBlob,
   isMalformedJsonError,
+  MAX_ANDROID_BACKUP_CHUNK_BYTES,
+  MAX_ANDROID_BACKUP_UPLOAD_BYTES,
+  MAX_JSON_BODY_BYTES,
+  MAX_PLUGIN_ZIP_BYTES,
+  MAX_RAW_MEDIA_BYTES,
   readLimitedBytes,
+  requestBodyLimitForPath,
   tooLargeContentLength,
 } from "./requestLimits.js";
 
@@ -65,5 +71,56 @@ describe("API request safety helpers", () => {
     const blob = bytesToBlob(new Uint8Array([65, 66]), "text/plain");
     expect(blob.type).toBe("text/plain;charset=utf-8");
     expect(await blob.text()).toBe("AB");
+  });
+});
+
+describe("requestBodyLimitForPath (S-02)", () => {
+  test("caps ordinary JSON routes at 10MB by default", () => {
+    expect(MAX_JSON_BODY_BYTES).toBe(10 * 1024 * 1024);
+    expect(requestBodyLimitForPath("/api/auth/login/email", "POST")).toBe(MAX_JSON_BODY_BYTES);
+    expect(requestBodyLimitForPath("/api/line/account-1/chats", "POST")).toBe(MAX_JSON_BODY_BYTES);
+    expect(requestBodyLimitForPath("/v1/messages", "POST")).toBe(MAX_JSON_BODY_BYTES);
+  });
+
+  test("keeps the existing send-media limits", () => {
+    expect(requestBodyLimitForPath("/api/line/a/send-media", "POST")).toBe(15_000_000 + 1_000_000);
+    expect(requestBodyLimitForPath("/api/line/a/send-media-batch", "POST")).toBe(
+      60_000_000 + 2_000_000,
+    );
+  });
+
+  test("gives raw-media uploads their 16MB class", () => {
+    expect(requestBodyLimitForPath("/api/line/a/profile/image", "POST")).toBe(MAX_RAW_MEDIA_BYTES);
+    expect(requestBodyLimitForPath("/api/line/a/profile/background", "POST")).toBe(
+      MAX_RAW_MEDIA_BYTES,
+    );
+    expect(requestBodyLimitForPath("/api/line/a/chats/c1/picture", "POST")).toBe(
+      MAX_RAW_MEDIA_BYTES,
+    );
+    expect(requestBodyLimitForPath("/api/line/a/albums/al1/media", "POST")).toBe(
+      MAX_RAW_MEDIA_BYTES,
+    );
+    expect(requestBodyLimitForPath("/api/line/a/notes/media/video", "POST")).toBe(
+      MAX_RAW_MEDIA_BYTES,
+    );
+    expect(requestBodyLimitForPath("/api/line/a/notes/comment-image", "POST")).toBe(
+      MAX_RAW_MEDIA_BYTES,
+    );
+  });
+
+  test("gives plugin installs 20MB and Android backups their own classes", () => {
+    expect(requestBodyLimitForPath("/api/plugins/install", "POST")).toBe(MAX_PLUGIN_ZIP_BYTES);
+    expect(requestBodyLimitForPath("/api/line/a/restore/android-backup", "POST")).toBe(
+      MAX_ANDROID_BACKUP_UPLOAD_BYTES,
+    );
+    expect(
+      requestBodyLimitForPath("/api/line/a/restore/android-backup/chunked/u1/chunks/0", "POST"),
+    ).toBe(MAX_ANDROID_BACKUP_CHUNK_BYTES);
+  });
+
+  test("does not limit bodyless methods", () => {
+    expect(requestBodyLimitForPath("/api/auth/accounts", "GET")).toBeNull();
+    expect(requestBodyLimitForPath("/api/line/a/chats", "DELETE")).toBeNull();
+    expect(requestBodyLimitForPath("/api/auth/login/email", "GET")).toBeNull();
   });
 });
