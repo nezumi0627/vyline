@@ -125,7 +125,7 @@ export async function ensureChatDbImported(accountId: string): Promise<void> {
     chatMigrationChecked.add(accountId);
     return;
   }
-  ensureAccount(accountId);
+  const registered = ensureAccount(accountId);
   const path = dbPath(accountId);
 
   const sourcePath = existsSync(path) ? path : legacyDbPath(accountId);
@@ -166,6 +166,7 @@ export async function ensureChatDbImported(accountId: string): Promise<void> {
       log.error({ accountId }, "chat db JSON import not recorded; legacy file kept");
     }
   }
+  await registered;
 }
 
 export async function loadDbFromDisk(accountId: string): Promise<ChatDb> {

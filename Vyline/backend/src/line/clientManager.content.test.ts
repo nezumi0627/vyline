@@ -132,11 +132,13 @@ mock.module("../vyline/profileBridge.js", () => ({
 const { loginWithAuthToken, loginContentWithQRCode, getContentQrState, removeClient } =
   await import("./clientManager.js");
 const { ProtocolSqliteStorage } = await import("../storage/protocolSqliteStorage.js");
-const { storagePathForAccount } = await import("../storage/tokenStore.js");
+const tokenStore = await import("../storage/tokenStore.js");
 const { closeSqlite } = await import("../storage/sqlite.js");
 
 afterAll(async () => {
   await removeClient("acct-main").catch(() => undefined);
+  // プロフィール取得後の保存は removeClient の待機後に積まれることがある
+  await tokenStore.waitForCredentialMutations("acct-main");
   mock.restore();
   closeSqlite();
   await rm(dataDir, { recursive: true, force: true });
@@ -148,7 +150,7 @@ test("content secondary login stores protocol keys under the :content namespace"
   await loginContentWithQRCode("acct-main", () => undefined);
   expect(getContentQrState("acct-main").ready).toBe(true);
 
-  const legacyPath = storagePathForAccount("acct-main");
+  const legacyPath = tokenStore.storagePathForAccount("acct-main");
   const mainStorage = new ProtocolSqliteStorage("acct-main", legacyPath);
   expect(await mainStorage.get("refreshToken")).toBeUndefined();
   expect(await mainStorage.get("expire")).toBeUndefined();
