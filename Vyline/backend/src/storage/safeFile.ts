@@ -6,7 +6,11 @@ export function safePathComponent(value: string, fallback = "unknown"): string {
     .normalize("NFKC")
     .replace(/[^a-zA-Z0-9._-]/g, "_")
     .slice(0, 96);
-  return normalized || fallback;
+  // S-03: 先頭のドットを潰す。`.` / `..` / `...` は素通しするとパス要素
+  // として解釈され、accountId / mid 経由で1階層ずらした書込みが可能に
+  // なる (例: data/accounts/../settings.json)。内部のドットは残す。
+  const dedotted = normalized.replace(/^\.+/, "_");
+  return dedotted || fallback;
 }
 
 export async function writeTextAtomic(path: string, content: string, mode = 0o600): Promise<void> {
