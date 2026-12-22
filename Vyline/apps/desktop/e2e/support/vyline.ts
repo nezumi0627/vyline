@@ -10,6 +10,11 @@ import { fileURLToPath } from "node:url";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const backend = join(here, "../../../../backend/src/index.ts");
 
+// 手元の設定で本番のデータや認証につながないよう、VYLINE_* は引き継がない
+const baseEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("VYLINE_")),
+);
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function freePort(): Promise<number> {
@@ -58,7 +63,7 @@ export async function startVyline() {
       cwd: dir,
       stdio: ["ignore", process.env.E2E_LOG ? "inherit" : "ignore", "inherit"],
       env: {
-        ...process.env,
+        ...baseEnv,
         NODE_ENV: "production",
         PORT: String(port),
         VYLINE_CORS_ORIGIN: url,
