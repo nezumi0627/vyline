@@ -59,20 +59,16 @@
     "@noble/hashes": "^2.3.0",
     "@vyline/line-types": "workspace:*",
     "@vyline/loose-types": "workspace:*",
-    "crypto-js": "^4.2.0",
     "curve25519-js": "^0.0.4",
-    "frida": "^17.17.0",
     "node-bignumber": "^1.2.2",
     "node-int64": "^0.4.0",
     "opusscript": "^0.1.1",
     "thrift": "^0.23.0",
-    "tweetnacl": "^1.0.3",
-    "undici": "^7"
+    "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@types/bun": "latest",
-    "@types/crypto-js": "^4.2.2",
     "@types/node": "^22.15.0",
     "@types/node-int64": "^0.4.32",
     "@types/thrift": "^0.10.17",

@@ -74,10 +74,8 @@ export declare class E2EE {
     } | undefined>;
     _encryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer;
     __encryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Promise<Buffer>;
-    ___encryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer;
     _decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer;
     ___decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Promise<Buffer>;
-    __decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer;
     signData(data: Buffer, key: Buffer): Buffer;
     deriveKeyMaterial(keyMaterial: Buffer): Promise<{
         encKey: Buffer;

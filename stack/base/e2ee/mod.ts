@@ -7,7 +7,6 @@ import { InternalError } from "../core/utils/error.js";
 import * as LINETypes from "@vyline/line-types";
 import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
-import CryptoJS from "crypto-js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import type { LooseType } from "@vyline/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
@@ -1090,25 +1089,6 @@ export class E2EE {
     );
   }
 
-  ___encryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer {
-    // Convert Buffer to WordArray
-    const key = CryptoJS.lib.WordArray.create(aesKey);
-    const iv = CryptoJS.lib.WordArray.create(nonce);
-    const plaintext = CryptoJS.lib.WordArray.create(data);
-
-    // Encrypt using AES-CTR
-    const encrypted = CryptoJS.AES.encrypt(plaintext, key, {
-      iv: iv,
-      mode: CryptoJS.mode.CTR,
-      padding: CryptoJS.pad.NoPadding, // No padding for AES-CTR
-    });
-
-    // Convert WordArray ciphertext back to Buffer
-    const ciphertext = Buffer.from(encrypted.ciphertext.toString(CryptoJS.enc.Hex), "hex");
-
-    return ciphertext;
-  }
-
   _decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer {
     const decipher = crypto.createDecipheriv("aes-256-ctr", aesKey, nonce);
     const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
@@ -1129,27 +1109,6 @@ export class E2EE {
         new Uint8Array(data),
       ),
     );
-  }
-
-  __decryptAESCTR(aesKey: Buffer, nonce: Buffer, data: Buffer): Buffer {
-    const keyWordArray = CryptoJS.lib.WordArray.create(aesKey);
-    const nonceWordArray = CryptoJS.lib.WordArray.create(nonce);
-
-    const encryptedData = CryptoJS.lib.WordArray.create(data);
-
-    const decrypted = CryptoJS.AES.decrypt(
-      {
-        ciphertext: encryptedData,
-      } as CryptoJS.lib.CipherParams,
-      keyWordArray,
-      {
-        mode: CryptoJS.mode.CTR,
-        iv: nonceWordArray,
-        padding: CryptoJS.pad.NoPadding, // No padding
-      },
-    );
-
-    return Buffer.from(decrypted.toString(CryptoJS.enc.Hex), "hex");
   }
 
   signData(data: Buffer, key: Buffer): Buffer {
