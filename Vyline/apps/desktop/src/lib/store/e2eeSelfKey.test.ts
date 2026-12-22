@@ -11,10 +11,10 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { api } from "@/api/client.js";
 import { useStore } from "@/lib/store";
 
-// diagnosticsMid.test.ts が mock.module("./store.js") で useStore を差し替え、
-// bun test の同一プロセス内では他ファイルの store import にも漏れる既知の干渉
-// （store.test.ts がフルスイートで同じ理由で落ちる）。mock が有効な実行では
-// 本物の store が取れないため、その場合は skip し、単独実行で検証する。
+// diagnosticsMid.test.ts は以前 mock.module("./store.js") で useStore を差し替え、
+// bun test の同一プロセス内では他ファイルの store import にも漏れていたが、
+// selector 引数での差し替えに置き換えられたため本物の store が取れるはず。
+// それでも本物が取れない実行では skip し、単独実行で検証する。
 const hasRealStore = typeof (useStore as unknown as { getState?: unknown }).getState === "function";
 
 // store はフルスイート実行時に他ファイルとの干渉で初期化が遅れることがある
