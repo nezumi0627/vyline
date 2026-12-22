@@ -1534,11 +1534,18 @@ lineRouter.get("/:accountId/proxy", async (c) => {
 lineRouter.put("/:accountId/proxy", async (c) => {
   void c.req.param("accountId");
   const body = await c.req.json<{ enabled?: boolean; url?: string }>();
-  const proxy = setProxyConfig({
-    enabled: Boolean(body.enabled),
-    url: body.url ?? "",
-  });
-  return c.json({ ok: true, proxy });
+  try {
+    const proxy = setProxyConfig({
+      enabled: Boolean(body.enabled),
+      url: body.url ?? "",
+    });
+    return c.json({ ok: true, proxy });
+  } catch (error) {
+    return c.json(
+      { ok: false, error: error instanceof Error ? error.message : "invalid proxy URL" },
+      400,
+    );
+  }
 });
 
 lineRouter.post("/:accountId/messages/:messageId/react", async (c) => {
