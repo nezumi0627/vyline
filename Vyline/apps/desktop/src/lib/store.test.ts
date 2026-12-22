@@ -147,6 +147,27 @@ describe("useStore account initialization", () => {
     expect(JSON.stringify(snapshot)).not.toContain(secret);
   });
 
+  it("clears per-account UI state when switching accounts", () => {
+    useStore.setState({
+      accountId: "account-1",
+      activeChatId: "chat-account-1",
+      profileDrawerOpen: true,
+      replyToId: "msg-account-1",
+      highlightMessageId: "msg-account-1",
+      customOrder: ["chat-account-1", "chat-other"],
+      notice: "account one notice",
+    });
+
+    useStore.getState().setAccountId("account-2");
+
+    const st = useStore.getState();
+    expect(st.profileDrawerOpen).toBe(false);
+    expect(st.replyToId).toBeNull();
+    expect(st.highlightMessageId).toBeNull();
+    expect(st.customOrder).toEqual([]);
+    expect(st.notice).toBeNull();
+  });
+
   it("keeps drafts isolated by account", () => {
     useStore.setState({ accountId: "account-1", drafts: {} });
     useStore.getState().setDraft("shared-chat", "account one draft");

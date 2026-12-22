@@ -117,6 +117,8 @@ export function clearAccountRuntimeState(): void {
   pollIncomingInflight.clear();
   if (chatListRefreshTimer.current) clearTimeout(chatListRefreshTimer.current);
   chatListRefreshTimer.current = null;
+  if (noticeTimer.current) clearTimeout(noticeTimer.current);
+  noticeTimer.current = null;
   messageReactionCache.clear();
   recentlyReadAt.clear();
   deferredPeerMessagesByChat.clear();
