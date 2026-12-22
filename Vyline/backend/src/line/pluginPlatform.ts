@@ -253,10 +253,18 @@ export async function removeInstalledPlugin(id: string): Promise<void> {
   });
 }
 
+/** 保管した zip を台帳の sha256 と、展開済みのファイルを zip の中身と照合する。 */
 async function verifyPluginIntegrity(record: InstalledPluginRecord): Promise<boolean> {
   try {
     const zip = await readFile(join(pluginDir(record.id), "plugin.zip"));
-    return createHash("sha256").update(zip).digest("hex") === record.sha256;
+    if (createHash("sha256").update(zip).digest("hex") !== record.sha256) return false;
+    const filesDir = pluginFilesDir(record.id, record.sha256);
+    for (const [name, expected] of Object.entries(unzipSync(zip))) {
+      if (name.endsWith("/")) continue;
+      const target = safeJoin(filesDir, name);
+      if (!target || !(await readFile(target)).equals(expected)) return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -325,7 +333,7 @@ async function activatePluginLocked(id: string): Promise<void> {
   const record = await getInstalledPlugin(id);
   if (!record) throw new Error(`plugin not installed: ${id}`);
   if (!(await verifyPluginIntegrity(record))) {
-    throw new Error(`plugin integrity check failed (sha256 mismatch): ${id}`);
+    throw new Error(`plugin integrity check failed: ${id}`);
   }
   const entryPath = safeJoin(pluginFilesDir(id, record.sha256), record.manifest.main);
   if (!entryPath) throw new Error(`invalid entry path: ${record.manifest.main}`);
