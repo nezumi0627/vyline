@@ -203,7 +203,7 @@ export function MemberProfilePopover({ chat }: { chat: Chat }) {
             type="button"
             onClick={close}
             aria-label={uiText("閉じる")}
-            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--vy-surface)] text-[var(--vy-text)] transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
+            className="absolute right-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--vy-surface)] text-[var(--vy-text)] transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
           >
             <IconClose size={16} />
           </button>
