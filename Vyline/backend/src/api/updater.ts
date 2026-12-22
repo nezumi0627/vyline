@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { isIP } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const OWNER = "nezumi0627";
 const REPO = "Vyline";
@@ -61,12 +62,18 @@ export function isLocalInstallerRuntime(
   return nodeEnv === "production" && Boolean(bindHost && isLoopbackHost(bindHost));
 }
 
+/** Setup.exe で入れた版か。portable 版にはアンインストーラーが無い。 */
+export function isInstalledCopy(executableDirectory: string): boolean {
+  return existsSync(join(executableDirectory, "unins000.exe"));
+}
+
 export const updaterRouter = new Hono();
 updaterRouter.get("/capability", (c) =>
   c.json({
     ok: true,
     canLaunchInstaller:
       process.platform === "win32" &&
+      isInstalledCopy(dirname(process.execPath)) &&
       isLocalInstallerRuntime(
         process.env.NODE_ENV,
         process.env.VYLINE_HOST,
@@ -90,10 +97,9 @@ updaterRouter.post("/launch", async (c) => {
     return c.json({ ok: false, error: "loopback browser request required" }, 403);
   }
   if (process.platform !== "win32")
-    return c.json(
-      { ok: false, error: "interactive installer launch is supported on Windows only" },
-      501,
-    );
+    return c.json({ ok: false, error: "installer launch is supported on Windows only" }, 501);
+  if (!isInstalledCopy(dirname(process.execPath)))
+    return c.json({ ok: false, error: "portable copies are updated by hand" }, 409);
 
   const body = await c.req.json<{ version?: unknown; channel?: unknown }>().catch(() => null);
   if (
@@ -190,7 +196,10 @@ updaterRouter.post("/launch", async (c) => {
     await mkdir(directory, { recursive: false });
     const installer = join(directory, assetName);
     await writeFile(installer, bytes, { flag: "wx", mode: 0o700 });
-    Bun.spawn([installer], {
+    const args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1"];
+    if (process.env.VYLINE_LOG_DIR)
+      args.push(`/LOG=${join(process.env.VYLINE_LOG_DIR, "update.log")}`);
+    Bun.spawn([installer, ...args], {
       stdin: "ignore",
       stdout: "ignore",
       stderr: "ignore",

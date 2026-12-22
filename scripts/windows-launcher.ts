@@ -1,5 +1,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { version } from "../package.json";
+import { startTray } from "./windows-tray.js";
 
 const installDir = dirname(process.execPath);
 const appData =
@@ -102,20 +104,33 @@ async function startBackend(): Promise<Bun.Subprocess> {
   throw new Error("Vyline backend did not start");
 }
 
-function openBrowser() {
-  Bun.spawn(["cmd.exe", "/d", "/c", "start", "", url], {
+function openUrl(target: string) {
+  Bun.spawn(["cmd.exe", "/d", "/c", "start", "", target], {
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
     windowsHide: true,
   });
 }
+const openBrowser = () => openUrl(url);
 
 await mkdir(dataRoot, { recursive: true });
 await mkdir(logDir, { recursive: true });
 if (!(await isRunning())) {
   let child = await startBackend();
-  openBrowser();
+  // 更新で起動し直したときは画面を増やさず、トレイの通知で知らせる。
+  const notice = Bun.argv.includes("--updated")
+    ? "updated"
+    : Bun.argv.includes("--update-failed")
+      ? "failed"
+      : null;
+  if (!notice) openBrowser();
+  try {
+    startTray({ url, version, notice, open: openBrowser, openUrl, stop: () => child.kill() });
+  } catch (error) {
+    // トレイが出せなくても、Vyline 自体は使えるようにする。
+    await appendFile(backendLog, `tray unavailable: ${String(error)}\n`);
+  }
   // A standalone launcher must recover from a transient backend crash, but
   // must not spin forever when a build is broken or the port is occupied.
   for (let restart = 0; restart < 3; restart++) {
@@ -131,4 +146,5 @@ if (!(await isRunning())) {
       await failStartup(error instanceof Error ? error.message : "Vyline backend restart failed.");
     }
   }
+  process.exit(0); // トレイの受信が残っていても終わる
 } else openBrowser();

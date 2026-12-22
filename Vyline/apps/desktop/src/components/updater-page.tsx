@@ -14,6 +14,25 @@ import {
 import { IconUpdate, IconCheck } from "@/components/icons";
 import { ReleaseNotes } from "@/components/release-notes";
 
+/** 更新で backend が一度止まり、起動し直すのを待つ。 */
+async function waitForRestart(): Promise<boolean> {
+  const deadline = Date.now() + 5 * 60_000;
+  let stopped = false;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const ready = await fetch("/healthz", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2_000),
+    }).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (!ready) stopped = true;
+    else if (stopped) return true;
+  }
+  return false;
+}
+
 export function UpdaterPage() {
   const updateSettings = useStore((s) => s.settings);
   const channel = getUpdateChannel(updateSettings.receiveBetaUpdates ?? false);
@@ -74,7 +93,7 @@ export function UpdaterPage() {
     if (
       !window.confirm(
         uiText(
-          "Vyline {{version}} {{channel}} インストーラーをダウンロードして起動します。続行しますか？",
+          "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？",
           {
             version: info.latestVersion,
             channel: info.channel === "beta" ? "Beta" : "Stable",
@@ -90,8 +109,13 @@ export function UpdaterPage() {
       const result = await api.updater.launchInstaller(info.latestVersion, info.channel);
       if (!result.ok) throw new Error(result.error ?? "インストーラーを起動できませんでした");
       setMessage(
-        uiText("検証済みインストーラーを起動しました。画面の案内に従って更新してください。"),
+        uiText("Vyline {{version}} に更新しています。終わると自動で起動し直します。", {
+          version: info.latestVersion,
+        }),
       );
+      if (!(await waitForRestart()))
+        throw new Error(uiText("更新を完了できませんでした。前の版をそのまま使えます。"));
+      location.reload();
     } catch (error) {
       setMessageIsError(true);
       setMessage(
@@ -174,7 +198,7 @@ export function UpdaterPage() {
                   className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--vy-accent)] px-5 py-3 text-sm font-semibold text-[var(--vy-accent-contrast)] hover:opacity-90 disabled:opacity-50"
                 >
                   <IconUpdate size={17} />
-                  {launching ? uiText("準備中…") : uiText("確認済みインストーラーを起動")}
+                  {launching ? uiText("準備中…") : uiText("更新して再起動")}
                 </button>
               ) : info.downloadUrl ? (
                 <a

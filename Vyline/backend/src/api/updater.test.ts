@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
+  isInstalledCopy,
   isAllowedLoopbackRequest,
   isLocalInstallerRuntime,
   isLoopbackHost,
@@ -41,4 +45,15 @@ test("installer release validation keeps Stable and Beta channels separate", () 
   expect(releaseMatchesChannel(true, "stable")).toBe(false);
   expect(releaseMatchesChannel(true, "beta")).toBe(true);
   expect(releaseMatchesChannel(false, "beta")).toBe(false);
+});
+
+test("only a copy with an uninstaller counts as installed", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "vyline-updater-"));
+  try {
+    expect(isInstalledCopy(directory)).toBe(false);
+    await writeFile(join(directory, "unins000.exe"), "");
+    expect(isInstalledCopy(directory)).toBe(true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

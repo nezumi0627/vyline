@@ -1,6 +1,6 @@
 # Vyline 配布・更新ガイド（Windows / macOS / Linux / Docker）
 
-最終更新: 2026-11-08
+最終更新: 2026-12-22
 
 安定版は **1.2.4** です。初回導入はOS別ガイドへ進んでください。
 [Windows](./install/windows.md) / [Linux](./install/linux.md) / [macOS](./install/macos.md) / [Docker](./install/docker.md)
@@ -8,7 +8,7 @@
 
 `v<version>` タグを push すると GitHub Actions が品質チェック後に Windows Setup.exe、Windows portable ZIP、macOS（Apple Silicon / Intel）ZIP、Linux x64 tar.gz、SHA-256チェックサム、GHCR Docker imageを作成します。なお、GHCR の `latest` はタグの push 時だけでなく `main` への push でも更新されます（`.github/workflows/container.yml`）。Dockerはlinux/amd64とlinux/arm64を各ネイティブRunnerでビルドし、単一のマルチアーキテクチャmanifestとして公開します。
 
-アプリの情報画面はGitHub Releasesを確認し、対応する公式配布物・SHA-256・更新内容を表示します。確認後に利用者がファイルをダウンロードし、WindowsはSetup.exe、Linuxは展開先の `install.sh` を手動で実行して更新します。ダウンロードしたファイルをアプリが無確認で実行することはありません。
+アプリの情報画面はGitHub Releasesを確認し、対応する公式配布物・SHA-256・更新内容を表示します。Windowsのインストール版は、1.2.4より後の版なら、確認後に公式インストーラーを取得・検証し、画面を出さずに更新して起動し直します。Linuxは利用者がファイルをダウンロードし、展開先の `install.sh` を手動で実行して更新します。ダウンロードしたファイルをアプリが無確認で実行することはありません。
 
 バージョン表示は `V<version>(<7桁のGit commit SHA>)` です。括弧内のSHAからGitHubコミットを確認できます。リリースタグはGitHub Actionsとの互換性を保ち `v<version>` を使います。
 

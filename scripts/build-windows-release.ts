@@ -58,6 +58,9 @@ try {
     "build",
     "--compile",
     "--minify",
+    // 指定しないと Bun が "development" に置き換え、アプリ内の更新が無効になる。
+    "--define",
+    'process.env.NODE_ENV="production"',
     "--target=bun-windows-x64",
     `--windows-version=${version.match(/^\d+\.\d+\.\d+/)?.[0] ?? "0.0.0"}.0`,
     "--windows-hide-console",
