@@ -72,7 +72,8 @@ export function readRtpmap(m: SdpMedia): {
 }[] {
   const out = [];
   for (const a of m.attrs) {
-    const x = a.match(/^rtpmap:(\d+)\s+([^/]+)\/(\d+)(?:\/(\d+))?/);
+    if (a.length > 1024) continue;
+    const x = a.match(/^rtpmap:(\d+)\s+(\S[^/]*)\/(\d+)(?:\/(\d+))?/);
     if (x) {
       out.push({
         pt: Number(x[1]),

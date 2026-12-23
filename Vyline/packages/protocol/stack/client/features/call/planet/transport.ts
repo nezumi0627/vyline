@@ -582,7 +582,14 @@ function randomU32(): number {
 }
 
 function randomIntInclusive(min: number, max: number): number {
-  return min + (randomU32() % (max - min + 1));
+  const range = max - min + 1;
+  // 剰余バイアスを避けるため、2^32 を range で割った余りの範囲を捨てる棄却サンプリングを使う
+  const limit = Math.floor(0x100000000 / range) * range;
+  let x: number;
+  do {
+    x = randomU32();
+  } while (x >= limit);
+  return min + (x % range);
 }
 
 function randomBitLength(minBits: number, maxBits: number): number {

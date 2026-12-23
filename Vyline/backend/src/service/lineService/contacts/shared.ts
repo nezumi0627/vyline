@@ -38,6 +38,22 @@ export const HOME_BACKGROUND_KEYS = [
   "profileBackgroundUrl",
 ] as const;
 
+const LINE_CDN_HOSTS = new Set([
+  "obs.line-scdn.net",
+  "obs.line-apps.com",
+  "profile.line-scdn.net",
+  "static.line-scdn.net",
+]);
+
+/** URL のホスト名が LINE CDN と完全一致するかどうか（部分文字列判定はしない）。 */
+function isLineCdnUrl(s: string): boolean {
+  try {
+    return LINE_CDN_HOSTS.has(new URL(s).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** home/profile レスポンス内を再帰走査して背景画像 URL を探す（防御的） */
 export function extractBackgroundUrl(value: unknown, depth = 0): string | null {
   if (depth > 12 || value == null) return null;
@@ -53,7 +69,7 @@ export function extractBackgroundUrl(value: unknown, depth = 0): string | null {
     if (
       /^https?:\/\//i.test(s) &&
       (s.includes("myhome") ||
-        s.includes("line-scdn.net") ||
+        isLineCdnUrl(s) ||
         /\.(png|jpe?g|webp|gif)(\?|$)/i.test(s))
     ) {
       return s;

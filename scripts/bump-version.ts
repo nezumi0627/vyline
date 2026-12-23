@@ -31,7 +31,7 @@ store = store.replace(
 );
 
 let changelog = read("CHANGELOG.md");
-if (!new RegExp(`^## \\[?${next.replaceAll(".", "\\.")}\\]?`, "m").test(changelog)) {
+if (!new RegExp(`^## \\[?${next.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]?`, "m").test(changelog)) {
   changelog = `## [${next}] - Unreleased\n\n- TODO: 今回の変更内容を記載してください。\n\n${changelog}`;
 }
 const releaseLabelJa = next.includes("-") ? "プレリリース" : "安定版";

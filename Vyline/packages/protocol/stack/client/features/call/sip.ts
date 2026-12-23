@@ -29,8 +29,10 @@ export function parseSip(bytes: Uint8Array): SipMessage {
 
 /** Parse e.g. `Digest realm="X", nonce="Y", qop="auth", algorithm=MD5`. */
 export function parseDigestChallenge(value: string): Record<string, string> {
-  const m = value.match(/^Digest\s+(.+)$/i);
-  const body = m ? m[1] : value;
+  // 非常に長い入力による正規表現の遅延を避けるため、チャレンジ行の長さに上限を設ける
+  const input = value.length > 4096 ? value.slice(0, 4096) : value;
+  const m = input.match(/^Digest\s+/i);
+  const body = m ? input.slice(m[0].length) : input;
   const out: Record<string, string> = {};
   for (const pair of body.match(/(\w+)\s*=\s*"([^"]*)"|(\w+)\s*=\s*([^,\s]+)/g) ?? []) {
     const eq = pair.indexOf("=");
