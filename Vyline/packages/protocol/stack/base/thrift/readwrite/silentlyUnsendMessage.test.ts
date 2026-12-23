@@ -1,4 +1,4 @@
-import { Thrift as thriftDefinition } from "@vyline-dev/line-types/thrift";
+import { Thrift as thriftDefinition } from "@vyline-dev/protocol/line-types/thrift";
 import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { ThriftRenameParser } from "../rename/parser.ts";
 import { Protocols } from "./declares.ts";

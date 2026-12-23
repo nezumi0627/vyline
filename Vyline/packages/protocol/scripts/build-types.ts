@@ -18,6 +18,11 @@ const { outputs } = await Bun.build({
 });
 
 await rm(`${stack}/_dist`, { recursive: true, force: true });
+// Bun は stack の外の型も _.._ に書き出し、相対パスで参照する。
+// 中身を重ねて持たないよう、元のパッケージ名での参照に戻す。
+const outside = /"(?:\.\.?\/)+_\.\._\/(line-types|loose-types)(?:\/mod)?\.js"/g;
 for (const output of outputs) {
-  if (output.path.endsWith(".d.ts")) await Bun.write(`${stack}/_dist/${output.path}`, output);
+  if (!output.path.endsWith(".d.ts") || output.path.includes("_.._")) continue;
+  const text = (await output.text()).replace(outside, '"@vyline-dev/protocol/$1"');
+  await Bun.write(`${stack}/_dist/${output.path}`, text);
 }

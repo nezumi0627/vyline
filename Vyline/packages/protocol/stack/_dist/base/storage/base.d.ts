@@ -1,4 +1,4 @@
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 export interface Storage {
     Key: string;
     Value: string | number | boolean | null | Record<string | number, LooseType>;

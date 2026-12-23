@@ -127,7 +127,7 @@ export interface LiffClient {
     chatMid?: string;
     liffId?: string;
     lang?: string;
-  }): Promise<import("@vyline-dev/line-types").LiffViewResponse>;
+  }): Promise<import("@vyline-dev/protocol/line-types").LiffViewResponse>;
   issueSubView(
     ...args: Parameters<import("../../base/service/liff/mod.ts").LiffService["issueSubLiffView"]>
   ): ReturnType<import("../../base/service/liff/mod.ts").LiffService["issueSubLiffView"]>;

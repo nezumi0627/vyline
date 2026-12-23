@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ReactionType, CancelReactionRequest } from "./struct";
 import { ThriftRenameParser } from "../rename/parser";
-import { Thrift } from "@vyline-dev/line-types/thrift";
+import { Thrift } from "@vyline-dev/protocol/line-types/thrift";
 
 test("owned emoji uses Android jf/ke paidReactionType fields and preserves version", () => {
   expect(ReactionType({ paidReactionType: {

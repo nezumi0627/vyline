@@ -3,7 +3,7 @@
  * Desktop / ログイン端末 UA を Planet・SIP に渡す
  */
 
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import {
   AndromedaTransport,
   PlanetTransport,

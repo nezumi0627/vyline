@@ -163,7 +163,7 @@ bun run vyline:delta
 
 - **メインプロジェクト**: [github.com/nezumi0627/Vyline](https://github.com/nezumi0627/Vyline)
 - **解析ツールキット**: [github.com/nezumi0627/vyline-search](https://github.com/nezumi0627/vyline-search)
-- **Thrift 型定義**: `Vyline/packages/line-types/line_types.ts`
+- **Thrift 型定義**: `Vyline/packages/protocol/line-types/mod.ts`
 - **Desktop プロファイル**: `Vyline/packages/protocol/src/desktop/`
 
 ## 免責事項

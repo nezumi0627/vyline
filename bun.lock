@@ -37,7 +37,6 @@
         "@modelcontextprotocol/server": "^2.4.0",
         "@vyline-dev/plugin-sdk": "workspace:*",
         "@vyline-dev/protocol": "workspace:*",
-        "@vyline/ios-backup": "workspace:*",
         "@vyline/types": "workspace:*",
         "fflate": "^0.8.3",
         "hono": "^5.0.0",
@@ -52,21 +51,6 @@
         "vyline": "src/index.ts",
       },
     },
-    "Vyline/packages/ios-backup": {
-      "name": "@vyline/ios-backup",
-      "version": "0.1.0",
-    },
-    "Vyline/packages/line-types": {
-      "name": "@vyline-dev/line-types",
-      "version": "3.2.1",
-      "dependencies": {
-        "@vyline-dev/loose-types": "workspace:*",
-      },
-    },
-    "Vyline/packages/loose-types": {
-      "name": "@vyline-dev/loose-types",
-      "version": "1.0.1",
-    },
     "Vyline/packages/plugin-sdk": {
       "name": "@vyline-dev/plugin-sdk",
       "version": "1.0.0",
@@ -75,8 +59,6 @@
       "name": "@vyline-dev/protocol",
       "version": "0.1.0",
       "dependencies": {
-        "@vyline-dev/line-types": "workspace:*",
-        "@vyline-dev/loose-types": "workspace:*",
         "opusscript": "^0.1.1",
       },
       "devDependencies": {
@@ -91,17 +73,6 @@
     "Vyline/packages/types": {
       "name": "@vyline/types",
       "version": "0.1.0",
-    },
-    "Vyline/packages/vyl": {
-      "name": "@vyline-dev/vyl",
-      "version": "0.1.0",
-      "bin": {
-        "vyl": "src/index.ts",
-        "vyline": "src/index.ts",
-      },
-      "dependencies": {
-        "@vyline-dev/cli": "workspace:*",
-      },
     },
   },
   "packages": {
@@ -199,10 +170,6 @@
 
     "@vyline-dev/cli": ["@vyline-dev/cli@workspace:Vyline/packages/cli"],
 
-    "@vyline-dev/line-types": ["@vyline-dev/line-types@workspace:Vyline/packages/line-types"],
-
-    "@vyline-dev/loose-types": ["@vyline-dev/loose-types@workspace:Vyline/packages/loose-types"],
-
     "@vyline-dev/plugin-sdk": ["@vyline-dev/plugin-sdk@workspace:Vyline/packages/plugin-sdk"],
 
     "@vyline-dev/protocol": ["@vyline-dev/protocol@workspace:Vyline/packages/protocol"],
@@ -212,8 +179,6 @@
     "@vyline/backend": ["@vyline/backend@workspace:Vyline/backend"],
 
     "@vyline/desktop": ["@vyline/desktop@workspace:Vyline/apps/desktop"],
-
-    "@vyline/ios-backup": ["@vyline/ios-backup@workspace:Vyline/packages/ios-backup"],
 
     "@vyline/types": ["@vyline/types@workspace:Vyline/packages/types"],
 
@@ -302,8 +267,6 @@
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
     "vite": ["vite@8.4.5", "", { "dependencies": { "lightningcss": "^1.33.0", "picomatch": "^4.0.7", "postcss": "^8.5.35", "rolldown": "~1.5.1", "tinyglobby": "^0.2.17" }, "optionalDependencies": { "fsevents": "~2.3.3", "napi-windows-process-start-time": "^0.1.0" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "@vitejs/devtools": "^0.7.1 || ^0.8.0 || ^0.9.0", "esbuild": "^0.27.0 || ^0.28.0", "jiti": ">=1.21.0", "less": "^4.0.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "@vitejs/devtools", "esbuild", "jiti", "less", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-D1pBGmAqvuYEVw9z3VK+O6fJfBwr5/C8DFo7oTls79y0gf3lLyXI1zGn8T1mQMenZtdcSPtsB6ag0VsX3sLAhA=="],
-
-    "@vyline-dev/vyl": ["@vyline-dev/vyl@workspace:Vyline/packages/vyl"],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

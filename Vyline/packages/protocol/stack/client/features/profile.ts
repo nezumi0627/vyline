@@ -1,4 +1,4 @@
-import type * as line from "@vyline-dev/line-types";
+import type * as line from "@vyline-dev/protocol/line-types";
 import type { Client } from "../mod.ts";
 
 /**

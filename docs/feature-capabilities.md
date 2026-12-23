@@ -48,7 +48,7 @@
 | Calls | partial | 通話開始/終了、音声送受信を行う | `useCall.ts` → `/call/start` → call manager → `/call/ws` → binary PCM → `/call/end` | frontend/BFF/session/WebSocket PCM chain reviewed | 実 LINE call E2E 成功未実証 |
 | Backup | partial | VylineBackup を作成/復元/削除する | settings/backend → `backupService.ts` → `data/backups/` | path sanitization/security test PASS | create → restore の完全 roundtrip executable test 未確認 |
 | Restore | partial | バックアップ/履歴を復元する | restore services → storage/chat mapping | iOS history → chatdb mapping PASS | Android restore の実行テストは今回未実施 |
-| Import | partial | iOS backup 等からデータを取り込む | `packages/ios-backup` → parser/keybag/extract → backend importer | parser/keybag/extract safety tests PASS | 実端末バックアップ全体の E2E import 未実証 |
+| Import | partial | iOS backup 等からデータを取り込む | `backend/src/iosBackup` → parser/keybag/extract → backend importer | parser/keybag/extract safety tests PASS | 実端末バックアップ全体の E2E import 未実証 |
 | Multi Account | partial | 複数アカウントを切替・分離する | auth account routes → client manager/token store → frontend account store | token account isolation + frontend account switching tests PASS | 複数 live LINE session の同時/長時間 E2E 未実証 |
 | Subdevice | partial | サブデバイスをペアリングして利用する | subdevice API/store → installation ID/session binding | pairing/session blocking、device binding、LAN URL policy tests PASS | 実別端末との E2E pairing 未実証 |
 | Theme | partial | テーマを選択・適用する | settings/store → CSS variables/theme package | implementation reviewed | visual regression/runtime matrix 未実行 |

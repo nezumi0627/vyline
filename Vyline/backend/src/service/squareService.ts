@@ -1,6 +1,6 @@
 import type { VylineClient } from "@vyline-dev/protocol";
-import { enums } from "../../../packages/line-types/line_types.js";
-import type * as LINE from "../../../packages/line-types/line_types.ts";
+import { enums } from "@vyline-dev/protocol/line-types";
+import type * as LINE from "@vyline-dev/protocol/line-types";
 import {
   SquareDisabledError,
   SquareRoomUnavailableError,

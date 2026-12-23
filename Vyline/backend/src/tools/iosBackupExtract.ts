@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { extractAndParseLineHistory } from "../src/index.js";
+import { extractAndParseLineHistory } from "../iosBackup/index.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -10,8 +10,10 @@ const PASSWORD = IOS_BACKUP_PASSWORD || process.argv[2];
 const OUTPUT_DIR = IOS_OUTPUT_DIR || join(process.cwd(), "source", "ios-backup", "line");
 
 if (!PASSWORD) {
-  console.error("Usage: IOS_BACKUP_PASSWORD=<password> bun run src/cli.ts");
-  console.error("  Or: bun run src/cli.ts <password>");
+  console.error(
+    "Usage: IOS_BACKUP_PASSWORD=<password> bun Vyline/backend/src/tools/iosBackupExtract.ts",
+  );
+  console.error("  Or: bun Vyline/backend/src/tools/iosBackupExtract.ts <password>");
   console.error("Env vars: IOS_BACKUP_ROOT, IOS_UDID, IOS_OUTPUT_DIR");
   process.exit(1);
 }

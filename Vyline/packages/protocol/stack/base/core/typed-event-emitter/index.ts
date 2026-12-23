@@ -1,4 +1,4 @@
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 
 type RecordEvent = Record<string, (...args: LooseType[]) => LooseType>;
 

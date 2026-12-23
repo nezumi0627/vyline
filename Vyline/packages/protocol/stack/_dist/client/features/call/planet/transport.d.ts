@@ -13,7 +13,7 @@
  *   5. Subsequent sends: include the captured rmt_nonce
  *   6. close(): send REL_REQ
  */
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import type { CallAudioProfile, CallKind, CallTransport } from "../session.js";
 import { type ConferenceMember } from "./conference.js";
 import type { CallAudioPacket } from "../groupAudio.js";

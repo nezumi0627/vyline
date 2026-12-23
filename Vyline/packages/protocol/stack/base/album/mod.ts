@@ -1,5 +1,5 @@
 import type { BaseClient } from "../mod.ts";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 
 export const ALBUM_CHANNEL_ID = "1375220249";
 
