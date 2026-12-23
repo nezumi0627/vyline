@@ -1,7 +1,9 @@
 {
   "name": "@vyline-dev/loose-types",
   "version": "1.0.1",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "exports": {
     ".": "./mod.ts"

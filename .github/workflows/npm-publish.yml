@@ -6,10 +6,10 @@ on:
       package:
         description: "Package to publish"
         required: true
-        default: "vyl"
+        default: "@vyline-dev/vyl"
         type: choice
         options:
-          - vyl
+          - "@vyline-dev/vyl"
           - cli
           - all
       dry_run:
@@ -50,7 +50,7 @@ jobs:
           if [[ "${{ inputs.package }}" == "cli" || "${{ inputs.package }}" == "all" ]]; then
             npm publish --dry-run --workspace Vyline/packages/cli
           fi
-          if [[ "${{ inputs.package }}" == "vyl" || "${{ inputs.package }}" == "all" ]]; then
+          if [[ "${{ inputs.package }}" == "@vyline-dev/vyl" || "${{ inputs.package }}" == "all" ]]; then
             npm publish --dry-run --workspace Vyline/packages/vyl
           fi
       - name: npm publish
@@ -62,6 +62,6 @@ jobs:
           if [[ "${{ github.event_name }}" == "release" || "${{ inputs.package }}" == "cli" || "${{ inputs.package }}" == "all" ]]; then
             npm publish --workspace Vyline/packages/cli
           fi
-          if [[ "${{ github.event_name }}" == "release" || "${{ inputs.package }}" == "vyl" || "${{ inputs.package }}" == "all" ]]; then
+          if [[ "${{ github.event_name }}" == "release" || "${{ inputs.package }}" == "@vyline-dev/vyl" || "${{ inputs.package }}" == "all" ]]; then
             npm publish --workspace Vyline/packages/vyl
           fi

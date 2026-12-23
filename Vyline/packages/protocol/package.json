@@ -1,7 +1,9 @@
 {
   "name": "@vyline-dev/protocol",
   "version": "0.1.0",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "type": "module",
   "exports": {

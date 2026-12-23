@@ -1,7 +1,9 @@
 {
   "name": "@vyline-dev/plugin-sdk",
   "version": "1.0.0",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

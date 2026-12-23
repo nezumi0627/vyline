@@ -29,7 +29,7 @@ bun run vyl register
 
 See [Bunとvyl CLIで起動する](../install/cli.md) for the full steps.
 
-> Note: `bunx vyl` does not work. The `vyl` and `@vyline-dev/cli` packages are not published to npm, so there is nothing for `bunx` to fetch. Run `vyl` from a checkout as shown above.
+> Note: `bunx @vyline-dev/vyl` does not work yet. The `@vyline-dev/vyl` and `@vyline-dev/cli` packages are not published to npm yet, so there is nothing for `bunx` to fetch. Run `vyl` from a checkout as shown above.
 
 ### Existing repository checkout
 

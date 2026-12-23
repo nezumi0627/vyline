@@ -1,7 +1,9 @@
 {
   "name": "@vyline-dev/line-types",
   "version": "3.2.1",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "exports": {
     ".": "./line_types.ts",
