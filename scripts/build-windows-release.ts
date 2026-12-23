@@ -45,6 +45,8 @@ try {
     'process.env.NODE_ENV="production"',
     "--target=bun-windows-x64",
     `--windows-version=${version.match(/^\d+\.\d+\.\d+/)?.[0] ?? "0.0.0"}.0`,
+    "--windows-title=Vyline",
+    "--windows-publisher=nezumi0627",
     "--windows-hide-console",
     `--windows-icon=${appIcon}`,
   ]);
