@@ -86,8 +86,8 @@ password 経路（v3 claim）: `createFromPassword(mid, password).claim(cert)` �
 - Go↔TS クロスベリファイ PASS: TS 固定鍵 claim → Go verifier
   （`sbc/verifytool/main.go`、サーバー側 ECDH→seed 復元→GCM 検証→internal
   argon2 IDKeyWithAssociatedData 再計算）→ seed 一致
-- noble ciphers v2 注意点: `ctr` / `gcm` は直接 export、`p256.getPublicKey(priv, false)`
-  （非圧縮必須）
+- 暗号は `node:crypto` だけを使う。P-256 の公開鍵は非圧縮で取り出し、先頭の `0x04` を除いた
+  64 バイトを claim に入れる
 
 ## 実機検証 (2026-08-24)
 

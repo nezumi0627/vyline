@@ -198,7 +198,7 @@ const methods: Record<string, (args: Json) => unknown> = {
     if ((minChatId && PEER < minChatId) || (maxChatId && PEER > maxChatId)) {
       return { messageBoxes: [], hasNext: false };
     }
-    const last = messages.at(-1) as Json;
+    const last = messages[messages.length - 1] as Json;
     return {
       messageBoxes: [
         {
