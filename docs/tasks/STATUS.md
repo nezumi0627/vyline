@@ -142,7 +142,7 @@ UI は現行 Vyline の実装を維持し、バックエンド・ストレージ
 desktop (React + Vite) ──HTTP──► backend (Hono on Bun)
                                       │
                                       ▼
-                                @vyline/protocol
+                                @vyline-dev/protocol
                             domain/ dictionary/
                             login/ e2ee/ protocol/
                                       │

@@ -56,8 +56,9 @@ interface SendMessageOptions {
  *
  * @vyline-dev/protocol の encryptLetterSealingMessage で自前に暗号化した chunks を
  * 直接 sendMessage に渡す (プロトコルスタック標準の「e2ee:true を渡して内部で再帰的に
- * encrypt-then-resend する」実装には依存しない)。失敗した場合は sender key
- * ローテート → プレーンテキストの順にフォールバックする。
+ * encrypt-then-resend する」実装には依存しない)。失敗した場合は sender key の
+ * ローテートやグループ鍵の再作成を試して E2EE で再送する。平文に落とすのは
+ * allowPlain を明示したときだけで、それ以外は送信せずエラーで止まる。
  */
 export async function sendMessage(
   accountId: string,
