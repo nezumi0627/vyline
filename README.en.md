@@ -94,6 +94,29 @@ Thank you to [@yuz-mc](https://github.com/yuz-mc) for creating Vyline's logo and
 
 The software is MIT licensed ([LICENSE](LICENSE)); logo and icon assets are separately licensed under CC BY 4.0 ([`logo/LICENCE`](logo/LICENCE)).
 
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+Only Windows release artifacts built automatically by GitHub Actions from
+tagged releases of this public repository are submitted for signing: the
+installer (`VylineSetup-<version>.exe`) and the portable exe
+(`Vyline-portable-<version>.exe`). No locally built binaries are ever signed.
+
+### Roles
+
+- Authors: [@nezumi0627](https://github.com/nezumi0627), [@youseiushida](https://github.com/youseiushida) — trusted to modify the source code without additional reviews.
+- Reviewers: [@nezumi0627](https://github.com/nezumi0627), [@youseiushida](https://github.com/youseiushida), [@5ym](https://github.com/5ym) — every change proposed by non-committers (e.g. pull requests) is reviewed by a team member.
+- Approvers: [@nezumi0627](https://github.com/nezumi0627) — every signing request is approved by a team member trusted by the entire team to decide whether a certain release can be code signed.
+
+### Importing history from LINE Desktop
+
+Vyline can import chat history from the official LINE Desktop application installed on the same computer, only when the user explicitly requests the import. It reads only that user's own data, and does not access any other person's data or any remote system.
+
+### Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [Privacy and Data](docs/user-guide/privacy-and-data.en.md) for details.
+
 ## Deploy
 
 You can deploy to a PaaS using the presets bundled in this repository.

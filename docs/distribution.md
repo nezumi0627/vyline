@@ -19,6 +19,30 @@ docker compose pull
 docker compose up -d
 ```
 
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+署名対象は、この公開リポジトリのタグ付きリリースから GitHub Actions で
+自動ビルドされた Windows 向けリリース成果物（インストーラー
+`VylineSetup-<version>.exe` とポータブル exe
+`Vyline-portable-<version>.exe`）のみです。ローカルでビルドしたバイナリに
+署名することはありません。
+
+### Roles
+
+- Authors: [@nezumi0627](https://github.com/nezumi0627)、[@youseiushida](https://github.com/youseiushida) — 追加レビューなしにソースコードを変更してよいと信頼される人。
+- Reviewers: [@nezumi0627](https://github.com/nezumi0627)、[@youseiushida](https://github.com/youseiushida)、[@5ym](https://github.com/5ym) — コミッターでない人の変更提案（プルリクエストなど）はすべてチームメンバーがレビューします。
+- Approvers: [@nezumi0627](https://github.com/nezumi0627) — 各署名リクエストは、あるリリースに署名してよいかを判断できるとチーム全員から信頼されるチームメンバーが承認します。
+
+### LINE Desktop からの履歴取り込みについて
+
+Vyline には、同じ PC にインストールされた公式 LINE Desktop アプリから、利用者本人のチャット履歴を利用者本人の求めに応じて取り込む機能があります。読み取るのは利用者本人自身のデータのみで、他の人のデータやリモートのシステムにはアクセスしません。
+
+### Privacy policy
+
+このプログラムは、ユーザーまたはインストール・操作する人が明示的に求めた場合を除き、他のネットワークシステムへ情報を転送しません。詳細は[プライバシーとデータ](./user-guide/privacy-and-data.md)をご覧ください。
+
 ## OS別の利用方法
 
 - **Windows**: `VylineSetup-<version>.exe` でインストールするか、`Vyline-portable-<version>.exe` をそのまま実行します。同じAppIdとインストール先を維持し、ユーザーデータ領域を更新対象に含めません。
