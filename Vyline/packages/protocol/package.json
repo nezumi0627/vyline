@@ -44,10 +44,8 @@
     "extract-desktop-e2ee-keys": "bun ./src/tools/extractDesktopE2EEKeys.ts",
     "stack:types": "bun scripts/build-types.ts",
     "typecheck": "bun check",
-    "lint": "bun lint src && bun fmt --check src",
     "struct:generate": "bun scripts/generate-struct.ts",
     "struct:check": "bun scripts/generate-struct.ts --check",
-    "format": "bun lint --fix src && bun fmt src",
     "build": "bun run stack:types"
   },
   "dependencies": {

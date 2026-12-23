@@ -43,12 +43,14 @@ cd Vyline/apps/desktop && bunx playwright install chromium   # test:e2e の初�
 cd Vyline/packages/protocol && bun run stack:types
 
 # Desktop 調査
-bun run vyline:check                     # Desktop のインストール版/実行版を確認
-bun run vyline:versions                  # インストール済み Desktop の一覧
-bun run vyline:update                    # Desktop を最新版へ更新
-bun run vyline:find-native -- sendMessage --list-only --skip-setup
 bun run vyline:delta
-bun run vyline:focus-recovered -- sendMessage
+
+# Desktop 調査 (vyline-search をクローンしたフォルダで)
+bun run check                     # Desktop のインストール版/実行版を確認
+bun run versions                  # インストール済み Desktop の一覧
+bun run update                    # Desktop を最新版へ更新
+bun run find -- sendMessage --list-only --skip-setup
+bun run focus -- sendMessage
 ```
 
 ---
@@ -56,7 +58,7 @@ bun run vyline:focus-recovered -- sendMessage
 ## プロトコル機能を足すとき
 
 1. [protocol/dictionary.md](./protocol/dictionary.md) で RPC 名を確認
-2. `bun run vyline:find-native` で Desktop 検証
+2. vyline-search の `bun run find` で Desktop 検証
 3. `protocol/src/domain/` に facade
 4. `backend/src/service/lineService.ts` + `api/line.ts`
 5. `dictionary/rpcMap.ts` + docs 更新

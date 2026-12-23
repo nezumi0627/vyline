@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 620" role="img" aria-labelledby="title desc">
   <title id="title">Vyline関連リポジトリの関係図</title>
-  <desc id="desc">Vyline本体がprotocol、plugin、theme、searchの各repoをsubmoduleとして参照します。vyline-cliはprotocolを参照する独立repoです。Vyline-DesktopはVylineのrefからWindows向けBetaを組み立て、Vylinejsは別系統のforkです。</desc>
+  <desc id="desc">Vyline本体はprotocolとthemesを含みます。pluginはSDKの元のrepo、searchは独立した調査ツール、vyline-cliは独立repoです。Vyline-DesktopはVylineのrefからWindows向けBetaを組み立て、Vylinejsは別系統のforkです。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#b9c6dc" />
@@ -25,37 +25,37 @@
 
     <g>
       <rect x="30" y="260" width="240" height="138" rx="10" fill="#111923" stroke="#7897c5" />
-      <text x="50" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">SUBMODULE / PROTOCOL</text>
-      <text x="50" y="322" fill="#f1f4f8" font-size="21" font-weight="600">vyline-api</text>
+      <text x="50" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">IN THIS REPO / PROTOCOL</text>
+      <text x="50" y="322" fill="#f1f4f8" font-size="21" font-weight="600">protocol</text>
       <text x="50" y="349" fill="#c0cad8" font-size="14">@vyline/protocol</text>
       <text x="50" y="378" fill="#909db0" font-size="12">Vyline/packages/protocol</text>
     </g>
     <g>
       <rect x="310" y="260" width="240" height="138" rx="10" fill="#111923" stroke="#7897c5" />
-      <text x="330" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">SUBMODULE / PLUGINS</text>
+      <text x="330" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">SDK SOURCE / PLUGINS</text>
       <text x="330" y="322" fill="#f1f4f8" font-size="21" font-weight="600">vyline-plugin</text>
       <text x="330" y="349" fill="#c0cad8" font-size="14">SDK and examples</text>
-      <text x="330" y="378" fill="#909db0" font-size="12">Vyline/packages/plugin</text>
+      <text x="330" y="378" fill="#909db0" font-size="12">Vyline/packages/plugin-sdk</text>
     </g>
     <g>
       <rect x="590" y="260" width="240" height="138" rx="10" fill="#111923" stroke="#7897c5" />
-      <text x="610" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">SUBMODULE / THEMES</text>
-      <text x="610" y="322" fill="#f1f4f8" font-size="21" font-weight="600">vyline-theme</text>
+      <text x="610" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">IN THIS REPO / THEMES</text>
+      <text x="610" y="322" fill="#f1f4f8" font-size="21" font-weight="600">themes</text>
       <text x="610" y="349" fill="#c0cad8" font-size="14">VyTheme presets</text>
       <text x="610" y="378" fill="#909db0" font-size="12">Vyline/packages/themes</text>
     </g>
     <g>
       <rect x="870" y="260" width="280" height="138" rx="10" fill="#111923" stroke="#7897c5" />
-      <text x="890" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">SUBMODULE / RESEARCH</text>
+      <text x="890" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">SEPARATE REPO / RESEARCH</text>
       <text x="890" y="322" fill="#f1f4f8" font-size="21" font-weight="600">vyline-search</text>
       <text x="890" y="349" fill="#c0cad8" font-size="14">LINE Desktop analysis tools</text>
-      <text x="890" y="378" fill="#909db0" font-size="12">tools/ · not a runtime dependency</text>
+      <text x="890" y="378" fill="#909db0" font-size="12">not a runtime dependency</text>
     </g>
 
     <rect x="30" y="472" width="240" height="112" rx="10" fill="#12151a" stroke="#b9c6dc" />
     <text x="50" y="497" fill="#aab5c5" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">STANDALONE CLI</text>
     <text x="50" y="532" fill="#f1f4f8" font-size="20" font-weight="600">vyline-cli</text>
-    <text x="50" y="559" fill="#c0cad8" font-size="13">uses vyline-api as a submodule</text>
+    <text x="50" y="559" fill="#c0cad8" font-size="13">uses vyline as a submodule</text>
 
     <rect x="310" y="472" width="250" height="112" rx="10" fill="#12151a" stroke="#b9c6dc" />
     <text x="330" y="497" fill="#aab5c5" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">WINDOWS BETA</text>

@@ -88,8 +88,6 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 
 パッケージごとの説明は各パッケージの README にあります: [protocol](../Vyline/packages/protocol/README.md)、[themes](../Vyline/packages/themes/README.md)、[cli](../Vyline/packages/cli/README.md)、[Cloudflare 構成](../Vyline/cloudflare/README.md)。
 
-※ `protocol` / `themes` はサブモジュールです。`git submodule update --init --recursive` で取得していない場合、リンク先はローカルに存在しません。
-
 ## 記録（現在の仕様の正本ではない）
 
 ここにある文書は、その時点での調査・計画・作業の記録です。現在の挙動の根拠にするときは、コードで確かめ直してください。

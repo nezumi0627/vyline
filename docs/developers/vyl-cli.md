@@ -4,7 +4,7 @@
 
 `vyl` is the lightweight command entrypoint for Vyline setup, repair, and Snapshots.
 
-The goal is to make Vyline easier to try without forcing users to understand the full repository layout, Git submodules, or every Bun workspace command first.
+The goal is to make Vyline easier to try without forcing users to understand the full repository layout or every Bun workspace command first.
 
 ## Recommended entrypoints
 
@@ -13,13 +13,13 @@ The goal is to make Vyline easier to try without forcing users to understand the
 Clone the repository and run `vyl` from inside the checkout:
 
 ```bash
-git clone --recurse-submodules https://github.com/nezumi0627/vyline.git
+git clone https://github.com/nezumi0627/vyline.git
 cd vyline
 bun install
 bun run vyl init
 ```
 
-`vyl install` performs a shallow clone including the required submodules. Source archives are not used because GitHub source archives omit submodule contents required to run Vyline.
+`vyl install` performs a shallow clone.
 
 To use the short `vyl` command from any folder, register this checkout once:
 
@@ -59,7 +59,7 @@ Starts a small interactive setup menu for common actions:
 - run doctor
 - repair setup
 - create a Snapshot
-- install Vyline with required submodules
+- install Vyline
 
 ### Install without a full manual clone
 
@@ -69,7 +69,7 @@ bun run vyl install
 vyl install
 ```
 
-The installer shallow-clones the repository and its submodules. The target must not already exist. Git is required.
+The installer shallow-clones the repository. The target must not already exist. Git is required.
 
 ### Doctor
 
@@ -86,7 +86,7 @@ Checks the local environment without creating directories or probe files:
 - repository root
 - backend entrypoint
 - desktop package
-- protocol package / submodule state
+- protocol package
 - root `node_modules`
 - `.env`
 - configured data directory or its parent accessibility (`VYLINE_DATA_DIR`, default `Vyline/backend/data`)
@@ -103,7 +103,6 @@ Repairs common setup issues in the same locations used by the Backend:
 
 - creates the configured data and storage directories (defaults: `Vyline/backend/data/` and `Vyline/backend/storage/`)
 - creates `.env` from `.env.example` when available
-- initializes submodules when running inside a Git checkout
 - runs `bun install`
 - optionally runs `bun run build`
 

@@ -16,29 +16,31 @@
 
 ## 使い方
 
+コマンドは、[vyline-search](https://github.com/nezumi0627/vyline-search) をクローンしたフォルダで実行します。
+
 ```powershell
 # インストール済み LINE.exe を自動検出して unpack
-bun run vyline:unpack
+bun run unpack
 
 # timeout を延ばす（既定 120s）
-bun run vyline:unpack -- --timeout 180
+bun run unpack -- --timeout 180
 
 # パス明示
-bun run vyline:unpack -- --exe "C:\Users\...\LINE\bin\26.3.0.3916\LINE.exe"
+bun run unpack -- --exe "C:\Users\...\LINE\bin\26.3.0.3916\LINE.exe"
 
 # インストール済みバージョンを明示選択（過去版も可）
-bun run vyline:unpack -- --version 26.3.0.3916
+bun run unpack -- --version 26.3.0.3916
 
 # CLI 経由
-bun run vyline:unpack
+bun run unpack
 ```
 
-インストール済みバージョンの一覧は `bun run vyline:versions` で確認できます。
+インストール済みバージョンの一覧は `bun run versions` で確認できます。
 
 成功後:
 
 ```powershell
-bun run vyline:find-native -- sendMessage --list-only
+bun run find -- sendMessage --list-only
 ```
 
 ## オプション
@@ -82,7 +84,7 @@ bun run vyline:find-native -- sendMessage --list-only
    → 本ツールは `bin/current/LINE.exe`（LINE が起動時にアクティブ版へ同期するフォルダ）を優先する
 3. 26.3.0.3916 など旧バージョンも問題なく unpack できる（差はアンチデバッグではなく上記 1, 2）
 
-> **2026-08-20 検証**: 26.4.2.3955 を `bun run vyline:unpack` で unpack 成功
+> **2026-08-20 検証**: 26.4.2.3955 を `bun run unpack` で unpack 成功
 > （OEP 到達 / IAT 4910 imports / 81.6 MB dump）。前回失敗の原因は LINE 稼働中だったため。
 
 ## 関連

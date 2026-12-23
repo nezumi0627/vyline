@@ -7,7 +7,7 @@
 - E2EE: `letterSealing`（protocol）+ stack `e2ee/`
 - OBS: stack `obs/`
 
-型定義ビルド (本リポジトリのルートで):
+型定義ビルド (`Vyline/packages/protocol` で):
 
 ```powershell
 bun run stack:types

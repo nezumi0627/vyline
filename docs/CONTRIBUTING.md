@@ -77,8 +77,10 @@ LINE.js / stack のメソッド名を探す:
 
 ### 2. Desktop で同じ名前を探す（必須）
 
+[vyline-search](https://github.com/nezumi0627/vyline-search) をクローンしたフォルダで実行します。
+
 ```powershell
-bun run vyline:find-native -- updateChat --list-only --skip-setup
+bun run find -- updateChat --list-only --skip-setup
 # 出力: source/desktop/recovered/native-search/<slug>/
 ```
 

@@ -34,10 +34,7 @@ PaaS の永続ボリュームは1つだけのことが多いため、各サー�
 
 リポジトリ直下の `fly.toml` がそのまま使えます（東京リージョン `nrt`、
 常時起動、ボリューム `/app/data`）。`fly deploy` はローカルのチェックアウトを
-起点にルート `Dockerfile` でビルドするため、clone 時にサブモジュールを取得して
-おく必要があります（`git clone --recurse-submodules https://github.com/nezumi0627/vyline.git`、
-または clone 後に `git submodule update --init --recursive`）。サブモジュールなしの
-clone では `tools/` 等が欠けてビルドが失敗します。公開 HTTP サービスは持たないため、
+起点にルート `Dockerfile` でビルドします。公開 HTTP サービスは持たないため、
 アクセスは `flyctl proxy 3000 -a vyline` でトンネルを開いて
 `http://localhost:3000` から行います。flyctl proxy は Machine の
 プライベート IPv6 アドレスへ接続するため、プリセットでは
@@ -66,10 +63,7 @@ Render の Web Service は常に公開 URL を持ちます。前段のセキュ�
 ## Railway
 
 Dockerfile をそのまま使えます。Fly.io と同じく、ビルドはローカルのチェックアウトを
-起点にするため、clone 時にサブモジュールを取得しておく必要があります
-（`git clone --recurse-submodules https://github.com/nezumi0627/vyline.git`、
-または clone 後に `git submodule update --init --recursive`）。サブモジュールなしの
-clone では `tools/` 等が欠けてビルドが失敗します。プロジェクトに Volume を追加し、
+起点にします。プロジェクトに Volume を追加し、
 マウント先を `/app/data` にしたうえで、Fly.io / Render と同じ
 ストレージ系環境変数を設定してください。
 

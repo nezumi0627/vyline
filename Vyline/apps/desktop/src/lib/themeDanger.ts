@@ -8,7 +8,7 @@
  * - ダーク 6 テーマ: #f26d6d — surface / surface-2 / bg / msgIn のすべてで 4.9:1 以上
  * - Soft Day (ライト): #c92a2a — 同 4.8:1 以上
  *
- * 本来の置き場所は VyTheme 型の danger フィールド (vyline-theme 側の横断対応) だが、
+ * 本来の置き場所は VyTheme 型の danger フィールド (Vyline/packages/themes 側の横断対応) だが、
  * 本 PR は vyline 側のみで完結させるため、テーマ id で引くマップとして持つ。
  * custom / 未知の id は従来値 #e5484d を返し、挙動を変えない。
  */

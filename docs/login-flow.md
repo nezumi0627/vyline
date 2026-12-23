@@ -191,7 +191,6 @@ const refreshed = await loginWithStoredRefreshToken(init);
 - ログイン RPC パッチ: `patchDesktopLogin`（DESKTOPWIN 時）
 - token refresh: `AuthService.tryRefreshToken()` / backend token watcher
 - 詳細: [packages/protocol/README.md](../Vyline/packages/protocol/README.md)
-  ※ `Vyline/packages/protocol` はサブモジュールです。取得していない場合は上記リンク先がローカルに存在しません（`git submodule update --init --recursive` で取得してください）。
 
 ---
 

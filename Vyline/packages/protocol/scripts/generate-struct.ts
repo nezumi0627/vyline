@@ -49,8 +49,7 @@ type Field = {
 
 const entries = Thrift as unknown as Record<string, Field[] | Record<string, string>>;
 const isStructEntry = (name: string): boolean => Array.isArray(entries[name]);
-const isEnumEntry = (name: string): boolean =>
-  name in entries && !Array.isArray(entries[name]);
+const isEnumEntry = (name: string): boolean => name in entries && !Array.isArray(entries[name]);
 
 // 手書き版が inline 型 + 固定フィールドで実装していた特例。
 // メタデータの参照先型 (EditMessageRequest / GetMessageEditNoticeRequest) は
@@ -160,7 +159,8 @@ function emitField(f: Field): string | null {
   if (f.map !== undefined) {
     if (f.key === undefined) throw new Error(`map field without key type: fid ${f.fid}`);
     if (typeof f.map === "number") return `[13, ${f.fid}, [${f.key}, ${f.map}, param.${f.name}]]`;
-    if (isStructEntry(f.map)) return `[13, ${f.fid}, [${f.key}, 12, map(${f.map}, param.${f.name})]]`;
+    if (isStructEntry(f.map))
+      return `[13, ${f.fid}, [${f.key}, 12, map(${f.map}, param.${f.name})]]`;
     throw new Error(`unsupported map value type: ${f.map} (fid ${f.fid})`);
   }
   // 型情報なし: emit しない
@@ -264,9 +264,7 @@ for (const name of Object.keys(entries)) {
 }
 const generated = `${parts.join("\n")}\n`;
 
-const TARGET = fileURLToPath(
-  new URL("../stack/base/thrift/readwrite/struct.ts", import.meta.url),
-);
+const TARGET = fileURLToPath(new URL("../stack/base/thrift/readwrite/struct.ts", import.meta.url));
 
 const checkMode = process.argv.includes("--check");
 

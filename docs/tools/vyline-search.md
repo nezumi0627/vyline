@@ -3,7 +3,7 @@
 最終更新: 2026-11-03
 
 [github.com/nezumi0627/vyline-search](https://github.com/nezumi0627/vyline-search) は、LINE Desktop の解析を支援するツールキットです。  
-このリポジトリ内の `tools/` ディレクトリにツール本体が同梱されており、`package.json` の `vyline:*` スクリプトから実行できます。
+クローンしたフォルダで `bun install` してから、次のコマンドを実行します。`vyline:` で始まるコマンドだけは、Vyline 本体のフォルダで実行します。
 
 > **教育・実験目的のみ。** 対象は自分の環境・自分のインストールに限定し、解析結果の再配布はしないでください。  
 > 詳細: [DISCLAIMER.md](./DISCLAIMER.md)
@@ -12,28 +12,27 @@
 
 | コマンド                         | スクリプト                                                     | 説明                                                       |
 | -------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| `bun run vyline:check`           | `tools/src/checkVersion.ts`                             | インストール版 / 実行中版 / 最新版の比較                   |
-| `bun run vyline:latest`          | `tools/src/cli.ts latest`                               | Desktop 最新版バージョンの取得                             |
-| `bun run vyline:update`          | `tools/src/updateLine.ts`                               | LINE Desktop を最新版へ更新（`--unpack` で unpack も実施） |
-| `bun run vyline:versions`        | `tools/src/versions.ts`                                 | インストール済みバージョン一覧                            |
-| `bun run vyline:unpack`          | `tools/src/unpackLine.ts`                               | Themida 保護された `LINE.exe` を unpack                    |
-| `bun run vyline:find-native`     | `tools/src/findNativeSymbol.ts`                         | 文字列・関数名からネイティブシンボルを自動特定し decompile |
-| `bun run vyline:focus-recovered` | `tools/src/focusRecoveredSource.ts`                     | 大量 decompile 済みソースをキーワード別に分類              |
+| `bun run check`           | `src/checkVersion.ts`                             | インストール版 / 実行中版 / 最新版の比較                   |
+| `bun run latest`          | `src/cli.ts latest`                               | Desktop 最新版バージョンの取得                             |
+| `bun run update`          | `src/updateLine.ts`                               | LINE Desktop を最新版へ更新（`--unpack` で unpack も実施） |
+| `bun run versions`        | `src/versions.ts`                                 | インストール済みバージョン一覧                            |
+| `bun run unpack`          | `src/unpackLine.ts`                               | Themida 保護された `LINE.exe` を unpack                    |
+| `bun run find`     | `src/findNativeSymbol.ts`                         | 文字列・関数名からネイティブシンボルを自動特定し decompile |
+| `bun run focus` | `src/focusRecoveredSource.ts`                     | 大量 decompile 済みソースをキーワード別に分類              |
 | `bun run vyline:delta`           | `Vyline/packages/protocol/src/tools/reportDesktopDelta.ts`     | Desktop LINE 更新 vs キャッシュプロファイルの差分レポート  |
 | `bun run vyline:extract-e2ee`    | `Vyline/packages/protocol/src/tools/extractDesktopE2EEKeys.ts` | Desktop LINE プロセスから E2EE 鍵を抽出                    |
 | `bun run vyline:decrypt-edb`     | `Vyline/packages/protocol/src/tools/decryptDesktopEdb.ts`      | 同意後にメモリ内の鍵候補を検証し、ローカル EDB を復号     |
 
-> ツール本体は `tools/` に同梱（src: [Vyline-Search](https://github.com/nezumi0627/vyline-search)）。
-> `VYLINE_SEARCH_DATA` でデータルートを切り替え可（既定 `tools/data/`）。
+> `VYLINE_SEARCH_DATA` でデータルートを切り替え可（既定は vyline-search の `data/`）。
 
 ## ワークフロー
 
 ```text
-0. bun run vyline:update -- --unpack   → LINE を最新化 + unpack まで一括
-1. bun run vyline:check                → バージョン確認（現在 vs 最新）
-2. bun run vyline:unpack               → data/unpacked_LINE.exe
-3. bun run vyline:find-native -- <symbol>   → シンボル検索 + decompile
-4. bun run vyline:focus-recovered      → 結果を分類整理
+0. bun run update -- --unpack   → LINE を最新化 + unpack まで一括
+1. bun run check                → バージョン確認（現在 vs 最新）
+2. bun run unpack               → data/unpacked_LINE.exe
+3. bun run find -- <symbol>   → シンボル検索 + decompile
+4. bun run focus      → 結果を分類整理
 5. bun run vyline:delta                → Desktop 更新差分レポート
 ```
 
@@ -59,18 +58,18 @@ bun run vyline:decrypt-edb -- --pid 1234 --accept-risk --edb C:\path\to\database
 ### 0. バージョン確認 / 更新 (`check` / `latest` / `update` / `versions`)
 
 ```powershell
-bun run vyline:check                  # 現在 / 最新の比較
-bun run vyline:check -- --json        # JSON 出力
-bun run vyline:latest                 # 最新版だけ出力（例: 26.4.2.3955）
-bun run vyline:versions               # インストール済みバージョン一覧
-bun run vyline:check -- --version 26.4.2.3954   # 指定バージョンで比較
-bun run vyline:update -- --dry-run    # 更新対象の確認のみ
-bun run vyline:update                 # 最新版をダウンロードしてインストール
-bun run vyline:update -- --unpack     # 更新後に unpack まで実施
+bun run check                  # 現在 / 最新の比較
+bun run check -- --json        # JSON 出力
+bun run latest                 # 最新版だけ出力（例: 26.4.2.3955）
+bun run versions               # インストール済みバージョン一覧
+bun run check -- --version 26.4.2.3954   # 指定バージョンで比較
+bun run update -- --dry-run    # 更新対象の確認のみ
+bun run update                 # 最新版をダウンロードしてインストール
+bun run update -- --unpack     # 更新後に unpack まで実施
 ```
 
-- **インストール済みバージョン選択**: `vyline:unpack -- --version <ver>` /
-  `vyline:check -- --version <ver>` で、インストール済みの任意バージョン（過去版含む）を
+- **インストール済みバージョン選択**: `bun run unpack -- --version <ver>` /
+  `bun run check -- --version <ver>` で、インストール済みの任意バージョン（過去版含む）を
   明示的に指定できます。未インストールのバージョンを指定すると、利用可能な一覧を表示します。
 - **更新対象の決定**: `update_info.json`（`https://desktop.line-scdn.net/win/v2/real/update_info.json`）から
   target / os / systemType が現在のインストールに一致するエントリを解決する
@@ -84,10 +83,10 @@ bun run vyline:update -- --unpack     # 更新後に unpack まで実施
 Themida 保護を動的除去し、解析可能な PE を生成します。
 
 ```powershell
-bun run vyline:unpack                          # 自動検出
-bun run vyline:unpack -- --exe "path/LINE.exe" # パス指定
-bun run vyline:unpack -- --version 26.4.2.3954 # インストール済みバージョンを指定
-bun run vyline:unpack -- --timeout 180        # タイムアウト延長
+bun run unpack                          # 自動検出
+bun run unpack -- --exe "path/LINE.exe" # パス指定
+bun run unpack -- --version 26.4.2.3954 # インストール済みバージョンを指定
+bun run unpack -- --timeout 180        # タイムアウト延長
 ```
 
 - **前提**: Windows x64、Desktop LINE インストール済み
@@ -100,9 +99,9 @@ bun run vyline:unpack -- --timeout 180        # タイムアウト延長
 文字列や関数名を入力するだけで、関連するネイティブコードを自動特定し decompile します。
 
 ```powershell
-bun run vyline:find-native -- sendMessage
-bun run vyline:find-native -- "sync" --list-only     # リストのみ
-bun run vyline:find-native -- --max-functions 10     # 関数数制限
+bun run find -- sendMessage
+bun run find -- "sync" --list-only     # リストのみ
+bun run find -- --max-functions 10     # 関数数制限
 ```
 
 - **入力**: 検索キーワード（文字列 / 関数名）
@@ -117,10 +116,10 @@ bun run vyline:find-native -- --max-functions 10     # 関数数制限
 既に大量に存在する decompile 済みソースをキーワード別に分類・再配置します。
 
 ```powershell
-bun run vyline:focus-recovered                              # デフォルト解析
-bun run vyline:focus-recovered -- --manifest-only            # マニフェストのみ
-bun run vyline:focus-recovered -- --source-dir path\to\src  # パス指定
-bun run vyline:focus-recovered -- --group storage=Storage|Index  # グループ指定
+bun run focus                              # デフォルト解析
+bun run focus -- --manifest-only            # マニフェストのみ
+bun run focus -- --source-dir path\to\src  # パス指定
+bun run focus -- --group storage=Storage|Index  # グループ指定
 ```
 
 - **入力**: `data/recovered/src/native/LINE.exe`（既定）

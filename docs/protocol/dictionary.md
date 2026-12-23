@@ -12,7 +12,7 @@ Vyline は **外部 LINE.js に依存しない**。
 ```text
 やりたい機能
   → LINE.js / stack の関数名（辞書）
-  → bun run vyline:find-native -- <名前>
+  → vyline-search で bun run find -- <名前>
   → Desktop の TalkService_*_pargs / line::Foo
   → protocol domain + backend 実装
 ```
@@ -89,15 +89,17 @@ Desktop バイナリの SHA-256 は、インストール実体と解析/unpack �
 
 ## コマンド早見表
 
+[vyline-search](https://github.com/nezumi0627/vyline-search) をクローンしたフォルダで実行します。
+
 ```powershell
 # 文字列 + xref のみ（速い）
-bun run vyline:find-native -- updateProfileAttributes --list-only --skip-setup
+bun run find -- updateProfileAttributes --list-only --skip-setup
 
 # decompile まで（Ghidra 必要・遅い）
-bun run vyline:find-native -- sendMessage --max-functions 10
+bun run find -- sendMessage --max-functions 10
 
 # recovered ソースをキーワード整理
-bun run vyline:focus-recovered -- sendMessage
+bun run focus -- sendMessage
 ```
 
 ---

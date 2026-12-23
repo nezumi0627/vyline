@@ -99,7 +99,7 @@ function printHelp() {
 
 Usage:
   vyl init                         Interactive setup
-  vyl install                      Shallow clone Vyline with required submodules
+  vyl install                      Shallow clone Vyline
   vyl register [--project <path>]  Register vyl globally and remember this checkout
   vyl unregister                   Remove the global vyl command
   vyl doctor                       Check local Vyline health
@@ -120,7 +120,7 @@ async function init() {
     "Run doctor",
     "Repair setup",
     "Create snapshot",
-    "Install Vyline with submodules",
+    "Install Vyline",
   ]);
 
   if (choice === "Start development server") {
@@ -154,7 +154,7 @@ async function doctor(verbose: boolean) {
       existsCheck(
         "Backend",
         join(root, "Vyline/backend/src/index.ts"),
-        "Run git submodule update --init --recursive.",
+        "Restore the backend workspace.",
       ),
     );
     checks.push(
@@ -168,7 +168,7 @@ async function doctor(verbose: boolean) {
       existsCheck(
         "Protocol package",
         join(root, "Vyline/packages/protocol/package.json"),
-        "Run git submodule update --init --recursive.",
+        "Restore the packages/protocol workspace.",
       ),
     );
     checks.push(existsCheck("Root node_modules", join(root, "node_modules"), "Run bun install."));
@@ -221,10 +221,6 @@ async function fix(fixArgs: string[]) {
     console.log("Created .env from .env.example");
   }
 
-  if (existsSync(join(root, ".git"))) {
-    runChecked("git", ["submodule", "update", "--init", "--recursive"], root);
-  }
-
   runChecked("bun", ["install"], root);
   if (fixArgs.includes("--build")) {
     runChecked("bun", ["run", "build"], root);
@@ -245,12 +241,7 @@ async function install(installArgs: string[]) {
   if (existsSync(target)) {
     throw new Error(`Install target already exists: ${target}. Choose a new directory.`);
   }
-  runChecked(
-    "git",
-    ["clone", "--depth", "1", "--recurse-submodules", "--shallow-submodules", repoUrl, target],
-    process.cwd(),
-    true,
-  );
+  runChecked("git", ["clone", "--depth", "1", repoUrl, target], process.cwd(), true);
 
   console.log(`Installed to ${target}`);
   console.log(`Next: cd "${target}" && bun install && bun run vyl doctor`);

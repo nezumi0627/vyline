@@ -107,7 +107,7 @@
 
 ## Desktop 準拠の原則
 
-1. **RPC 名は Desktop で確認** — `bun run vyline:find-native`
+1. **RPC 名は Desktop で確認** — vyline-search の `bun run find`
 2. **Path は patchTransport / modules.map 準拠** — `/S4`, `/api/v3p/rs` 等
 3. **E2EE 送信は letterSealing 優先** — stack e2ee は fallback
 4. **通話は実験的に接続済み** — `useCall` → `call/start` → managed session → WebSocket PCM。実 LINE 環境での E2E 成功は継続検証対象
