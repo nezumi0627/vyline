@@ -12,14 +12,14 @@ import {
   createSign,
   generateKeyPairSync,
   randomBytes,
-  type JsonWebKey,
+  type webcrypto,
 } from "node:crypto";
 
 export interface VapidKeys {
   /** base64url の非圧縮公開鍵 (65 bytes)。フロントへ配る。 */
   publicKey: string;
   /** 秘密鍵 (JWK)。サーバーのデータディレクトリにのみ保存する。 */
-  privateJwk: JsonWebKey;
+  privateJwk: webcrypto.JsonWebKey;
 }
 
 interface PushSubscriptionLike {
@@ -29,7 +29,7 @@ interface PushSubscriptionLike {
 
 export function generateVapidKeys(): VapidKeys {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-  const pubJwk = publicKey.export({ format: "jwk" }) as JsonWebKey;
+  const pubJwk = publicKey.export({ format: "jwk" }) as webcrypto.JsonWebKey;
   const rawPublic = Buffer.concat([
     Buffer.from([0x04]),
     Buffer.from(String(pubJwk.x), "base64url"),
@@ -37,7 +37,7 @@ export function generateVapidKeys(): VapidKeys {
   ]);
   return {
     publicKey: rawPublic.toString("base64url"),
-    privateJwk: privateKey.export({ format: "jwk" }) as JsonWebKey,
+    privateJwk: privateKey.export({ format: "jwk" }) as webcrypto.JsonWebKey,
   };
 }
 
@@ -63,7 +63,7 @@ function derToJose(der: Buffer, size: number): Buffer {
   return Buffer.concat([r, s]);
 }
 
-function signVapidJwt(privateJwk: JsonWebKey, audience: string, subject: string): string {
+function signVapidJwt(privateJwk: webcrypto.JsonWebKey, audience: string, subject: string): string {
   const signingInput = `${base64urlJson({ typ: "JWT", alg: "ES256" })}.${base64urlJson({
     aud: audience,
     exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,

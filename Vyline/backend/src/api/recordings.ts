@@ -273,7 +273,7 @@ function createRecordingRouter() {
       throw new RecordingError("WebDAVから記録の指定範囲を取得できません", 409);
     }
     let read = 0;
-    const bounded = (Readable.toWeb(response) as ReadableStream<Uint8Array>).pipeThrough(
+    const bounded = (Readable.toWeb(response) as unknown as ReadableStream<Uint8Array>).pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {
           read += chunk.length;
