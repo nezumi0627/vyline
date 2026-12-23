@@ -1,4 +1,4 @@
-import { LINEStruct } from "@vyline/protocol/stack/thrift";
+import { LINEStruct } from "@vyline-dev/protocol/stack/thrift";
 
 /** protocolType=4 の Thrift RPC 汎用呼び出し（extraFeaturesService.ekbsRpc と同型） */
 export async function backupRpc(

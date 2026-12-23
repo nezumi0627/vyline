@@ -7,7 +7,6 @@
   "schedule": [
     "* * * * 1"
   ],
-  "cloneSubmodules": true,
   "minimumReleaseAge": "3 days",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
@@ -17,7 +16,7 @@
     }
   },
   "ignoreDeps": [
-    "@vyline/cli"
+    "@vyline-dev/cli"
   ],
   "bun": {
     "rangeStrategy": "bump"

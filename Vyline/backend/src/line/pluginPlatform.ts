@@ -16,7 +16,7 @@ import {
   type NormalizedPluginManifest,
   type PluginMessage,
   type VylinePlugin,
-} from "@vyline/plugin-sdk";
+} from "@vyline-dev/plugin-sdk";
 import { childLogger } from "../logger.js";
 
 const log = childLogger("pluginPlatform");

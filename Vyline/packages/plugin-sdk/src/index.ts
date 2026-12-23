@@ -1,4 +1,4 @@
-// @vyline/plugin-sdk — Vyline プラグインの公開型とマニフェスト検証。
+// @vyline-dev/plugin-sdk — Vyline プラグインの公開型とマニフェスト検証。
 //
 // プラグインは zip で配布され、manifest.json (このファイルの PluginManifest)
 // とエントリファイル (TypeScript / JavaScript) を含む。実行は Vyline

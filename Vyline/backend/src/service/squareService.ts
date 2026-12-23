@@ -1,4 +1,4 @@
-import type { VylineClient } from "@vyline/protocol";
+import type { VylineClient } from "@vyline-dev/protocol";
 import { enums } from "../../../packages/line-types/line_types.js";
 import type * as LINE from "../../../packages/line-types/line_types.ts";
 import {

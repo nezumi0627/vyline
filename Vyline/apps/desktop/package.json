@@ -17,7 +17,7 @@
     "perf:bundle": "node scripts/bundle-report.mjs"
   },
   "dependencies": {
-    "@vyline/themes": "workspace:*",
+    "@vyline-dev/themes": "workspace:*",
     "@vyline/types": "workspace:*",
     "qrcode.react": "^4.2.0",
     "react": "^19.1.0",

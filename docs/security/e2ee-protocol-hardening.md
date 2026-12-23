@@ -1,7 +1,7 @@
 # E2EE プロトコル層ハードニング（M4・M5・M6・M7・L1・L2・L3）
 
 - 対象レビュー: `~/workspace/vyline-fixes/e2ee-review-5yuim.md`（@5yuim「e2eが甘すぎる」指摘の検証、2026-12-21）
-- 対象: `Vyline/packages/protocol`（サブモジュール `vyline-api`）と本ドキュメント
+- 対象: `Vyline/packages/protocol` と本ドキュメント
 - 範囲外: H1・H2・H4・H5・M1（別 PR で対応）
 
 ## コードで直したもの

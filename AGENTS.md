@@ -8,18 +8,18 @@
 
 ## プロジェクト概要
 
-**Vyline** は LINE のサードパーティクライアントです。Bun + Hono + React で構築され、自前の LINE プロトコルスタック (`@vyline/protocol`) を持ちます。
+**Vyline** は LINE のサードパーティクライアントです。Bun + Hono + React で構築され、自前の LINE プロトコルスタック (`@vyline-dev/protocol`) を持ちます。
 
 - **目標**: LINE にログインし、メッセージの送受信・Flex/Rich 表示・テーマカスタマイズを行う
 - **ライセンス**: MIT License（`logo/` のブランド資産は `logo/LICENCE` に従う CC BY 4.0）
 - **ステータス**: Phase 0-3 完了。Beta 向けの UI・品質・配布準備とオープンチャット統合を継続中
-- **外部依存**: `@evex/linejs` なし。Thrift 型は `@vyline/line-types`（vendored）
+- **外部依存**: `@evex/linejs` なし。Thrift 型は `@vyline-dev/line-types`（vendored）
 
 ---
 
 ## 最初に読む順番
 
-この repository は README、docs、submodule、workspace が多い。迷った場合は次の順番で読む。
+この repository は README、docs、workspace が多い。迷った場合は次の順番で読む。
 
 1. `AGENTS.md`（このファイル）
 2. `docs/README.md`
@@ -32,7 +32,7 @@ README はユーザー向け入口。実装判断の正本にしない。
 
 ### AI が手間取りやすい点
 
-- `Vyline/packages/protocol`、`Vyline/packages/themes`、`tools` は Submodule、`Vyline/packages/plugin-sdk` は workspace パッケージで、境界が見えにくい。まず `bun run vyl:doctor` で状態を確認する。
+- まず `bun run vyl:doctor` で状態を確認する。
 - docs整理では既存docsをテンプレートへ機械的に当て直さない。新規docsや大改修だけ `docs/templates/` を使い、既存docsは必要箇所だけ直す。
 - ドキュメントサイトは `docs/` の Markdown を `Vyline/website/site-data.js` の `documents` に登録して生成する。掲載済みページの本文は元の Markdown から毎回生成されるため、サイト用に本文を複製しない。掲載ページを追加・削除・改名したときは `documents` の登録も同じ変更に含め、タイトル・カテゴリ・概要を更新する。
 - ドキュメントを変更したら `bun run docs:site` で生成できることを確認する。生成物 `dist-landing/` はコミットせず、`main` への反映後は `.github/workflows/pages.yml` がサイトを自動ビルド・デプロイする。サイトのビルド・デプロイ設定を変える場合は、同workflowのPRチェックも通す。
@@ -45,8 +45,6 @@ README はユーザー向け入口。実装判断の正本にしない。
 ---
 
 ## 参照元・検索ツール
-
-> `Vyline/packages/protocol` / `Vyline/packages/themes` / `tools` は Submodule です。`git submodule update --init --recursive` で取得していない場合、この節やドキュメント索引でリンクしている先のファイルはローカルに存在しません。
 
 ### 検索ツール: RPC_DICTIONARY
 
@@ -64,18 +62,19 @@ README はユーザー向け入口。実装判断の正本にしない。
 `@evex/linejs` のメソッド名・構造パターンを参考にしていますが、依存はしていません。
 RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示します。
 
-### Desktop 解析ツール (Vyline-Search)
+### Desktop 解析ツール (vyline-search)
 
-- `bun run vyline:check` — インストール版 / 実行中版 / 最新版の比較 (`--json`)
-- `bun run vyline:latest` — Desktop 最新版バージョンの取得
-- `bun run vyline:update [-- --unpack]` — LINE Desktop を最新版へ更新 (必要なら unpack も一括)
-- `bun run vyline:versions` — インストール済みバージョン一覧 (`--json` 可)
-- `bun run vyline:unpack` — Themida 保護された LINE.exe の unpack（LINE 稼働中は Frida 注入拒否されるため停止して実行）。`--version <ver>` でインストール済み過去版を明示選択可
-- `bun run vyline:find-native -- <name>` — Desktop LINE.exe 内シンボル検索 (unpack → string scan → Ghidra)
-- `bun run vyline:focus-recovered` — 逆コンパイル結果のキーワード分類
-- `tools/` — スタンドアロンツール (Git Submodule として [vyline-search](https://github.com/nezumi0627/vyline-search) リポジトリをリンク)
-- `Vyline/packages/plugin-sdk` — plugin-sdk（workspace パッケージ。`vyline-plugin` リポジトリは Submodule ではない）
-- `Vyline/packages/themes` — VyTheme プリセット ([vyline-theme](https://github.com/nezumi0627/vyline-theme) を Submodule リンク)
+別のリポジトリ [vyline-search](https://github.com/nezumi0627/vyline-search) をクローンし、そのフォルダで実行する。
+
+- `bun run check` — インストール版 / 実行中版 / 最新版の比較 (`--json`)
+- `bun run latest` — Desktop 最新版バージョンの取得
+- `bun run update [-- --unpack]` — LINE Desktop を最新版へ更新 (必要なら unpack も一括)
+- `bun run versions` — インストール済みバージョン一覧 (`--json` 可)
+- `bun run unpack` — Themida 保護された LINE.exe の unpack（LINE 稼働中は Frida 注入拒否されるため停止して実行）。`--version <ver>` でインストール済み過去版を明示選択可
+- `bun run find -- <name>` — Desktop LINE.exe 内シンボル検索 (unpack → string scan → Ghidra)
+- `bun run focus` — 逆コンパイル結果のキーワード分類
+- `Vyline/packages/plugin-sdk` — plugin-sdk
+- `Vyline/packages/themes` — VyTheme プリセット
 - `source/desktop/` — 解析データ (gitignore)
 - `docs/tools/` — ツール使用ガイド
 
@@ -145,7 +144,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | ----------------- | ---------------------------------------------- | ------------------------------------------ |
 | Runtime           | **Bun**                                        | 超高速起動・TypeScript 直接実行・Node 互換 |
 | Backend Framework | **Hono**                                       | 軽量・高速・構造がシンプル                 |
-| LINE Backend      | **@vyline/protocol** (stack + Desktop patches) | 自前プロトコル・外部 linejs 依存なし       |
+| LINE Backend      | **@vyline-dev/protocol** (stack + Desktop patches) | 自前プロトコル・外部 linejs 依存なし       |
 | Frontend          | **React + Vite**                               | HMR 最速クラス                             |
 | 言語              | **TypeScript**                                 | AI 生成との相性最高                        |
 | State 管理        | **Zustand**                                    | 軽量・高速                                 |
@@ -272,10 +271,6 @@ bun test
 cd Vyline/packages/protocol
 bun run delta          # Desktop 差分調査
 bun run stack:types    # Thrift 型ビルド
-bun run vyline:find-native -- <name>  # Desktop シンボル検索
-bun run vyline:check   # Desktop バージョン確認（root 直下でも可）
-bun run vyline:versions  # インストール済みバージョン一覧（root 直下でも可）
-bun run vyline:update  # Desktop を最新版へ更新（root 直下でも可）
 ```
 
 ## バージョン管理（重要）

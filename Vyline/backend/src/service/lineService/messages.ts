@@ -13,7 +13,7 @@ import {
   groupKeyIdFromMessage,
   patchGroupKeyLookup,
   prefetchDmPeerKeysForMessages,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import {
   getStoredChats,
   getStoredMessages,

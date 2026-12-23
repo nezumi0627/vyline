@@ -4,7 +4,7 @@
  * 起動時に Desktop プロファイルを確定し、更新を監視する。
  */
 
-import { createVylineUpdater, type DesktopProfile, type VylineUpdater } from "@vyline/protocol";
+import { createVylineUpdater, type DesktopProfile, type VylineUpdater } from "@vyline-dev/protocol";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { childLogger } from "../logger.js";

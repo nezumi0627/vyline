@@ -70,8 +70,8 @@ mock.module("../../line/clientManager.js", () => ({
   runTalkFetchUrgent: (_accountId: string, fn: () => unknown) => fn(),
 }));
 
-const realProtocol = await import("@vyline/protocol");
-mock.module("@vyline/protocol", () => ({
+const realProtocol = await import("@vyline-dev/protocol");
+mock.module("@vyline-dev/protocol", () => ({
   ...realProtocol,
   // ensureValidE2EEIdentity はここではモックしない。bun:test の mock.module
   // は同一プロセスの全テストファイルに漏れるため、{} を返すスタブが

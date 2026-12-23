@@ -4,13 +4,11 @@
 
 ## 概要
 
-Vyline のテーマは `@vyline/themes` が定義する `VyTheme` オブジェクトです。CSS custom properties を直接編集する旧仕様ではありません。ユーザー向けの設定手順は[テーマガイド](user-guide/themes.md)を参照してください。
+Vyline のテーマは `@vyline-dev/themes` が定義する `VyTheme` オブジェクトです。CSS custom properties を直接編集する旧仕様ではありません。ユーザー向けの設定手順は[テーマガイド](user-guide/themes.md)を参照してください。
 
 ## 型
 
 正本は [`Vyline/packages/themes/src/index.ts`](../Vyline/packages/themes/src/index.ts) です。
-
-※ `@vyline/themes` はサブモジュール（[vyline-theme](https://github.com/nezumi0627/vyline-theme)）です。`git submodule update --init --recursive` で取得していない場合、リンク先はローカルに存在しません。
 
 ```ts
 export type VyTheme = {

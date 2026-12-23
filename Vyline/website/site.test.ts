@@ -201,6 +201,8 @@ test("every generated internal destination and fragment resolves", async () => {
     for (const link of page.links) {
       const url = new URL(link, `https://local.test/vyline/${source.slice(output.length + 1)}`);
       if (url.origin !== "https://local.test") continue;
+      // Swagger UI は scripts/build-api-docs.ts が別に作る
+      if (url.pathname === "/vyline/api/") continue;
       const path = decodeURIComponent(url.pathname).replace(/^\/vyline\//, "");
       const target = join(output, !path || path.endsWith("/") ? `${path}index.html` : path);
       if (!(await Bun.file(target).exists())) failures.push(`${source}: ${link}`);

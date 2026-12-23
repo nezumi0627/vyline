@@ -16,10 +16,12 @@
 
 ## 前提: unpacked exe
 
+コマンドは、[vyline-search](https://github.com/nezumi0627/vyline-search) をクローンしたフォルダで実行します。
+
 先に unpack してください:
 
 ```powershell
-bun run vyline:unpack
+bun run unpack
 ```
 
 詳細は [unpack.md](./unpack.md)。既に dump がある場合は `data/unpacked_LINE.exe` に置くか `--exe` で指定。
@@ -27,9 +29,9 @@ bun run vyline:unpack
 ## 実行
 
 ```powershell
-bun run vyline:find-native -- sendMessage
-bun run vyline:find-native -- sendMessage --list-only --skip-setup
-bun run vyline:find-native -- sendMessage --max-functions 10
+bun run find -- sendMessage
+bun run find -- sendMessage --list-only --skip-setup
+bun run find -- sendMessage --max-functions 10
 ```
 
 既定の exe: `data/unpacked_LINE.exe`（`VYLINE_SEARCH_EXE` / `--exe` で上書き可）

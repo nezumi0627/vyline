@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
-import { decryptDesktopEdbSnapshot } from "@vyline/protocol/desktop/edb";
+import { decryptDesktopEdbSnapshot } from "@vyline-dev/protocol/desktop/edb";
 import type { Chat } from "@vyline/types";
 import { getClient } from "../line/clientManager.js";
 import { decryptMessageBatchWithKeys } from "./lineService/messages.js";

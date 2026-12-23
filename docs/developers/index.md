@@ -10,18 +10,7 @@
 ## Step 0: セットアップ（15分）
 
 1. [../onboarding.md](../onboarding.md) — 環境構築チェックリスト
-2. `git clone` 後、**サブモジュールを必ず取得**:
-
-```bash
-git submodule update --init --recursive
-```
-
-- `Vyline/packages/protocol` → [vyline-api](https://github.com/nezumi0627/vyline-api)（LINE プロトコルスタック）
-- `Vyline/packages/plugin-sdk` → plugin-sdk（workspace パッケージ。`vyline-plugin` リポジトリは Submodule ではない）
-- `Vyline/packages/themes` → [vyline-theme](https://github.com/nezumi0627/vyline-theme)（VyTheme プリセット）
-- `tools/` → vyline-search ツールキット
-
-3. `bun install && bun run dev` で backend :3001 / frontend :5173
+2. `bun install && bun run dev` で backend :3001 / frontend :5173
 
 ## Step 1: アーキテクチャを知る（30分）
 
@@ -51,8 +40,7 @@ bun run test:api   # 全エンドポイント smoke test
 ## Step 4: プロトコルに触れる（必要になったら）
 
 - [../protocol/dictionary.md](../protocol/dictionary.md) — RPC 辞書
-- プロトコルスタック本体は **vyline-api サブモジュール** (`Vyline/packages/protocol`)
-  で開発する。変更はサブモジュール側でコミット & push し、本 repo でポインタを更新。
+- プロトコルスタック本体は `Vyline/packages/protocol` にある。
 
 ## Step 5: 品質ゲート
 

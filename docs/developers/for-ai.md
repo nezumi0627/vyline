@@ -33,7 +33,7 @@
 - `backend/src/api/public.ts`, `apiTokenStore.ts`: authorization / account scope。
 - media / backup / import: SSRF、path traversal、archive bomb、秘密情報の混入。
 - diagnostics / logs: token、session、key、secret、full MID、private message body を共有データへ出さない。
-- `packages/protocol/`: submodule。ユーザー既存の変更を勝手に reset / restore しない。
+- `packages/protocol/`: ユーザー既存の変更を勝手に reset / restore しない。
 
 ## 3. Tests / completion evidence
 
@@ -57,8 +57,8 @@ Vyline/
   apps/desktop/     React + Vite フロントエンド (state: lib/store.ts)
   backend/          Hono BFF (ロジック: service/lineService.ts)
   packages/
-    protocol/       → GIT SUBMODULE (= github.com/nezumi0627/vyline-api)
-    themes/         → GIT SUBMODULE (= github.com/nezumi0627/vyline-theme) — VyTheme プリセット
+    protocol/       LINE プロトコルスタック
+    themes/         VyTheme プリセット
     line-types/     Thrift 型定義（生成物に準拠）
 examples/
   api/              BFF API サンプルスクリプト
@@ -83,7 +83,7 @@ docs/
 1. `backend/src/service/<name>Service.ts` にロジック（api 層は入出力のみ）
 2. `backend/src/api/line.ts` にルート（`handleError` を使用）
 3. `backend/src/api/openapi.line.ts` に spec 追加（Redocly valid 維持）
-4. 型は `@vyline/line-types` の Thrift Request に合わせる
+4. 型は `@vyline-dev/line-types` の Thrift Request に合わせる
 
 ### プラグイン関連
 
@@ -91,7 +91,6 @@ docs/
 
 ### プロトコル変更
 
-- **vyline-api サブモジュール内でコミット & push** → 本 repo でポインタ更新をコミット
 - 新 RPC は `stack/base/service/*/mod.ts` に薄いラッパーとして追加
 - 未ラップ RPC は `LINEStruct.<method>_args` 経由の汎用呼び出しも可
   （例: `backend/src/service/extraFeaturesService.ts`）

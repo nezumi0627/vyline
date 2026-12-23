@@ -9,7 +9,7 @@ import {
   ensureGroupKeyById,
   groupKeyIdFromMessage,
   downloadObsMessageBytes as vylineDownloadObs,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import { getMessages } from "../../storage/chatStore.js";
 import { MAX_EPHEMERAL_CACHE_ENTRIES, log, requireClient, withTimeout } from "./runtime.js";
 import { TtlCache } from "./cache.js";

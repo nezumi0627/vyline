@@ -9,8 +9,7 @@
  *   鍵は SQLite（protocol_kv）へ取り込み済みのため、ダンプを残す必要はない。
  * - source/desktop 配下のダンプは調査用証跡のため自動削除しない。残す場合
  *   は 0600 に締める。もう一度 restore するには再抽出が必要。
- * - 抽出ツール自体（protocol サブモジュール）は本リポジトリ外のため、
- *   書き込み時の 0600 化は別途 protocol 側の対応が必要。
+ * - 抽出ツール自体は `Vyline/packages/protocol` にある。
  */
 
 import { chmodSync, existsSync, readFileSync } from "node:fs";
@@ -24,7 +23,7 @@ import {
   mergeDesktopE2EEKeyDumps,
   seedSelfPublicKeyCache,
   detectInstalledDesktop,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import { childLogger } from "../logger.js";
 import { getClient } from "../line/clientManager.js";
 import { decryptRetryPoisoned } from "./lineService/e2ee.js";

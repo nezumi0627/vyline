@@ -10,7 +10,7 @@ import {
   recreateE2EEGroupKey,
   encryptLetterSealingMessage,
   LETTER_SEALING_CONTENT_TYPE,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import { assertChatUnlocked, log, requireClient, resolveMyMid } from "../runtime.js";
 import {
   e2eeChatCacheKey,
@@ -54,7 +54,7 @@ interface SendMessageOptions {
 /**
  * メッセージ送信 (Letter Sealing E2EE 対応)。
  *
- * @vyline/protocol の encryptLetterSealingMessage で自前に暗号化した chunks を
+ * @vyline-dev/protocol の encryptLetterSealingMessage で自前に暗号化した chunks を
  * 直接 sendMessage に渡す (プロトコルスタック標準の「e2ee:true を渡して内部で再帰的に
  * encrypt-then-resend する」実装には依存しない)。失敗した場合は sender key
  * ローテート → プレーンテキストの順にフォールバックする。

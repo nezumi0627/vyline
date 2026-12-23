@@ -2,7 +2,7 @@
 
 最終更新: 2026-08-29
 
-Vyline の LIFF は `@vyline/protocol` の `stack/base/service/liff/mod.ts` と `stack/client/features/liff.ts` を正本とする。UI 固有の表現はここへ持ち込まず、LIFF view/token 取得と share payload の組み立てを protocol 層で扱う。
+Vyline の LIFF は `@vyline-dev/protocol` の `stack/base/service/liff/mod.ts` と `stack/client/features/liff.ts` を正本とする。UI 固有の表現はここへ持ち込まず、LIFF view/token 取得と share payload の組み立てを protocol 層で扱う。
 
 ## 主要フロー
 
@@ -22,7 +22,7 @@ LIFF access token は通常の LINE access token や Note/Album の ChannelToken
 namespace export される `liff` から利用できる。
 
 ```ts
-import { liff } from "@vyline/protocol/stack";
+import { liff } from "@vyline-dev/protocol/stack";
 
 const message = liff.withSender(liff.text("Hello!"), {
   name: "Cony",

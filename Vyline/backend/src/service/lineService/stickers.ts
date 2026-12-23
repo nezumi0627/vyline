@@ -3,7 +3,7 @@
  * pack メタ取得、owned package 列挙、catalog キャッシュ。
  */
 
-import { LINEStruct } from "@vyline/protocol/stack/thrift";
+import { LINEStruct } from "@vyline-dev/protocol/stack/thrift";
 import type { getClient } from "../../line/clientManager.js";
 import { log, requireClient } from "./runtime.js";
 import { TtlCache } from "./cache.js";

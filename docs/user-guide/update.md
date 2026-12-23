@@ -14,13 +14,25 @@ bun run update
 
 内部で以下が順に実行されます:
 
-1. `git submodule update --init --recursive` — vyline-api（プロトコルスタック）などサブモジュール取得
-2. `git pull --ff-only` — 本体の最新化
-3. `bun install` — 依存関係の更新
-4. `bun run build` — フロントエンド再ビルド
+1. `git pull --ff-only` — 本体の最新化
+2. `bun install` — 依存関係の更新
+3. `bun run build` — フロントエンド再ビルド
 
 実行後、backend / frontend を再起動してください（`bun run dev` の再起動、または
 `bun run server` のプロセス再起動）。
+
+#### サブモジュールがあった版から更新するとき
+
+1.2.4 以前の版など、サブモジュールがあった版からは、そのまま `git pull` すると止まります。最初に 1 度だけ、次を実行してください。
+
+```bash
+git submodule deinit --all
+git checkout -- Vyline/packages/cli/src/index.ts   # Linux と macOS だけ
+git pull --ff-only
+bun install && bun run build
+```
+
+`git submodule deinit` は、`tools/` の中 (`tools/data/` の解析結果など) も消します。要るものは先に別の場所へ移してください。
 
 > [!TIP]
 > `git pull` で競合が出た場合はローカル変更がないか確認してください。
@@ -73,7 +85,7 @@ GitHub ReleasesからCPUに合うZIPを取得します。Apple Silicon（M1以�
 
 | 症状 | 対処 |
 | --- | --- |
-| `submodule` 関連エラー | `git submodule update --init --recursive --force` |
+| `git pull` がサブモジュールのファイルで止まる | [サブモジュールがあった版から更新するとき](#サブモジュールがあった版から更新するとき) |
 | 型エラーで build 失敗 | `rm -rf node_modules && bun install` 後に再試行 |
 | 起動しない | `Vyline/backend/data/logs/backend-debug.log` を確認し Issue へ |
 
@@ -82,6 +94,5 @@ GitHub ReleasesからCPUに合うZIPを取得します。Apple Silicon（M1以�
 ```bash
 git log --oneline -5          # 戻りたいコミットを探す
 git checkout <commit>
-git submodule update --init --recursive
 bun install && bun run build
 ```

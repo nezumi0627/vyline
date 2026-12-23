@@ -9,7 +9,7 @@
  */
 
 import { Hono } from "hono";
-import { detectInstalledDesktop, ensureValidE2EEIdentity } from "@vyline/protocol";
+import { detectInstalledDesktop, ensureValidE2EEIdentity } from "@vyline-dev/protocol";
 import { childLogger } from "../logger.js";
 import { loadTokens } from "../storage/tokenStore.js";
 import { listAccounts, getClient } from "../line/clientManager.js";
@@ -198,7 +198,7 @@ debugRouter.get("/decrypt-test/:accountId/:chatMid", async (c) => {
     }
     try {
       const { prepareGroupKeysForMessages, ensureGroupKeyById, groupKeyIdFromMessage } =
-        await import("@vyline/protocol");
+        await import("@vyline-dev/protocol");
       await prepareGroupKeysForMessages(client, chatMid, rawMessages as unknown[]);
       for (const msg of rawMessages) {
         const gk = groupKeyIdFromMessage(msg);

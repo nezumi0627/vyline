@@ -30,7 +30,7 @@ import { loginWithToken } from "../line/clientManager.js";
 import "../service/lineService.js";
 import { getToken } from "../storage/tokenStore.js";
 import { initVylineProfile } from "../vyline/profileBridge.js";
-import { RestoreClaim, type RestoreClaimV3, createFromPassword } from "@vyline/protocol/sbc";
+import { RestoreClaim, type RestoreClaimV3, createFromPassword } from "@vyline-dev/protocol/sbc";
 import { getDataDir } from "../storage/dataDir.js";
 import { backupRpc } from "./backupRpc.js";
 

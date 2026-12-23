@@ -25,8 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: oven-sh/setup-bun@v2
       - name: Resolve dependency overrides
         run: bun install --ignore-scripts
@@ -42,8 +40,6 @@ jobs:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.full)
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: oven-sh/setup-bun@v2
       - name: Resolve dependency overrides
         run: bun install --ignore-scripts
@@ -65,8 +61,6 @@ jobs:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.full)
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: docker/setup-buildx-action@v3
       - name: Build image with shared architecture cache
         uses: docker/build-push-action@v6

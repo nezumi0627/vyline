@@ -17,7 +17,7 @@ import {
   letterSealingSharedSecret,
   getPeerKeyChange,
   getPeerKeyPin,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import { decryptE2EEMessageSafe } from "./e2ee.js";
 
 const MY_MID = "u-self00000000000000000000000000000";

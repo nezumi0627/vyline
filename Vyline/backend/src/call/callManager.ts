@@ -3,15 +3,15 @@
  */
 
 import type { ServerWebSocket } from "bun";
-import type { CallSession, CallSessionState } from "@vyline/protocol/stack/call";
-import type { PcmFrame } from "@vyline/protocol/stack/call";
-import { bufferSource, type AudioSource } from "@vyline/protocol/stack/call";
+import type { CallSession, CallSessionState } from "@vyline-dev/protocol/stack/call";
+import type { PcmFrame } from "@vyline-dev/protocol/stack/call";
+import { bufferSource, type AudioSource } from "@vyline-dev/protocol/stack/call";
 import { decodeCallVideoFrame, type CallVideoState } from "@vyline/types";
 import { createDirectCallSession } from "./sessionFactory.js";
-import type { VylineClient } from "@vyline/protocol";
+import type { VylineClient } from "@vyline-dev/protocol";
 import { randomUUID } from "node:crypto";
 import { childLogger } from "../logger.js";
-import type { DesktopProfile } from "@vyline/protocol";
+import type { DesktopProfile } from "@vyline-dev/protocol";
 
 const log = childLogger("call:manager");
 const MAX_PCM_FRAME_BYTES = 64 * 1024;

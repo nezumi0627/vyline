@@ -37,6 +37,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@vyline/cli": "0.1.0"
+    "@vyline-dev/cli": "0.1.0"
   }
 }

@@ -55,7 +55,7 @@ function fakeBase(authToken: string): FakeBase {
 // 推移的 import（callManager → sessionFactory 等）が求める名前も
 // すべてスタブする。実モジュールの spread は、factory 内の import が
 // モック自身を待ってデッドロックするため使えない。
-mock.module("@vyline/protocol", () => ({
+mock.module("@vyline-dev/protocol", () => ({
   loginWithEmail: async () => {
     throw new Error("unused in this test");
   },

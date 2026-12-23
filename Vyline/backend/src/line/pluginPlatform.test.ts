@@ -3,7 +3,7 @@ import { access, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "bun:test";
-import type { PluginMessage } from "@vyline/plugin-sdk";
+import type { PluginMessage } from "@vyline-dev/plugin-sdk";
 import { strToU8, zipSync } from "fflate";
 
 // 保存先は読み込み時の作業フォルダーで決まるので、その間だけ一時フォルダーへ移る。

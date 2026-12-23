@@ -4,7 +4,7 @@
  */
 
 import type { Chat } from "@vyline/types";
-import { LINEStruct } from "@vyline/protocol/stack/thrift";
+import { LINEStruct } from "@vyline-dev/protocol/stack/thrift";
 import type { getClient } from "../../line/clientManager.js";
 import { VylineStorage } from "../../storage/vylineStorage.js";
 import { warmAccountCache, saveBoxOrder } from "../../storage/chatStore.js";

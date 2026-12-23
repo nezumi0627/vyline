@@ -7,7 +7,7 @@
 import type { Message } from "@vyline/types";
 import { canUnsendMessage } from "@vyline/types";
 import { runSendRpc } from "../../../line/clientManager.js";
-import { encryptLetterSealingMessage, LETTER_SEALING_CONTENT_TYPE } from "@vyline/protocol";
+import { encryptLetterSealingMessage, LETTER_SEALING_CONTENT_TYPE } from "@vyline-dev/protocol";
 import {
   upsertMessages,
   markMessageRevoked,

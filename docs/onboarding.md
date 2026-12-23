@@ -58,8 +58,10 @@
 
 前提: `source/desktop/recovered/unpacked_LINE.exe` があること。
 
+[vyline-search](https://github.com/nezumi0627/vyline-search) をクローンしたフォルダで実行します。
+
 ```powershell
-bun run vyline:find-native -- sendMessage --list-only --skip-setup
+bun run find -- sendMessage --list-only --skip-setup
 ```
 
 成功すると:

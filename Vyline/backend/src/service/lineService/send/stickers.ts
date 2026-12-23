@@ -5,7 +5,7 @@
  */
 
 import { runSendRpc } from "../../../line/clientManager.js";
-import { encryptLetterSealingMessage } from "@vyline/protocol";
+import { encryptLetterSealingMessage } from "@vyline-dev/protocol";
 import { assertChatUnlocked, log, requireClient, resolveMyMid } from "../runtime.js";
 import {
   e2eeChatCacheKey,

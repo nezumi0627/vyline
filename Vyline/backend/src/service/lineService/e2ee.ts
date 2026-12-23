@@ -4,7 +4,7 @@
  */
 
 import type { getClient } from "../../line/clientManager.js";
-import { peerPubCacheKey, selfPubCacheKey } from "@vyline/protocol/e2ee/pubCacheKeys";
+import { peerPubCacheKey, selfPubCacheKey } from "@vyline-dev/protocol/e2ee/pubCacheKeys";
 import {
   ensureValidE2EEIdentity,
   ensureGroupKeyById,
@@ -17,8 +17,8 @@ import {
   getPeerKeyPin,
   isPeerKeyChangedError,
   LETTER_SEALING_CONTENT_TYPE,
-} from "@vyline/protocol";
-import type { PeerKeyChange, PeerKeyPin } from "@vyline/protocol";
+} from "@vyline-dev/protocol";
+import type { PeerKeyChange, PeerKeyPin } from "@vyline-dev/protocol";
 import { log, requireClient } from "./runtime.js";
 import { clearDecryptedMessageCache } from "./decryptCache.js";
 import { InflightCache, KeyedSet, TtlCache } from "./cache.js";
@@ -589,7 +589,7 @@ export async function recheckSelfKeyForAccount(
   client: NonNullable<ReturnType<typeof getClient>>,
   accountId: string,
 ): Promise<{
-  identity: import("@vyline/protocol").E2EEIdentityStatus;
+  identity: import("@vyline-dev/protocol").E2EEIdentityStatus;
   status: SelfKeyStatus;
 }> {
   const identity = await ensureValidE2EEIdentity(client, {});

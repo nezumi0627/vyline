@@ -17,7 +17,7 @@
 </div>
 <div class="architecture-down"><span>セッション処理</span><b aria-hidden="true">↓</b></div>
 <section class="architecture-protocol" aria-label="Vyline protocol の構成">
-<div class="architecture-node protocol-title architecture-protocol-core"><small>PROTOCOL</small><strong>@vyline/protocol</strong></div>
+<div class="architecture-node protocol-title architecture-protocol-core"><small>PROTOCOL</small><strong>@vyline-dev/protocol</strong></div>
 <div class="architecture-branches">
 <div><strong>domain/</strong><span>プロフィール・チャットの facade</span></div>
 <div><strong>dictionary/</strong><span>LINE.js 名と Desktop 証拠</span></div>
@@ -28,7 +28,7 @@
 <div class="architecture-flow architecture-flow-bottom">
 <div class="architecture-node architecture-stack"><small>THRIFT RPC</small><strong>stack/</strong><span>Talk · /S4 · Login · OBS</span></div>
 <div class="architecture-connector"><b aria-hidden="true">→</b></div>
-<div class="architecture-node architecture-types"><small>型定義</small><strong>@vyline/line-types</strong><span>vendored Thrift types</span></div>
+<div class="architecture-node architecture-types"><small>型定義</small><strong>@vyline-dev/line-types</strong><span>vendored Thrift types</span></div>
 </div>
 </figure>
 
@@ -77,8 +77,10 @@ LINE.js / stack のメソッド名を探す:
 
 ### 2. Desktop で同じ名前を探す（必須）
 
+[vyline-search](https://github.com/nezumi0627/vyline-search) をクローンしたフォルダで実行します。
+
 ```powershell
-bun run vyline:find-native -- updateChat --list-only --skip-setup
+bun run find -- updateChat --list-only --skip-setup
 # 出力: source/desktop/recovered/native-search/<slug>/
 ```
 

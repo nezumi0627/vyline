@@ -31,6 +31,7 @@ Vyline/backend/data/
 # 安全な placeholder（秘密情報なし）。バックエンド初回起動用に追跡する
 # (ガイレコのトリック: 先にディレキシを unignore しないとファイルの negation が効かない)
 !Vyline/packages/protocol/data/
+Vyline/packages/protocol/data/*
 !Vyline/packages/protocol/data/desktop-profile.fallback.json
 **/desktop-e2ee-keys.json
 **/desktop-e2ee-keys-*.json
@@ -73,8 +74,6 @@ archive/
 # Session data (user-specific, never commit)
 *.session.json
 
-# Vyline-Search tools data (binaries, dumps, outputs)
-tools/data/
 *.exe
 *.dll
 *.pdb

@@ -18,7 +18,7 @@ export type UiLanguage =
 
 import type { RetryIntent } from "@vyline/types";
 
-export type { VyTheme } from "@vyline/themes";
+export type { VyTheme } from "@vyline-dev/themes";
 
 type MessageReaction = {
   fromMid: string;

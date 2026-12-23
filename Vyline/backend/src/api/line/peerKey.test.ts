@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { PeerKeyChangedError } from "@vyline/protocol";
+import { PeerKeyChangedError } from "@vyline-dev/protocol";
 import { handleError } from "./shared.js";
 
 function fakeContext() {

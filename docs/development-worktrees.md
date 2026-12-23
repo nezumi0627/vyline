@@ -4,7 +4,7 @@
 
 Vyline では、複数の人間・AI エージェント・IDE が同時に開発するときの競合を減らすため、**`1 task = 1 branch = 1 git worktree`** を推奨開発方式とします。
 
-repository 全体を `Vyline-feature-a` のようにコピーして並行作業する方式は、Git metadata、submodule、依存関係、未追跡ファイルの状態が分岐しやすいため、新規作業では原則使いません。
+repository 全体を `Vyline-feature-a` のようにコピーして並行作業する方式は、Git metadata、依存関係、未追跡ファイルの状態が分岐しやすいため、新規作業では原則使いません。
 
 ## 推奨レイアウト
 
@@ -31,7 +31,6 @@ cd E:\projects\Vyline
 git fetch origin
 git worktree add -b feature/<task-name> E:\projects\Vyline-worktrees\<task-name> origin/main
 cd E:\projects\Vyline-worktrees\<task-name>
-git submodule update --init --recursive
 bun install
 ```
 
@@ -41,7 +40,6 @@ branch prefix は担当者・用途の既存ルールに合わせて `feature/`�
 
 - 1つのタスクは1つのworktreeだけで編集する。
 - 他タスクのworktreeにある未コミット差分・未追跡ファイルを触らない。
-- submodule の branch / commit pointer もタスクごとに確認する。
 - 本体 `E:\projects\Vyline` を複数AIの共有作業場にしない。
 - 共通変更が必要になった場合は、先にPRへ分離するか、依存するbranchを明示してrebaseする。
 - secrets、session、token、`Vyline/backend/data/` はworktree間でコピーしない。
@@ -72,8 +70,6 @@ git worktree prune
 git branch -d feature/<task-name>
 ```
 
-submoduleを含むworktreeが通常の `git worktree remove` で削除できない場合は、まず各submoduleの作業状態と保存済みcommitを確認します。自分が作成した隔離worktree内のsubmoduleだけをdeinitしてから、親worktreeを削除します。未保存差分を捨てる `--force` は使いません。
-
 `--force` は未コミット差分や未追跡ファイルを失う可能性があるため、通常の後片付けでは使いません。
 
 ## 競合したとき
@@ -89,6 +85,6 @@ submoduleを含むworktreeが通常の `git worktree remove` で削除できな�
 
 ## 既存の古いコピー / worktree
 
-既存の `Vyline-*` コピーや `.codex-worktrees` は、未push commit・submodule差分・未追跡ファイルがないことを確認するまで手動削除・リネームしません。
+既存の `Vyline-*` コピーや `.codex-worktrees` は、未push commit・未追跡ファイルがないことを確認するまで手動削除・リネームしません。
 
-特に submodule を含む登録済みworktreeは、フォルダをExplorerから移動するとGit管理情報が壊れることがあります。整理時は `git worktree list` で登録状態を確認し、Git経由で扱ってください。
+登録済みworktreeは、フォルダをExplorerから移動するとGit管理情報が壊れることがあります。整理時は `git worktree list` で登録状態を確認し、Git経由で扱ってください。

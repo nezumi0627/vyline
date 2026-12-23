@@ -11,7 +11,7 @@
 
 import { childLogger } from "../logger.js";
 import { getClient } from "../line/clientManager.js";
-import type { VylineClient } from "@vyline/protocol";
+import type { VylineClient } from "@vyline-dev/protocol";
 import { AuthService } from "../auth/mod.js";
 
 const log = childLogger("service:liff");
