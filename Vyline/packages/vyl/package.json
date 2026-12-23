@@ -1,5 +1,5 @@
 {
-  "name": "vyl",
+  "name": "@vyline-dev/vyl",
   "version": "0.1.0",
   "description": "Short bunx entrypoint for the Vyline CLI.",
   "license": "MIT",
@@ -37,6 +37,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@vyline-dev/cli": "0.1.0"
+    "@vyline-dev/cli": "workspace:*"
   }
 }

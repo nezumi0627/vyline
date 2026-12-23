@@ -1,10 +1,10 @@
-# vyl
+# @vyline-dev/vyl
 
-Short package name for the Vyline CLI.
+Short entrypoint package for the Vyline CLI.
 
 ## Usage
 
-`vyl` is not published to npm, so `bunx vyl` does not work. Run the CLI from a Vyline checkout instead:
+`@vyline-dev/vyl` is not published to npm yet, so `bunx @vyline-dev/vyl` does not work yet. Run the CLI from a Vyline checkout instead:
 
 ```bash
 git clone https://github.com/nezumi0627/vyline.git
