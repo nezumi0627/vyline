@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { decodeLegyHeaders, encodeLegyHeaders, xxhash32 } from "./legy.ts";
 import { Buffer } from "node:buffer";
 

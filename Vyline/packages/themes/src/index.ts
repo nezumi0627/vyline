@@ -1,5 +1,5 @@
 /**
- * @vyline/themes — VyTheme テーマ型とプリセット集
+ * @vyline-dev/themes — VyTheme テーマ型とプリセット集
  *
  * Vyline 本体はこのパッケージを読み込むだけ。
  * 新しいテーマの追加・変更はこのリポジトリで行う。

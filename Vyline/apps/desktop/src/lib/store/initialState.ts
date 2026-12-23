@@ -1,6 +1,6 @@
 import type { Settings } from "../store-types.js";
 import type { State } from "./state.js";
-import { THEME_PRESETS } from "@vyline/themes";
+import { THEME_PRESETS } from "@vyline-dev/themes";
 
 export function createDefaultSettings(): Settings {
   return {

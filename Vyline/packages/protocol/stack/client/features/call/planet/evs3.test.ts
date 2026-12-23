@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import { Evs3Assembler, packetizeEvs3, parseEvs3, validateVp8 } from "./evs3.ts";
 
 const hex = (s: string) => Uint8Array.from(s.match(/../g) ?? [], (v) => Number.parseInt(v, 16));

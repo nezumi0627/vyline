@@ -1,6 +1,6 @@
 # Vyline protocol stack (internal)
 
-`@vyline/protocol` 内部の LINE プロトコル RPC スタックです。Desktop 準拠の Legy トランスポートは `RequestClient` + `patchDesktopTransport` / `patchDesktopLogin` で実装しています。
+`@vyline-dev/protocol` 内部の LINE プロトコル RPC スタックです。Desktop 準拠の Legy トランスポートは `RequestClient` + `patchDesktopTransport` / `patchDesktopLogin` で実装しています。
 
 - Talk: `/S4` (Compact Thrift)
 - Auth: `/api/v3p/rs`, getRSAKeyInfo: `/api/v3/TalkService.do`
@@ -13,4 +13,4 @@
 bun run stack:types
 ```
 
-外部プロトコルライブラリ / JSR 依存なし。Thrift 型は `@vyline/line-types`、実装は Desktop 解析に基づく自前スタック。
+外部プロトコルライブラリ / JSR 依存なし。Thrift 型は `@vyline-dev/line-types`、実装は Desktop 解析に基づく自前スタック。

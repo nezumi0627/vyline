@@ -1,6 +1,6 @@
 // Call control-plane wrappers + CallSession glue.
 import type { Client } from "../../mod.ts";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { DeviceDetails } from "../../../base/mod.ts";
 import type { CodecFactory } from "./audio.js";
 import { defaultCodecFactory } from "./audio.js";

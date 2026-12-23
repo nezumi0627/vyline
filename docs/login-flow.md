@@ -164,7 +164,7 @@ refresh response に新しい refresh token が含まれる場合は古い値を
 
 ## Vyline（protocol）での実装方針
 
-外部 `@evex/linejs` は使わない。backend が `@vyline/protocol` 経由でログインする。
+外部 `@evex/linejs` は使わない。backend が `@vyline-dev/protocol` 経由でログインする。
 
 ```typescript
 import {
@@ -172,7 +172,7 @@ import {
   loginWithEmail,
   loginWithToken,
   loginWithStoredRefreshToken,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 
 // QR ログイン（backend: POST /auth/qr 等）
 const session = await loginWithQR({/* … */});

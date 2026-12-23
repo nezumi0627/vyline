@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { getDeviceDetails } from "./devices.ts";
 
 Deno.test("getDeviceDetails returns current default app profiles", () => {

@@ -5,7 +5,7 @@ import { Chat } from "./features/chat/mod.js";
 import { User } from "./features/user/mod.js";
 import { TypedEventEmitter } from "../base/core/typed-event-emitter/index.js";
 import { SquareMessage, TalkMessage } from "./features/message/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type {
   CompactMessageResponse,
   SendCompactMessageOptions,

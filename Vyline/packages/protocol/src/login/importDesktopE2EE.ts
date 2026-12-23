@@ -4,8 +4,8 @@
 
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { BaseClient } from "@vyline/protocol/stack/base";
-import type { Client } from "@vyline/protocol/stack";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
+import type { Client } from "@vyline-dev/protocol/stack";
 import { verifyE2EEKeyPair } from "../e2ee/primitives.js";
 import { selfPubCacheKey } from "../e2ee/pubCacheKeys.js";
 import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";

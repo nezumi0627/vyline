@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { TMoreCompactProtocol } from "./tmc.ts";
 
 Deno.test("decodeZigZag matches standard thrift zigzag for positive values", () => {

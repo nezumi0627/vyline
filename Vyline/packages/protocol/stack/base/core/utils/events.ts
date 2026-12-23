@@ -1,6 +1,6 @@
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { SyncData } from "../../polling/mod.ts";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 // deno-lint-ignore ban-types
 type LogType = "login" | "request" | "response" | (string & {});
 

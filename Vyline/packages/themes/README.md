@@ -1,8 +1,8 @@
-# @vyline/themes
+# @vyline-dev/themes
 
 Vyline のテーマ（VyTheme）プリセット集です。
 
-`@vyline/themes` パッケージとして `THEME_PRESETS` と `VyTheme` 型を提供し、Vyline 本体はこれを読み込むだけ。テーマの追加・変更はこのパッケージで行います。
+`@vyline-dev/themes` パッケージとして `THEME_PRESETS` と `VyTheme` 型を提供し、Vyline 本体はこれを読み込むだけ。テーマの追加・変更はこのパッケージで行います。
 
 ## テーマの追加
 

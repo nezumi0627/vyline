@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { isPeerKeyChangedError, type PeerKeyChangedError } from "@vyline/protocol";
+import { isPeerKeyChangedError, type PeerKeyChangedError } from "@vyline-dev/protocol";
 import {
   SquareDisabledError,
   SquareRoomUnavailableError,

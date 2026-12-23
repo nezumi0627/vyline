@@ -1,6 +1,6 @@
 // CallSession — control plane is real, transport is pluggable.
 import type { Client } from "../../mod.ts";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type {
   AudioDecoder,
   AudioEncoder,

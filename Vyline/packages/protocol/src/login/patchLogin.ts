@@ -8,7 +8,7 @@
  *          → /LF1 → confirmE2EELogin(/api/v3p/rs) → loginV2
  */
 
-import type { BaseClient } from "@vyline/protocol/stack/base";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
 import { decryptKeyChain, verifyE2EEKeyPair } from "../e2ee/primitives.js";
 import { VylineRequestClient } from "../protocol/requestClient.js";
 import type { ThriftField } from "../protocol/thrift.js";

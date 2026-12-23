@@ -18,7 +18,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { tr as uiText } from "../i18n/index.js";
 import { indexedDbPersistStorage } from "./indexedDbStorage.js";
-import { THEME_PRESETS } from "@vyline/themes";
+import { THEME_PRESETS } from "@vyline-dev/themes";
 import { looksLikeMid } from "./mappers.js";
 import type { Chat } from "./store-types.js";
 import type { State } from "./store/state.js";

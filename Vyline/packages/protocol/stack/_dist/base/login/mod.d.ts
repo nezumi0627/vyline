@@ -1,8 +1,8 @@
 import { type Device } from "../core/utils/devices.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import { Buffer } from "node:buffer";
 import type { BaseClient } from "../core/mod.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 import { type AuthTokenInput } from "../request/auth_token.js";
 export type LoginOption = PasswordLoginOption | QrCodeLoginOption | {
     authToken: AuthTokenInput;

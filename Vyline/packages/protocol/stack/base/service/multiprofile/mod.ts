@@ -7,7 +7,7 @@ import { type BaseClient } from "../../core/mod.js";
 import type { ProtocolKey } from "../../thrift/mod.js";
 import type { BaseService } from "../types.ts";
 import { LINEStruct } from "../../thrift/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 
 export class MultiProfileService implements BaseService {
   client: BaseClient;

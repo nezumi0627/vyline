@@ -5,8 +5,8 @@
  * Desktop: TalkService_getProfile / updateProfileAttributes + OBS talk/p/<mid>
  */
 
-import type * as line from "@vyline/line-types";
-import type { Client } from "@vyline/protocol/stack";
+import type * as line from "@vyline-dev/line-types";
+import type { Client } from "@vyline-dev/protocol/stack";
 
 const ProfileAttribute = {
   EMAIL: 1,

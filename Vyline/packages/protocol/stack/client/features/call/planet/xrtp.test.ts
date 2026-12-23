@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import { buildRtp, parseRtp, deriveSrtpContext, srtpEncrypt, srtpDecrypt } from "../srtp.ts";
 import { buildGroupVsd, readPlanetRtpExtension, unpackXrtp } from "./xrtp.ts";
 

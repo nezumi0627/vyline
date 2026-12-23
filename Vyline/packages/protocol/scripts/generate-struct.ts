@@ -1,7 +1,7 @@
 /**
  * generate-struct.ts — stack/base/thrift/readwrite/struct.ts の自動生成器
  *
- * `@vyline/line-types` の `./thrift` エントリが持つ thrift メタデータ
+ * `@vyline-dev/line-types` の `./thrift` エントリが持つ thrift メタデータ
  * (fid / wire type / 参照型名) から struct.ts を生成する。
  *
  *   bun run struct:generate  … struct.ts を再生成
@@ -23,7 +23,7 @@
  *
  * 手書き版から引き継いだ特例 (CUSTOM_STRUCTS / ReactionType):
  *   - editMessage_args / getMessageEditNotice_args: 参照先の型が
- *     `@vyline/line-types` の型定義に存在しないため、手書き版が inline 型と
+ *     `@vyline-dev/line-types` の型定義に存在しないため、手書き版が inline 型と
  *     固定フィールドで実装していた。メタデータだけからは再現できないので
  *     本体をこのファイル内に保持する。
  *   - ReactionType: 手書き版は値が存在するフィールドだけを push する条件付き
@@ -33,8 +33,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { enums } from "@vyline/line-types";
-import { Thrift } from "@vyline/line-types/thrift";
+import { enums } from "@vyline-dev/line-types";
+import { Thrift } from "@vyline-dev/line-types/thrift";
 
 type Field = {
   fid: number;
@@ -205,7 +205,7 @@ function emitReactionType(): string {
 const HEADER = `/**
  * struct.ts — LINETypes → thrift NestedArray 変換テーブル (自動生成)
  *
- * このファイルは scripts/generate-struct.ts が \`@vyline/line-types\` の
+ * このファイルは scripts/generate-struct.ts が \`@vyline-dev/line-types\` の
  * \`./thrift\` メタデータ (fid / wire type / 参照型名) から生成する。
  * 手で編集しないこと。line-types 側のメタデータを更新したら
  * \`bun run struct:generate\` で再生成する (\`bun run struct:check\` は
@@ -227,7 +227,7 @@ const HEADER = `/**
  * 判明していないフィールド; 手書き版も書いていなかった)。生成規則と特例
  * (editMessage_args など) の理由は generate-struct.ts のヘッダを参照。
  */
-import * as LINETypes from "@vyline/line-types";
+import * as LINETypes from "@vyline-dev/line-types";
 import { type NestedArray } from "../mod.js";
 function map<V extends NestedArray | number | undefined>(
   call: (v: any) => V,
@@ -279,10 +279,10 @@ const formatted = execFileSync("bun", ["fmt", "--stdin-filepath=struct.ts"], {
 if (checkMode) {
   const current = readFileSync(TARGET, "utf8");
   if (current === formatted) {
-    console.log("struct.ts is in sync with @vyline/line-types/thrift metadata");
+    console.log("struct.ts is in sync with @vyline-dev/line-types/thrift metadata");
   } else {
     console.error(
-      "struct.ts is out of sync with @vyline/line-types/thrift metadata; run `bun run struct:generate`",
+      "struct.ts is out of sync with @vyline-dev/line-types/thrift metadata; run `bun run struct:generate`",
     );
     process.exit(1);
   }

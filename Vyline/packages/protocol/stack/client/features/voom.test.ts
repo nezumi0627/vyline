@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { VoomChannelId } from "./voom.ts";
 
 Deno.test("VoomChannelId — TIMELINE id matches LINE Android smali", () => {

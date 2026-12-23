@@ -2,12 +2,12 @@ import { getRSACrypto } from "./rsa-verify.js";
 import { EMAIL_REGEX, PASSWORD_REGEX } from "./regex.js";
 import { type Device, isV3Support } from "../core/utils/devices.js";
 import { InternalError } from "../core/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import { Buffer } from "node:buffer";
 import { randomInt } from "node:crypto";
 import { LINEStruct } from "../thrift/mod.js";
 import type { BaseClient } from "../core/mod.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 import { type AuthTokenInput, parseAuthTokenInput } from "../request/auth_token.js";
 
 export type LoginOption =

@@ -7,7 +7,7 @@ import { AuthService } from "../../auth/mod.js";
 import { runSendRpc, runTalkRpcImmediate } from "../../line/clientManager.js";
 import { banCreateGroup, isCreateGroupBanned } from "../../storage/featureLocks.js";
 import { checkStickerGiftEligibility } from "../liffFeatures.js";
-import { wrapSession } from "@vyline/protocol";
+import { wrapSession } from "@vyline-dev/protocol";
 import { getStoredChats } from "../../storage/chatStore.js";
 import { assertChatUnlocked, log, requireClient, withTimeout } from "./runtime.js";
 import { InflightCache, TtlCache } from "./cache.js";

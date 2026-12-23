@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { MemoryStorage } from "@vyline/protocol/stack/storage";
+import { MemoryStorage } from "@vyline-dev/protocol/stack/storage";
 import { loginWithToken } from "../client/VylineClient.js";
 import { loadCachedOrFallback } from "../desktop/persist.js";
 import type { DesktopE2EEKey, DesktopE2EEKeyDump } from "../login/importDesktopE2EE.js";

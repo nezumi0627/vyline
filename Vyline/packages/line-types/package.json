@@ -1,5 +1,5 @@
 {
-  "name": "@vyline/line-types",
+  "name": "@vyline-dev/line-types",
   "version": "3.2.1",
   "private": true,
   "type": "module",
@@ -8,6 +8,6 @@
     "./thrift": "./thrift.ts"
   },
   "dependencies": {
-    "@vyline/loose-types": "workspace:*"
+    "@vyline-dev/loose-types": "workspace:*"
   }
 }

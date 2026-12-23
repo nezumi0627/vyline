@@ -8,7 +8,7 @@ import { setHiddenForAccount } from "../../hooks/useHiddenChats.js";
 import { createDefaultSettings } from "./initialState.js";
 import { enableWebPush } from "../pushClient.js";
 import { accountDraftKey, sessionOpenedChats } from "./runtime.js";
-import { THEME_PRESETS } from "@vyline/themes";
+import { THEME_PRESETS } from "@vyline-dev/themes";
 
 export function createPrefsSlice(
   set: StoreSet,

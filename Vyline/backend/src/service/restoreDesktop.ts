@@ -23,7 +23,7 @@ import {
   mergeDesktopE2EEKeyDumps,
   seedSelfPublicKeyCache,
   detectInstalledDesktop,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import { childLogger } from "../logger.js";
 import { getClient } from "../line/clientManager.js";
 import { decryptRetryPoisoned } from "./lineService/e2ee.js";

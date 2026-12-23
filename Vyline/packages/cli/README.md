@@ -1,6 +1,6 @@
-# @vyline/cli
+# @vyline-dev/cli
 
-`@vyline/cli` provides the `vyl` command for Vyline setup, diagnostics, and snapshots.
+`@vyline-dev/cli` provides the `vyl` command for Vyline setup, diagnostics, and snapshots.
 
 ## Register the cross-platform command
 

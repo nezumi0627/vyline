@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { getH2EnabledFetchForNode } from "./h2_fetch.ts";
 
 // On Deno (which is what this test runs under), getH2EnabledFetchForNode

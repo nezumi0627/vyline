@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import * as schema from "./schema.ts";
 import {
   CC_MSG,

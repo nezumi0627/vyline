@@ -1,5 +1,5 @@
-import type { Square as SquareRaw, SquareChat as SquareChatRaw } from "@vyline/line-types";
-import type * as LINETypes from "@vyline/line-types";
+import type { Square as SquareRaw, SquareChat as SquareChatRaw } from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { Client } from "../../mod.ts";
 import { continueRequest } from "../../../base/mod.js";
 import type { ObjType } from "../../../base/obs/mod.ts";

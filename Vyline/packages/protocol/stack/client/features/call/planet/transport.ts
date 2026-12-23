@@ -16,7 +16,7 @@
 
 import { Buffer } from "node:buffer";
 import type { Socket as DgramSocket } from "node:dgram";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { CallAudioProfile, CallKind, CallTransport } from "../session.ts";
 import { AudioActivityDetector } from "../audio.js";
 import { makeChunkHdr, parseFrameHeader } from "./framing.js";

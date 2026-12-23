@@ -25,8 +25,8 @@
  */
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import type { Client } from "@vyline/protocol/stack";
-import type { BaseClient } from "@vyline/protocol/stack/base";
+import type { Client } from "@vyline-dev/protocol/stack";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
 import { x25519SharedSecret } from "../../stack/base/e2ee/x25519.js";
 import { ensureGroupKeyById, loadGroupKey } from "../login/groupE2EE.js";
 import { peerPubCacheKey } from "./pubCacheKeys.js";

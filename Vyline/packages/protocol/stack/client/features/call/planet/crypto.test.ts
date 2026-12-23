@@ -1,4 +1,4 @@
-import { assertEquals, assertNotEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertNotEquals } from "@vyline-dev/protocol/stack/assert";
 import {
   aesCtrDecrypt,
   aesCtrEncrypt,

@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { writeStruct, writeThrift } from "./write.ts";
 import { readThrift } from "./read.ts";
 import { type NestedArray, Protocols } from "./declares.ts";

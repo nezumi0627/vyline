@@ -21,7 +21,7 @@
       "entry": ["src/**/*.test.ts"]
     },
     "Vyline/packages/vyl": {
-      "ignoreDependencies": ["@vyline/cli"]
+      "ignoreDependencies": ["@vyline-dev/cli"]
     }
   }
 }

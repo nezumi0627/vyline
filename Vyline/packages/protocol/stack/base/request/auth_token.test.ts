@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertMatch } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals, assertMatch } from "@vyline-dev/protocol/stack/assert";
 import {
   createPrimaryAccessToken,
   isJwt,

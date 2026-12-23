@@ -10,7 +10,7 @@ const testRoot = await mkdtemp(join(tmpdir(), "vyline-decrypt-cache-"));
 process.env.VYLINE_DATA_DIR = join(testRoot, "data");
 
 const clientManager = await import("../../line/clientManager.js");
-const protocol = await import("@vyline/protocol");
+const protocol = await import("@vyline-dev/protocol");
 const e2ee = await import("./e2ee.js");
 const { clearRegisteredAccountCaches } = await import("./cache.js");
 const { clearDecryptedMessageCache } = await import("./decryptCache.js");

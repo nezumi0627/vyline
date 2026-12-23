@@ -18,9 +18,9 @@ import { Album } from "../album/mod.js";
 import { Polling } from "../polling/mod.js";
 import { ConnManager } from "../push/mod.js";
 import { ChannelTokenManager } from "../channel-token/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { Fetch, FetchLike } from "../types.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 export interface LoginOption {
     email?: string;
     password?: string;

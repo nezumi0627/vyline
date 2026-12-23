@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import { buildPdtp, parsePdtp, PdtpReader, pdtpUint, PdtpReceiver } from "./pdtp.ts";
 
 Deno.test("PDTP validates packet number, service and descending section boundaries", () => {

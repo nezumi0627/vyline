@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals, assertRejects, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import {
   buildRtp,
   deriveSrtpContext,

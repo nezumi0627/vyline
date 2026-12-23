@@ -27,7 +27,7 @@
       <rect x="30" y="260" width="240" height="138" rx="10" fill="#111923" stroke="#7897c5" />
       <text x="50" y="285" fill="#9ab9ec" font-family="ui-monospace,Consolas,monospace" font-size="10" letter-spacing="1.2">IN THIS REPO / PROTOCOL</text>
       <text x="50" y="322" fill="#f1f4f8" font-size="21" font-weight="600">protocol</text>
-      <text x="50" y="349" fill="#c0cad8" font-size="14">@vyline/protocol</text>
+      <text x="50" y="349" fill="#c0cad8" font-size="14">@vyline-dev/protocol</text>
       <text x="50" y="378" fill="#909db0" font-size="12">Vyline/packages/protocol</text>
     </g>
     <g>

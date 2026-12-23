@@ -8,7 +8,7 @@
  * Host: legy-jp.line-apps.com
  */
 
-import type { BaseClient } from "@vyline/protocol/stack/base";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
 import type { DesktopProfile } from "../desktop/types.js";
 
 type RequestClientLike = {

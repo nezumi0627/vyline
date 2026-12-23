@@ -3,15 +3,15 @@
  * Desktop / ログイン端末 UA を Planet・SIP に渡す
  */
 
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import {
   AndromedaTransport,
   PlanetTransport,
   type CallTransport,
-} from "@vyline/protocol/stack/call";
+} from "@vyline-dev/protocol/stack/call";
 import type { CallWireContext } from "./context.js";
 import { buildCallWireContext, describeRouteTransport } from "./context.js";
-import type { Client } from "@vyline/protocol/stack";
+import type { Client } from "@vyline-dev/protocol/stack";
 import type { DesktopProfile } from "../desktop/types.js";
 
 export function describeCallRoute(

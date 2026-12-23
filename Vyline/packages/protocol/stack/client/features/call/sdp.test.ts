@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { buildAudioOffer, buildSdp, cryptoAttr, parseSdp, readCrypto, readRtpmap } from "./sdp.ts";
 
 Deno.test("buildSdp + parseSdp round-trip", () => {

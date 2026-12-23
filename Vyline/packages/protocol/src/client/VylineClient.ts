@@ -5,9 +5,9 @@
  * Desktop 完全エミュ: VYLINE_DEVICE=DESKTOPWIN（公式 Desktop を蹴る）
  */
 
-import { Client } from "@vyline/protocol/stack";
-import { BaseClient } from "@vyline/protocol/stack/base";
-import type { BaseStorage } from "@vyline/protocol/stack/storage";
+import { Client } from "@vyline-dev/protocol/stack";
+import { BaseClient } from "@vyline-dev/protocol/stack/base";
+import type { BaseStorage } from "@vyline-dev/protocol/stack/storage";
 import type { DesktopProfile } from "../desktop/types.js";
 import { patchDesktopTransport } from "../login/patchTransport.js";
 import { patchDesktopLogin } from "../login/patchLogin.js";

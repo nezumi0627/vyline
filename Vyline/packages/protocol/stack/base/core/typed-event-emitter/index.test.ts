@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { TypedEventEmitter } from "./index.ts";
 
 Deno.test("promise() should be vaild", async () => {

@@ -6,8 +6,8 @@
 
 import type { LineProfile } from "@vyline/types";
 import { vylinePutProfile } from "../../../storage/vylineCache.js";
-import type { ProfileUpdateInput, ContactRenameInput } from "@vyline/protocol";
-import { wrapSession } from "@vyline/protocol";
+import type { ProfileUpdateInput, ContactRenameInput } from "@vyline-dev/protocol";
+import { wrapSession } from "@vyline-dev/protocol";
 import { assertChatUnlocked, log, myMidCache, requireClient, withTimeout } from "../runtime.js";
 import { chatsCache, invalidateMessageBoxesCache } from "../chatCache.js";
 import { backgroundObjToUrl } from "./shared.js";

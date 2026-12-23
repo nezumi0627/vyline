@@ -1,7 +1,7 @@
 /** Account-scoped protocol key/value storage backed by the shared SQLite database. */
 
 import { existsSync, readFileSync } from "node:fs";
-import type { BaseStorage, Storage } from "@vyline/protocol/stack/storage";
+import type { BaseStorage, Storage } from "@vyline-dev/protocol/stack/storage";
 import { migrateOnce, sqlite } from "./sqlite.js";
 import { childLogger } from "../logger.js";
 import { decryptValue, encryptValue, isEncryptedValue } from "./storageKey.js";

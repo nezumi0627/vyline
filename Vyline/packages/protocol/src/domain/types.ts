@@ -2,7 +2,7 @@
  * Domain types — backend / facade 共通の操作入力
  */
 
-export type { Client } from "@vyline/protocol/stack";
+export type { Client } from "@vyline-dev/protocol/stack";
 
 export interface ProfileUpdateInput {
   displayName?: string;

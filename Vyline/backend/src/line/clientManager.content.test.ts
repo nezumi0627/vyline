@@ -121,7 +121,7 @@ const protocolStub = {
   PeerKeyChangedError: class PeerKeyChangedError extends Error {},
 };
 
-mock.module("@vyline/protocol", () => protocolStub);
+mock.module("@vyline-dev/protocol", () => protocolStub);
 
 mock.module("../vyline/profileBridge.js", () => ({
   getVylineProfile: () => ({

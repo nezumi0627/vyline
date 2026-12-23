@@ -6,7 +6,7 @@
 
 import type { LineProfile, LineBirthday } from "@vyline/types";
 import { AuthService } from "../../../auth/mod.js";
-import { LINEStruct } from "@vyline/protocol/stack/thrift";
+import { LINEStruct } from "@vyline-dev/protocol/stack/thrift";
 import { runTalkRpcImmediate } from "../../../line/clientManager.js";
 import { vylineGetProfile, vylinePutProfile } from "../../../storage/vylineCache.js";
 import { updateSessionMeta } from "../../../storage/tokenStore.js";

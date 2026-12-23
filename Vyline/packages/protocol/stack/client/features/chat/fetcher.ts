@@ -1,6 +1,6 @@
 import type { Client } from "../../client.ts";
 import type { Chat } from "./mod.ts";
-import type * as line from "@vyline/line-types";
+import type * as line from "@vyline-dev/line-types";
 import { TalkMessage } from "../message/mod.js";
 
 export interface MessageFetcher {

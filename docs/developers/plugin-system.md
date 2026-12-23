@@ -28,7 +28,7 @@ zip のルートに次を置く。
 ```
 
 `id` は `^[a-z0-9][a-z0-9._-]{1,63}$`、`version` は semver が必須。
-検証は `@vyline/plugin-sdk` の `validateManifest` が担い、バックエンドと共有する。
+検証は `@vyline-dev/plugin-sdk` の `validateManifest` が担い、バックエンドと共有する。
 
 ## 整合性 (sha256)
 

@@ -1,4 +1,4 @@
-import type { VylineClient } from "@vyline/protocol";
+import type { VylineClient } from "@vyline-dev/protocol";
 
 type CallRoute = Awaited<ReturnType<VylineClient["call"]["acquireRoute"]>>;
 

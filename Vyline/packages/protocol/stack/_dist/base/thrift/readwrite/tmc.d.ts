@@ -1,5 +1,5 @@
 import type { Buffer } from "node:buffer";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 /**
  * TMoreCompactProtocol - TypeScript implementation
  * Ported from CHRLINE Python implementation by YinMo

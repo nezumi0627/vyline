@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { Client } from "./client.ts";
 
 function buildClient(opts: {

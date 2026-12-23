@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { genHeader, type NestedArray, type ProtocolKey, type Protocols } from "./declares.js";
 import { TBinaryProtocol, type TProtocol, TType } from "./protocol.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 
 type WritableValue =
   | undefined

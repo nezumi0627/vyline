@@ -11,8 +11,8 @@
  */
 
 import { createDecipheriv } from "node:crypto";
-import type { BaseClient } from "@vyline/protocol/stack/base";
-import type { Client } from "@vyline/protocol/stack";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
+import type { Client } from "@vyline-dev/protocol/stack";
 import { getSelfKeyByKeyId, getSelfKeyByMid } from "../e2ee/letterSealing.js";
 import { assertPeerPublicKey } from "../../stack/base/e2ee/x25519.js";
 import { selfPubCacheKey, peerPubCacheKey } from "../e2ee/pubCacheKeys.js";

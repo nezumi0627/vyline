@@ -1,8 +1,8 @@
 import { LINEStruct, type ProtocolKey } from "../../thrift/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { BaseClient } from "../../core/mod.js";
 import type { BaseService } from "../types.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 export declare class LiffService implements BaseService {
     static readonly LINE_LIFF_ENDPOINT = "https://api.line.me/message/v3/share";
     static readonly CONSENT_API_URL = "https://access.line.me/dialog/api/permissions";

@@ -18,8 +18,8 @@
  */
 
 import { createHash } from "node:crypto";
-import type { Client } from "@vyline/protocol/stack";
-import type { BaseClient } from "@vyline/protocol/stack/base";
+import type { Client } from "@vyline-dev/protocol/stack";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
 
 export { InvalidPeerKeyError } from "../../stack/base/e2ee/x25519.js";
 

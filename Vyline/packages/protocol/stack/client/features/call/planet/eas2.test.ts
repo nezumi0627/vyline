@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import { depacketizeEas2, packetizeEas2 } from "./eas2.ts";
 import { packetizeEas2Frames } from "./eas2.ts";
 import { opusCodecFactory } from "../opus.ts";

@@ -8,7 +8,7 @@ import {
 } from "./connData.js";
 import type { ConnManager, ReadableStreamWriter } from "./connManager.ts";
 import { getH2EnabledFetchForNode } from "./h2_fetch.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 
 export class Conn {
   manager: ConnManager;

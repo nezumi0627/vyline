@@ -2,12 +2,12 @@
 // Endpoint per q0jt/line-sbc resource/README.md:
 //   E2EELifetimeKeyBackupService(/LKBS4)
 // Thrift 定義は line-sbc resource/backup.thrift 由来。struct は
-// @vyline/line-types に手書き追加（restoreLifetimeKeyBackupHeader_args 等）。
+// @vyline-dev/line-types に手書き追加（restoreLifetimeKeyBackupHeader_args 等）。
 import { type BaseClient } from "../../core/mod.js";
 import type { ProtocolKey } from "../../thrift/mod.js";
 import type { BaseService } from "../types.ts";
 import { LINEStruct } from "../../thrift/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 
 export class E2EELifetimeKeyBackupService implements BaseService {
   client: BaseClient;

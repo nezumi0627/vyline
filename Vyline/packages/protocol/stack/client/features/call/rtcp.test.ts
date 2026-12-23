@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { buildRtcpBye, buildRtcpCompound, nowNtp, parseRtcp } from "./rtcp.ts";
 
 Deno.test("nowNtp returns a value above the 1900-epoch threshold", () => {

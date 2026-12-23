@@ -5,7 +5,7 @@
  * homeId はユーザーホームなら u<mid>、グループノートなら g<id>。
  */
 
-import type { VylineClient } from "@vyline/protocol";
+import type { VylineClient } from "@vyline-dev/protocol";
 import { childLogger } from "../logger.js";
 
 const log = childLogger("note");

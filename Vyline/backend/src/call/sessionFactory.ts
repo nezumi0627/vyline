@@ -2,18 +2,18 @@
  * 1:1 CallSession 生成 — Desktop 通話コンテキスト + Planet/Andromeda
  */
 
-import type { DesktopProfile, VylineClient } from "@vyline/protocol";
+import type { DesktopProfile, VylineClient } from "@vyline-dev/protocol";
 import {
   pickCallTransportForClient,
   describeCallRoute,
   type CallWireContext,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import {
   defaultCallFromEnvInfo,
   opusCodecFactory,
   type CallType,
-} from "@vyline/protocol/stack/call";
-import type { CallSession } from "@vyline/protocol/stack/call";
+} from "@vyline-dev/protocol/stack/call";
+import type { CallSession } from "@vyline-dev/protocol/stack/call";
 import { childLogger } from "../logger.js";
 
 const log = childLogger("call:factory");

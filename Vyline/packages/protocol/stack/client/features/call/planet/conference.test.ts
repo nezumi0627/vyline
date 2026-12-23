@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import { deflateSync } from "node:zlib";
 import { encodePb, type PbField } from "./cassini.ts";
 import { ConferenceState } from "./conference.ts";

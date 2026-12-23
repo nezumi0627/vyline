@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { formatCandidate, gatherIceCandidates, icePriority, parseCandidate } from "./ice.ts";
 
 test("icePriority: host candidate ranks higher than srflx", () => {

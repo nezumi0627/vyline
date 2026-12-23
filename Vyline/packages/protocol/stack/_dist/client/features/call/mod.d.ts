@@ -1,5 +1,5 @@
 import type { Client } from "../../mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { DeviceDetails } from "../../../base/mod.js";
 import type { CodecFactory } from "./audio.js";
 import { CallSession, type CallSessionOpts } from "./session.js";

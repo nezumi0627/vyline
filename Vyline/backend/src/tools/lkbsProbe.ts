@@ -8,7 +8,7 @@ import { initVylineProfile } from "../vyline/profileBridge.js";
 import { loginWithToken } from "../line/clientManager.js";
 // Registers the session hooks clientManager uses to process fetched operations.
 import "../service/lineService.js";
-import { RestoreClaim } from "@vyline/protocol/sbc";
+import { RestoreClaim } from "@vyline-dev/protocol/sbc";
 import { backupRpc } from "./backupRpc.js";
 
 const accountId = process.argv[2] ?? "main";

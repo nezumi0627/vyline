@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { type BaseClient } from "../core/mod.js";
-import type { Message } from "@vyline/line-types";
+import type { Message } from "@vyline-dev/line-types";
 import { type MediaMacType } from "../e2ee/mediaMac.js";
 export type ObjType = "image" | "gif" | "video" | "audio" | "file";
 export interface ObsMetadata {

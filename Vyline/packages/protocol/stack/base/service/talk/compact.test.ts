@@ -1,4 +1,4 @@
-import { assertEquals, assertInstanceOf, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertInstanceOf, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import {
   CompactMessageProtocolError,
   decodeCompactMessageResponse,

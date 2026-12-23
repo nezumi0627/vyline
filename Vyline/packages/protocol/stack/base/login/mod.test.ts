@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals, assertRejects } from "@vyline-dev/protocol/stack/assert";
 import type { BaseClient } from "../core/mod.js";
 import { test } from "bun:test";
 import { Login, random6DigitPin, registrationAuthEndpoint } from "./mod.ts";

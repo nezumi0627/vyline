@@ -35,7 +35,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
-import { MemoryStorage, type Storage } from "@vyline/protocol/stack/storage";
+import { MemoryStorage, type Storage } from "@vyline-dev/protocol/stack/storage";
 import { ProtocolSqliteStorage } from "./protocolSqliteStorage.js";
 import { childLogger } from "../logger.js";
 import { protectSecret, unprotectSecret } from "./secureStore.js";

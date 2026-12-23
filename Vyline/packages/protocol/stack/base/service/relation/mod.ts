@@ -1,7 +1,7 @@
 // For Relation (find user, etc)
 
 import { LINEStruct, type ProtocolKey } from "../../thrift/mod.js";
-import type * as LINETypes from "@vyline/line-types";
+import type * as LINETypes from "@vyline-dev/line-types";
 import type { BaseClient } from "../../core/mod.ts";
 import type { BaseService } from "../types.ts";
 

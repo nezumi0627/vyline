@@ -1,5 +1,5 @@
 {
-  "name": "@vyline/protocol",
+  "name": "@vyline-dev/protocol",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -49,8 +49,8 @@
     "build": "bun run stack:types"
   },
   "dependencies": {
-    "@vyline/line-types": "workspace:*",
-    "@vyline/loose-types": "workspace:*",
+    "@vyline-dev/line-types": "workspace:*",
+    "@vyline-dev/loose-types": "workspace:*",
     "opusscript": "^0.1.1"
   },
   "devDependencies": {

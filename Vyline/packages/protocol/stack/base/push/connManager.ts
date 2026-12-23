@@ -17,11 +17,11 @@ import type {
   SquareService_fetchMyEvents_result,
   sync_args,
   sync_result,
-} from "@vyline/line-types";
+} from "@vyline-dev/line-types";
 
 import type { ParsedThrift } from "../thrift/mod.ts";
 import { Buffer } from "node:buffer";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 
 // These are the service IDs subscribed by default on the push connection.
 function buildPushServiceMask(serviceIds = [1, 3, 5, 6, 8, 9, 10]) {

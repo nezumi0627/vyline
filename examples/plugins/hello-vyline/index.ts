@@ -1,4 +1,4 @@
-import { definePlugin } from "@vyline/plugin-sdk";
+import { definePlugin } from "@vyline-dev/plugin-sdk";
 
 // サンプル: 受信メッセージをログに出し、累計件数をプラグイン設定に保存する。
 export default definePlugin({

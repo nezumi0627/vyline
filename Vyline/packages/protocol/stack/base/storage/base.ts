@@ -1,4 +1,4 @@
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 
 export interface Storage {
   Key: string;

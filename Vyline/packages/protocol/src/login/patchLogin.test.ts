@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
-import { E2EE } from "@vyline/protocol/stack/base/e2ee";
+import { E2EE } from "@vyline-dev/protocol/stack/base/e2ee";
 import { patchDesktopLogin } from "./patchLogin.js";
 import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 

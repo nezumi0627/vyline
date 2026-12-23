@@ -8,12 +8,12 @@
 
 ## プロジェクト概要
 
-**Vyline** は LINE のサードパーティクライアントです。Bun + Hono + React で構築され、自前の LINE プロトコルスタック (`@vyline/protocol`) を持ちます。
+**Vyline** は LINE のサードパーティクライアントです。Bun + Hono + React で構築され、自前の LINE プロトコルスタック (`@vyline-dev/protocol`) を持ちます。
 
 - **目標**: LINE にログインし、メッセージの送受信・Flex/Rich 表示・テーマカスタマイズを行う
 - **ライセンス**: MIT License（`logo/` のブランド資産は `logo/LICENCE` に従う CC BY 4.0）
 - **ステータス**: Phase 0-3 完了。Beta 向けの UI・品質・配布準備とオープンチャット統合を継続中
-- **外部依存**: `@evex/linejs` なし。Thrift 型は `@vyline/line-types`（vendored）
+- **外部依存**: `@evex/linejs` なし。Thrift 型は `@vyline-dev/line-types`（vendored）
 
 ---
 
@@ -144,7 +144,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | ----------------- | ---------------------------------------------- | ------------------------------------------ |
 | Runtime           | **Bun**                                        | 超高速起動・TypeScript 直接実行・Node 互換 |
 | Backend Framework | **Hono**                                       | 軽量・高速・構造がシンプル                 |
-| LINE Backend      | **@vyline/protocol** (stack + Desktop patches) | 自前プロトコル・外部 linejs 依存なし       |
+| LINE Backend      | **@vyline-dev/protocol** (stack + Desktop patches) | 自前プロトコル・外部 linejs 依存なし       |
 | Frontend          | **React + Vite**                               | HMR 最速クラス                             |
 | 言語              | **TypeScript**                                 | AI 生成との相性最高                        |
 | State 管理        | **Zustand**                                    | 軽量・高速                                 |

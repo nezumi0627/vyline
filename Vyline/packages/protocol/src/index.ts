@@ -1,5 +1,5 @@
 /**
- * @vyline/protocol — LINE 互換レイヤ + Desktop 追従 (VylineUpdater)
+ * @vyline-dev/protocol — LINE 互換レイヤ + Desktop 追従 (VylineUpdater)
  *
  * 既定セッション: IOSIPAD（公式 DESKTOPWIN と同時ログイン可）
  * Desktop 完全エミュ: VYLINE_DEVICE=DESKTOPWIN（公式 Desktop を蹴る）
@@ -58,9 +58,9 @@ export { RPC_DICTIONARY, findRpc, listRpcByCategory } from "./dictionary/index.j
 export type { RpcEntry, RpcPath } from "./dictionary/index.js";
 
 // ── Protocol stack (Desktop 準拠 RPC / E2EE / OBS) ─────
-export { Client } from "@vyline/protocol/stack";
-export { BaseClient } from "@vyline/protocol/stack/base";
-export type { BaseClient as VylineBaseClient } from "@vyline/protocol/stack/base";
+export { Client } from "@vyline-dev/protocol/stack";
+export { BaseClient } from "@vyline-dev/protocol/stack/base";
+export type { BaseClient as VylineBaseClient } from "@vyline-dev/protocol/stack/base";
 
 // ── Desktop identity / detect ──────────────────────────
 export {

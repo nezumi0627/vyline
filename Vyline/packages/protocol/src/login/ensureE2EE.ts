@@ -14,8 +14,8 @@
  */
 
 import { join } from "node:path";
-import type { BaseClient } from "@vyline/protocol/stack/base";
-import type { Client } from "@vyline/protocol/stack";
+import type { BaseClient } from "@vyline-dev/protocol/stack/base";
+import type { Client } from "@vyline-dev/protocol/stack";
 import { createKeyPair, verifyE2EEKeyPair } from "../e2ee/primitives.js";
 import {
   defaultDesktopE2EEKeysPath,

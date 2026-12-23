@@ -16,7 +16,7 @@
     }
   },
   "ignoreDeps": [
-    "@vyline/cli"
+    "@vyline-dev/cli"
   ],
   "bun": {
     "rangeStrategy": "bump"

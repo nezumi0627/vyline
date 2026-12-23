@@ -6,9 +6,9 @@
  *   acquireCallRoute.fromEnvInfo.devname ≒ 端末表示名 (Windows / iPad / Android)
  */
 
-import type * as LINETypes from "@vyline/line-types";
-import type { Client } from "@vyline/protocol/stack";
-import { defaultCallFromEnvInfo } from "@vyline/protocol/stack/call";
+import type * as LINETypes from "@vyline-dev/line-types";
+import type { Client } from "@vyline-dev/protocol/stack";
+import { defaultCallFromEnvInfo } from "@vyline-dev/protocol/stack/call";
 import type { DesktopProfile } from "../desktop/types.js";
 import { getDesktopPcIdentity } from "../login/pcIdentity.js";
 import { resolveDeviceMode, type VylineDeviceMode } from "../login/deviceMode.js";

@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import { Buffer } from "node:buffer";
-import type { Location, Message } from "@vyline/line-types";
+import type { Location, Message } from "@vyline-dev/line-types";
 import { InternalError } from "../core/utils/error.js";
-import * as LINETypes from "@vyline/line-types";
+import * as LINETypes from "@vyline-dev/line-types";
 import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
 import {
   assertPeerPublicKey,

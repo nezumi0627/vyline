@@ -1,7 +1,7 @@
 /**
  * struct.ts — LINETypes → thrift NestedArray 変換テーブル (自動生成)
  *
- * このファイルは scripts/generate-struct.ts が `@vyline/line-types` の
+ * このファイルは scripts/generate-struct.ts が `@vyline-dev/line-types` の
  * `./thrift` メタデータ (fid / wire type / 参照型名) から生成する。
  * 手で編集しないこと。line-types 側のメタデータを更新したら
  * `bun run struct:generate` で再生成する (`bun run struct:check` は
@@ -23,7 +23,7 @@
  * 判明していないフィールド; 手書き版も書いていなかった)。生成規則と特例
  * (editMessage_args など) の理由は generate-struct.ts のヘッダを参照。
  */
-import * as LINETypes from "@vyline/line-types";
+import * as LINETypes from "@vyline-dev/line-types";
 import { type NestedArray } from "../mod.js";
 function map<V extends NestedArray | number | undefined>(
   call: (v: any) => V,

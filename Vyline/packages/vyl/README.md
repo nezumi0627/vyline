@@ -19,4 +19,4 @@ bun run vyl doctor
 
 To use the short `vyl` command from any folder, register the checkout once with `bun run vyl register`. See `docs/install/cli.md` for the full steps.
 
-This package forwards to `@vyline/cli`, which is also unpublished for now.
+This package forwards to `@vyline-dev/cli`, which is also unpublished for now.

@@ -4,8 +4,8 @@
 
 import type { Client } from "./types.js";
 import { buildCallWireContext, describeCallRoute, pickCallTransport } from "../call/index.js";
-import type * as LINETypes from "@vyline/line-types";
-import type { CallType } from "@vyline/protocol/stack/call";
+import type * as LINETypes from "@vyline-dev/line-types";
+import type { CallType } from "@vyline-dev/protocol/stack/call";
 
 export class CallDomain {
   constructor(private readonly client: Client) {}

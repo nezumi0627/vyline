@@ -1,4 +1,4 @@
-import type { LooseType } from "@vyline/loose-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 type RecordEvent = Record<string, (...args: LooseType[]) => LooseType>;
 export declare class TypedEventEmitter<T extends RecordEvent, E extends keyof T = keyof T> {
     listeners: Map<E, T[E][]>;

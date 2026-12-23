@@ -1,4 +1,4 @@
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { formatException } from "./mod.ts";
 
 Deno.test("formatException — flat TalkException", () => {

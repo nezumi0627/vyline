@@ -4,7 +4,7 @@ import { open, rm, stat } from "node:fs/promises";
 import { type BaseClient, InternalError } from "../core/mod.js";
 import { MimeType } from "./mime.js";
 import crypto from "node:crypto";
-import type { ContentType, Message } from "@vyline/line-types";
+import type { ContentType, Message } from "@vyline-dev/line-types";
 import { writeStruct } from "../thrift/readwrite/write.js";
 import { TBinaryProtocol } from "../thrift/readwrite/protocol.js";
 import { createMediaMac, type MediaMacType } from "../e2ee/mediaMac.js";

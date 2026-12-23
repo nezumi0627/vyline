@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { assertEquals } from "@vyline/protocol/stack/assert";
+import { assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { Login } from "./mod.ts";
 
 // Minimal stub of BaseClient.request — captures the NestedArray and

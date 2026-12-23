@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@vyline/protocol/stack/assert";
+import { assertEquals, assertThrows } from "@vyline-dev/protocol/stack/assert";
 import { Evs3Assembler, parseEvs3 } from "./evs3.ts";
 import { packetizeSvcVp8, unwrapSvcVp8, parseSvcVfd } from "./svc.ts";
 

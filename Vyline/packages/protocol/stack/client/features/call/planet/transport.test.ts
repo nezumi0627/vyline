@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals, assertRejects } from "@vyline-dev/protocol/stack/assert";
 import { Buffer } from "node:buffer";
 import { createSocket, type RemoteInfo, type Socket } from "node:dgram";
 import {

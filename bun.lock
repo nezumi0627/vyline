@@ -12,7 +12,7 @@
       "name": "@vyline/desktop",
       "version": "1.2.4",
       "dependencies": {
-        "@vyline/themes": "workspace:*",
+        "@vyline-dev/themes": "workspace:*",
         "@vyline/types": "workspace:*",
         "qrcode.react": "^4.2.0",
         "react": "^19.1.0",
@@ -35,8 +35,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@modelcontextprotocol/server": "^2.4.0",
-        "@vyline/plugin-sdk": "workspace:*",
-        "@vyline/protocol": "workspace:*",
+        "@vyline-dev/plugin-sdk": "workspace:*",
+        "@vyline-dev/protocol": "workspace:*",
         "@vyline/ios-backup": "workspace:*",
         "@vyline/types": "workspace:*",
         "fflate": "^0.8.3",
@@ -45,7 +45,7 @@
       },
     },
     "Vyline/packages/cli": {
-      "name": "@vyline/cli",
+      "name": "@vyline-dev/cli",
       "version": "0.1.0",
       "bin": {
         "vyl": "src/index.ts",
@@ -57,26 +57,26 @@
       "version": "0.1.0",
     },
     "Vyline/packages/line-types": {
-      "name": "@vyline/line-types",
+      "name": "@vyline-dev/line-types",
       "version": "3.2.1",
       "dependencies": {
-        "@vyline/loose-types": "workspace:*",
+        "@vyline-dev/loose-types": "workspace:*",
       },
     },
     "Vyline/packages/loose-types": {
-      "name": "@vyline/loose-types",
+      "name": "@vyline-dev/loose-types",
       "version": "1.0.1",
     },
     "Vyline/packages/plugin-sdk": {
-      "name": "@vyline/plugin-sdk",
+      "name": "@vyline-dev/plugin-sdk",
       "version": "1.0.0",
     },
     "Vyline/packages/protocol": {
-      "name": "@vyline/protocol",
+      "name": "@vyline-dev/protocol",
       "version": "0.1.0",
       "dependencies": {
-        "@vyline/line-types": "workspace:*",
-        "@vyline/loose-types": "workspace:*",
+        "@vyline-dev/line-types": "workspace:*",
+        "@vyline-dev/loose-types": "workspace:*",
         "opusscript": "^0.1.1",
       },
       "devDependencies": {
@@ -85,7 +85,7 @@
       },
     },
     "Vyline/packages/themes": {
-      "name": "@vyline/themes",
+      "name": "@vyline-dev/themes",
       "version": "0.1.0",
     },
     "Vyline/packages/types": {
@@ -100,7 +100,7 @@
         "vyline": "src/index.ts",
       },
       "dependencies": {
-        "@vyline/cli": "0.1.0",
+        "@vyline-dev/cli": "0.1.0",
       },
     },
   },
@@ -197,17 +197,17 @@
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.3.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw=="],
 
-    "@vyline/cli": ["@vyline/cli@workspace:Vyline/packages/cli"],
+    "@vyline-dev/cli": ["@vyline-dev/cli@workspace:Vyline/packages/cli"],
 
-    "@vyline/line-types": ["@vyline/line-types@workspace:Vyline/packages/line-types"],
+    "@vyline-dev/line-types": ["@vyline-dev/line-types@workspace:Vyline/packages/line-types"],
 
-    "@vyline/loose-types": ["@vyline/loose-types@workspace:Vyline/packages/loose-types"],
+    "@vyline-dev/loose-types": ["@vyline-dev/loose-types@workspace:Vyline/packages/loose-types"],
 
-    "@vyline/plugin-sdk": ["@vyline/plugin-sdk@workspace:Vyline/packages/plugin-sdk"],
+    "@vyline-dev/plugin-sdk": ["@vyline-dev/plugin-sdk@workspace:Vyline/packages/plugin-sdk"],
 
-    "@vyline/protocol": ["@vyline/protocol@workspace:Vyline/packages/protocol"],
+    "@vyline-dev/protocol": ["@vyline-dev/protocol@workspace:Vyline/packages/protocol"],
 
-    "@vyline/themes": ["@vyline/themes@workspace:Vyline/packages/themes"],
+    "@vyline-dev/themes": ["@vyline-dev/themes@workspace:Vyline/packages/themes"],
 
     "@vyline/backend": ["@vyline/backend@workspace:Vyline/backend"],
 

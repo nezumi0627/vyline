@@ -12,7 +12,7 @@
 <div class="architecture-node"><small>01 · FRONTEND</small><strong>apps/desktop</strong><span>React + Vite — 画面と操作</span></div>
 <div class="architecture-connector"><span>HTTP · WebSocket</span><b aria-hidden="true">↓</b></div>
 <div class="architecture-node"><small>02 · BACKEND</small><strong>Hono on Bun</strong><span>api/ → lineService → clientManager</span></div>
-<div class="architecture-connector"><span>@vyline/protocol</span><b aria-hidden="true">↓</b></div>
+<div class="architecture-connector"><span>@vyline-dev/protocol</span><b aria-hidden="true">↓</b></div>
 <section class="architecture-protocol" aria-label="protocol の内部レイヤー">
 <div class="architecture-node protocol-title"><small>03 · PROTOCOL</small><strong>packages/protocol</strong></div>
 <div class="architecture-branches">
@@ -30,7 +30,7 @@
 </div>
 </figure>
 
-**外部 `@evex/linejs` 依存なし。** Thrift 型は `@vyline/line-types`（vendored）。
+**外部 `@evex/linejs` 依存なし。** Thrift 型は `@vyline-dev/line-types`（vendored）。
 
 ---
 

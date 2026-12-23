@@ -1,4 +1,4 @@
-import { type ContentType, type Location, type MessageReactionType, type SquareEvent, type SquareMessage as Message } from "@vyline/line-types";
+import { type ContentType, type Location, type MessageReactionType, type SquareEvent, type SquareMessage as Message } from "@vyline-dev/line-types";
 import type { Client } from "../../client.js";
 import type { DecorationsData, MentionTarget, Mid } from "./types.js";
 export interface SquareThreadMessageInit {

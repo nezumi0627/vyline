@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@vyline/protocol/stack/assert";
+import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
 import { test } from "bun:test";
 import { Buffer } from "node:buffer";
 import { E2EE } from "./mod.ts";

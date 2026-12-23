@@ -14,7 +14,7 @@ import {
   kicksOfficialDesktop,
   patchGroupKeyLookup,
   type VylineClient,
-} from "@vyline/protocol";
+} from "@vyline-dev/protocol";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";

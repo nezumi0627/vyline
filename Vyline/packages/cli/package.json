@@ -1,5 +1,5 @@
 {
-  "name": "@vyline/cli",
+  "name": "@vyline-dev/cli",
   "version": "0.1.0",
   "description": "Vyline command line entrypoint for setup, diagnostics, snapshots, and plugin scaffolding.",
   "license": "MIT",

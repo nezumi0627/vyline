@@ -1,8 +1,8 @@
 import type { LegyH2PushFrame } from "./connData.js";
 import { Conn } from "./conn.js";
 import type { BaseClient } from "../mod.js";
-import type { Operation, SquareEvent } from "@vyline/line-types";
-import type { LooseType } from "@vyline/loose-types";
+import type { Operation, SquareEvent } from "@vyline-dev/line-types";
+import type { LooseType } from "@vyline-dev/loose-types";
 export interface ReadableStreamWriter<T> {
     stream: ReadableStream<T>;
     enqueue(chunk: T): void;
