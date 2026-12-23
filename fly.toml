@@ -33,9 +33,8 @@ primary_region = "nrt"
 # use, and its management API (including plugin installation, which runs
 # third-party code with the backend's privileges) must never sit on a
 # public URL without an authenticated edge. Reach the app privately via
-# `flyctl proxy 3000 -a vyline` or a Fly WireGuard connection, put a
-# Cloudflare Tunnel with Access in front of it, or use the built-in
-# Tailscale sidecar. See docs/deployment/paas.md.
+# `flyctl proxy 3000 -a vyline` or a Fly WireGuard connection, or put a
+# Cloudflare Tunnel with Access in front of it. See docs/deployment/paas.md.
 [[services]]
   internal_port = 3000
   protocol = "tcp"

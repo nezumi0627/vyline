@@ -1,3 +1,14 @@
+## [Unreleased]
+
+### 削除
+
+- Docker イメージに同梱していた Tailscale の sidecar と、`/api/tailscale`・`VYLINE_TAILSCALE_*` を削除（#625）
+  - 使っていた人は、Docker を動かす PC の `tailscale serve` に切り替えてください（[手順](docs/selfhosting.md#docker-で動かす場合)。PaaS の場合は[こちら](docs/deployment/paas.md)）。切り替えた後は、Tailscale の管理画面に残る古い端末（既定の名前は `vyline`）と、`data/tailscale` フォルダを消せます。
+
+### 修正
+
+- Docker で Tailscale から使う手順を `tailscale serve` に変更。以前の手順（`VYLINE_LAN_ACCESS=true`）では PC からのアクセスも拒否され、端末を登録できなかった
+
 ## [1.2.4] - 2026-12-19 - オープンチャット非対応の明記と品質・性能の改善
 
 > **オープンチャットは現在サポート対象外です。何をしているか理解できる人、または適切に修正できる人のみ使ってください。現在は放置しており、対応予定はありません。**

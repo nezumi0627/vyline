@@ -13,9 +13,10 @@ services:
       - VYLINE_HOST=0.0.0.0
       # S-01: 既定 false は明示の選択。コンテナ内では公開ポート経由の
       # トラフィックが Docker ゲートウェイ IP で届くため、ホスト由来の
-      # LAN モード推論はここでは適用しない。LAN に出す場合
-      # (VYLINE_BIND_ADDRESS=0.0.0.0) は VYLINE_LAN_ACCESS=true も併せて
-      # 設定すること (docs/deployment/docker.md 参照)。
+      # LAN モード推論はここでは適用しない。認証プロキシ
+      # (docs/selfhosting.md の 4a) なしで VYLINE_BIND_ADDRESS=0.0.0.0 に
+      # すると、認証なしで LAN に公開される。ほかの端末からは
+      # tailscale serve を使う (同 3)。
       - VYLINE_LAN_ACCESS=${VYLINE_LAN_ACCESS:-false}
       - PORT=3000
       - VYLINE_DATA_DIR=/app/data

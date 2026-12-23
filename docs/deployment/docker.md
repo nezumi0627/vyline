@@ -34,8 +34,8 @@ docker compose up -d
 | --- | --- | --- |
 | `PORT` | `3000` | リッスンポート |
 | `VYLINE_HOST` | `0.0.0.0` | バインドアドレス |
-| `VYLINE_BIND_ADDRESS` | `127.0.0.1` | Compose がホスト側で公開するアドレス |
-| `VYLINE_LAN_ACCESS` | `false` | `true` の場合、LAN API をペアリング済みサブデバイスに制限 |
+| `VYLINE_BIND_ADDRESS` | `127.0.0.1` | Compose がホスト側で公開するアドレス。認証プロキシなしで `0.0.0.0` にすると、**認証なしで LAN に公開される** |
+| `VYLINE_LAN_ACCESS` | `false` | Docker では `false` のままにする（`true` にすると PC からの API も拒否される） |
 | `VYLINE_DATA_DIR` | `/app/data` | 永続データ |
 | `VYLINE_STORAGE_DIR` | `/app/storage` | 保存メディアなどの永続ストレージ |
 | `VYLINE_CORS_ORIGIN` | `http://localhost:5173` | CORS 許可オリジン |
@@ -46,6 +46,7 @@ docker compose up -d
 - 初回ログイン（QR / メール）はブラウザから行う。
   セッションは `data/accounts/<accountId>/credentials.json` に保存されるため、ボリュームの永続化が必須。（旧 `data/tokens.json` は読み込み・移行互換のみ）
 - E2EE 鍵など機密データを含むため `data/` を公開リポジトリやイメージに含めないこと。
-- LAN / Tailscale から使う場合は `VYLINE_BIND_ADDRESS=0.0.0.0` と `VYLINE_LAN_ACCESS=true` を併用し、ファイアウォールで接続元を制限します。初回接続端末はPC側からQRペアリングしてください。
+- Tailscale から使う場合は、設定は既定のまま `tailscale serve` を使います（[手順](../selfhosting.md#docker-で動かす場合)）。
+- LAN の端末の登録（QR）は、Docker では使えません。使う場合は[ソースから起動](../subdevices.md)してください。
 
-LAN公開の設定と注意点は [セルフホストガイド](../selfhosting.md) と [サブデバイス接続](../subdevices.md) を参照してください。
+遠隔から使うときの注意点は [セルフホストガイド](../selfhosting.md) を参照してください。
