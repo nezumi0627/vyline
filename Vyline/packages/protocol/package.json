@@ -1,0 +1,62 @@
+{
+  "name": "@vyline/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./stack": {
+      "types": "./stack/_dist/client/mod.d.ts",
+      "default": "./stack/client/mod.ts"
+    },
+    "./stack/assert": "./stack/assert.ts",
+    "./stack/base": {
+      "types": "./stack/_dist/base/mod.d.ts",
+      "default": "./stack/base/mod.ts"
+    },
+    "./stack/base/e2ee": {
+      "types": "./stack/_dist/base/e2ee/mod.d.ts",
+      "default": "./stack/base/e2ee/mod.ts"
+    },
+    "./stack/call": {
+      "types": "./stack/_dist/client/features/call/mod.d.ts",
+      "default": "./stack/client/features/call/mod.ts"
+    },
+    "./stack/storage": {
+      "types": "./stack/_dist/base/storage/mod.d.ts",
+      "default": "./stack/base/storage/mod.ts"
+    },
+    "./stack/thrift": {
+      "types": "./stack/_dist/base/thrift/mod.d.ts",
+      "default": "./stack/base/thrift/mod.ts"
+    },
+    "./stack/base/service/e2eekeybackup": "./stack/base/service/e2eekeybackup/mod.ts",
+    "./stack/base/service/e2eelifetimekeybackup": "./stack/base/service/e2eelifetimekeybackup/mod.ts",
+    "./call": "./src/call/index.ts",
+    "./desktop/edb": "./src/tools/decryptDesktopEdb.ts",
+    "./e2ee/pubCacheKeys": "./src/e2ee/pubCacheKeys.ts",
+    "./sbc": "./src/sbc/mod.ts"
+  },
+  "scripts": {
+    "delta": "bun ./src/tools/reportDesktopDelta.ts",
+    "decrypt-edb": "bun ./src/tools/decryptDesktopEdb.ts",
+    "extract-desktop-e2ee-keys": "bun ./src/tools/extractDesktopE2EEKeys.ts",
+    "stack:types": "bun scripts/build-types.ts",
+    "typecheck": "bun check",
+    "lint": "bun lint src && bun fmt --check src",
+    "struct:generate": "bun scripts/generate-struct.ts",
+    "struct:check": "bun scripts/generate-struct.ts --check",
+    "format": "bun lint --fix src && bun fmt src",
+    "build": "bun run stack:types"
+  },
+  "dependencies": {
+    "@vyline/line-types": "workspace:*",
+    "@vyline/loose-types": "workspace:*",
+    "opusscript": "^0.1.1"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.0.0"
+  }
+}

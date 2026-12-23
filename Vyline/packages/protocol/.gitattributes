@@ -1,0 +1,2 @@
+# Windows チェックアウトでも改行を LF にそろえる
+* text=auto eol=lf

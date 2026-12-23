@@ -1,0 +1,552 @@
+import {
+  type ContentType,
+  enums,
+  type Location,
+  type MessageReactionType,
+  type SquareEvent,
+  type SquareMessage as Message,
+} from "@vyline/line-types";
+import type { Client } from "../../client.ts";
+import type {
+  EmojiMeta,
+  FileMeta,
+  FlexMeta,
+  MentionMeta,
+  StickerMetadata,
+} from "./internal-types.ts";
+import type { DecorationsData, MentionTarget, Mid } from "./types.ts";
+import { getTextDecorations, sticonUrl, stickerUrl } from "./messageHelpers.ts";
+
+const hasContents = ["IMAGE", "VIDEO", "AUDIO", "FILE"];
+export interface SquareThreadMessageInit {
+  client: Client;
+  raw: Message;
+}
+
+export interface SquareMessageInit {
+  client: Client;
+  raw: Message;
+}
+
+/**
+ * A message for OpenChat.
+ */
+export class SquareMessage {
+  #client: Client;
+  raw: Message;
+
+  readonly isSquare = true;
+  readonly isTalk = false;
+  #authorIsMe?: boolean;
+
+  constructor(init: SquareMessageInit) {
+    this.#client = init.client;
+    this.raw = init.raw;
+  }
+
+  /**
+   * Replies to the message.
+   */
+  async reply(
+    input:
+      | string
+      | {
+          text?: string;
+          contentType?: ContentType;
+          contentMetadata?: Record<string, string>;
+        },
+  ): Promise<void> {
+    if (typeof input === "string") {
+      return this.reply({
+        text: input,
+      });
+    }
+
+    await this.#client.base.square.sendMessage({
+      ...input,
+      relatedMessageId: this.raw.message.id,
+      squareChatMid: this.raw.message.to,
+    });
+  }
+
+  /**
+   * Sends to message.
+   */
+  async send(
+    input:
+      | string
+      | {
+          text?: string;
+          contentType?: ContentType;
+          contentMetadata?: Record<string, string>;
+          relatedMessageId?: string;
+          location?: Location;
+        },
+  ): Promise<void> {
+    if (typeof input === "string") {
+      return this.send({
+        text: input,
+      });
+    }
+
+    await this.#client.base.square.sendMessage({
+      relatedMessageId: this.raw.message.id,
+      squareChatMid: this.raw.message.to,
+      ...input,
+    });
+  }
+  /**
+   * Reacts to message.
+   * @param type Reaction type
+   */
+  async react(type: MessageReactionType): Promise<void> {
+    if (typeof type === "string") {
+      type = enums.MessageReactionType[type] as MessageReactionType & number;
+    }
+    await this.#client.base.square.reactToMessage({
+      request: {
+        reqSeq: 0,
+        reactionType: type,
+        messageId: this.raw.message.id,
+        squareChatMid: this.to.id,
+      },
+    });
+  }
+
+  /**
+   * Read the message.
+   */
+  async read(): Promise<void> {
+    await this.#client.base.square.markAsRead({
+      request: {
+        messageId: this.raw.message.id,
+        squareChatMid: this.to.id,
+      },
+    });
+  }
+
+  /**
+   * Pins the message.
+   */
+  async announce(): Promise<void> {
+    if (!this.raw.message.text) {
+      throw new TypeError("The message is not text message.");
+    }
+    await this.#client.base.square.createSquareChatAnnouncement({
+      squareChatMid: this.to.id,
+      senderMid: this.from.id,
+      messageId: this.raw.message.id,
+      text: this.raw.message.text,
+      createdAt: this.raw.message.createdTime,
+    });
+  }
+
+  /**
+   * Unsends the message.
+   */
+  async unsend(): Promise<void> {
+    if (!(await this.isMyMessage())) {
+      throw new TypeError("Cannot unsend the message which is not yours.");
+    }
+    await this.#client.base.square.unsendMessage({
+      messageId: this.raw.message.id,
+      squareChatMid: this.to.id,
+    });
+  }
+
+  /**
+   * Deletes the message.
+   */
+  async delete(): Promise<void> {
+    await this.#client.base.square.destroyMessage({
+      messageId: this.raw.message.id,
+      squareChatMid: this.to.id,
+    });
+  }
+
+  /**
+   * Gets sticker URL.
+   * @returns Stamp URL
+   */
+  getStickerURL(): string {
+    if (this.raw.message.contentType !== "STICKER") {
+      throw new TypeError("The message is not sticker.");
+    }
+    const stickerMetadata = this.raw.message.contentMetadata as unknown as StickerMetadata;
+    const stickerId = stickerMetadata.CSSTKID ?? stickerMetadata.STKID;
+    if (!stickerId) {
+      throw new TypeError("The sticker ID is missing.");
+    }
+    return stickerUrl(stickerId, stickerMetadata.STKOPT === "A");
+  }
+
+  /**
+   * Collects emoji URLs in the message.
+   * @returns URLs of emoji
+   */
+  collectEmojiURLs(): string[] {
+    if (this.raw.message.contentType !== "NONE") {
+      throw new TypeError("The message is not text message.");
+    }
+    const emojiUrls: string[] = [];
+    const emojiData = this.raw.message.contentMetadata;
+    const replace = emojiData?.REPLACE
+      ? (JSON.parse(emojiData?.REPLACE) as EmojiMeta["REPLACE"])
+      : undefined;
+    const emojiResources = replace?.sticon?.resources ?? [];
+    for (const emoji of emojiResources) {
+      emojiUrls.push(sticonUrl(emoji.productId, emoji.sticonId));
+    }
+    return emojiUrls;
+  }
+
+  /**
+   * Gets mentions in the message.
+   */
+  getMentions(): MentionTarget[] {
+    const content = this.#content;
+    if (content.type !== "NONE") {
+      throw new TypeError("Message has no text.");
+    }
+    const mentionees: MentionTarget[] = [];
+    const mentionData = content.metadata;
+    const mention = mentionData?.MENTION
+      ? (JSON.parse(mentionData.MENTION) as MentionMeta["MENTION"])
+      : undefined;
+    const mentions = mention?.MENTIONEES ?? [];
+    for (const mention of mentions) {
+      mentionees.push(
+        mention.A
+          ? {
+              all: true,
+            }
+          : {
+              all: false,
+              mid: mention.M as string,
+            },
+      );
+    }
+    return mentionees;
+  }
+
+  /**
+   * Gets text decorations (emoji, mention)
+   */
+  getTextDecorations(): DecorationsData[] {
+    const content = this.#content;
+    if (content.type !== "NONE") {
+      throw new TypeError("Message has no text.");
+    }
+    return getTextDecorations(this.raw.message.text, content.metadata);
+  }
+
+  /**
+   * Gets flex from the message.
+   */
+  getFlex(): {
+    flexJson: Record<string, unknown>;
+    altText: string;
+    ver: string;
+    tag: string | undefined;
+  } {
+    const content = this.#content;
+    if (content.type !== "FLEX") {
+      throw new TypeError("The message has no flex items.");
+    }
+    const flexData = content.metadata as unknown as FlexMeta;
+    return {
+      flexJson: flexData.FLEX_JSON,
+      altText: flexData.ALT_TEXT,
+      ver: flexData.FLEX_VER,
+      tag: flexData.EFFECT_TAG,
+    };
+  }
+
+  /**
+   * Gets reply target.
+   * If the message is reply, returns reply target id.
+   */
+  getReplyTarget(): UnresolvedMessage | null {
+    if (
+      this.raw.message.relatedMessageId &&
+      (this.raw.message.messageRelationType === 3 ||
+        this.raw.message.messageRelationType === "REPLY")
+    ) {
+      return new UnresolvedMessage(this.raw.message.relatedMessageId, this.#client);
+    }
+    return null;
+  }
+
+  /**
+   * Get file info.
+   */
+  getFileInfo(): {
+    size: number;
+    expire: Date;
+    name: string;
+  } {
+    const content = this.#content;
+    if (content.type !== "FILE") {
+      throw new TypeError("The message does not provide any files.");
+    }
+    const fileData = content.metadata as unknown as FileMeta;
+    return {
+      size: parseInt(fileData.FILE_SIZE),
+      expire: new Date(parseInt(fileData.FILE_EXPIRE_TIMESTAMP) * 1000),
+      name: fileData.FILE_NAME,
+    };
+  }
+
+  /**
+   * @return {Blob} message data
+   */
+  async getData(preview?: boolean): Promise<Blob> {
+    if (!hasContents.includes(this.raw.message.contentType as string)) {
+      throw new TypeError("message have no contents");
+    }
+    if (this.raw.message.contentMetadata.DOWNLOAD_URL) {
+      if (preview) {
+        const r = await this.#client.base.fetch(this.raw.message.contentMetadata.PREVIEW_URL);
+        return await r.blob();
+      } else {
+        const r_1 = await this.#client.base.fetch(this.raw.message.contentMetadata.DOWNLOAD_URL);
+        return await r_1.blob();
+      }
+    }
+    return this.#client.base.obs.downloadMessageData({
+      messageId: this.raw.message.id,
+      isPreview: preview,
+      isSquare: true,
+    });
+  }
+
+  public async isMyMessage(): Promise<boolean> {
+    if (typeof this.#authorIsMe === "boolean") {
+      return this.#authorIsMe;
+    }
+    this.#authorIsMe =
+      this.from.id ===
+      (
+        await this.#client.base.square.getSquareChat({
+          squareChatMid: this.to.id,
+        })
+      ).squareChatMember.squareMemberMid;
+    return this.#authorIsMe;
+  }
+
+  get to(): Mid {
+    const { message } = this.raw;
+    return {
+      type: message.toType,
+      id: message.to,
+    };
+  }
+  get from(): Mid {
+    const { message } = this.raw;
+    return {
+      type: this.raw.fromType,
+      id: message.from,
+    };
+  }
+  get #content() {
+    return {
+      type: this.raw.message.contentType,
+      metadata: this.raw.message.contentMetadata,
+    };
+  }
+  get text(): string {
+    return this.raw.message.text;
+  }
+
+  static fromSource(source: SquareEvent, client: Client): SquareMessage {
+    return new SquareMessage({
+      client,
+      raw: source.payload.notificationMessage.squareMessage,
+    });
+  }
+  static fromRawTalk(raw: Message, client: Client): SquareMessage {
+    return new SquareMessage({
+      client,
+      raw,
+    });
+  }
+}
+
+export class SquareThreadMessage extends SquareMessage {
+  #client: Client;
+  #authorIsMe?: boolean;
+
+  constructor(init: SquareThreadMessageInit) {
+    super(init);
+    this.#client = init.client;
+    this.raw = init.raw;
+  }
+
+  /**
+   * Replies to the message.
+   */
+  override async reply(input: {
+    text?: string;
+    contentType?: ContentType;
+    contentMetadata?: Record<string, string>;
+    location?: Location;
+  }): Promise<void> {
+    if (typeof input === "string") {
+      return this.reply({
+        text: input,
+      });
+    }
+
+    await this.#sendSquareThreadMessage({
+      ...input,
+      relatedMessageId: this.raw.threadInfo.chatThreadMid,
+    });
+  }
+
+  /**
+   * Sends to message.
+   */
+  override async send(
+    input:
+      | string
+      | {
+          text?: string;
+          contentType?: ContentType;
+          contentMetadata?: Record<string, string>;
+          relatedMessageId?: string;
+          location?: Location;
+        },
+  ): Promise<void> {
+    if (typeof input === "string") {
+      return this.send({
+        text: input,
+      });
+    }
+    await this.#sendSquareThreadMessage(input);
+  }
+
+  async #sendSquareThreadMessage(input: {
+    text?: string;
+    contentType?: ContentType;
+    contentMetadata?: Record<string, string>;
+    relatedMessageId?: string;
+    location?: Location;
+  }): Promise<void> {
+    await this.#client.base.square.sendSquareThreadMessage({
+      request: {
+        reqSeq: await this.#client.base.getReqseq("sq"),
+        chatMid: this.raw.message.to,
+        threadMid: this.raw.threadInfo.chatThreadMid,
+        threadMessage: {
+          message: {
+            to: this.raw.message.to,
+            text: input.text,
+            contentType: "NONE",
+            toType: "SQUARE_THREAD",
+            ...(input.relatedMessageId
+              ? {
+                  relatedMessageId: input.relatedMessageId,
+                  relatedMessageServiceCode: "SQUARE",
+                  messageRelationType: "REPLY",
+                }
+              : {}),
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Reacts to message.
+   * @param type Reaction type
+   */
+  override async react(type: MessageReactionType): Promise<void> {
+    if (typeof type === "string") {
+      type = enums.MessageReactionType[type] as MessageReactionType & number;
+    }
+    await this.#client.base.square.reactToMessage({
+      request: {
+        reqSeq: 0,
+        reactionType: type,
+        messageId: this.raw.message.id,
+        squareChatMid: this.raw.message.to,
+        threadMid: this.raw.threadInfo.chatThreadMid,
+      },
+    });
+  }
+
+  /**
+   * Read the message.
+   */
+  override async read(): Promise<void> {
+    await this.#client.base.square.markAsRead({
+      request: {
+        messageId: this.raw.message.id,
+        squareChatMid: this.raw.message.to,
+        threadMid: this.raw.threadInfo.chatThreadMid,
+      },
+    });
+  }
+
+  /**
+   * Pins the message.
+   */
+  override async announce() {
+    if (!this.raw.message.text) {
+      throw new TypeError("The message is not text message.");
+    }
+    await this.#client.base.square.createSquareChatAnnouncement({
+      squareChatMid: this.to.id,
+      senderMid: this.from.id,
+      messageId: this.raw.message.id,
+      text: this.raw.message.text,
+      createdAt: this.raw.message.createdTime,
+    });
+  }
+
+  /**
+   * Unsends the message.
+   */
+  override async unsend() {
+    if (!(await this.isMyMessage())) {
+      throw new TypeError("Cannot unsend the message which is not yours.");
+    }
+    await this.#client.base.square.unsendMessage({
+      messageId: this.raw.message.id,
+      squareChatMid: this.raw.message.to,
+      threadMid: this.raw.threadInfo.chatThreadMid,
+    });
+  }
+
+  /**
+   * Deletes the message.
+   */
+  override async delete() {
+    await this.#client.base.square.destroyMessage({
+      messageId: this.raw.message.id,
+      squareChatMid: this.raw.message.to,
+      threadMid: this.raw.threadInfo.chatThreadMid,
+    });
+  }
+
+  static override fromSource(source: SquareEvent, client: Client): SquareThreadMessage {
+    return new SquareThreadMessage({
+      client,
+      raw: source.payload.notificationThreadMessage.squareMessage,
+    });
+  }
+
+  static override fromRawTalk(raw: Message, client: Client): SquareThreadMessage {
+    return new SquareThreadMessage({
+      client,
+      raw,
+    });
+  }
+}
+
+export class UnresolvedMessage {
+  readonly id: string;
+  constructor(id: string, _client: Client) {
+    this.id = id;
+  }
+}
