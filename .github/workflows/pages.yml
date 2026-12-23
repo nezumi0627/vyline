@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "scripts/build-landing.ts"
+      - "scripts/build-api-docs.ts"
+      - "openapi.yaml"
+      - "Vyline/backend/src/api/openapi**"
       - "Vyline/website/**"
       - "docs/**"
       - "**/*.md"
@@ -15,6 +18,9 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "scripts/build-landing.ts"
+      - "scripts/build-api-docs.ts"
+      - "openapi.yaml"
+      - "Vyline/backend/src/api/openapi**"
       - "Vyline/website/**"
       - "docs/**"
       - "**/*.md"
@@ -37,6 +43,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Build landing page
         run: bun scripts/build-landing.ts dist-landing
+      - name: Build Swagger UI
+        run: bun scripts/build-api-docs.ts dist-landing/api
       - name: Test generated documentation and internal links
         run: bun test --cwd Vyline/website ./site.test.ts
       - uses: actions/upload-pages-artifact@v3
