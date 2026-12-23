@@ -1,15 +1,18 @@
-import { sharedKey } from "curve25519-js";
 import crypto from "node:crypto";
 import { Buffer } from "node:buffer";
 import type { Location, Message } from "@vyline/line-types";
-import nacl from "tweetnacl";
 import { InternalError } from "../core/utils/error.js";
 import * as LINETypes from "@vyline/line-types";
 import type { BaseClient } from "../core/mod.ts";
 import { ContentType } from "../thrift/readwrite/struct.js";
-import { gcmsiv } from "@noble/ciphers/aes.js";
 import type { LooseType } from "@vyline/loose-types";
 import { createMediaMac, type MediaMacType } from "./mediaMac.js";
+import {
+  assertPeerPublicKey,
+  x25519KeyPair,
+  x25519PublicKey,
+  x25519SharedSecret,
+} from "./x25519.js";
 
 interface GroupKey {
   privKey: string;
@@ -22,8 +25,7 @@ export class E2EE {
     this.client = client;
   }
   public verifyE2EEKeyPair(privKey: Buffer, registeredPubKey: Buffer): boolean {
-    const derivedPub = nacl.scalarMult.base(new Uint8Array(privKey));
-    return Buffer.from(derivedPub).equals(registeredPubKey);
+    return x25519PublicKey(privKey).equals(registeredPubKey);
   }
 
   /**
@@ -267,6 +269,7 @@ export class E2EE {
         members.push(mid);
         const { keyId, keyData } = key;
         keyIds.push(keyId);
+        assertPeerPublicKey(mid, keyId, Buffer.from(keyData));
 
         const aesKey = this.generateSharedSecret(selfKey, Buffer.from(keyData));
         const aes_key = this.getSHA256Sum(Buffer.from(aesKey), "Key");
@@ -289,7 +292,7 @@ export class E2EE {
       privateKey: privateKey.length,
       publicKey: publicKey.length,
     });
-    return sharedKey(Uint8Array.from(privateKey), Uint8Array.from(publicKey));
+    return x25519SharedSecret(privateKey, publicKey);
   }
 
   public xor(buf: Buffer): Buffer {
@@ -344,7 +347,7 @@ export class E2EE {
           e2eeVersion,
         },
       });
-      const derivedPub = Buffer.from(nacl.scalarMult.base(new Uint8Array(privKey)));
+      const derivedPub = x25519PublicKey(privKey);
       if (!derivedPub.equals(pubKey)) {
         this.e2eeLog("decodeE2EEKeyV1KeyMismatch", {
           keyId,
@@ -1012,22 +1015,20 @@ export class E2EE {
   }
 
   public createSqrSecret(base64Only: boolean = false): [Uint8Array, string] {
-    const { secretKey, publicKey } = nacl.box.keyPair();
-    const secret = encodeURIComponent(Buffer.from(publicKey).toString("base64"));
+    const { privKey, pubKey } = x25519KeyPair();
+    const secret = encodeURIComponent(pubKey.toString("base64"));
     const version = 1;
 
     if (base64Only) {
-      return [Buffer.from(secretKey), Buffer.from(publicKey).toString("base64")];
+      return [privKey, pubKey.toString("base64")];
     }
-    return [Buffer.from(secretKey), `?secret=${secret}&e2eeVersion=${version}`];
+    return [privKey, `?secret=${secret}&e2eeVersion=${version}`];
   }
 
   public async registerE2EEKeyPair(): Promise<
     { keyId: number; privKey: Buffer; pubKey: Buffer; e2eeVersion: number } | undefined
   > {
-    const keyPair = nacl.box.keyPair();
-    const privKey = Buffer.from(keyPair.secretKey);
-    const pubKey = Buffer.from(keyPair.publicKey);
+    const { privKey, pubKey } = x25519KeyPair();
     try {
       const registered = await this.client.talk.registerE2EEPublicKey({
         publicKey: {
@@ -1194,53 +1195,6 @@ export class E2EE {
     }
     return await this.___decryptAESCTR(keys.encKey, keys.nonce, ciphertext);
   }
-
-  /**
-   * AES-GCM-SIV authenticated decryption. RFC 8452.
-   *
-   * Used as a low-level primitive by {@link decryptEncryptedQrIdentifier}
-   * (LINE's newer secure-login / QR-identity flow). Matches CHRLINE-Patch's
-   * `e2ee._decryptAESGCMSIV`.
-   *
-   * @param gcmsivKey - 16 or 32-byte symmetric key.
-   * @param nonce     - 12-byte nonce.
-   * @param data      - ciphertext concatenated with the 16-byte tag.
-   * @param aad       - optional additional authenticated data.
-   */
-  decryptAESGCMSIV(gcmsivKey: Buffer, nonce: Buffer, data: Buffer, aad?: Buffer): Buffer {
-    const aead = gcmsiv(toU8(gcmsivKey), toU8(nonce), aad ? toU8(aad) : undefined);
-    return Buffer.from(aead.decrypt(toU8(data)));
-  }
-
-  /**
-   * Decrypt an encrypted QR identifier received during LINE's
-   * secure-login / secondary-device handshake.
-   *
-   * The wire layout is `<12-byte nonce><ciphertext+16-byte tag>` keyed by
-   * an ECDH-derived shared secret over Curve25519 (the same shared-secret
-   * helper {@link generateSharedSecret} returns).
-   *
-   * Mirrors CHRLINE-Patch's `e2ee.decryptEncryptedQrIdentifier`.
-   */
-  decryptEncryptedQrIdentifier(
-    encryptedQrIdentifier: Buffer,
-    privateKey: Buffer,
-    publicKey: Buffer,
-  ): Buffer {
-    const sharedSecret = this.generateSharedSecret(privateKey, publicKey);
-    const NONCE_SIZE = 12;
-    return this.decryptAESGCMSIV(
-      Buffer.from(sharedSecret),
-      encryptedQrIdentifier.subarray(0, NONCE_SIZE),
-      encryptedQrIdentifier.subarray(NONCE_SIZE),
-    );
-  }
-}
-
-// Coerce a Node Buffer (subclass of Uint8Array but flagged by TS as a
-// distinct type) into the plain Uint8Array view that @noble/ciphers expects.
-function toU8(b: Buffer | Uint8Array): Uint8Array {
-  return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
 }
 
 /** V1（AES-256-CBC、認証なし）の復号を許可するか。既定は拒否。 */

@@ -1,6 +1,6 @@
 import type { Square as SquareRaw, SquareChat as SquareChatRaw } from "@vyline/line-types";
 import type * as LINETypes from "@vyline/line-types";
-import type { Client } from "../../mod.ts";
+import type { Client } from "../../mod.js";
 import { SquareMessage } from "../message/mod.js";
 import { TypedEventEmitter } from "../../../base/core/typed-event-emitter/index.js";
 export interface SquareInit {

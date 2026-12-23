@@ -6,9 +6,9 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { BaseClient } from "@vyline/protocol/stack/base";
 import type { Client } from "@vyline/protocol/stack";
-import { generateKeyPair } from "curve25519-js";
 import { verifyE2EEKeyPair } from "../e2ee/primitives.js";
 import { selfPubCacheKey } from "../e2ee/pubCacheKeys.js";
+import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 
 type AnyClient = Client | BaseClient;
 
@@ -57,7 +57,7 @@ export function defaultDesktopE2EEKeysPath(dataDir?: string): string {
 /** privKey から Curve25519 公開鍵を導出する（失敗時 null） */
 export function derivePubKey(privKey: Buffer): Buffer | null {
   try {
-    return Buffer.from(generateKeyPair(Uint8Array.from(privKey)).public);
+    return x25519PublicKey(privKey);
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import type { CodecFactory, PcmFrame } from "./audio.ts";
+import type { CodecFactory, PcmFrame } from "./audio.js";
 export interface CallAudioPacket {
     ssrc: number;
     timestamp: number;

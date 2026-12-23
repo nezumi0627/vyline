@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { p256 } from "@noble/curves/nist.js";
-import { argon2id } from "@noble/hashes/argon2.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
-import { RestoreClaim } from "./mod.js";
+import { createCipheriv, createDecipheriv, createECDH, hkdfSync } from "node:crypto";
+import { RestoreClaim, hashCredentialArgon2id, hashPinArgon2id } from "./mod.js";
 import { MpReader, MpWriter } from "./msgpack.js";
 
 const te = new TextEncoder();
@@ -30,21 +26,32 @@ const unhex = (s: string): Uint8Array => {
 };
 
 const hkdfSha256 = (key: Uint8Array, salt: Uint8Array, info: string, size: number): Uint8Array =>
-  hkdf(sha256, key, salt, te.encode(info), size);
-const ctr = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array =>
-  aesCtr(key, iv).decrypt(src);
+  new Uint8Array(hkdfSync("sha256", key, salt, te.encode(info), size));
+const ctr = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array => {
+  const cipher = createCipheriv("aes-128-ctr", key, iv);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final()]));
+};
 const gcmOpen = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).decrypt(src);
+): Uint8Array => {
+  const decipher = createDecipheriv("aes-128-gcm", key, nonce, { authTagLength: 16 });
+  decipher.setAAD(aad);
+  decipher.setAuthTag(src.subarray(-16));
+  return new Uint8Array(Buffer.concat([decipher.update(src.subarray(0, -16)), decipher.final()]));
+};
 const gcmSeal = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).encrypt(src);
+): Uint8Array => {
+  const cipher = createCipheriv("aes-128-gcm", key, nonce, { authTagLength: 16 });
+  cipher.setAAD(aad);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final(), cipher.getAuthTag()]));
+};
 const be64 = (v: bigint): Uint8Array => {
   const out = new Uint8Array(8);
   let big = v;
@@ -84,35 +91,24 @@ describe("msgpack", () => {
 });
 
 describe("argon2id with associated data (LINE profile)", () => {
-  // Reference value produced by line-sbc (Go) IDKeyWithAssociatedData:
-  //   argon2.IDKeyWithAssociatedData(pin, mid, "ARGON2_PIN", t=4, m=128*1024, p=4, len=16)
-  // noble maps the associated-data slot onto its `personalization` option.
-  test("matches Go reference parameters", () => {
-    const h = argon2id(te.encode(PIN), te.encode(MID), {
-      t: 4,
-      m: 128 * 1024,
-      p: 4,
-      dkLen: 0x10,
-      personalization: te.encode("ARGON2_PIN"),
-    });
-    expect(h.length).toBe(16);
-    // deterministic: same input -> same key
-    const h2 = argon2id(te.encode(PIN), te.encode(MID), {
-      t: 4,
-      m: 128 * 1024,
-      p: 4,
-      dkLen: 0x10,
-      personalization: te.encode("ARGON2_PIN"),
-    });
-    expect(hex(h)).toBe(hex(h2));
-  }, 60_000);
+  // 期待値は、置き換える前の @noble/hashes で計算した値
+  test("PIN", () => {
+    expect(hex(hashPinArgon2id(te.encode(PIN), MID))).toBe("5c44ae59a2653ae4823c976e059058d9");
+  });
+
+  test.each([
+    ["password", "", "232dc1f2fe75c1fed5d2b710b4a906e0"],
+    ["recoveryCode", "パスワード🔑", "3ef255d201063b2e0a71d3ea43de6300"],
+  ] as const)("%s", (factor, cred, expected) => {
+    expect(hex(hashCredentialArgon2id(te.encode(cred), MID, factor))).toBe(expected);
+  });
 });
 
 describe("restore end-to-end (fake server)", () => {
   test("PIN -> claim -> verify -> backup keys", async () => {
     // --- fake service key ---
-    const serverPriv = p256.utils.randomSecretKey();
-    const serverPubRaw = p256.getPublicKey(serverPriv, false).subarray(1);
+    const server = createECDH("prime256v1");
+    const serverPubRaw = server.generateKeys().subarray(1);
 
     // --- client: build claim from PIN ---
     const claim = await RestoreClaim.createFromPin(MID, PIN, serverPubRaw, Number(TS));
@@ -139,8 +135,7 @@ describe("restore end-to-end (fake server)", () => {
     const encClaim = tail.bin();
 
     // --- fake server: unwrap seed, verify PIN ---
-    const sharedPoint = p256.getSharedSecret(serverPriv, concat(Uint8Array.of(4), tempKey));
-    const shared = sharedPoint.subarray(1, 33);
+    const shared = server.computeSecret(concat(Uint8Array.of(4), tempKey));
     const cs = hkdfSha256(shared, EMPTY, "CLAIM_SHARED", 0x20);
     const recoveredSeed = ctr(cs.subarray(0, 0x10), cs.subarray(0x10), ctSeed);
     expect(hex(recoveredSeed)).toBe(hex(seed));
@@ -148,13 +143,7 @@ describe("restore end-to-end (fake server)", () => {
     const pek = hkdfSha256(recoveredSeed, te.encode(MID), "CLAIM_SEED", 0x1c);
     const h = gcmOpen(pek.subarray(0, 0x10), pek.subarray(0x10), encClaim, be64(TS));
 
-    const expectH = argon2id(te.encode(PIN), te.encode(MID), {
-      t: 4,
-      m: 128 * 1024,
-      p: 4,
-      dkLen: 0x10,
-      personalization: te.encode("ARGON2_PIN"),
-    });
+    const expectH = hashPinArgon2id(te.encode(PIN), MID);
     expect(hex(h)).toBe(hex(expectH)); // GCM auth + hash equality proves the PIN
 
     // --- fake server: craft backup payload ---
@@ -197,6 +186,10 @@ describe("restore end-to-end (fake server)", () => {
       .buffer();
 
     // --- client: restore ---
+    const tampered = blob.slice();
+    tampered[tampered.length - 1] = (tampered[tampered.length - 1] as number) ^ 1;
+    expect(() => claim.restore(recoveryKey, tampered)).toThrow();
+
     const keys = claim.restore(recoveryKey, blob);
     expect(keys.passcode).toBe(PIN);
     expect(keys.masterKey && hex(keys.masterKey)).toBe(hex(masterKey));
@@ -207,8 +200,8 @@ describe("restore end-to-end (fake server)", () => {
   }, 60_000);
 
   test("shared secret path", async () => {
-    const serverPriv = p256.utils.randomSecretKey();
-    const serverPubRaw = p256.getPublicKey(serverPriv, false).subarray(1);
+    const server = createECDH("prime256v1");
+    const serverPubRaw = server.generateKeys().subarray(1);
     const claim = await RestoreClaim.createFromPin(MID, PIN, serverPubRaw, Number(TS));
     const seed = claim.seed();
 

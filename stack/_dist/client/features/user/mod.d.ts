@@ -1,6 +1,6 @@
 import type * as line from "@vyline/line-types";
-import type { Client } from "../../mod.ts";
-import type { CompactMessageResponse, SendCompactMessageOptions } from "../../../base/service/talk/mod.ts";
+import type { Client } from "../../mod.js";
+import type { CompactMessageResponse, SendCompactMessageOptions } from "../../../base/service/talk/mod.js";
 export interface UserInit {
     client?: Client;
     raw: line.GetContactV3Response;

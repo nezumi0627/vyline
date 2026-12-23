@@ -6,7 +6,7 @@
  *   bun run src/sbc/crosscheck.ts > claim.json
  *   cd <line-sbc-src> && ./verifyclaim.exe < claim.json
  */
-import { p256 } from "@noble/curves/nist.js";
+import { createECDH } from "node:crypto";
 import { RestoreClaim } from "./mod.js";
 
 const MID = "u81c530b68cc2efdd36911d214bd5f084";
@@ -15,7 +15,9 @@ const TS = 1724400000000n;
 
 const serverPriv = new Uint8Array(32);
 for (let i = 0; i < 32; i++) serverPriv[i] = (i * 7 + 3) & 0xff;
-const serverPubRaw = p256.getPublicKey(serverPriv, false).subarray(1);
+const serverEcdh = createECDH("prime256v1");
+serverEcdh.setPrivateKey(serverPriv);
+const serverPubRaw = serverEcdh.getPublicKey().subarray(1);
 
 const hex = (b: Uint8Array): string =>
   Array.from(b, (v) => v.toString(16).padStart(2, "0")).join("");

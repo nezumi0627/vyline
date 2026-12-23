@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
-import { generateKeyPair } from "curve25519-js";
 import { ensureGroupKeyById } from "./groupE2EE.js";
 import { generateSharedSecret, getSHA256Sum, xorHalves } from "../e2ee/primitives.js";
+import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 
 /**
  * M5 緩和策: グループ鍵ラップ（認証なし AES-CBC）の unwrap 検証。
@@ -14,14 +14,14 @@ const MY_MID = "u-self00000000000000000000000000000";
 const CHAT_MID = "c-group0000000000000000000000000000";
 
 function makePair(keyId: number) {
-  const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = generateKeyPair(seed);
+  const privBuf = Buffer.from(new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256));
+  const pubBuf = x25519PublicKey(privBuf);
   return {
     keyId,
-    privBuf: Buffer.from(pair.private),
-    pubBuf: Buffer.from(pair.public),
-    privKey: Buffer.from(pair.private).toString("base64"),
-    pubKey: Buffer.from(pair.public).toString("base64"),
+    privBuf,
+    pubBuf,
+    privKey: privBuf.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
   };
 }
 
@@ -122,5 +122,24 @@ describe("ensureGroupKeyById — group key unwrap validation (M5)", () => {
     await expect(ensureGroupKeyById(client, CHAT_MID, 55)).rejects.toThrow(
       "missing self privKey for group unwrap",
     );
+  });
+
+  test("不正な公開鍵のメンバーが作ったグループ鍵は、平文にも落とさないエラーにする", async () => {
+    const { client } = makeClient({
+      groupKeyId: 55,
+      receiverKeyId: 7,
+      creatorKeyId: 9,
+      creator: "u-creator",
+      encryptedSharedKey: Buffer.alloc(48),
+    });
+    for (const [key, error] of [
+      [Buffer.alloc(32), { code: "E2EE_PEER_KEY_INVALID" }],
+      [Buffer.alloc(31, 9), { code: "E2EE_PEER_KEY_INVALID" }],
+      [Buffer.alloc(0), { message: expect.stringContaining("missing self privKey") }],
+      [makePair(9).pubBuf, { message: expect.stringContaining("missing self privKey") }],
+    ] as const) {
+      Object.assign(client, { e2ee: { getE2EELocalPublicKey: async () => key } });
+      await expect(ensureGroupKeyById(client, CHAT_MID, 55)).rejects.toMatchObject(error);
+    }
   });
 });

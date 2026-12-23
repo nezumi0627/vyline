@@ -71,6 +71,7 @@ export function getH2EnabledFetchForNode(): Promise<Fetch | null> {
     try {
       // Dynamic import keeps undici out of the Deno/browser bundle and
       // only pulls it in if push is actually used on Node.
+      // @ts-ignore undici は依存に入れていない。無ければ下の catch で null を返す
       const undici = await import("undici");
       // We treat undici's surface as `unknown` and re-narrow because
       // its Response/Request types diverge from the global Web ones

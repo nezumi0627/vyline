@@ -10,10 +10,7 @@
       "types": "./stack/_dist/client/mod.d.ts",
       "default": "./stack/client/mod.ts"
     },
-    "./stack/assert": {
-      "types": "./stack/assert.ts",
-      "default": "./stack/assert.ts"
-    },
+    "./stack/assert": "./stack/assert.ts",
     "./stack/base": {
       "types": "./stack/_dist/base/mod.d.ts",
       "default": "./stack/base/mod.ts"
@@ -45,33 +42,21 @@
     "delta": "bun ./src/tools/reportDesktopDelta.ts",
     "decrypt-edb": "bun ./src/tools/decryptDesktopEdb.ts",
     "extract-desktop-e2ee-keys": "bun ./src/tools/extractDesktopE2EEKeys.ts",
-    "stack:types": "tsc -p stack/tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "biome ci src",
+    "stack:types": "bun scripts/build-types.ts",
+    "typecheck": "bun check",
+    "lint": "bun lint src && bun fmt --check src",
     "struct:generate": "bun scripts/generate-struct.ts",
     "struct:check": "bun scripts/generate-struct.ts --check",
-    "format": "biome check --write src",
-    "build": "tsc -p stack/tsconfig.build.json"
+    "format": "bun lint --fix src && bun fmt src",
+    "build": "bun run stack:types"
   },
   "dependencies": {
-    "@noble/ciphers": "^2.2",
-    "@noble/curves": "^2.3.0",
-    "@noble/hashes": "^2.3.0",
     "@vyline/line-types": "workspace:*",
     "@vyline/loose-types": "workspace:*",
-    "curve25519-js": "^0.0.4",
-    "node-bignumber": "^1.2.2",
-    "node-int64": "^0.4.0",
-    "opusscript": "^0.1.1",
-    "thrift": "^0.23.0",
-    "tweetnacl": "^1.0.3"
+    "opusscript": "^0.1.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
     "@types/bun": "latest",
-    "@types/node": "^22.15.0",
-    "@types/node-int64": "^0.4.32",
-    "@types/thrift": "^0.10.17",
-    "typescript": "^5.8.3"
+    "@types/node": "^26.0.0"
   }
 }

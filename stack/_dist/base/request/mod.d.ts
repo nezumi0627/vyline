@@ -1,6 +1,12 @@
 import { type NestedArray, type ProtocolKey } from "../thrift/mod.js";
 import { type BaseClient } from "../core/mod.js";
 /**
+ * Render a server-side Thrift exception (`code`/`reason`/`parameterMap`) for
+ * log messages. Without this the thrown message only names the RPC, so bug
+ * reports cannot tell e.g. `INVALID_LENGTH` from `NOT_FOUND`.
+ */
+export declare function formatException(e: unknown): string;
+/**
  * Request Client
  */
 /**

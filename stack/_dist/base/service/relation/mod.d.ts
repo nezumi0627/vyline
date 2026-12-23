@@ -1,7 +1,7 @@
 import { LINEStruct, type ProtocolKey } from "../../thrift/mod.js";
 import type * as LINETypes from "@vyline/line-types";
-import type { BaseClient } from "../../core/mod.ts";
-import type { BaseService } from "../types.ts";
+import type { BaseClient } from "../../core/mod.js";
+import type { BaseService } from "../types.js";
 export declare class RelationService implements BaseService {
     client: BaseClient;
     protocolType: ProtocolKey;

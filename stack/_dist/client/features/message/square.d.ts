@@ -1,6 +1,6 @@
 import { type ContentType, type Location, type MessageReactionType, type SquareEvent, type SquareMessage as Message } from "@vyline/line-types";
-import type { Client } from "../../client.ts";
-import type { DecorationsData, MentionTarget, Mid } from "./types.ts";
+import type { Client } from "../../client.js";
+import type { DecorationsData, MentionTarget, Mid } from "./types.js";
 export interface SquareThreadMessageInit {
     client: Client;
     raw: Message;
@@ -19,7 +19,7 @@ export declare class SquareMessage {
     readonly isTalk = false;
     constructor(init: SquareMessageInit);
     /**
-     * Replys to message.
+     * Replies to the message.
      */
     reply(input: string | {
         text?: string;
@@ -112,7 +112,7 @@ export declare class SquareThreadMessage extends SquareMessage {
     #private;
     constructor(init: SquareThreadMessageInit);
     /**
-     * Replys to message.
+     * Replies to the message.
      */
     reply(input: {
         text?: string;

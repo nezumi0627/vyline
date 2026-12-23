@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
-import { generateKeyPair } from "curve25519-js";
 import { E2EE } from "@vyline/protocol/stack/base/e2ee";
 import { patchDesktopLogin } from "./patchLogin.js";
+import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 
 /**
  * M4: patchLogin の decodeE2EEKeyV1 ラッパーは、keychain エントリを保存する前に
@@ -14,14 +14,14 @@ import { patchDesktopLogin } from "./patchLogin.js";
  */
 
 function makePair(keyId: number) {
-  const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = generateKeyPair(seed);
+  const privBuf = Buffer.from(new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256));
+  const pubBuf = x25519PublicKey(privBuf);
   return {
     keyId,
-    privBuf: Buffer.from(pair.private),
-    pubBuf: Buffer.from(pair.public),
-    privKey: Buffer.from(pair.private).toString("base64"),
-    pubKey: Buffer.from(pair.public).toString("base64"),
+    privBuf,
+    pubBuf,
+    privKey: privBuf.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
   };
 }
 

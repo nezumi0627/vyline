@@ -10,14 +10,7 @@
  */
 
 export type RpcPath =
-  | "/S4"
-  | "/RE4"
-  | "/V4"
-  | "/api/v3p/rs"
-  | "/api/v3/TalkService.do"
-  | "/LF1"
-  | "OBS"
-  | "LOCAL";
+  "/S4" | "/RE4" | "/V4" | "/api/v3p/rs" | "/api/v3/TalkService.do" | "/LF1" | "OBS" | "LOCAL";
 
 export interface RpcEntry {
   /** 正規のメソッド名（辞書キー） */
@@ -34,15 +27,7 @@ export interface RpcEntry {
   backendApi?: string;
   /** 機能カテゴリ */
   category:
-    | "login"
-    | "talk"
-    | "profile"
-    | "chat-admin"
-    | "contacts"
-    | "e2ee"
-    | "obs"
-    | "call"
-    | "sync";
+    "login" | "talk" | "profile" | "chat-admin" | "contacts" | "e2ee" | "obs" | "call" | "sync";
   notes?: string;
 }
 

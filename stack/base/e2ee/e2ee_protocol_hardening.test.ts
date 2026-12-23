@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
-import { generateKeyPair } from "curve25519-js";
 import { E2EE } from "./mod.ts";
+import { x25519PublicKey } from "./x25519.ts";
 
 /**
  * プロトコル層 E2EE ハードニング（M4 / M5 / M6 / L1 / L3）のテスト。
@@ -22,14 +22,14 @@ const PEER_MID = "u-peer00000000000000000000000000000";
 const GROUP_MID = "c-group0000000000000000000000000000";
 
 function makePair(keyId: number) {
-  const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = generateKeyPair(seed);
+  const privBuf = Buffer.from(new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256));
+  const pubBuf = x25519PublicKey(privBuf);
   return {
     keyId,
-    privBuf: Buffer.from(pair.private),
-    pubBuf: Buffer.from(pair.public),
-    privKey: Buffer.from(pair.private).toString("base64"),
-    pubKey: Buffer.from(pair.public).toString("base64"),
+    privBuf,
+    pubBuf,
+    privKey: privBuf.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
   };
 }
 
@@ -44,6 +44,8 @@ type TalkOverrides = {
   getE2EEPublicKey?: (p: { mid: string; keyId: number }) => Promise<unknown>;
   getLastE2EEGroupSharedKey?: (p: { keyVersion: number; chatMid: string }) => Promise<unknown>;
   negotiateE2EEPublicKey?: (p: { mid: string }) => Promise<unknown>;
+  getLastE2EEPublicKeys?: (p: { chatMid: string }) => Promise<unknown>;
+  registerE2EEGroupKey?: (p: unknown) => Promise<unknown>;
 };
 
 function makeE2EE(talkOverrides: TalkOverrides = {}) {
@@ -459,5 +461,29 @@ describe("M5 getE2EELocalPublicKey group unwrap", () => {
       caught = err;
     }
     expect((caught as Error)?.name).toBe("E2EE_GROUP_KEY_INVALID");
+  });
+});
+
+describe("不正な公開鍵 (共有鍵が全ゼロになる)", () => {
+  test("メンバーの鍵が不正なら、グループ鍵を登録しない", async () => {
+    const self = makePair(7);
+    let registered = false;
+    const { e2ee, store } = makeE2EE({
+      getLastE2EEPublicKeys: async () => ({
+        [MY_MID]: { keyId: 7, keyData: self.pubBuf },
+        [PEER_MID]: { keyId: 20, keyData: Buffer.alloc(32) },
+      }),
+      registerE2EEGroupKey: async () => {
+        registered = true;
+      },
+    });
+    store.set(
+      "e2eeKeys:7",
+      JSON.stringify({ keyId: 7, privKey: self.privKey, pubKey: self.pubKey }),
+    );
+    await expect(e2ee.tryRegisterE2EEGroupKey(GROUP_MID)).rejects.toMatchObject({
+      code: "E2EE_PEER_KEY_INVALID",
+    });
+    expect(registered).toBe(false);
   });
 });

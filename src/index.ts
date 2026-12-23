@@ -153,6 +153,7 @@ export {
   invalidatePeerKeyPin,
   PeerKeyChangedError,
   isPeerKeyChangedError,
+  InvalidPeerKeyError,
 } from "./e2ee/peerKeyPins.js";
 export type {
   PeerKeyPin,

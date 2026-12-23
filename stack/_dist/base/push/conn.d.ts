@@ -1,5 +1,5 @@
-import type { BaseClient } from "../core/mod.ts";
-import type { ConnManager, ReadableStreamWriter } from "./connManager.ts";
+import type { BaseClient } from "../core/mod.js";
+import type { ConnManager, ReadableStreamWriter } from "./connManager.js";
 import type { LooseType } from "@vyline/loose-types";
 export declare class Conn {
     manager: ConnManager;
@@ -7,7 +7,7 @@ export declare class Conn {
     isNotFinished: boolean;
     cacheData: Uint8Array;
     notFinPayloads: Record<number, Uint8Array>;
-    reqStream?: ReadableStreamWriter<Uint8Array> & {
+    reqStream?: Omit<ReadableStreamWriter<Uint8Array>, "renew"> & {
         abort: AbortController;
     };
     resStream?: ReadableStream<Uint8Array>;
@@ -20,7 +20,6 @@ export declare class Conn {
         enqueue(chunk: string | Uint8Array): void;
         close(): void;
         error(err: LooseType): void;
-        renew(): void;
     };
     new(host: string, _port: number, path: string, headers?: Record<string, string>): Promise<void>;
     writeByte(data: Uint8Array): Promise<void>;

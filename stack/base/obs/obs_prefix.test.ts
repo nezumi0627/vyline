@@ -6,7 +6,7 @@ import { LineObs } from "./mod.ts";
 const PREV = process.env.VYLINE_OBS_PREFIX;
 
 afterEach(() => {
-  // biome-ignore lint/performance/noDelete: assigning undefined leaves a literal "undefined" env value.
+  // undefined を代入すると文字列の "undefined" が残るので、delete で消す
   if (PREV === undefined) delete process.env.VYLINE_OBS_PREFIX;
   else process.env.VYLINE_OBS_PREFIX = PREV;
 });
@@ -17,7 +17,6 @@ test("LineObs refuses a non-https OBS prefix at construction", () => {
 });
 
 test("LineObs accepts the default https OBS prefix", () => {
-  // biome-ignore lint/performance/noDelete: this test needs the variable to be absent, not stringified.
   delete process.env.VYLINE_OBS_PREFIX;
   const obs = new LineObs({} as never);
   expect(obs.prefix).toBe("https://obs-jp.line-apps.com/");

@@ -5,16 +5,20 @@
  * (v2 claim), a password credential (v3 claim), or a previously obtained
  * shared seed.
  */
-import { ctr as aesCtr, gcm as aesGcm } from "@noble/ciphers/aes.js";
-import { p256 } from "@noble/curves/nist.js";
-import { argon2id } from "@noble/hashes/argon2.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { X509Certificate } from "node:crypto";
+import {
+  type ECDH,
+  X509Certificate,
+  argon2Sync,
+  createCipheriv,
+  createDecipheriv,
+  createECDH,
+  hkdfSync,
+} from "node:crypto";
 import { MpReader, MpWriter } from "./msgpack.js";
 
 const te = new TextEncoder();
 const EMPTY = new Uint8Array(0);
+const GCM_TAG_SIZE = 16;
 
 export type BackupKeyType = 1 | 2 | 3; // e2eeKey | backupPin | backupMasterKey
 export const BACKUP_KEY_TYPE = {
@@ -57,35 +61,53 @@ const validatePasscode = (passcode: string): boolean => /^\d{6}$/.test(passcode)
 // ---- crypto primitives ----
 
 const deriveKey = (key: Uint8Array, salt: Uint8Array, info: string, size: number): Uint8Array =>
-  hkdf(sha256, key, salt, te.encode(info), size);
+  new Uint8Array(hkdfSync("sha256", key, salt, te.encode(info), size));
 
-const ctrCrypt = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array =>
-  aesCtr(key, iv).decrypt(src); // CTR: encryption == decryption
+const ctrCrypt = (key: Uint8Array, iv: Uint8Array, src: Uint8Array): Uint8Array => {
+  // CTR: encryption == decryption
+  const cipher = createCipheriv("aes-128-ctr", key, iv);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final()]));
+};
 
 const aeadEncrypt = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).encrypt(src);
+): Uint8Array => {
+  const cipher = createCipheriv("aes-128-gcm", key, nonce, { authTagLength: GCM_TAG_SIZE });
+  cipher.setAAD(aad);
+  return new Uint8Array(Buffer.concat([cipher.update(src), cipher.final(), cipher.getAuthTag()]));
+};
 
 const aeadDecrypt = (
   key: Uint8Array,
   nonce: Uint8Array,
   src: Uint8Array,
   aad: Uint8Array,
-): Uint8Array => aesGcm(key, nonce, aad).decrypt(src);
+): Uint8Array => {
+  const decipher = createDecipheriv("aes-128-gcm", key, nonce, { authTagLength: GCM_TAG_SIZE });
+  decipher.setAAD(aad);
+  decipher.setAuthTag(src.subarray(-GCM_TAG_SIZE));
+  return new Uint8Array(
+    Buffer.concat([decipher.update(src.subarray(0, -GCM_TAG_SIZE)), decipher.final()]),
+  );
+};
 
 const randomBytes = (size: number): Uint8Array => crypto.getRandomValues(new Uint8Array(size));
 
 const hashPasswordArgon2id = (passwd: Uint8Array, mid: string, ad: string): Uint8Array =>
-  argon2id(passwd, te.encode(mid), {
-    t: 4,
-    m: 128 * 1024,
-    p: 4,
-    dkLen: 0x10,
-    personalization: te.encode(ad),
-  });
+  new Uint8Array(
+    argon2Sync("argon2id", {
+      message: passwd,
+      nonce: te.encode(mid),
+      passes: 4,
+      memory: 128 * 1024, // KiB
+      parallelism: 4,
+      tagLength: 0x10,
+      associatedData: te.encode(ad),
+    }),
+  );
 
 /** Argon2id hash of a PIN ("ARGON2_PIN" domain). */
 export const hashPinArgon2id = (pin: Uint8Array, mid: string): Uint8Array =>
@@ -129,12 +151,11 @@ const stripP256Prefix = (uncompressed: Uint8Array): Uint8Array => {
   return uncompressed.subarray(1);
 };
 
-const ecdhSharedSecret = (privRaw: Uint8Array, serverPubRaw: Uint8Array): Uint8Array => {
+const ecdhSharedSecret = (ecdh: ECDH, serverPubRaw: Uint8Array): Uint8Array => {
   const pub = new Uint8Array(65);
   pub[0] = 4;
   pub.set(serverPubRaw, 1);
-  const shared = p256.getSharedSecret(privRaw, pub);
-  return shared.length === 65 ? shared.subarray(1, 33) : shared.subarray(1);
+  return ecdh.computeSecret(pub);
 };
 
 interface KeyEnvelope {
@@ -147,9 +168,9 @@ const wrapBackupECDHKey = (
   seed: Uint8Array,
   info: string,
 ): KeyEnvelope => {
-  const priv = p256.utils.randomSecretKey();
-  const epk = stripP256Prefix(p256.getPublicKey(priv, false));
-  const secret = ecdhSharedSecret(priv, serverPubRaw);
+  const ecdh = createECDH("prime256v1");
+  const epk = stripP256Prefix(ecdh.generateKeys());
+  const secret = ecdhSharedSecret(ecdh, serverPubRaw);
   const cs = deriveKey(secret, EMPTY, info, 0x20);
   const ciphertext = ctrCrypt(cs.subarray(0, 0x10), cs.subarray(0x10), seed);
   const wrap = new MpWriter().arr(2).bin(serverPubRaw).bin(ciphertext).buffer();
@@ -203,7 +224,7 @@ const makeRestoreClaim = async (
   const seed = randomBytes(0x10);
   const envelope = wrapBackupECDHKey(serverPubRaw, seed, "CLAIM_SHARED");
   const pek = deriveKey(seed, te.encode(mid), "CLAIM_SEED", 0x1c);
-  // Argon2id at m=128MiB is CPU heavy (~seconds in JS); kept awaitable so callers
+  // Argon2id at m=128MiB is CPU heavy (~0.5 seconds); kept awaitable so callers
   // can offload to a worker without changing this signature.
   const h = hashPinArgon2id(te.encode(passcode), mid);
   await Promise.resolve();

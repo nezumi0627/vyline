@@ -14,6 +14,7 @@ import { createDecipheriv } from "node:crypto";
 import type { BaseClient } from "@vyline/protocol/stack/base";
 import type { Client } from "@vyline/protocol/stack";
 import { getSelfKeyByKeyId, getSelfKeyByMid } from "../e2ee/letterSealing.js";
+import { assertPeerPublicKey } from "../../stack/base/e2ee/x25519.js";
 import { selfPubCacheKey, peerPubCacheKey } from "../e2ee/pubCacheKeys.js";
 import { generateSharedSecret, getSHA256Sum, xorHalves } from "../e2ee/primitives.js";
 
@@ -218,6 +219,7 @@ async function unwrapSharedKey(base: BaseClient, shared: any): Promise<GroupKeyM
     await base.storage.set(selfPubCacheKey(creatorKeyId), creatorSelf.pubKey);
   } else {
     creatorKey = await (base.e2ee as any).getE2EELocalPublicKey(creator, creatorKeyId);
+    assertPeerPublicKey(creator, creatorKeyId, creatorKey);
   }
 
   // 1) サーバが示した receiverKeyId を優先
@@ -469,8 +471,7 @@ export function patchGroupKeyLookup(client: AnyClient): void {
           (msg.includes("NOT_FOUND") && msg.toLowerCase().includes("group key"));
         if (!missing) throw err;
         const originalRegister = e2ee.__vylineOriginalTryRegisterE2EEGroupKey as
-          | ((chatMid: string) => Promise<unknown>)
-          | undefined;
+          ((chatMid: string) => Promise<unknown>) | undefined;
         if (typeof originalRegister !== "function") throw err;
         base.log("vyline:group-e2ee", {
           phase: "register-on-missing-for-lookup",
@@ -538,8 +539,7 @@ export async function recreateE2EEGroupKey(
   patchGroupKeyLookup(client);
   const e2ee = base.e2ee as any;
   const original = e2ee.__vylineOriginalTryRegisterE2EEGroupKey as
-    | ((mid: string) => Promise<unknown>)
-    | undefined;
+    ((mid: string) => Promise<unknown>) | undefined;
   if (typeof original !== "function") {
     throw new Error("recreateE2EEGroupKey: original tryRegister unavailable");
   }

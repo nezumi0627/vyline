@@ -1,8 +1,8 @@
-import type { Client } from "../../mod.ts";
+import type { Client } from "../../mod.js";
 import type * as line from "@vyline/line-types";
 import { TalkMessage } from "../message/talk.js";
 import { type MessageFetcher } from "./fetcher.js";
-import type { CompactMessageResponse, SendCompactMessageOptions } from "../../../base/service/talk/mod.ts";
+import type { CompactMessageResponse, SendCompactMessageOptions } from "../../../base/service/talk/mod.js";
 interface ChatInit {
     client: Client;
     raw: line.Chat;

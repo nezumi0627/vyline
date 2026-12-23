@@ -27,10 +27,14 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Client } from "@vyline/protocol/stack";
 import type { BaseClient } from "@vyline/protocol/stack/base";
-import { sharedKey } from "curve25519-js";
+import { x25519SharedSecret } from "../../stack/base/e2ee/x25519.js";
 import { ensureGroupKeyById, loadGroupKey } from "../login/groupE2EE.js";
 import { peerPubCacheKey } from "./pubCacheKeys.js";
-import { confirmPeerKeyAfterDecrypt, verifyPeerKeyForSend } from "./peerKeyPins.js";
+import {
+  confirmPeerKeyAfterDecrypt,
+  InvalidPeerKeyError,
+  verifyPeerKeyForSend,
+} from "./peerKeyPins.js";
 
 export { selfPubCacheKey, peerPubCacheKey } from "./pubCacheKeys.js";
 
@@ -80,9 +84,18 @@ function sha256Concat(...parts: (string | Buffer)[]): Buffer {
   return hash.digest();
 }
 
-/** Curve25519 ECDH 共有鍵 */
+/** Curve25519 ECDH 共有鍵。共有鍵が全ゼロになる不正な公開鍵 (小さい位数の点) では例外を投げる */
 export function generateSharedSecret(privKey: Buffer, pubKey: Buffer): Buffer {
-  return Buffer.from(sharedKey(Uint8Array.from(privKey), Uint8Array.from(pubKey)));
+  return x25519SharedSecret(privKey, pubKey);
+}
+
+/** 不正な鍵なら null。複数の鍵を順に試すとき、1 つの不正な鍵で残りまで止めないために使う */
+function trySharedSecret(privKey: Buffer, pubKey: Buffer): Buffer | null {
+  try {
+    return generateSharedSecret(privKey, pubKey);
+  } catch {
+    return null;
+  }
 }
 
 export function generateAAD(
@@ -371,6 +384,12 @@ export async function encryptLetterSealingMessage(
     const publicKey = negotiated.publicKey as unknown as { keyId: number; keyData: Uint8Array };
     receiverKeyId = Number(publicKey.keyId);
     const peerPubKey = Buffer.from(publicKey.keyData);
+    // 不正な鍵なら送信を止める。ピン留めより先に確かめ、不正な鍵をピンに残さない。
+    // 相手の鍵が空か、自分の鍵が壊れているときは、不正な相手鍵とは扱わず今までの流れに任せる。
+    const canCheck = peerPubKey.length > 0 && privKey.length === 32;
+    if (canCheck && !trySharedSecret(privKey, peerPubKey)) {
+      throw new InvalidPeerKeyError(to, receiverKeyId);
+    }
     // TOFU ピンニング: ピンと違う鍵なら送信を止める (PeerKeyChangedError)。
     // 初回はこの鍵をピン留めする。
     await verifyPeerKeyForSend(client, to, receiverKeyId, peerPubKey);
@@ -395,8 +414,9 @@ export async function encryptLetterSealingMessage(
         const kid = publicKeyEntryKeyId(k);
         const devicePub = publicKeyEntryKeyData(k);
         if (kid == null || kid === senderKeyId || !devicePub) continue;
+        const selfSecret = trySharedSecret(privKey, devicePub);
+        if (!selfSecret) continue;
         const selfSalt = randomBytes(16);
-        const selfSecret = generateSharedSecret(privKey, devicePub);
         const selfGcmKey = sha256Concat(selfSecret, selfSalt, "Key");
         const selfNonce = randomBytes(12);
         const selfAad = generateAAD(to, from, senderKeyId, kid, specVersion, contentType);
@@ -580,7 +600,8 @@ export async function decryptLetterSealingMessage(
 
           for (const selfKey of selfKeys) {
             const privKey = Buffer.from(selfKey.privKey, "base64");
-            const sharedSecret = generateSharedSecret(privKey, peerPubKey);
+            const sharedSecret = trySharedSecret(privKey, peerPubKey);
+            if (!sharedSecret) continue;
             const gcmKey = sha256Concat(sharedSecret, salt, "Key");
             const aad = generateAAD(to, from, senderKeyId, receiverKeyId, specVersion, contentType);
             const json = tryGcmDecryptJson(message, gcmKey, nonce, aad);

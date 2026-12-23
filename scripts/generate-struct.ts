@@ -31,7 +31,7 @@
  *     配列形状を固定しているため、同じ形で生成する。
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { enums } from "@vyline/line-types";
 import { Thrift } from "@vyline/line-types/thrift";
@@ -270,23 +270,13 @@ const TARGET = fileURLToPath(
 
 const checkMode = process.argv.includes("--check");
 
-// biome の整形で canonical 化してから書き出す/比較する。
-// (scripts は biome の lint 対象外だが、生成物は人が読むので整形を揃える)
-function formatWithBiome(text: string): string {
-  const tmp = TARGET.replace(/struct\.ts$/, "struct.format-tmp.ts");
-  writeFileSync(tmp, text);
-  try {
-    execFileSync("bun", ["x", "biome", "format", "--write", tmp], {
-      cwd: fileURLToPath(new URL("..", import.meta.url)),
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-    return readFileSync(tmp, "utf8");
-  } finally {
-    rmSync(tmp, { force: true });
-  }
-}
-
-const formatted = formatWithBiome(generated);
+// 生成物は人が読むので、bun fmt で整形してから書き出す/比較する。
+const formatted = execFileSync("bun", ["fmt", "--stdin-filepath=struct.ts"], {
+  cwd: fileURLToPath(new URL("..", import.meta.url)),
+  input: generated,
+  encoding: "utf8",
+  maxBuffer: Number.POSITIVE_INFINITY,
+});
 
 if (checkMode) {
   const current = readFileSync(TARGET, "utf8");

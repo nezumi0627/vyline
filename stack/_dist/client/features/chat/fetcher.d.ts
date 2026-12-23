@@ -1,5 +1,5 @@
-import type { Client } from "../../client.ts";
-import type { Chat } from "./mod.ts";
+import type { Client } from "../../client.js";
+import type { Chat } from "./mod.js";
 import { TalkMessage } from "../message/mod.js";
 export interface MessageFetcher {
     fetch: (limit: number) => Promise<TalkMessage[]>;

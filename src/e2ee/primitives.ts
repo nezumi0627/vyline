@@ -9,8 +9,8 @@
  *  https://github.com/nezumi0627/vyline/blob/main/docs/analysis/e2ee-decrypt-journey.md )。
  */
 
-import { createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { generateKeyPair } from "curve25519-js";
+import { createDecipheriv, createHash } from "node:crypto";
+import { x25519KeyPair, x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 import { generateSharedSecret } from "./letterSealing.js";
 
 export { generateSharedSecret };
@@ -34,8 +34,7 @@ export function xorHalves(buf: Buffer): Buffer {
 /** Curve25519 の秘密鍵から対応する公開鍵を導出し、期待値と比較する */
 export function verifyE2EEKeyPair(privKey: Buffer, pubKey: Buffer): boolean {
   try {
-    const derived = Buffer.from(generateKeyPair(Uint8Array.from(privKey)).public);
-    return derived.equals(pubKey);
+    return x25519PublicKey(privKey).equals(pubKey);
   } catch {
     return false;
   }
@@ -43,9 +42,7 @@ export function verifyE2EEKeyPair(privKey: Buffer, pubKey: Buffer): boolean {
 
 /** 新規 Curve25519 鍵ペアを生成する (センダーキー登録用) */
 export function createKeyPair(): { privKey: Buffer; pubKey: Buffer } {
-  const seed = randomBytes(32);
-  const pair = generateKeyPair(Uint8Array.from(seed));
-  return { privKey: Buffer.from(pair.private), pubKey: Buffer.from(pair.public) };
+  return x25519KeyPair();
 }
 
 /**

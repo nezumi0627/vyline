@@ -1581,8 +1581,7 @@ export class PlanetTransport implements CallTransport {
     if (!this.#sessId) throw new Error("connect first");
     let tranId = opts.tranId;
     if (!tranId || tranId.length === 0) {
-      tranId = new Uint8Array(16);
-      crypto.getRandomValues(tranId);
+      tranId = crypto.getRandomValues(new Uint8Array(16));
     }
     return {
       userId: this.#opts.localMid,

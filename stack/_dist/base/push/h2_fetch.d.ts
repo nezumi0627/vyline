@@ -32,7 +32,7 @@
  *     user. They can either `npm i undici`, or pass a custom fetch to
  *     BaseClient that already enables h2.
  */
-import type { Fetch } from "../types.ts";
+import type { Fetch } from "../types.js";
 /**
  * Returns an h2-capable fetch isolated on its own connection pool for the
  * LINE push endpoint.

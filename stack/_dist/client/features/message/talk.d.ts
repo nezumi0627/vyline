@@ -1,7 +1,7 @@
 import type { ContentType, Location, Message, MessageReactionType } from "@vyline/line-types";
-import type { Client } from "../../client.ts";
-import type { ContactMeta } from "./internal-types.ts";
-import type { DecorationsData, MentionTarget, Mid } from "./types.ts";
+import type { Client } from "../../client.js";
+import type { ContactMeta } from "./internal-types.js";
+import type { DecorationsData, MentionTarget, Mid } from "./types.js";
 export interface TalkMessageInit {
     client: Client;
     raw: Message;
@@ -13,7 +13,7 @@ export declare class TalkMessage {
     readonly isTalk = true;
     constructor(init: TalkMessageInit);
     /**
-     * Replys to message.
+     * Replies to the message.
      */
     reply(input: string | {
         e2ee?: boolean;

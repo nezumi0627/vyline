@@ -21,6 +21,8 @@ import { createHash } from "node:crypto";
 import type { Client } from "@vyline/protocol/stack";
 import type { BaseClient } from "@vyline/protocol/stack/base";
 
+export { InvalidPeerKeyError } from "../../stack/base/e2ee/x25519.js";
+
 type AnyClient = Client | BaseClient;
 
 function asBase(client: AnyClient): BaseClient {

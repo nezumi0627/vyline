@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { generateKeyPair } from "curve25519-js";
-import { decryptLetterSealingMessage, encryptLetterSealingMessage } from "./letterSealing.js";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import {
+  decryptLetterSealingMessage,
+  encryptLetterSealingMessage,
+  generateAAD,
+} from "./letterSealing.js";
 import {
   acceptPeerKeyChange,
   computePeerKeyFingerprint,
@@ -10,6 +14,7 @@ import {
   isPeerKeyChangedError,
   PeerKeyChangedError,
 } from "./peerKeyPins.js";
+import { x25519PublicKey } from "../../stack/base/e2ee/x25519.js";
 
 const MY_MID = "u-self00000000000000000000000000000";
 const PEER_MID = "u-peer00000000000000000000000000000";
@@ -17,14 +22,14 @@ const PEER_MID = "u-peer00000000000000000000000000000";
 type KeyMaterial = { privKey: string; pubKey: string; keyId: number };
 
 function makePair(keyId: number): KeyMaterial & { privBuf: Buffer; pubBuf: Buffer } {
-  const seed = new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256);
-  const pair = generateKeyPair(seed);
+  const privBuf = Buffer.from(new Uint8Array(32).map((_, i) => (keyId + i * 13 + 1) % 256));
+  const pubBuf = x25519PublicKey(privBuf);
   return {
     keyId,
-    privBuf: Buffer.from(pair.private),
-    pubBuf: Buffer.from(pair.public),
-    privKey: Buffer.from(pair.private).toString("base64"),
-    pubKey: Buffer.from(pair.public).toString("base64"),
+    privBuf,
+    pubBuf,
+    privKey: privBuf.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
   };
 }
 
@@ -111,8 +116,7 @@ function makeClient(opts: {
         }
         // 自分宛コピー復号時は自分の公開鍵を返す
         const own = opts.ownServerKeys.find((k) => (k as { keyId?: number }).keyId === p.keyId) as
-          | { keyId: number; keyData: Uint8Array }
-          | undefined;
+          { keyId: number; keyData: Uint8Array } | undefined;
         if (p.mid === myMid && own)
           return Promise.resolve({ keyId: own.keyId, keyData: own.keyData });
         throw new Error(`no key ${p.mid}:${p.keyId}`);
@@ -349,6 +353,112 @@ describe("decryptLetterSealingMessage", () => {
     });
     expect(res.json).toEqual({ text: "hello" });
     expect(calls.getE2EEPublicKey).toBeGreaterThan(0);
+  });
+});
+
+describe("不正な公開鍵 (共有鍵が全ゼロになる)", () => {
+  const ZERO_KEY = Buffer.alloc(32);
+  const int4 = (v: number) => {
+    const b = Buffer.alloc(4);
+    b.writeInt32BE(v);
+    return b;
+  };
+
+  test("相手の鍵が不正なら専用のエラーで止め、ピンは変えない", async () => {
+    const peer = makePair(20);
+    const { client, store, setPeerKeys } = makeClient({
+      selfKeys: [makePair(10)],
+      ownServerKeys: [],
+    });
+    const send = () =>
+      encryptLetterSealingMessage(client, {
+        to: PEER_MID,
+        from: MY_MID,
+        contentType: 0,
+        payload: { text: "hello" },
+      });
+    const invalid = { code: "E2EE_PEER_KEY_INVALID" };
+    const pinKey = `e2eePeerPins:${PEER_MID}`;
+
+    for (const pubBuf of [ZERO_KEY, Buffer.alloc(31, 9)]) {
+      setPeerKeys([{ keyId: 20, pubBuf }]);
+      await expect(send()).rejects.toMatchObject(invalid);
+      expect(store.has(pinKey)).toBe(false);
+    }
+
+    setPeerKeys([peer]);
+    await send();
+    const pin = store.get(pinKey);
+    expect(pin).toBeDefined();
+    setPeerKeys([{ keyId: 21, pubBuf: ZERO_KEY }]);
+    await expect(send()).rejects.toMatchObject(invalid);
+    expect(store.get(pinKey)).toBe(pin);
+  });
+
+  test("相手の鍵が空なら不正な鍵とは扱わず、ピン留め済みなら鍵の変更で止める", async () => {
+    const { client, setPeerKeys } = makeClient({ selfKeys: [makePair(10)], ownServerKeys: [] });
+    const send = (to: string) =>
+      encryptLetterSealingMessage(client, {
+        to,
+        from: MY_MID,
+        contentType: 0,
+        payload: { text: "hello" },
+      });
+    const empty = { keyId: 21, pubBuf: Buffer.alloc(0) };
+
+    setPeerKeys([empty]);
+    await expect(send("u-other")).rejects.not.toHaveProperty("code");
+
+    setPeerKeys([makePair(20)]);
+    await send(PEER_MID);
+    setPeerKeys([empty]);
+    await expect(send(PEER_MID)).rejects.toMatchObject({ code: "E2EE_PEER_KEY_CHANGED" });
+  });
+
+  test("自分の他端末の鍵が 1 つ不正でも、残りの端末向けコピーは付ける", async () => {
+    const sender = makePair(10);
+    const ipad = makePair(12);
+    const peer = makePair(20);
+    const { client } = makeClient({
+      selfKeys: [sender],
+      ownServerKeys: [
+        { keyId: 11, keyData: ZERO_KEY },
+        { keyId: ipad.keyId, keyData: ipad.pubBuf },
+      ],
+      peerPub: { mid: PEER_MID, keyId: peer.keyId, keyData: peer.pubBuf },
+    });
+    const env = await encryptLetterSealingMessage(client, {
+      to: PEER_MID,
+      from: MY_MID,
+      contentType: 0,
+      payload: { text: "hello" },
+    });
+    expect(env.chunks.length).toBe(10);
+    expect(env.chunks[9]?.readInt32BE(0)).toBe(ipad.keyId);
+  });
+
+  test("全ゼロの共有鍵で作られたメッセージは受け付けず、鍵もピン留めしない", async () => {
+    const self = makePair(10);
+    const { client, store } = makeClient({
+      selfKeys: [self],
+      ownServerKeys: [{ keyId: self.keyId, keyData: self.pubBuf }],
+      peerPub: { mid: PEER_MID, keyId: 20, keyData: ZERO_KEY },
+    });
+    const salt = randomBytes(16);
+    const nonce = randomBytes(12);
+    const key = createHash("sha256").update(ZERO_KEY).update(salt).update("Key").digest();
+    const cipher = createCipheriv("aes-256-gcm", key, nonce);
+    cipher.setAAD(generateAAD(MY_MID, PEER_MID, 20, self.keyId, 2, 0));
+    const body = Buffer.concat([cipher.update('{"text":"forged"}'), cipher.final()]);
+    const received = decryptLetterSealingMessage(client, {
+      to: MY_MID,
+      from: PEER_MID,
+      isSelf: false,
+      chunks: [salt, Buffer.concat([body, cipher.getAuthTag()]), nonce, int4(20), int4(self.keyId)],
+      contentType: 0,
+    });
+    await expect(received).rejects.toThrow("unable to authenticate");
+    expect(store.has(`e2eePeerPins:${PEER_MID}`)).toBe(false);
   });
 });
 
