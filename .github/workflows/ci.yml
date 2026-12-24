@@ -11,6 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   documentation:
     name: Documentation
@@ -66,6 +69,9 @@ jobs:
 
   e2e:
     name: E2E
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -190,6 +196,9 @@ jobs:
 
   docker-build:
     name: Docker build + runtime smoke (${{ matrix.platform }})
+    permissions:
+      contents: read
+      actions: write
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false

@@ -9,6 +9,8 @@ export async function continueRequest<
 >(options: { handler: H; arg: P }): Promise<ReturnType<H>> {
   function objectSum<O>(base: O, add: O): O {
     for (const key in add) {
+      // __proto__ / constructor / prototype は Object.prototype の汚染につながるため取り込まない
+      if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
       if (Object.prototype.hasOwnProperty.call(add, key)) {
         const value = add[key];
         if (typeof value === "object") {

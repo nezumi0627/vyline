@@ -15,13 +15,24 @@ export function lineCdnProxy(url: string): string {
  * プロフィール CDN のフル URL に変換し、ディスクキャッシュプロキシを通す。
  * すでにフル URL の場合はプロフィール CDN のみプロキシに通す（他 CDN は素通し）。
  */
+const AVATAR_CDN_HOSTS = new Set(["profile.line-scdn.net", "static.line-scdn.net"]);
+
+/** ホスト名がプロフィール CDN と完全一致するかどうか（部分文字列判定はしない）。 */
+function isAvatarCdnUrl(s: string): boolean {
+  try {
+    return AVATAR_CDN_HOSTS.has(new URL(s).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 export function lineAvatarUrl(path?: string | null): string | undefined {
   if (!path || path.trim() === "") return undefined;
   let s = path.trim();
   // 過去のキャッシュ等に存在する https://profile.line-scdn.net//xxx の二重スラッシュを正規化
   s = s.replace(/^(https?:\/\/[^/]+\/)\/(?=\/)/, "$1");
   if (s.startsWith("http://") || s.startsWith("https://")) {
-    if (s.includes("profile.line-scdn.net") || s.includes("static.line-scdn.net")) {
+    if (isAvatarCdnUrl(s)) {
       return lineCdnProxy(s);
     }
     return s;
