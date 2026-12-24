@@ -30,7 +30,7 @@
 </div>
 </figure>
 
-**外部 `@evex/linejs` 依存なし。** Thrift 型は `@vyline-dev/line-types`（vendored）。
+**外部 `@evex/linejs` 依存なし。** Thrift 型は `@vyline-dev/protocol/line-types`（vendored）。
 
 ---
 
@@ -97,7 +97,7 @@
 </section>
 <section class="directory-group directory-shared" aria-labelledby="directory-shared-title">
 <h3 id="directory-shared-title">共有型</h3>
-<div class="directory-entry"><code>packages/line-types/</code><span>Thrift 型</span></div>
+<div class="directory-entry"><code>packages/protocol/line-types/</code><span>Thrift 型</span></div>
 <div class="directory-entry"><code>packages/types/</code><span>共有 API 型</span></div>
 </section>
 </div>

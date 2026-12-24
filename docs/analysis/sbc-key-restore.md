@@ -48,7 +48,7 @@ SBC 自体はトーク復元を行わない。全体像は次の 4 段階:
 | `/EKBS4` サービスラッパー           | `Vyline/packages/protocol/stack/base/service/e2eekeybackup/mod.ts`                           |
 | `/LKBS4` サービスラッパー（手書き） | `Vyline/packages/protocol/stack/base/service/e2eelifetimekeybackup/mod.ts`                   |
 | Thrift struct writer 追加分         | `Vyline/packages/protocol/stack/base/thrift/readwrite/struct.ts`（restore 系 + lifetime 系） |
-| 型定義追加分                        | `Vyline/packages/line-types/{thrift,line_types}.ts`                                          |
+| 型定義追加分                        | `Vyline/packages/protocol/line-types/{thrift,mod}.ts`                                        |
 | 抽出 CLI                            | `Vyline/backend/src/tools/sbcBackupExtract.ts`（`bun run vyline:sbc-extract`）               |
 
 ## 鍵取り出しフロー（PIN 経路・v2 claim）

@@ -13,7 +13,7 @@
 - **目標**: LINE にログインし、メッセージの送受信・Flex/Rich 表示・テーマカスタマイズを行う
 - **ライセンス**: MIT License（`logo/` のブランド資産は `logo/LICENCE` に従う CC BY 4.0）
 - **ステータス**: Phase 0-3 完了。Beta 向けの UI・品質・配布準備とオープンチャット統合を継続中
-- **外部依存**: `@evex/linejs` なし。Thrift 型は `@vyline-dev/line-types`（vendored）
+- **外部依存**: `@evex/linejs` なし。Thrift 型は `@vyline-dev/protocol/line-types`（vendored）
 
 ---
 

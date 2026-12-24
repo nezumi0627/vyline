@@ -1,4 +1,4 @@
-import type { ContentType, Location, Message, MessageReactionType } from "@vyline-dev/line-types";
+import type { ContentType, Location, Message, MessageReactionType } from "@vyline-dev/protocol/line-types";
 import type { Client } from "../../client.ts";
 
 import type {

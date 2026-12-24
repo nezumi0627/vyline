@@ -337,5 +337,5 @@ Receive latency: Operation受信→Backend認識。Persist:受信→SQLite commi
 - Persistence: backend/src/storage/chatStore.ts, chatStoreRelational.ts, sqlite.ts, readEngineV4.ts
 - Import: backend/src/service/restoreDesktop.ts, iosBackupService.ts, backupService.ts
 - Desktop: apps/desktop/src/lib/store.ts, hooks/useLineData.ts, hooks/useVylineSync.ts, components/chat-area.tsx, hooks/useVirtualList.ts, lib/indexedDbStorage.ts
-- Types: packages/types/src/index.ts, packages/line-types/line_types.ts, packages/protocol/stack/base/service/talk/mod.ts
+- Types: packages/types/src/index.ts, packages/protocol/line-types/mod.ts, packages/protocol/stack/base/service/talk/mod.ts
 - Tests inspected but not run: chatStore.sqlite.test.ts, chatStore.readState.test.ts, lineService.readReceipts.test.ts, store.sync.test.ts, indexedDbStorage.test.ts.

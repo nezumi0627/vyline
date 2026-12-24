@@ -9,7 +9,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Thrift } from "../../../../packages/line-types/thrift.js";
+import { Thrift } from "../../../../packages/protocol/line-types/thrift.js";
 import {
   createKeyPair,
   generateSharedSecret,

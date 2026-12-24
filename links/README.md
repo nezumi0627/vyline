@@ -27,4 +27,3 @@ Vyline本体と、プロトコル、テーマ、プラグイン、調査ツー�
 
 以前の `vyline-api` と `vyline-theme` は、本体の `Vyline/packages/protocol` と `Vyline/packages/themes` に移りました。
 `vyline-cli` と `Vyline-Desktop` は別々に更新・配布するrepoです。
-`@vyline-dev/line-types` は本体workspace内のパッケージで、独立repoではありません。

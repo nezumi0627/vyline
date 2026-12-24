@@ -1,11 +1,11 @@
 import { type BaseClient, InternalError } from "../../core/mod.js";
 import type { ProtocolKey } from "../../thrift/mod.js";
 import type { BaseService } from "../types.ts";
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import { LINEStruct } from "../../thrift/mod.js";
 import type { Buffer } from "node:buffer";
 import { ContentType } from "../../thrift/readwrite/struct.js";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 import { applyNextAccessToken } from "../../request/auth_token.js";
 import {
   COMPACT_E2EE_MESSAGE_ENDPOINT,

@@ -1,6 +1,6 @@
 import type { BaseClient } from "../core/mod.js";
 import type { ConnManager, ReadableStreamWriter } from "./connManager.js";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 export declare class Conn {
     manager: ConnManager;
     h2Headers: Array<[string, string]>;

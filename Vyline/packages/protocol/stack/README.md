@@ -13,4 +13,4 @@
 bun run stack:types
 ```
 
-外部プロトコルライブラリ / JSR 依存なし。Thrift 型は `@vyline-dev/line-types`、実装は Desktop 解析に基づく自前スタック。
+外部プロトコルライブラリ / JSR 依存なし。Thrift 型は `@vyline-dev/protocol/line-types`、実装は Desktop 解析に基づく自前スタック。
