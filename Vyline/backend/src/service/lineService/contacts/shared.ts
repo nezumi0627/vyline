@@ -68,9 +68,7 @@ export function extractBackgroundUrl(value: unknown, depth = 0): string | null {
     }
     if (
       /^https?:\/\//i.test(s) &&
-      (s.includes("myhome") ||
-        isLineCdnUrl(s) ||
-        /\.(png|jpe?g|webp|gif)(\?|$)/i.test(s))
+      (s.includes("myhome") || isLineCdnUrl(s) || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(s))
     ) {
       return s;
     }
