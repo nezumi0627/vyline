@@ -1,5 +1,5 @@
 import type { Buffer } from "node:buffer";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 
 /**
  * TMoreCompactProtocol - TypeScript implementation

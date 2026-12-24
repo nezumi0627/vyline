@@ -57,9 +57,8 @@ Vyline/
   apps/desktop/     React + Vite フロントエンド (state: lib/store.ts)
   backend/          Hono BFF (ロジック: service/lineService.ts)
   packages/
-    protocol/       LINE プロトコルスタック
+    protocol/       LINE プロトコルスタックと Thrift 型
     themes/         VyTheme プリセット
-    line-types/     Thrift 型定義（生成物に準拠）
 examples/
   api/              BFF API サンプルスクリプト
 docs/
@@ -83,7 +82,7 @@ docs/
 1. `backend/src/service/<name>Service.ts` にロジック（api 層は入出力のみ）
 2. `backend/src/api/line.ts` にルート（`handleError` を使用）
 3. `backend/src/api/openapi.line.ts` に spec 追加（Redocly valid 維持）
-4. 型は `@vyline-dev/line-types` の Thrift Request に合わせる
+4. 型は `@vyline-dev/protocol/line-types` の Thrift Request に合わせる
 
 ### プラグイン関連
 

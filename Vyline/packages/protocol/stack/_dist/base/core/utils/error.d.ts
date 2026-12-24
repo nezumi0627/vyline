@@ -1,4 +1,4 @@
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 export declare class InternalError extends Error {
     readonly type: string;
     readonly message: string;

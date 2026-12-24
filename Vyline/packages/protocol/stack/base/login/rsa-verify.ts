@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { constants, createPublicKey, publicEncrypt } from "node:crypto";
-import type { RSAKey } from "@vyline-dev/line-types";
+import type { RSAKey } from "@vyline-dev/protocol/line-types";
 
 function hexToBase64Url(hex: string): string {
   return Buffer.from(hex.length % 2 ? `0${hex}` : hex, "hex").toString("base64url");

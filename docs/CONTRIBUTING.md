@@ -28,7 +28,7 @@
 <div class="architecture-flow architecture-flow-bottom">
 <div class="architecture-node architecture-stack"><small>THRIFT RPC</small><strong>stack/</strong><span>Talk · /S4 · Login · OBS</span></div>
 <div class="architecture-connector"><b aria-hidden="true">→</b></div>
-<div class="architecture-node architecture-types"><small>型定義</small><strong>@vyline-dev/line-types</strong><span>vendored Thrift types</span></div>
+<div class="architecture-node architecture-types"><small>型定義</small><strong>@vyline-dev/protocol/line-types</strong><span>vendored Thrift types</span></div>
 </div>
 </figure>
 

@@ -3,7 +3,7 @@
 import { LINEStruct, type ProtocolKey, Protocols } from "../../thrift/mod.js";
 import { Buffer } from "node:buffer";
 import { applyNextAccessToken } from "../../request/auth_token.js";
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import { type BaseClient, InternalError } from "../../core/mod.js";
 import type { BaseService } from "../types.ts";
 

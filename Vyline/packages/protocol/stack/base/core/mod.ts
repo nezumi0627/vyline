@@ -35,11 +35,11 @@ import { Polling } from "../polling/mod.js";
 import { ConnManager } from "../push/mod.js";
 import { ChannelTokenManager } from "../channel-token/mod.js";
 
-import { Thrift as def } from "@vyline-dev/line-types/thrift";
+import { Thrift as def } from "@vyline-dev/protocol/line-types/thrift";
 
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import type { Fetch, FetchLike } from "../types.ts";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 
 export interface LoginOption {
   email?: string;
