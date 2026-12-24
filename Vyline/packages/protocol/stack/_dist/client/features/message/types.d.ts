@@ -1,4 +1,4 @@
-import type { MIDType } from "@vyline-dev/line-types";
+import type { MIDType } from "@vyline-dev/protocol/line-types";
 export type MentionTarget = {
     all: true;
 } | {

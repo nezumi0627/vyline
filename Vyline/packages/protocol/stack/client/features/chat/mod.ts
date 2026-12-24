@@ -1,5 +1,5 @@
 import type { Client } from "../../mod.ts";
-import type * as line from "@vyline-dev/line-types";
+import type * as line from "@vyline-dev/protocol/line-types";
 import { TalkMessage } from "../message/talk.js";
 import { createMessageFetcher, type MessageFetcher } from "./fetcher.js";
 import type {

@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
-    "@vyline/ios-backup": "workspace:*",
     "@vyline-dev/plugin-sdk": "workspace:*",
     "@vyline-dev/protocol": "workspace:*",
     "@vyline/types": "workspace:*",

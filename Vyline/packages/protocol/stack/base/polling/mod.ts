@@ -1,5 +1,5 @@
 import type { BaseClient } from "../core/mod.ts";
-import type { Operation, SquareEvent } from "@vyline-dev/line-types";
+import type { Operation, SquareEvent } from "@vyline-dev/protocol/line-types";
 
 export interface SyncData {
   square?: string;

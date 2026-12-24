@@ -5,7 +5,7 @@ import {
   type MessageReactionType,
   type SquareEvent,
   type SquareMessage as Message,
-} from "@vyline-dev/line-types";
+} from "@vyline-dev/protocol/line-types";
 import type { Client } from "../../client.ts";
 import type {
   EmojiMeta,

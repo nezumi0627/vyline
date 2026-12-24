@@ -4,7 +4,7 @@ import { Chat } from "./features/chat/mod.js";
 import { User } from "./features/user/mod.js";
 import { TypedEventEmitter } from "../base/core/typed-event-emitter/index.js";
 import { SquareMessage, TalkMessage } from "./features/message/mod.js";
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import type { CompactMessageResponse, SendCompactMessageOptions } from "../base/service/talk/mod.js";
 import { type MyProfileUpdate } from "./features/profile.js";
 import { type LiffClient } from "./features/liff.js";

@@ -1,5 +1,5 @@
 import type { Client } from "../../mod.js";
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import type { AudioSink, AudioSource, CodecFactory, PcmFrame } from "./audio.js";
 import { TypedEventEmitter } from "../../../base/core/typed-event-emitter/index.js";
 import type { EncodedVideoFrame } from "./planet/evs3.js";

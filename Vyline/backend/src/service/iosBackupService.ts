@@ -9,7 +9,7 @@ import {
   type MessageRecord,
   type ParsedChatHistory,
   type ExtractedFile,
-} from "@vyline/ios-backup";
+} from "../iosBackup/index.js";
 import type { MessageContentMeta } from "@vyline/types";
 import { flushAccountChatDb, mergeImportedChatDb } from "../storage/chatStore.js";
 import type { StoredChat, StoredMessage } from "../storage/chatStoreTypes.js";

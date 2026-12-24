@@ -1,4 +1,4 @@
-import type { ContentType, Location, Message, MessageReactionType } from "@vyline-dev/line-types";
+import type { ContentType, Location, Message, MessageReactionType } from "@vyline-dev/protocol/line-types";
 import type { Client } from "../../client.js";
 import type { ContactMeta } from "./internal-types.js";
 import type { DecorationsData, MentionTarget, Mid } from "./types.js";

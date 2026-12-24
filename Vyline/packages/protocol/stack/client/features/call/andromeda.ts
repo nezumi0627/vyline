@@ -3,7 +3,7 @@
 
 import { Buffer } from "node:buffer";
 import type { Socket as DgramSocket } from "node:dgram";
-import type * as LINETypes from "@vyline-dev/line-types";
+import type * as LINETypes from "@vyline-dev/protocol/line-types";
 import type { CallTransport } from "./session.ts";
 import {
   buildSip,

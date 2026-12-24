@@ -2,7 +2,7 @@
 import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
 import type { BaseClient } from "../mod.ts";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 
 const CONTENT_GATEWAY = "legy-jp.line-apps.com";
 

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import type { LooseType } from "@vyline-dev/loose-types";
+import type { LooseType } from "@vyline-dev/protocol/loose-types";
 import { TBinaryProtocol, TCompactProtocol, type TMessage } from "./protocol.js";
 
 export const genHeader = {
