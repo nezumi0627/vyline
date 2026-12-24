@@ -28,7 +28,6 @@ import type { CallWsData } from "./call/callManager.js";
 import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
-import { tailscaleApi } from "./api/tailscale.js";
 import { isPublicPairingRequest, authorizeSubdeviceRoute } from "./security/policies.js";
 import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
@@ -163,7 +162,6 @@ async function requireLocalOnLan(c: Context, next: () => Promise<void>) {
 
 app.use("/metrics", requireLocalOnLan);
 app.use("/api/line/:accountId/proxy", requireLocalOnLan);
-app.use("/api/tailscale/*", requireLocalOnLan);
 
 app.use("/api/*", async (c, next) => {
   if (!LAN_ACCESS || c.req.header("x-vyline-local-request") === "1") return next();
@@ -256,7 +254,6 @@ app.route("/api/settings/accounts", accountSettingsRouter);
 app.route("/api/handoff", handoffRouter);
 app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/updater", updaterRouter);
-app.route("/api/tailscale", tailscaleApi);
 app.route("/api/push", pushRouter);
 app.route("/api/plugins", pluginsApi);
 
@@ -452,9 +449,6 @@ await initializeDiagnostics().catch((err) => logger.warn({ err }, "diagnostics s
 void ensureCdnCacheDir().catch(() => undefined);
 void ensureMediaStorageDir().catch(() => undefined);
 void import("./tailscale.js").then((m) => m.startTailscaleWatcher(PORT)).catch(() => undefined);
-void import("./tailscaleSidecar.js")
-  .then((m) => m.startTailscaleSidecar(PORT))
-  .catch(() => undefined);
 
 restoreAllSessions().catch((err) => {
   logger.warn({ err }, "session restore had errors");

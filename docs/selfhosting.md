@@ -16,7 +16,7 @@ docker compose up -d --build
 
 ブラウザで `http://localhost:3000` を開くとVylineが起動します（Compose配布時）。
 初回導入の手順は[Docker導入ガイド](./install/docker.md)にまとめています。
-**注意**: デフォルトではホストマシン（`127.0.0.1`）からのみアクセス可能です。同一LANのスマホ等から使う場合は、[サブデバイス接続ガイド](./subdevices.md) のQRペアリングを使用してください。`VYLINE_LAN_ACCESS=true` なしでLAN公開しないでください。
+**注意**: デフォルトではホストマシン（`127.0.0.1`）からのみアクセス可能です。スマホなどから使う場合は、[遠隔アクセス](#3-遠隔アクセス--tailscale)の手順に従ってください。
 
 ### 永続化されるデータ
 
@@ -63,20 +63,41 @@ tar czf vyline-backup-$(date +%Y%m%d).tar.gz data storage
 
 ## 3. 遠隔アクセス — Tailscale
 
-外出先から使う場合は、インターネットへ直接ポートを公開せず、Tailscale などのプライベートネットワークを使います。LANモードではサブデバイス認証が必須です。Docker Compose の既定 bind は `127.0.0.1` のため、遠隔端末から使う場合だけ bind を変更し、ファイアウォールで信頼するインターフェースに制限してください。
+外出先から使う場合は、インターネットへ直接ポートを公開せず、Tailscale などのプライベートネットワークを使います。
 
-### 手順
+PC と接続する端末に [Tailscale](https://tailscale.com/download) をインストールし、同じ tailnet に参加させておきます。
 
-1. PC と接続する端末に [Tailscale](https://tailscale.com/download) をインストールし、同じ tailnet に参加させる
-2. ソース起動では `VYLINE_LAN_ACCESS=true bun run server` を使う。Docker Compose では `VYLINE_BIND_ADDRESS=0.0.0.0` と `VYLINE_LAN_ACCESS=true` を設定して起動する
-3. Tailscale の IP で Vyline を開き、PC側の設定 → サブデバイスから QR を表示して端末をペアリングする
+### Docker で動かす場合
 
-`0.0.0.0` は全ネットワークインターフェースで待ち受けます。OS・ルーターのファイアウォールで不要な接続を遮断し、未認証端末を使わせないでください。`VYLINE_LAN_ACCESS=true` のとき、遠隔 API はペアリング済みサブデバイスに限定されます。
+`VYLINE_BIND_ADDRESS` と `VYLINE_LAN_ACCESS` は既定のまま（設定していたら外す）、Docker を動かす PC の [`tailscale serve`](https://tailscale.com/kb/1242/tailscale-serve) で tailnet に中継します。
 
-Vyline バックエンドは起動時および 30 秒ごとに Tailscale IP を検出し、候補 URL をログに出力します。Docker ではホスト側の bind とファイアウォール設定が別途必要です。
+1. PC で次を実行する。HTTPS が無効なら、有効にするための案内が出る
+
+   ```bash
+   tailscale serve --bg 3000
+   ```
+
+2. 表示された `https://<PC名>.<tailnet名>.ts.net` を、接続する端末で開く
+
+やめるときは `tailscale serve --https=443 off` を実行します。
+
+- この経路では端末の登録（QR）がなく、**同じ tailnet から接続できる人は全員、Vyline のすべてを操作できます**。ほかの人がいる tailnet では、Tailscale のアクセス制御で接続元を自分の端末に絞ってください。
+- HTTPS を有効にすると、PC 名と tailnet 名が証明書の公開記録（Certificate Transparency）に載ります。
+- `tailscale funnel` はインターネット全体に公開する別の機能です。Vyline には使わないでください。
+
+### ソースから動かす場合
+
+LANモードで起動し、端末ごとに登録します。
+
+1. `VYLINE_LAN_ACCESS=true bun run server` で起動する
+2. PC で `http://localhost:3001` を開き、設定 → サブデバイスから QR を表示して、端末で読み取る
+
+LANモードは `0.0.0.0`（全ネットワークインターフェース）で待ち受けます。OS・ルーターのファイアウォールで不要な接続を遮断し、未認証端末を使わせないでください。`VYLINE_LAN_ACCESS=true` のとき、遠隔 API はペアリング済みサブデバイスに限定されます。
+
+Vyline バックエンドは起動時および 30 秒ごとに Tailscale IP を検出し、候補 URL をログに出力します。
 
 ```text
-Tailscale detected — Vyline accessible via Tailscale {"tailscaleIp":"100.x.y.z","url":"http://100.x.y.z:3000"}
+Tailscale detected — Vyline accessible via Tailscale {"tailscaleIp":"100.x.y.z","url":"http://100.x.y.z:3001"}
 ```
 
 URL がログに出ても、待受 bind・ファイアウォール・サブデバイスの登録が済んでいなければ接続できません。

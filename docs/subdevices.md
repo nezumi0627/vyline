@@ -15,17 +15,7 @@ $env:VYLINE_LAN_ACCESS = "true"
 bun run dev
 ```
 
-Docker Compose は安全のため既定でホストの `127.0.0.1:3000` にだけ公開します。LANから接続するときは、待受公開とサブデバイス認証をセットで有効にしてください。
-
-PowerShell:
-
-```powershell
-$env:VYLINE_BIND_ADDRESS = "0.0.0.0"
-$env:VYLINE_LAN_ACCESS = "true"
-docker compose up -d --build
-```
-
-`VYLINE_BIND_ADDRESS=0.0.0.0` だけを設定して認証を無効のまま公開しないでください。通常利用では両方とも未設定のままで構いません。
+LAN の端末の登録（QR）は、Docker では使えません。Docker で動かしている場合は、[`tailscale serve` の手順](./selfhosting.md#docker-で動かす場合)を使ってください。
 
 ## 接続
 

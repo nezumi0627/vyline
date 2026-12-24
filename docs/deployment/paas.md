@@ -19,11 +19,10 @@ Vyline のバックエンドはローカル利用を前提に設計されてい�
 - Cloudflare Tunnel + Cloudflare Access を前段に置く
 - oauth2-proxy などの認証プロキシを前段に置き、JWT を Vyline でも確かめる
   （[セルフホスティング 4a](../selfhosting.md#4a-ほかの認証プロキシで外部公開する場合oauth2-proxypomerium-など)）
-- 内蔵の Tailscale サイドカーで tailnet 内からアクセスする
 
 イメージは変更可能なデータを2か所に持ちます。
 
-- `/app/data` — アカウント、SQLite、Tailscale の状態
+- `/app/data` — アカウント、SQLite
 - `/app/storage` — メディアやキャッシュ
 
 PaaS の永続ボリュームは1つだけのことが多いため、各サービスの定義ファイルでは
@@ -80,7 +79,4 @@ Dockerfile をそのまま使えます。Fly.io と同じく、ビルドはロ�
   入り口は上記の認証付きエッジに限定し、バックエンド自体は
   プライベートな側に置くのが前提です。サブデバイス認証などの前提は
   [サブデバイス](../subdevices.md) を参照してください。
-- Tailscale サイドカーは userspace（tsnet）実装のため、PaaS でも
-  `/dev/net/tun` なしで動作します。使う場合は通常どおり認証 URL から
-  ログインしてください。
 - バックアップは `/app/data` ボリューム全体が対象です。

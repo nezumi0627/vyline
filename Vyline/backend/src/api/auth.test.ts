@@ -96,7 +96,6 @@ function loginStatuses(
         VYLINE_CONTAINER: "",
         VYLINE_CF_ACCESS_TEAM_DOMAIN: access.teamDomain,
         VYLINE_CF_ACCESS_AUD: access.audience,
-        VYLINE_TAILSCALE_SIDECAR: "off",
       },
       stdout: "ignore",
       stderr: "pipe",

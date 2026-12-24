@@ -60,7 +60,7 @@ E2EE レビュー（2026-12-21、@5yuim「e2eが甘すぎる」指摘の検証�
     backend のメモリキャッシュを直接消す経路もない。
   - backend の `index.ts` にシャットダウン／終了フックはない
     （`unhandledRejection` のハンドラのみ）。`SIGINT`／`SIGTERM` の
-    ハンドラは `mcp.ts` と `tailscaleSidecar.ts` にあるが、サイドカーの
+    ハンドラは `mcp.ts` と `tailscaleSidecar.ts`（その後削除）にあるが、サイドカーの
     終了処理のためであり、復号キャッシュの消去ではない。
   - デスクトップ側にアプリロック（PIN ロック等）の機能もない。
 - **ロック時消去に必要なもの**：画面ロックのイベントを backend へ届ける

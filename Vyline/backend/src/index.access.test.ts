@@ -26,7 +26,6 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
           // 手元の .env の設定を持ち込まない
           VYLINE_CF_ACCESS_TEAM_DOMAIN: "",
           VYLINE_CF_ACCESS_AUD: "",
-          VYLINE_TAILSCALE_SIDECAR: "off",
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -130,17 +129,16 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
       expect(await other.json()).toMatchObject({ error: "subdevice account mismatch" });
     });
 
-    test("cannot read tokens, log in, manage devices, plugins or Tailscale", async () => {
+    test("cannot read tokens, log in, manage devices or plugins", async () => {
       const { headers } = await pair("account-a");
       const refused = [
         await remote("/api/auth/token/account-a", { headers }),
         await remote("/api/auth/login/token", { method: "POST", headers }),
         await remote("/api/auth/subdevices", { headers }),
         await remote("/api/plugins", { headers }),
-        await remote("/api/tailscale/status", { headers }),
         await remote("/api/line/account-a/proxy", { method: "POST", headers }),
       ];
-      expect(refused.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 403]);
+      expect(refused.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
     });
 
     test("loses access when blocked, or when the session is used from another device", async () => {

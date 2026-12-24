@@ -546,7 +546,6 @@ test("a container starts with VYLINE_JWT_* and checks the call WebSocket too", (
         VYLINE_DATA_DIR: root,
         VYLINE_STORAGE_DIR: join(root, "storage"),
         VYLINE_LOG_DIR: join(root, "logs"),
-        VYLINE_TAILSCALE_SIDECAR: "off",
       },
       stdout: "ignore",
       stderr: "pipe",
