@@ -24,15 +24,18 @@ pnpm-debug.log*
 # ── Data (tokens / E2EE keys — never commit) ─────────────────
 /backend/data/
 data/
-Vyline/backend/data/
+# 以前の構成のデータと鍵 (Vyline/backend/data, Vyline/cloudflare/.dev.vars など) が残る場所
+/Vyline/
+data.before-restore-*/
+data.restore-*/
 .env
 .env.*
 !.env.example
 # 安全な placeholder（秘密情報なし）。バックエンド初回起動用に追跡する
 # (ガイレコのトリック: 先にディレキシを unignore しないとファイルの negation が効かない)
-!Vyline/packages/protocol/data/
-Vyline/packages/protocol/data/*
-!Vyline/packages/protocol/data/desktop-profile.fallback.json
+!packages/protocol/data/
+packages/protocol/data/*
+!packages/protocol/data/desktop-profile.fallback.json
 **/desktop-e2ee-keys.json
 **/desktop-e2ee-keys-*.json
 **/desktop-e2ee-dump.txt
@@ -84,8 +87,7 @@ archive/
 .agents/skills/handoff/
 
 # ── Backend runtime caches (never commit) ────────────────────────
-Vyline/backend/storage/cache/
-Vyline/backend/storage/saved-media/
+/storage/
 
 dist-api-docs/
 

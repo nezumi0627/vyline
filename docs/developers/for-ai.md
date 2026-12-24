@@ -18,8 +18,8 @@
 
 | 目的 | 最初に読むもの |
 | --- | --- |
-| UI / state / sync | `architecture.md` → `apps/desktop/src/lib/store.ts` → 対象 component/hook |
-| Backend / BFF | `architecture.md` → `CONTRIBUTING.md` → `backend/src/service/lineService.ts` → `backend/src/api/line.ts` |
+| UI / state / sync | `architecture.md` → `src/desktop/src/lib/store.ts` → 対象 component/hook |
+| Backend / BFF | `architecture.md` → `CONTRIBUTING.md` → `src/backend/service/lineService.ts` → `src/backend/api/line.ts` |
 | API | `api/openapi.md` → `openapi.yaml` → BFF route → service |
 | LINE RPC | `protocol/dictionary.md` → `api-rpc-mapping.md` → `packages/protocol/src/dictionary/rpcMap.ts` |
 | Security | `security/threat-model.md` → 最新 findings → 対象コード / regression test |
@@ -29,8 +29,8 @@
 
 ## 2. Sensitive areas
 
-- `backend/src/line/clientManager.ts`, token/session storage: credential lifecycle と account isolation。
-- `backend/src/api/public.ts`, `apiTokenStore.ts`: authorization / account scope。
+- `src/backend/line/clientManager.ts`, token/session storage: credential lifecycle と account isolation。
+- `src/backend/api/public.ts`, `apiTokenStore.ts`: authorization / account scope。
 - media / backup / import: SSRF、path traversal、archive bomb、秘密情報の混入。
 - diagnostics / logs: token、session、key、secret、full MID、private message body を共有データへ出さない。
 - `packages/protocol/`: ユーザー既存の変更を勝手に reset / restore しない。
@@ -53,12 +53,15 @@
 ## 5. リポジトリ構造（機械向けサマリ）
 
 ```txt
-Vyline/
-  apps/desktop/     React + Vite フロントエンド (state: lib/store.ts)
+src/
+  desktop/          React + Vite フロントエンド (state: src/lib/store.ts)
   backend/          Hono BFF (ロジック: service/lineService.ts)
-  packages/
-    protocol/       LINE プロトコルスタックと Thrift 型
-    themes/         VyTheme プリセット
+  types/            フロントエンドとバックエンドで共有する型
+packages/           npm で公開するパッケージ
+  protocol/         LINE プロトコルスタックと Thrift 型
+  themes/           VyTheme プリセット
+  plugin-sdk/       プラグイン SDK
+  cli/              vyl コマンド
 examples/
   api/              BFF API サンプルスクリプト
 docs/
@@ -79,9 +82,9 @@ docs/
 
 ### BFF エンドポイント追加
 
-1. `backend/src/service/<name>Service.ts` にロジック（api 層は入出力のみ）
-2. `backend/src/api/line.ts` にルート（`handleError` を使用）
-3. `backend/src/api/openapi.line.ts` に spec 追加（Redocly valid 維持）
+1. `src/backend/service/<name>Service.ts` にロジック（api 層は入出力のみ）
+2. `src/backend/api/line.ts` にルート（`handleError` を使用）
+3. `src/backend/api/openapi.line.ts` に spec 追加（Redocly valid 維持）
 4. 型は `@vyline-dev/protocol/line-types` の Thrift Request に合わせる
 
 ### プラグイン関連
@@ -92,7 +95,7 @@ docs/
 
 - 新 RPC は `stack/base/service/*/mod.ts` に薄いラッパーとして追加
 - 未ラップ RPC は `LINEStruct.<method>_args` 経由の汎用呼び出しも可
-  （例: `backend/src/service/extraFeaturesService.ts`）
+  （例: `src/backend/service/extraFeaturesService.ts`）
 
 ## 8. 安全規則
 

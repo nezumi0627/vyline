@@ -4,7 +4,7 @@
 
 `bun run vyline:delta` は、インストール済み LINE Desktop の最新バージョンと、キャッシュされたプロファイルの差分をレポートします。
 
-- **スクリプト**: `Vyline/packages/protocol/src/tools/reportDesktopDelta.ts`
+- **スクリプト**: `packages/protocol/src/tools/reportDesktopDelta.ts`
 - **出力**: `docs/reports/desktop-delta-YYYYMMDD.md` と `.json`
 
 ```powershell

@@ -23,7 +23,7 @@ bun run update
 
 #### サブモジュールがあった版から更新するとき
 
-1.2.4 以前の版など、サブモジュールがあった版からは、そのまま `git pull` すると止まります。最初に 1 度だけ、次を実行してください。
+1.2.4 以前の版など、サブモジュールがあった版からは、そのまま更新すると、止まるか、古いフォルダが残ります。最初に 1 度だけ、次を実行してください。
 
 ```bash
 git submodule deinit --all
@@ -34,9 +34,20 @@ bun install && bun run build
 
 `git submodule deinit` は、`tools/` の中 (`tools/data/` の解析結果など) も消します。要るものは先に別の場所へ移してください。
 
+#### `Vyline/` フォルダがあった版から更新するとき
+
+`bun run update` で更新できます。サブモジュールがあった版なら、先に上の手順を行ってください。ログイン情報と履歴は移しません。`Vyline/backend/data/` か `Vyline/backend/storage/` にファイルがあれば、更新後もそこを使い続けるので、`Vyline/` フォルダを消さないでください。
+
+次に当てはまる人は、更新の後に 1 度だけ作業が要ります。
+
+- `vyl register` をした人: `bun run vyl register` をもう 1 度実行する
+- `vyl snapshot schedule` をした人: `bun run vyl snapshot schedule daily` などをもう 1 度実行する (cron や systemd に登録したコマンドも書き換える)
+- `.env` などに `Vyline/apps/desktop/dist` と書いた人: `src/desktop/dist` に直す
+- Cloudflare 版を使う人: `Vyline/cloudflare/.dev.vars` を `cloudflare/` に移し、`npm install --prefix cloudflare --workspaces=false` を実行する
+
 > [!TIP]
 > `git pull` で競合が出た場合はローカル変更がないか確認してください。
-> 設定・データ（`Vyline/backend/data/`）は git 管理外なので更新で失われません。
+> 設定・データ（`data/` と `storage/`、以前からの環境では `Vyline/backend/` の下）は git 管理外なので更新で失われません。
 
 ソースから安定版 1.2.4 を使う場合は、最初に `git checkout v1.2.4` でタグを選びます。タグ上では `bun run update` を使わず、次の安定版へ移るときに新しいタグへ切り替えてください。
 
@@ -71,7 +82,7 @@ GitHub ReleasesからCPUに合うZIPを取得します。Apple Silicon（M1以�
 ## 更新前のバックアップ（推奨)
 
 - アプリ内: 設定 > 詳細・復元 > **VylineBackup** でスナップショット作成
-- または `Vyline/backend/data/` と `Vyline/backend/storage/` を Vyline 停止後にコピー
+- または `data/` と `storage/`（以前からの環境では `Vyline/backend/` の下）を Vyline 停止後にコピー
 
 ## 更新後の確認
 
@@ -87,9 +98,11 @@ GitHub ReleasesからCPUに合うZIPを取得します。Apple Silicon（M1以�
 | --- | --- |
 | `git pull` がサブモジュールのファイルで止まる | [サブモジュールがあった版から更新するとき](#サブモジュールがあった版から更新するとき) |
 | 型エラーで build 失敗 | `rm -rf node_modules && bun install` 後に再試行 |
-| 起動しない | `Vyline/backend/data/logs/backend-debug.log` を確認し Issue へ |
+| 起動しない | `data/logs/backend-debug.log`（以前からの環境では `Vyline/backend/data/logs/`） を確認し Issue へ |
 
 ロールバック:
+
+本体が `Vyline/` フォルダの中にあった版まで戻すときは、先に環境変数 `VYLINE_DATA_DIR` と `VYLINE_STORAGE_DIR` に、今使っている `data` と `storage` の絶対パスを設定し、新しい版に戻した後もそのままにしてください。設定しないと、戻した版は別の空のデータで始まり、新しい版に戻してもそちらを使い続けます。
 
 ```bash
 git log --oneline -5          # 戻りたいコミットを探す

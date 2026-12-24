@@ -33,24 +33,24 @@
 
 ### 触ってよい場所
 
-| パス                                       | 役割                                                         |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `Vyline/packages/protocol/src/domain/`     | OOP facade（プロフィール等）                                 |
-| `Vyline/packages/protocol/src/dictionary/` | LINE.js ↔ Desktop 辞書                                       |
-| `Vyline/packages/protocol/src/protocol/`   | stack を直接 import しない薄い RPC 層（例: `profileOps.ts`） |
-| `Vyline/packages/protocol/src/login/`      | Desktop パッチ                                               |
-| `Vyline/packages/protocol/src/e2ee/`       | Letter Sealing                                               |
-| `Vyline/backend/src/service/`              | ビジネスロジック                                             |
-| `Vyline/backend/src/api/`                  | Hono BFF                                                     |
-| `docs/`                                    | ドキュメント                                                 |
+| パス                                | 役割                                                         |
+| ----------------------------------- | ------------------------------------------------------------ |
+| `packages/protocol/src/domain/`     | OOP facade（プロフィール等）                                 |
+| `packages/protocol/src/dictionary/` | LINE.js ↔ Desktop 辞書                                       |
+| `packages/protocol/src/protocol/`   | stack を直接 import しない薄い RPC 層（例: `profileOps.ts`） |
+| `packages/protocol/src/login/`      | Desktop パッチ                                               |
+| `packages/protocol/src/e2ee/`       | Letter Sealing                                               |
+| `src/backend/service/`              | ビジネスロジック                                             |
+| `src/backend/api/`                  | Hono BFF                                                     |
+| `docs/`                             | ドキュメント                                                 |
 
 ### 原則として触らない場所
 
-| パス                                  | 理由                                                |
-| ------------------------------------- | --------------------------------------------------- |
-| `Vyline/apps/desktop/src/components/` | Desktop UI（対象タスクに含まれる場合は編集可）      |
-| `Vyline/backend/data/`                | 秘密・gitignore                                     |
-| `source/desktop/`                     | 巨大アーティファクト（読むのは OK、コミットしない） |
+| パス                          | 理由                                                |
+| ----------------------------- | --------------------------------------------------- |
+| `src/desktop/src/components/` | Desktop UI（対象タスクに含まれる場合は編集可）      |
+| `data/`、`storage/`           | 秘密・gitignore                                     |
+| `source/desktop/`             | 巨大アーティファクト（読むのは OK、コミットしない） |
 
 ---
 

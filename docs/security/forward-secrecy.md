@@ -6,7 +6,7 @@ Vyline の E2EE（LINE Letter Sealing 互換の暗号化）には**前方秘匿�
 
 ## 現状
 
-- 全メッセージは、送信者と受信者の**静的な長期鍵ペア**同士の ECDH 共有秘密から派生します。メッセージごとに変わるのは salt（16 バイト）と nonce（12 バイト）の乱数のみです（`Vyline/packages/protocol/src/e2ee/letterSealing.ts:374-380`）。
+- 全メッセージは、送信者と受信者の**静的な長期鍵ペア**同士の ECDH 共有秘密から派生します。メッセージごとに変わるのは salt（16 バイト）と nonce（12 バイト）の乱数のみです（`packages/protocol/src/e2ee/letterSealing.ts:374-380`）。
 - Double Ratchet やエフェメラル鍵（メッセージごとの一時鍵）はコード内に存在しません。鍵の更新（ratchet）は行われません。
 - グループメッセージも同じ構造です。グループ共有鍵は全メンバーの公開鍵でラップされてサーバーに登録され、復号には自分の静的秘密鍵を使います。グループ鍵のローテーションの発火点はサーバーエラー時のみで、メンバー変更や定期的なローテーションはありません。旧グループ鍵は履歴復号のため無期限に保持されます。
 
@@ -48,17 +48,17 @@ Vyline の E2EE（LINE Letter Sealing 互換の暗号化）には**前方秘匿�
 
 ### 既に存在する部品
 
-- 新しい自己鍵の生成とサーバーへの登録は実装済みです。`registerFreshSenderKey()` が鍵ペアを生成し `registerE2EEPublicKey` で登録します（`Vyline/packages/protocol/src/login/ensureE2EE.ts:72-91`）。
-- `ensureValidE2EEIdentity({ forceNewSenderKey: true })` で強制ローテーションできます（同 `:198-218`）。この経路は現在、送信時の送信者鍵エラーのリカバリーとして使われています（`Vyline/backend/src/service/lineService/send.ts:264-266, 544, 846`）。
+- 新しい自己鍵の生成とサーバーへの登録は実装済みです。`registerFreshSenderKey()` が鍵ペアを生成し `registerE2EEPublicKey` で登録します（`packages/protocol/src/login/ensureE2EE.ts:72-91`）。
+- `ensureValidE2EEIdentity({ forceNewSenderKey: true })` で強制ローテーションできます（同 `:198-218`）。この経路は現在、送信時の送信者鍵エラーのリカバリーとして使われています（`src/backend/service/lineService/send.ts:264-266, 544, 846`）。
 - グループ鍵の再作成も実装済みです（`recreateE2EEGroupKey`）。ただし発火点はサーバーエラー時のみです。
-- グループ鍵の削除経路は存在します（`Vyline/packages/protocol/src/login/groupE2EE.ts:365-367, 541`）。一方、自己鍵（`e2eeKeys:{keyId}`）の削除経路はコード内にありません。旧鍵の破棄は新規実装が必要です。
+- グループ鍵の削除経路は存在します（`packages/protocol/src/login/groupE2EE.ts:365-367, 541`）。一方、自己鍵（`e2eeKeys:{keyId}`）の削除経路はコード内にありません。旧鍵の破棄は新規実装が必要です。
 
 ### 発火点の候補
 
 | 発火点 | 備考 |
 | --- | --- |
-| ログイン時・定期チェック（例：90 日ごと） | 最終ローテーション日時の永続化（`protocol_kv` 等）が必要。既存のログイン後フック（`Vyline/packages/protocol/src/client/VylineClient.ts:122` 付近）への追加が自然 |
-| 手動（設定画面またはデバッグ API） | `Vyline/backend/src/api/debug.ts:54-55` に既に force 経路がある。ユーザー操作として出す場合は確認 UI が要る |
+| ログイン時・定期チェック（例：90 日ごと） | 最終ローテーション日時の永続化（`protocol_kv` 等）が必要。既存のログイン後フック（`packages/protocol/src/client/VylineClient.ts:122` 付近）への追加が自然 |
+| 手動（設定画面またはデバッグ API） | `src/backend/api/debug.ts:54-55` に既に force 経路がある。ユーザー操作として出す場合は確認 UI が要る |
 | 送信時の送信者鍵エラー | 既に実装済み。定期ローテーションの代わりにはならない（エラーが起きたときだけ動くため） |
 
 ### 旧鍵の破棄タイミング

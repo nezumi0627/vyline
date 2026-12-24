@@ -19,8 +19,8 @@
 1. [../architecture.md](../architecture.md) — 層構造とデータフロー
 2. [../CONTRIBUTING.md](../CONTRIBUTING.md) — 機能追加のフロー（辞書→Desktop→domain→BFF）
 3. コード正本ファイル:
-   - `Vyline/backend/src/service/lineService.ts`（ビジネスロジック）
-   - `Vyline/apps/desktop/src/lib/store.ts`（フロント state）
+   - `src/backend/service/lineService.ts`（ビジネスロジック）
+   - `src/desktop/src/lib/store.ts`（フロント state）
 
 ## Step 2: API を使ってみる（20分）
 
@@ -40,7 +40,7 @@ bun run test:api   # 全エンドポイント smoke test
 ## Step 4: プロトコルに触れる（必要になったら）
 
 - [../protocol/dictionary.md](../protocol/dictionary.md) — RPC 辞書
-- プロトコルスタック本体は `Vyline/packages/protocol` にある。
+- プロトコルスタック本体は `packages/protocol` にある。
 
 ## Step 5: 品質ゲート
 

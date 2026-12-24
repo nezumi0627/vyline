@@ -51,7 +51,7 @@ E2EE レビュー（2026-12-21、@5yuim「e2eが甘すぎる」指摘の検証�
   プロセス終了時の消去は**不要**（メモリが inherently 消えるため）。
 - **確認結果（2026-12-22、main `3077f75` を grep で確認）**：
   - `powerMonitor`／`lock-screen`／`unlock-screen`／画面ロック関連の記述は、
-    `Vyline/backend/src`・`Vyline/apps/desktop/src`・`Vyline/sidecar` の
+    `src/backend`・`src/desktop/src`・`sidecar` の
     いずれにも**存在しない**。
   - フロントエンドには `visibilitychange` のリスナーがある
     （`sidebar.tsx:412`、`square-chat-pane.tsx:490`、`useVylineSync.ts:149`）が、

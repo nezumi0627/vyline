@@ -15,7 +15,6 @@
   "ignores": [
     "**/node_modules/**",
     "dist-landing/**",
-    "Vyline/packages/plugin/**",
     "README.md",
     "README.en.md"
   ]

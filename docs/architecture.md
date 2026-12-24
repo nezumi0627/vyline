@@ -9,7 +9,7 @@
 <figure class="architecture-map" role="group" aria-labelledby="architecture-map-title">
 <figcaption id="architecture-map-title">Vyline の通信経路</figcaption>
 <div class="architecture-layer">
-<div class="architecture-node"><small>01 · FRONTEND</small><strong>apps/desktop</strong><span>React + Vite — 画面と操作</span></div>
+<div class="architecture-node"><small>01 · FRONTEND</small><strong>src/desktop</strong><span>React + Vite — 画面と操作</span></div>
 <div class="architecture-connector"><span>HTTP · WebSocket</span><b aria-hidden="true">↓</b></div>
 <div class="architecture-node"><small>02 · BACKEND</small><strong>Hono on Bun</strong><span>api/ → lineService → clientManager</span></div>
 <div class="architecture-connector"><span>@vyline-dev/protocol</span><b aria-hidden="true">↓</b></div>
@@ -38,17 +38,17 @@
 
 | 層              | パス                       | 責務                                                                   |
 | --------------- | -------------------------- | ---------------------------------------------------------------------- |
-| BFF             | `backend/src/api/`         | HTTP 入出力・バリデーションのみ                                        |
-| Service         | `backend/src/service/`     | アカウント単位のビジネス                                               |
-| Client mgr      | `backend/src/line/`        | セッション・トークン                                                   |
+| BFF             | `src/backend/api/`         | HTTP 入出力・バリデーションのみ                                        |
+| Service         | `src/backend/service/`     | アカウント単位のビジネス                                               |
+| Client mgr      | `src/backend/line/`        | セッション・トークン                                                   |
 | Domain          | `protocol/src/domain/`     | プロフィール / チャット / 連絡先 / トーク facade                       |
 | Dictionary      | `protocol/src/dictionary/` | LINE.js 名 ↔ Desktop 証拠                                              |
 | Stack           | `protocol/stack/`          | Thrift RPC（Talk `/S4` 等）／型は `_dist/`、実装は段階的ネイティブ化中 |
 | Protocol        | `protocol/src/protocol/`   | stack 非依存の薄い RPC ラッパ（domain から利用）                       |
 | Desktop patches | `protocol/src/login/`      | ヘッダー・login RPC の Desktop 追従                                    |
 
-メディアは `backend/storage/saved-media/` に永続保存する。プロフィール画像や CDN
-アセットなど再取得できるものは `backend/storage/cache/` に分離し、通常のキャッシュ削除で
+メディアは `storage/saved-media/` に永続保存する。プロフィール画像や CDN
+アセットなど再取得できるものは `storage/cache/` に分離し、通常のキャッシュ削除で
 保存メディアを削除しない。
 
 ---
@@ -77,13 +77,13 @@
 <div class="directory-groups">
 <section class="directory-group directory-frontend" aria-labelledby="directory-frontend-title">
 <h3 id="directory-frontend-title">画面</h3>
-<div class="directory-entry"><code>apps/desktop/</code><span>React UI</span></div>
+<div class="directory-entry"><code>src/desktop/</code><span>React UI</span></div>
 </section>
 <section class="directory-group directory-backend" aria-labelledby="directory-backend-title">
 <h3 id="directory-backend-title">アプリケーション層</h3>
-<div class="directory-entry"><code>backend/src/api/</code><span>Hono routers</span></div>
-<div class="directory-entry"><code>backend/src/service/</code><span>lineService などの業務処理</span></div>
-<div class="directory-entry"><code>backend/src/line/</code><span>clientManager とセッション</span></div>
+<div class="directory-entry"><code>src/backend/api/</code><span>Hono routers</span></div>
+<div class="directory-entry"><code>src/backend/service/</code><span>lineService などの業務処理</span></div>
+<div class="directory-entry"><code>src/backend/line/</code><span>clientManager とセッション</span></div>
 </section>
 <section class="directory-group directory-protocol" aria-labelledby="directory-protocol-title">
 <h3 id="directory-protocol-title">LINE通信</h3>
@@ -98,7 +98,7 @@
 <section class="directory-group directory-shared" aria-labelledby="directory-shared-title">
 <h3 id="directory-shared-title">共有型</h3>
 <div class="directory-entry"><code>packages/protocol/line-types/</code><span>Thrift 型</span></div>
-<div class="directory-entry"><code>packages/types/</code><span>共有 API 型</span></div>
+<div class="directory-entry"><code>src/types/</code><span>共有 API 型</span></div>
 </section>
 </div>
 </figure>
@@ -116,7 +116,7 @@
 
 ## lineService の接点（プロトコル書き換え時）
 
-`Vyline/backend/src/service/lineService.ts` が実際に叩く API。ここが業務ロジックの正本。
+`src/backend/service/lineService.ts` が実際に叩く API。ここが業務ロジックの正本。
 
 ### protocol 直接 import
 

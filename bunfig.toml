@@ -1,5 +1,5 @@
 [test]
-preload = ["./Vyline/packages/protocol/stack/test-preload.ts"]
+preload = ["./packages/protocol/stack/test-preload.ts"]
 
 [fmt]
 printWidth = 100

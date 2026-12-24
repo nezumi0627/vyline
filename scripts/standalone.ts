@@ -13,7 +13,7 @@ if (process.argv[2] === "--backend") {
   process.env.VYLINE_OPENAPI_PATH = join(data, "openapi.yaml");
   process.env.VYLINE_DESKTOP_PROFILE_FALLBACK = join(data, "desktop-profile.fallback.json");
   // export default の自動 serve は入口のモジュールでしか効かないので、ここで明示する。
-  const { default: server } = await import("../Vyline/backend/src/index.js");
+  const { default: server } = await import("../src/backend/index.js");
   Bun.serve(server);
 } else if (process.platform === "win32") await import("./windows-launcher.js");
 else await import("./linux-launcher.js");

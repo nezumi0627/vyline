@@ -17,9 +17,10 @@ const current = (JSON.parse(read("package.json")) as { version: string }).versio
 const operation = ["alpha", "beta", "rc"].includes(spec) ? `prerelease:${spec}` : spec;
 const next = resolveNextVersion(current, operation);
 
-const productPaths = ["package.json", "Vyline/apps/desktop/package.json"];
-const packages = productPaths.map((path) => [path, read(path)] as const);
-const storePath = "Vyline/apps/desktop/src/lib/store.ts";
+const packageJson = read("package.json");
+const updatedPackage = packageJson.replace(/("version"\s*:\s*")[^"]+/, `$1${next}`);
+if (updatedPackage === packageJson) throw new Error("package.json の version を更新できません");
+const storePath = "src/desktop/src/lib/store.ts";
 let store = read(storePath);
 const titlePattern = /(title: `Vyline \$\{PRODUCT_VERSION\} — )[^`]+(`,)/;
 if (!titlePattern.test(store))
@@ -60,11 +61,7 @@ const readmes = ["README.src.md", "README.en.src.md"].map((path) => {
   );
   return [path, content] as const;
 });
-for (const [path, content] of packages) {
-  const updated = content.replace(/("version"\s*:\s*")[^"]+/, `$1${next}`);
-  if (updated === content) throw new Error(`${path} の version を更新できません`);
-  write(path, updated);
-}
+write("package.json", updatedPackage);
 write(storePath, store);
 write("CHANGELOG.md", changelog);
 for (const [path, content] of readmes) write(path, content);

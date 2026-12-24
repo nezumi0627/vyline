@@ -85,12 +85,12 @@ Checks the local environment without creating directories or probe files:
 - Git
 - repository root
 - backend entrypoint
-- desktop package
+- desktop app
 - protocol package
 - root `node_modules`
 - `.env`
-- configured data directory or its parent accessibility (`VYLINE_DATA_DIR`, default `Vyline/backend/data`)
-- configured storage directory or its parent accessibility (`VYLINE_STORAGE_DIR`, default `Vyline/backend/storage`)
+- configured data directory or its parent accessibility (`VYLINE_DATA_DIR`, default `data`)
+- configured storage directory or its parent accessibility (`VYLINE_STORAGE_DIR`, default `storage`)
 
 ### Fix
 
@@ -99,9 +99,9 @@ bun run vyl:fix
 bun run vyl fix --build
 ```
 
-Repairs common setup issues in the same locations used by the Backend:
+Repairs common setup issues in the same locations used by the Backend. If an older checkout already has files in `Vyline/backend/data/` or `Vyline/backend/storage/`, those locations stay in use instead of `data/` and `storage/`.
 
-- creates the configured data and storage directories (defaults: `Vyline/backend/data/` and `Vyline/backend/storage/`)
+- creates the configured data and storage directories (defaults: `data/` and `storage/`)
 - creates `.env` from `.env.example` when available
 - runs `bun install`
 - optionally runs `bun run build`
@@ -131,7 +131,7 @@ Snapshot commands support custom directories:
 bun run vyl snapshot create auto --data-dir ./data --snapshots ./snapshots
 ```
 
-Without `--data-dir`, snapshots use `VYLINE_DATA_DIR`, or the Backend's default `Vyline/backend/data/` directory. Restore stages and validates the replacement before switching directories; with `--force`, the previous data is retained in a `.before-restore-*` directory and restored if the switch fails. The archive contains sensitive local account/session data; store and share it accordingly.
+Without `--data-dir`, snapshots use `VYLINE_DATA_DIR`, or the Backend's default `data/` directory. Restore stages and validates the replacement before switching directories; with `--force`, the previous data is retained in a `.before-restore-*` directory and restored if the switch fails. The archive contains sensitive local account/session data; store and share it accordingly.
 
 The schedule command stores `.vyline/snapshot-schedule.json`.
 
@@ -147,5 +147,5 @@ On Linux/macOS it prints a command that can be wired into cron or a systemd time
 
 The CLI provides the setup and diagnostics foundation; the Control Center is intentionally not part of it.
 
-- `Vyline/packages/cli` provides `vyl` / `vyline`.
+- `packages/cli` provides `vyl` / `vyline`.
 - Root scripts expose convenient wrappers: `vyl`, `vyl:init`, `vyl:doctor`, `vyl:fix`, `vyl:snapshot`.

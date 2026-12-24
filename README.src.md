@@ -125,7 +125,7 @@ PaaS へはリポジトリ同梱のプリセットでデプロイできます。
   <a href="docs/deployment/paas.md#flyio推奨"><img alt="Deploy to Fly.io" src="https://img.shields.io/badge/Deploy-Fly.io-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
   <a href="docs/deployment/paas.md#render"><img alt="Deploy to Render" src="https://img.shields.io/badge/Deploy-Render-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
   <a href="docs/deployment/paas.md#railway"><img alt="Deploy on Railway" src="https://img.shields.io/badge/Deploy-Railway-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
-  <a href="Vyline/cloudflare/README.md"><img alt="Deploy to Cloudflare" src="https://img.shields.io/badge/Deploy-Cloudflare-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
+  <a href="cloudflare/README.md"><img alt="Deploy to Cloudflare" src="https://img.shields.io/badge/Deploy-Cloudflare-eeeeee?style=flat-square&amp;labelColor=181818" /></a>
 </p>
 
 > [!WARNING]

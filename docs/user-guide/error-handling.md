@@ -20,6 +20,6 @@ GitHub Issue #408 の添付診断イベントは報告された復元操作よ�
 
 ## UI実装
 
-`apps/desktop/src/components/action-feedback.tsx` の `ActionFeedback` を操作ボタンの近くへ置く。空の状態でも最小高さを保ち、`aria-live` で結果を通知する。長文は折り返し、エラー出現時に主要操作が飛び跳ねないようにする。
+`src/desktop/src/components/action-feedback.tsx` の `ActionFeedback` を操作ボタンの近くへ置く。空の状態でも最小高さを保ち、`aria-live` で結果を通知する。長文は折り返し、エラー出現時に主要操作が飛び跳ねないようにする。
 
 新しいユーザー操作では成功・失敗・通信切断の結果を確認し、意図的に静かにするcatchは理由を近くに記す。すべての `catch` を機械的に通知へ置き換えない。

@@ -7,8 +7,8 @@ on:
       - "scripts/build-landing.ts"
       - "scripts/build-api-docs.ts"
       - "openapi.yaml"
-      - "Vyline/backend/src/api/openapi**"
-      - "Vyline/website/**"
+      - "src/backend/api/openapi**"
+      - "website/**"
       - "docs/**"
       - "**/*.md"
       - "logo/**"
@@ -20,8 +20,8 @@ on:
       - "scripts/build-landing.ts"
       - "scripts/build-api-docs.ts"
       - "openapi.yaml"
-      - "Vyline/backend/src/api/openapi**"
-      - "Vyline/website/**"
+      - "src/backend/api/openapi**"
+      - "website/**"
       - "docs/**"
       - "**/*.md"
       - "logo/**"
@@ -46,7 +46,7 @@ jobs:
       - name: Build Swagger UI
         run: bun scripts/build-api-docs.ts dist-landing/api
       - name: Test generated documentation and internal links
-        run: bun test --cwd Vyline/website ./site.test.ts
+        run: bun test --cwd website ./site.test.ts
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-landing

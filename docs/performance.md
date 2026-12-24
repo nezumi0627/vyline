@@ -74,9 +74,8 @@ TTL 超過または明示 refresh の場合だけ remote sync する。
 ### Vite 起動
 
 ```powershell
-cd Vyline/apps/desktop
-bun .\node_modules\vite\bin\vite.js
-bun .\node_modules\vite\bin\vite.js --force
+bun run dev:frontend
+bun run dev:frontend --force
 ```
 
 `ready in ... ms` を最低 3 回記録し、warm と `--force` を混ぜて比較しない。
@@ -84,8 +83,7 @@ bun .\node_modules\vite\bin\vite.js --force
 ### transform のボトルネック
 
 ```powershell
-cd Vyline/apps/desktop
-bun .\node_modules\vite\bin\vite.js --debug transform
+bun run dev:frontend --debug transform
 ```
 
 ページを開き、数十〜数百 ms かかる module を確認する。巨大 component が通常起動に不要なら dynamic import / `React.lazy()` を優先する。
@@ -103,8 +101,8 @@ bun run build
 一時的な調査時だけ profiler を有効にする。
 
 ```powershell
-bun --cpu-prof-md Vyline/backend/src/index.ts
-bun --heap-prof-md Vyline/backend/src/index.ts
+bun --cpu-prof-md src/backend/index.ts
+bun --heap-prof-md src/backend/index.ts
 ```
 
 profiler 自体にオーバーヘッドがあるため通常開発では有効にしない。

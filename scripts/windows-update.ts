@@ -1,14 +1,14 @@
-import de from "../Vyline/apps/desktop/src/i18n/locales/de.json";
-import en from "../Vyline/apps/desktop/src/i18n/locales/en.json";
-import es from "../Vyline/apps/desktop/src/i18n/locales/es.json";
-import fr from "../Vyline/apps/desktop/src/i18n/locales/fr.json";
-import id from "../Vyline/apps/desktop/src/i18n/locales/id.json";
-import ko from "../Vyline/apps/desktop/src/i18n/locales/ko.json";
-import ptBR from "../Vyline/apps/desktop/src/i18n/locales/pt-BR.json";
-import th from "../Vyline/apps/desktop/src/i18n/locales/th.json";
-import vi from "../Vyline/apps/desktop/src/i18n/locales/vi.json";
-import zhCN from "../Vyline/apps/desktop/src/i18n/locales/zh-CN.json";
-import zhTW from "../Vyline/apps/desktop/src/i18n/locales/zh-TW.json";
+import de from "../src/desktop/src/i18n/locales/de.json";
+import en from "../src/desktop/src/i18n/locales/en.json";
+import es from "../src/desktop/src/i18n/locales/es.json";
+import fr from "../src/desktop/src/i18n/locales/fr.json";
+import id from "../src/desktop/src/i18n/locales/id.json";
+import ko from "../src/desktop/src/i18n/locales/ko.json";
+import ptBR from "../src/desktop/src/i18n/locales/pt-BR.json";
+import th from "../src/desktop/src/i18n/locales/th.json";
+import vi from "../src/desktop/src/i18n/locales/vi.json";
+import zhCN from "../src/desktop/src/i18n/locales/zh-CN.json";
+import zhTW from "../src/desktop/src/i18n/locales/zh-TW.json";
 
 const RELEASES_API = "https://api.github.com/repos/nezumi0627/Vyline/releases";
 const catalogs: Record<string, Record<string, string>> = {

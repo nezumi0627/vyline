@@ -8,7 +8,7 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 - 開発者: [developers/index.md](./developers/index.md)
 - AI エージェント: [../AGENTS.md](../AGENTS.md)、続けて [developers/for-ai.md](./developers/for-ai.md)
 
-どの文書が何の正本かは [DOCS_OWNERSHIP.md](./DOCS_OWNERSHIP.md)、書き方は [DOCS_FORMAT.md](./DOCS_FORMAT.md) にあります。公開サイトは <https://nezumi0627.github.io/vyline/> で、掲載するページは `Vyline/website/site-data.js` で選びます。
+どの文書が何の正本かは [DOCS_OWNERSHIP.md](./DOCS_OWNERSHIP.md)、書き方は [DOCS_FORMAT.md](./DOCS_FORMAT.md) にあります。公開サイトは <https://nezumi0627.github.io/vyline/> で、掲載するページは `website/site-data.js` で選びます。
 
 ## 使う
 
@@ -86,7 +86,7 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | [templates/](./templates/) | 新規ドキュメントの雛形 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 変更履歴 |
 
-パッケージごとの説明は各パッケージの README にあります: [protocol](../Vyline/packages/protocol/README.md)、[themes](../Vyline/packages/themes/README.md)、[cli](../Vyline/packages/cli/README.md)、[Cloudflare 構成](../Vyline/cloudflare/README.md)。
+パッケージごとの説明は各パッケージの README にあります: [protocol](../packages/protocol/README.md)、[themes](../packages/themes/README.md)、[cli](../packages/cli/README.md)、[Cloudflare 構成](../cloudflare/README.md)。
 
 ## 記録（現在の仕様の正本ではない）
 

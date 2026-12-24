@@ -3,18 +3,13 @@ import { isValidVersion } from "./versioning";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const root = JSON.parse(read("package.json")) as { version: string };
-const desktop = JSON.parse(read("Vyline/apps/desktop/package.json")) as { version: string };
 const version = root.version;
-const notes = read("Vyline/apps/desktop/src/lib/store.ts");
+const notes = read("src/desktop/src/lib/store.ts");
 const changelog = read("CHANGELOG.md");
 const badgeVersion = version.replaceAll("-", "--");
 
 const failures: string[] = [];
 if (!isValidVersion(version)) failures.push(`root package.json の version が不正: ${version}`);
-if (desktop.version !== version)
-  failures.push(
-    `Desktop package.json の version が製品バージョン ${version} と不一致: ${desktop.version}`,
-  );
 if (!notes.includes("version: PRODUCT_VERSION") || !notes.includes("${PRODUCT_VERSION}"))
   failures.push("UPDATE_NOTES の version/title は正本 PRODUCT_VERSION を参照してください");
 const updateItems = /items: \[([\s\S]*?)\]/.exec(notes)?.[1] ?? "";
