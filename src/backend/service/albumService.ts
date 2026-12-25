@@ -60,7 +60,7 @@ type AlbumClient = {
   }): Promise<Response>;
 };
 
-const albumClient = (client: VylineClient) =>
+const albumClient = (client: VylineClient): AlbumClient =>
   (client.base as typeof client.base & { album: AlbumClient }).album;
 
 async function ensureAlbumProfile(client: VylineClient): Promise<void> {

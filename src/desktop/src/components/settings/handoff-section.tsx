@@ -13,6 +13,7 @@ export function HandoffSection() {
       return setMessage("MIDを取得できていません。同期完了後に再試行してください");
     try {
       const result = await api.handoff.export(diagnosticMid);
+      if (!result.ok) throw new Error("引継ぎZIPの作成に失敗しました");
       const bytes = Uint8Array.from(atob(result.archiveBase64), (char) => char.charCodeAt(0));
       downloadBlob(new Blob([bytes], { type: "application/zip" }), result.filename);
       setMessage("引継ぎZIPを作成しました");

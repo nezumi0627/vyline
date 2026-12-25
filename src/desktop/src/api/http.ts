@@ -5,6 +5,9 @@
  * サブデバイス認証ヘッダ・cookie・JSON/バイナリ送受信を担う。
  */
 
+import type { Hono } from "hono";
+import { hc, type ClientResponse } from "hono/client";
+
 export const BASE = "/api";
 const SUBDEVICE_INSTALLATION_ID_KEY = "vyline:subdevice-installation-id";
 const INSTALLATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,30 +87,20 @@ export function ensureSubdeviceAuthCookies(): void {
   write("vyline-sd-installation", installationId);
 }
 
-export async function request<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  extraHeaders?: HeadersInit,
-): Promise<T> {
-  let res: Response;
+async function send(url: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(authHeaders());
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value));
   try {
-    res = await fetch(`${BASE}${path}`, {
-      method,
-      headers: {
-        ...(body ? { "Content-Type": "application/json" } : {}),
-        ...authHeaders(),
-        ...(extraHeaders ?? {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    return await fetch(url, { ...init, headers });
   } catch (err) {
     if (isBackendDown(err)) {
       throw new Error("Vyline backendに接続できません。起動状態を確認してください。");
     }
     throw new Error("Vyline backendへの通信に失敗しました。ネットワーク状態を確認してください。");
   }
+}
 
+async function readJson(res: Pick<Response, "ok" | "status" | "text">): Promise<unknown> {
   const text = await res.text();
   if (!text.trim()) {
     throw new Error(
@@ -118,10 +111,37 @@ export async function request<T>(
   }
 
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(text);
   } catch {
     throw new Error("サーバー応答を読み取れませんでした。backendのログを確認してください。");
   }
+}
+
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  extraHeaders?: HeadersInit,
+): Promise<T> {
+  const headers = new Headers(extraHeaders);
+  if (body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const res = await send(`${BASE}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return (await readJson(res)) as T;
+}
+
+/** backend のルーターの型から作るクライアント。`path` は backend/index.ts の `app.route` と揃える。 */
+export const rpc = <T extends Hono<any, any, any>>(path: string) =>
+  hc<T>(`${BASE}${path}`, { fetch: send });
+
+/** `rpc` の応答の本文を読む。エラーの扱いは `request` と同じ。 */
+export async function rpcJson<R extends ClientResponse<unknown>>(
+  res: Promise<R>,
+): Promise<Awaited<ReturnType<R["json"]>>> {
+  return (await readJson(await res)) as Awaited<ReturnType<R["json"]>>;
 }
 
 export async function requestBlobGet(path: string): Promise<Blob> {

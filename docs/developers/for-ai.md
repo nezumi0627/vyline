@@ -86,6 +86,7 @@ docs/
 2. `src/backend/api/line.ts` にルート（`handleError` を使用）
 3. `src/backend/api/openapi.line.ts` に spec 追加（Redocly valid 維持）
 4. 型は `@vyline-dev/protocol/line-types` の Thrift Request に合わせる
+5. `/api/diagnostics` と `/api/handoff` は、画面が返り値と本文の型をルーターから受け取る（Hono RPC）。ルートは `new Hono().get(…).post(…)` とつなげて書き、本文の型は `jsonBody<T>()` で付ける。画面側は `rpc<typeof router>(path)` を使い、返り値の型を手で書かない
 
 ### プラグイン関連
 
