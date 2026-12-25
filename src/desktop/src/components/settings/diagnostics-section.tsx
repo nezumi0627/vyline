@@ -225,7 +225,8 @@ export function DiagnosticsSection() {
                 window.confirm(uiText("保存済みの診断ログをすべて削除しますか？")) &&
                 void api.diagnostics
                   .clear(diagnosticMid)
-                  .then(async () => {
+                  .then(async (cleared) => {
+                    if (!cleared.ok) throw new Error("ログ削除に失敗しました");
                     setEntries([]);
                     const result = await api.diagnostics.status(diagnosticMid);
                     if (!result.ok) throw new Error("診断ログの状態を読み込めませんでした");
