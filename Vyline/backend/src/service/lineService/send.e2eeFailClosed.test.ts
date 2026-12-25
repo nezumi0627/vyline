@@ -17,6 +17,8 @@ const MY_MID = `u${"0".repeat(32)}`;
 // シナリオごとに差し替えるフェイク
 let encryptError: Error | null = null;
 let encryptCalls = 0;
+let encryptedChunks = ["a"];
+const sendErrors: Error[] = [];
 let recreateError: Error | null = null;
 let groupKeyError: Error | null = null;
 const sentPlain: Array<Record<string, unknown>> = [];
@@ -34,6 +36,8 @@ const client = {
     talk: {
       sendMessage: async (args: Record<string, unknown>) => {
         (args.e2ee ? sentE2ee : sentPlain).push(args);
+        const error = sendErrors.shift();
+        if (error) throw error;
         return {
           id: "m1",
           text: typeof args.text === "string" ? args.text : "",
@@ -84,7 +88,7 @@ mock.module("@vyline-dev/protocol", () => ({
   encryptLetterSealingMessage: async () => {
     encryptCalls += 1;
     if (encryptError) throw encryptError;
-    return { contentMetadata: {}, chunks: ["a"] };
+    return { contentMetadata: {}, chunks: encryptedChunks };
   },
 }));
 
@@ -137,11 +141,62 @@ afterAll(() => {
 function resetScenario(): void {
   encryptError = null;
   encryptCalls = 0;
+  encryptedChunks = ["a"];
+  sendErrors.length = 0;
   recreateError = null;
   groupKeyError = null;
   sentPlain.length = 0;
   sentE2ee.length = 0;
 }
+
+describe("sendMessage — DM recipient-only retry", () => {
+  const sizeError =
+    "Request internal failed, sendMessage(/S4): E2EE_INVALID_PROTOCOL invalid chunk size";
+  const dm = "u" + "a".repeat(32);
+
+  test("retry keeps the first encrypted tuple, reply and metadata", async () => {
+    resetScenario();
+    encryptedChunks = Array.from({ length: 10 }, (_, i) => String(i));
+    sendErrors.push(new Error(sizeError));
+    const result = await sendMessage("acct-size", dm, "hello", {
+      relatedMessageId: "123",
+      mute: true,
+      allowPlain: true,
+    });
+    expect(result.e2ee).toBe(true);
+    expect(encryptCalls).toBe(1);
+    expect(sentE2ee).toHaveLength(2);
+    expect(sentE2ee[0]?.chunks).toHaveLength(10);
+    expect(sentE2ee[1]).toEqual({ ...sentE2ee[0], chunks: ["0", "1", "2", "3", "4"] });
+    expect(sentPlain).toHaveLength(0);
+  });
+
+  for (const [chat, count, reason] of [
+    [dm, 10, "timeout"],
+    [dm, 10, "E2EE_INVALID_PROTOCOL invalid metadata"],
+    [dm, 5, sizeError],
+    [dm, 11, sizeError],
+    ["c" + "b".repeat(32), 10, sizeError],
+  ] as const) {
+    test(`no retry for ${chat[0]} with ${count} chunks after ${reason}`, async () => {
+      resetScenario();
+      encryptedChunks = Array(count).fill("a");
+      sendErrors.push(new Error(reason));
+      await expect(sendMessage("acct-size", chat, "hello")).rejects.toThrow();
+      expect(sentE2ee).toHaveLength(1);
+      expect(sentPlain).toHaveLength(0);
+    });
+  }
+
+  test("a second size rejection stops after one retry", async () => {
+    resetScenario();
+    encryptedChunks = Array(15).fill("a");
+    sendErrors.push(new Error(sizeError), new Error(sizeError));
+    await expect(sendMessage("acct-size", dm, "hello")).rejects.toThrow();
+    expect(sentE2ee).toHaveLength(2);
+    expect(sentPlain).toHaveLength(0);
+  });
+});
 
 describe("sendMessage — fail-closed plaintext fallback", () => {
   test("encrypt failure without allowPlain throws confirm error and sends nothing plain", async () => {

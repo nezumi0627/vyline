@@ -155,7 +155,7 @@ export async function sendMessage(
         payload: { text },
       });
       encryptCompleted = true;
-      return client.base.talk.sendMessage({
+      const request = {
         to: chatMid,
         contentType: "NONE",
         // REPLACE（絵文字）等のメタデータを E2EE エンベロープと併せて渡す（本文は暗号化済み、置換情報は平文）
@@ -163,7 +163,26 @@ export async function sendMessage(
         chunks: envelope.chunks,
         e2ee: true,
         ...relatedOpt,
-      });
+      } as const;
+      try {
+        return await client.base.talk.sendMessage(request);
+      } catch (error) {
+        // DM の先頭 5 要素は相手用、以降は自分の別端末用。サイズ拒否が確定した
+        // 場合だけ相手用で一度再試行する。タイムアウトなど結果不明のときは再送しない。
+        const tupleSize = 5;
+        if (
+          !chatMid.startsWith("u") ||
+          request.chunks.length <= tupleSize ||
+          request.chunks.length % tupleSize !== 0 ||
+          !String(error).includes("E2EE_INVALID_PROTOCOL invalid chunk size")
+        ) {
+          throw error;
+        }
+        return client.base.talk.sendMessage({
+          ...request,
+          chunks: request.chunks.slice(0, tupleSize),
+        });
+      }
     };
 
     const finish = async (sent: unknown, e2ee: boolean): Promise<SendResult> => {
