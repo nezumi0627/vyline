@@ -2,7 +2,7 @@
 
 最終更新: 2026-11-03
 
-新規参入者向け。プロトコル・backend の変更を、Desktop の UI と混同せずに実装するための道筋です。UI の変更が必要なタスクでは `apps/desktop` の既存コンポーネントと設計資料も確認してください。
+新規参入者向け。プロトコル・backend の変更を、Desktop の UI と混同せずに実装するための道筋です。UI の変更が必要なタスクでは `src/desktop` の既存コンポーネントと設計資料も確認してください。
 
 ---
 
@@ -11,7 +11,7 @@
 <figure class="architecture-map" role="group" aria-labelledby="contribution-map-title">
 <figcaption id="contribution-map-title">画面からLINEサーバーまで</figcaption>
 <div class="architecture-flow">
-<div class="architecture-node architecture-frontend"><small>FRONTEND</small><strong>apps/desktop</strong><span>React · Vite</span></div>
+<div class="architecture-node architecture-frontend"><small>FRONTEND</small><strong>src/desktop</strong><span>React · Vite</span></div>
 <div class="architecture-connector"><span>HTTP</span><b aria-hidden="true">→</b></div>
 <div class="architecture-node architecture-backend"><small>BACKEND</small><strong>backend</strong><span>Hono · 入出力とサービス</span></div>
 </div>
@@ -70,7 +70,7 @@ LINE.js / stack のメソッド名を探す:
 
 ```powershell
 # TalkService の public メソッド一覧は stack 内
-# Vyline/packages/protocol/stack/base/service/talk/mod.ts
+# packages/protocol/stack/base/service/talk/mod.ts
 ```
 
 または [protocol/dictionary.md](./protocol/dictionary.md) / `RPC_DICTIONARY` を見る。
@@ -95,7 +95,7 @@ bun run find -- updateChat --list-only --skip-setup
 ### 3. domain facade に薄いメソッドを足す
 
 ```text
-Vyline/packages/protocol/src/domain/
+packages/protocol/src/domain/
   profile.ts   # 自分
   chat.ts      # グループ
   contacts.ts  # 他人
@@ -106,8 +106,8 @@ Vyline/packages/protocol/src/domain/
 ### 4. backend service + BFF
 
 ```text
-Vyline/backend/src/service/lineService.ts  # ビジネス
-Vyline/backend/src/api/line.ts             # HTTP のみ
+src/backend/service/lineService.ts  # ビジネス
+src/backend/api/line.ts             # HTTP のみ
 ```
 
 ### 5. 辞書・modules.map・docs を更新

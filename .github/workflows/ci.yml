@@ -83,7 +83,7 @@ jobs:
         if: failure()
         with:
           name: e2e-trace
-          path: Vyline/apps/desktop/test-results
+          path: src/desktop/test-results
 
   linux-package:
     name: Linux package

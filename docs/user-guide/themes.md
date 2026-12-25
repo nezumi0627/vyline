@@ -28,7 +28,7 @@ UI からカスタムテーマを作るか、コードでプリセットを追�
 
 ## 方法 B: コードでプリセットを追加する
 
-`Vyline/packages/themes/src/index.ts` の `THEME_PRESETS` に追加します:
+`packages/themes/src/index.ts` の `THEME_PRESETS` に追加します:
 
 ```ts
 export const THEME_PRESETS: VyTheme[] = [
@@ -58,7 +58,7 @@ export const THEME_PRESETS: VyTheme[] = [
 
 ## トークン → UI への反映
 
-トークンは `Vyline/apps/desktop/src/components/theme-applier.tsx` が CSS 変数へ変換します:
+トークンは `src/desktop/src/components/theme-applier.tsx` が CSS 変数へ変換します:
 
 | トークン | 主な CSS 変数 |
 | --- | --- |
@@ -73,6 +73,6 @@ export const THEME_PRESETS: VyTheme[] = [
 
 ## 配布
 
-- プリセット追加は PR で歓迎します（`Vyline/packages/themes/src/index.ts` の `THEME_PRESETS` への追加と、VyTheme 画面での確認）
+- プリセット追加は PR で歓迎します（`packages/themes/src/index.ts` の `THEME_PRESETS` への追加と、VyTheme 画面での確認）
 - 背景画像を使う場合は権利クリアな画像を使用してください
 - 設定エクスポート JSON を共有する形でもテーマ配布が可能です

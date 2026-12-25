@@ -42,7 +42,7 @@ branch prefix は担当者・用途の既存ルールに合わせて `feature/`�
 - 他タスクのworktreeにある未コミット差分・未追跡ファイルを触らない。
 - 本体 `E:\projects\Vyline` を複数AIの共有作業場にしない。
 - 共通変更が必要になった場合は、先にPRへ分離するか、依存するbranchを明示してrebaseする。
-- secrets、session、token、`Vyline/backend/data/` はworktree間でコピーしない。
+- secrets、session、token、`data/` はworktree間でコピーしない。
 
 状態確認:
 

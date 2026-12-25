@@ -19,9 +19,9 @@
 | `bun run unpack`          | `src/unpackLine.ts`                               | Themida 保護された `LINE.exe` を unpack                    |
 | `bun run find`     | `src/findNativeSymbol.ts`                         | 文字列・関数名からネイティブシンボルを自動特定し decompile |
 | `bun run focus` | `src/focusRecoveredSource.ts`                     | 大量 decompile 済みソースをキーワード別に分類              |
-| `bun run vyline:delta`           | `Vyline/packages/protocol/src/tools/reportDesktopDelta.ts`     | Desktop LINE 更新 vs キャッシュプロファイルの差分レポート  |
-| `bun run vyline:extract-e2ee`    | `Vyline/packages/protocol/src/tools/extractDesktopE2EEKeys.ts` | Desktop LINE プロセスから E2EE 鍵を抽出                    |
-| `bun run vyline:decrypt-edb`     | `Vyline/packages/protocol/src/tools/decryptDesktopEdb.ts`      | 同意後にメモリ内の鍵候補を検証し、ローカル EDB を復号     |
+| `bun run vyline:delta`           | `packages/protocol/src/tools/reportDesktopDelta.ts`     | Desktop LINE 更新 vs キャッシュプロファイルの差分レポート  |
+| `bun run vyline:extract-e2ee`    | `packages/protocol/src/tools/extractDesktopE2EEKeys.ts` | Desktop LINE プロセスから E2EE 鍵を抽出                    |
+| `bun run vyline:decrypt-edb`     | `packages/protocol/src/tools/decryptDesktopEdb.ts`      | 同意後にメモリ内の鍵候補を検証し、ローカル EDB を復号     |
 
 > `VYLINE_SEARCH_DATA` でデータルートを切り替え可（既定は vyline-search の `data/`）。
 
@@ -163,8 +163,8 @@ bun run vyline:delta
 
 - **メインプロジェクト**: [github.com/nezumi0627/Vyline](https://github.com/nezumi0627/Vyline)
 - **解析ツールキット**: [github.com/nezumi0627/vyline-search](https://github.com/nezumi0627/vyline-search)
-- **Thrift 型定義**: `Vyline/packages/protocol/line-types/mod.ts`
-- **Desktop プロファイル**: `Vyline/packages/protocol/src/desktop/`
+- **Thrift 型定義**: `packages/protocol/line-types/mod.ts`
+- **Desktop プロファイル**: `packages/protocol/src/desktop/`
 
 ## 免責事項
 

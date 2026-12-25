@@ -19,9 +19,9 @@ Vyline の HTTP BFF、service/domain、LINE transport/RPC の対応を evidence-
 
 ## BFF scope
 
-LINE BFF は原則 `backend/src/api/line.ts` の `/api/line/:accountId/...`。`:accountId` が account scope であり、service へ同 ID を渡して session/client を分離する。
+LINE BFF は原則 `src/backend/api/line.ts` の `/api/line/:accountId/...`。`:accountId` が account scope であり、service へ同 ID を渡して session/client を分離する。
 
-OpenAPI は `backend/src/api/openapi.line.ts`。通常 HTTP route は実 BFF と機械比較し、WebSocket upgrade の `/line/{accountId}/call/ws` は `backend/src/index.ts` に実体があるため別扱いとする。
+OpenAPI は `src/backend/api/openapi.line.ts`。通常 HTTP route は実 BFF と機械比較し、WebSocket upgrade の `/line/{accountId}/call/ws` は `src/backend/index.ts` に実体があるため別扱いとする。
 
 ## Evidence-backed mappings
 
@@ -67,7 +67,7 @@ getTargetProfiles
 
 protocol stack HEAD baseline には SquareService `/SQ1` と `getJoinedSquares`, `fetchMyEvents`, `fetchSquareChatEvents`, `sendMessage`, `getSquare`, `getJoinableSquareChats`、create/join/member/admin/thread 系 RPC が存在する。
 
-2026-11-04のHARでは `/SQ1` 要求を1,088件確認し、44種類のRPCメソッド名をすべて復号した。現在のVylineには `backend/src/api/line.ts` → `backend/src/service/squareService.ts` → `client.base.square.*` → `/SQ1` の専用経路があり、アカウント別 `square.sqlite` とOpenChat UIを使う。HAR観測と実装状況を混同しない。
+2026-11-04のHARでは `/SQ1` 要求を1,088件確認し、44種類のRPCメソッド名をすべて復号した。現在のVylineには `src/backend/api/line.ts` → `src/backend/service/squareService.ts` → `client.base.square.*` → `/SQ1` の専用経路があり、アカウント別 `square.sqlite` とOpenChat UIを使う。HAR観測と実装状況を混同しない。
 
 | 機能 | HAR | Vyline chain |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 # E2EE プロトコル層ハードニング（M4・M5・M6・M7・L1・L2・L3）
 
 - 対象レビュー: `~/workspace/vyline-fixes/e2ee-review-5yuim.md`（@5yuim「e2eが甘すぎる」指摘の検証、2026-12-21）
-- 対象: `Vyline/packages/protocol` と本ドキュメント
+- 対象: `packages/protocol` と本ドキュメント
 - 範囲外: H1・H2・H4・H5・M1（別 PR で対応）
 
 ## コードで直したもの
@@ -140,7 +140,7 @@ keyId 鍵を誤って使う余地があった。読み取りを 2 箇所とも�
   メンバー参加・退出を契機にした呼び出しはコード内に無い。
 - LINE サーバがメンバー変更時にグループ鍵を回転・再配布するかは、コード・
   ドキュメント上に手がかりが無く未確認。
-- 検知側の接点は既に存在する。`backend/src/service/lineService/sync.ts` が
+- 検知側の接点は既に存在する。`src/backend/service/lineService/sync.ts` が
   メンバー変更 op（`NOTIFIED_INVITE_INTO_CHAT` / `NOTIFIED_JOIN_CHAT` /
   `NOTIFIED_LEAVE_CHAT` / `NOTIFIED_KICKOUT_FROM_CHAT`）を検知して
   `membership` イベント（`invited` / `joined` / `left` / `kicked`）を出している。
@@ -193,9 +193,9 @@ keyId 鍵を誤って使う余地があった。読み取りを 2 箇所とも�
 
 ## 関連テスト
 
-- `Vyline/packages/protocol/stack/base/e2ee/e2ee_protocol_hardening.test.ts`
+- `packages/protocol/stack/base/e2ee/e2ee_protocol_hardening.test.ts`
   （M4 / M6 / L1 / L3 / M5 の mod.ts 側）
-- `Vyline/packages/protocol/src/login/groupE2EE.test.ts`（M5 の unwrap 側）
-- `Vyline/packages/protocol/src/login/patchLogin.test.ts`
+- `packages/protocol/src/login/groupE2EE.test.ts`（M5 の unwrap 側）
+- `packages/protocol/src/login/patchLogin.test.ts`
   （M4 の keychain ラッパー側）
-- `Vyline/packages/protocol/src/e2ee/letterSealing.test.ts`（L3 の受信側）
+- `packages/protocol/src/e2ee/letterSealing.test.ts`（L3 の受信側）

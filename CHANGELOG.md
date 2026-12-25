@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### 変更
+
+- フォルダの構成を変更し、`Vyline/` の中身を `src/` と `packages/` などに移動（#621）
+  - ソースから動かしている人のデータは移しません。`Vyline/backend/data/` か `Vyline/backend/storage/` にファイルがあれば、そのまま使い続けます。`Vyline/` フォルダは消さないでください
+  - `vyl register` をした人は、更新の後に `bun run vyl register` をもう 1 度実行してください（[ほかに作業が要る場合](docs/user-guide/update.md#vyline-フォルダがあった版から更新するとき)）
+
 ### 削除
 
 - Docker イメージに同梱していた Tailscale の sidecar と、`/api/tailscale`・`VYLINE_TAILSCALE_*` を削除（#625）

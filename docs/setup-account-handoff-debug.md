@@ -2,15 +2,15 @@
 
 最終更新: 2026-12-18
 
-共通機能は `apps/desktop` 固有ではなく、backend と `@vyline/types` を正本にして Web / Desktop の UI から利用します。Desktop UI には Vyline Setup、引継ぎ、診断ログの導線があります（0.8.0-beta で導入され、現行安定版 1.2.4 でも利用できます）。初回 Setup は LINE ログイン後に開始し、端末内の VylineBackup、設定引継ぎ ZIP、歓迎画面、利用環境の詳細設定を順に案内します。
+共通機能は `src/desktop` 固有ではなく、backend と `@vyline/types` を正本にして Web / Desktop の UI から利用します。Desktop UI には Vyline Setup、引継ぎ、診断ログの導線があります（0.8.0-beta で導入され、現行安定版 1.2.4 でも利用できます）。初回 Setup は LINE ログイン後に開始し、端末内の VylineBackup、設定引継ぎ ZIP、歓迎画面、利用環境の詳細設定を順に案内します。
 
 ## データ所有
 
-- `packages/types`: 設定、Setup、引継ぎmanifest、診断コンテキストの共有契約
-- `backend/src/api`: 入力検証とHTTPエラー変換
-- `backend/src/service`: 設定、マスキング、引継ぎ、診断ログのユースケース
-- `backend/src/storage`: MID単位のパス、原子書き込み、旧形式移行、バックアップ
-- `apps/desktop`: Setup・設定・引継ぎ・診断ログの表示と確認操作
+- `src/types`: 設定、Setup、引継ぎmanifest、診断コンテキストの共有契約
+- `src/backend/api`: 入力検証とHTTPエラー変換
+- `src/backend/service`: 設定、マスキング、引継ぎ、診断ログのユースケース
+- `src/backend/storage`: MID単位のパス、原子書き込み、旧形式移行、バックアップ
+- `src/desktop`: Setup・設定・引継ぎ・診断ログの表示と確認操作
 
 ## 保存レイアウト
 

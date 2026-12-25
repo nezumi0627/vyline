@@ -17,7 +17,7 @@ Vyline は **外部 LINE.js に依存しない**。
   → protocol domain + backend 実装
 ```
 
-コード上の辞書: `Vyline/packages/protocol/src/dictionary/rpcMap.ts`  
+コード上の辞書: `packages/protocol/src/dictionary/rpcMap.ts`  
 （`RPC_DICTIONARY` / `findRpc()`）
 
 ---

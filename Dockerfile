@@ -6,24 +6,19 @@ ARG BUN_VERSION=1.5.0
 FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /app
 COPY package.json bun.lock* ./
-COPY Vyline/apps/desktop/package.json Vyline/apps/desktop/
-COPY Vyline/backend/package.json Vyline/backend/
-COPY Vyline/packages/types/package.json Vyline/packages/types/
-COPY Vyline/packages/protocol/package.json Vyline/packages/protocol/
-COPY Vyline/packages/plugin-sdk/package.json Vyline/packages/plugin-sdk/
-COPY Vyline/packages/themes/package.json Vyline/packages/themes/
+COPY packages/protocol/package.json packages/protocol/
+COPY packages/plugin-sdk/package.json packages/plugin-sdk/
+COPY packages/themes/package.json packages/themes/
 RUN bun install --ignore-scripts
 
 FROM deps AS prod-deps
-RUN rm -rf node_modules Vyline/*/node_modules Vyline/*/*/node_modules \
+RUN rm -rf node_modules packages/*/node_modules \
   && bun install --production --ignore-scripts
 
 FROM oven/bun:${BUN_VERSION} AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/Vyline/apps/desktop/node_modules ./Vyline/apps/desktop/node_modules
-COPY --from=deps /app/Vyline/backend/node_modules ./Vyline/backend/node_modules
-COPY --from=deps /app/Vyline/packages ./Vyline/packages
+COPY --from=deps /app/packages ./packages
 COPY . .
 RUN bun run build
 
@@ -47,11 +42,11 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=prod-deps /app/node_modules ./node_modules
-COPY --from=prod-deps /app/Vyline/backend/node_modules ./Vyline/backend/node_modules
-COPY --from=build /app/Vyline/packages ./Vyline/packages
+COPY --from=build /app/packages ./packages
 COPY --from=build /app/openapi.yaml ./openapi.yaml
-COPY --from=build /app/Vyline/backend/src ./Vyline/backend/src
-COPY --from=build /app/Vyline/apps/desktop/dist ./Vyline/apps/desktop/dist
+COPY --from=build /app/src/backend ./src/backend
+COPY --from=build /app/src/types ./src/types
+COPY --from=build /app/src/desktop/dist ./src/desktop/dist
 COPY docker-entrypoint.sh /usr/local/bin/vyline-entrypoint
 RUN mkdir -p /app/data /app/storage \
   && chown -R bun:bun /app/data /app/storage \
@@ -62,4 +57,4 @@ VOLUME ["/app/data", "/app/storage"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD bun -e 'fetch("http://127.0.0.1:"+(process.env.PORT||3000)+"/healthz").then(function(r){process.exit(r.ok?0:1)},function(){process.exit(1)})'
 ENTRYPOINT ["/usr/local/bin/vyline-entrypoint"]
-CMD ["bun", "Vyline/backend/src/index.ts"]
+CMD ["bun", "src/backend/index.ts"]

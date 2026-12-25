@@ -3,7 +3,7 @@ no_progress = true
 exclude_path = [
   "node_modules",
   "dist-landing",
-  "Vyline/packages/plugin",
+  "packages/plugin",
   # Blog posts link to the published site with root-relative /vyline/ paths.
-  "Vyline/website/blog",
+  "website/blog",
 ]

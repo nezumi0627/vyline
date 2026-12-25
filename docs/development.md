@@ -16,7 +16,7 @@ bun install
 bun run typecheck
 ```
 
-backend / frontend の個別 install は workspace 経由で `bun install` 一回で足りる。
+backend / frontend の依存はルートの `package.json` にあり、`bun install` 一回で足りる。
 
 ---
 
@@ -37,10 +37,10 @@ bun run typecheck
 bun run lint
 bun run test
 bun run test:e2e                         # 偽の LINE につないだ画面の通しテスト (先に bun run build)
-cd Vyline/apps/desktop && bunx playwright install chromium   # test:e2e の初回だけ
+bunx playwright install chromium         # test:e2e の初回だけ
 
 # protocol stack 型定義
-cd Vyline/packages/protocol && bun run stack:types
+cd packages/protocol && bun run stack:types
 
 # Desktop 調査
 bun run vyline:delta
@@ -60,7 +60,7 @@ bun run focus -- sendMessage
 1. [protocol/dictionary.md](./protocol/dictionary.md) で RPC 名を確認
 2. vyline-search の `bun run find` で Desktop 検証
 3. `protocol/src/domain/` に facade
-4. `backend/src/service/lineService.ts` + `api/line.ts`
+4. `src/backend/service/lineService.ts` + `api/line.ts`
 5. `dictionary/rpcMap.ts` + docs 更新
 
 詳細: [CONTRIBUTING.md](./CONTRIBUTING.md)
@@ -72,19 +72,21 @@ bun run focus -- sendMessage
 | 変数                     | 用途                                                                  | デフォルト                         |
 | ------------------------ | --------------------------------------------------------------------- | ---------------------------------- |
 | `VYLINE_DEVICE`          | `IOSIPAD` / `ANDROIDSECONDARY` / `DESKTOPWIN` / `DESKTOPMAC`          | `IOSIPAD`                          |
-| `VYLINE_DATA_DIR`        | backend データ（token, storage, chatdb, feature-locks, vyline-cache） | `backend/data/`                    |
-| `VYLINE_STORAGE_DIR`     | 永続ストレージ（保存メディア、バックアップ等）                         | `backend/storage/`                 |
+| `VYLINE_DATA_DIR`        | backend データ（token, storage, chatdb, feature-locks, vyline-cache） | `data/`                            |
+| `VYLINE_STORAGE_DIR`     | 永続ストレージ（保存メディア、バックアップ等）                         | `storage/`                         |
 | `VYLINE_CHAT_CACHE_ACCOUNTS` | 完全履歴をメモリに保持するアカウント数（LRU、dirty時は退避しない） | `1` |
-| `VYLINE_CDN_CACHE_DIR`   | スタンプ / sticon CDN キャッシュ                                      | `backend/data/cdn-cache/`          |
-| `VYLINE_MEDIA_STORAGE_DIR` | 送信済み・取得済みメディアの永続ストレージ                     | `backend/storage/saved-media/`     |
+| `VYLINE_CDN_CACHE_DIR`   | スタンプ / sticon CDN キャッシュ                                      | `storage/cache/cdn-cache/`         |
+| `VYLINE_MEDIA_STORAGE_DIR` | 送信済み・取得済みメディアの永続ストレージ                     | `storage/saved-media/`             |
 | `VYLINE_HOST`            | バックエンドの bind アドレス                                          | `127.0.0.1`（Docker は `0.0.0.0`） |
 | `VYLINE_LAN_ACCESS`      | 同一LANのサブデバイス接続を有効化／未設定時は非 loopback bind で有効化・`false` はlocalhostのみ | `false`                            |
 | `PORT`                   | バックエンドの listen ポート                                          | `3001`                             |
 | `VYLINE_CORS_ORIGIN`     | CORS 許可オリジン（dev は Vite 5173）                                 | `http://localhost:5173`            |
-| `VYLINE_STATIC_DIR`      | 本番で配信するフロントビルドの場所                                    | `apps/desktop/dist/`               |
+| `VYLINE_STATIC_DIR`      | 本番で配信するフロントビルドの場所                                    | `src/desktop/dist/`                |
 | `VYLINE_LINE_ROOT`       | LINE Desktop インストールルート（`%LOCALAPPDATA%\LINE`）の上書き      | `%LOCALAPPDATA%\LINE`              |
 | `VYLINE_DISABLE_WATCH`   | `1` で Desktop 更新監視（VylineUpdater watcher）を無効化              | 未設定（有効）                     |
 
+> 以前の `Vyline/backend/data/` か `Vyline/backend/storage/` にファイルがあるときは、`data/` と `storage/` の代わりに `Vyline/backend/` の下を使い続ける。
+> Docker Compose も同じ `data/` と `storage/` を使うので、ソースからの実行と同時に動かさない。分けるときは `VYLINE_DATA_DIR` と `VYLINE_STORAGE_DIR` を設定する。
 > セルフホストの詳細は [selfhosting.md](./selfhosting.md) を参照。
 > サブデバイスのQR接続は [サブデバイス接続ガイド](./subdevices.md) を参照。
 
@@ -108,7 +110,7 @@ bun run focus -- sendMessage
 
 ### 何をしているか
 
-Vyline は LINE サーバに送る `User-Agent` / `X-Line-Application` を実機の LINE Desktop と完全一致させる必要がある（不一致だと弾かれる）。`VylineUpdater` が起動時にインストール版 `LINE.exe` からプロファイル（`desktop-profile.json`）を確定し、以後はファイル監視で追従する。— `Vyline/packages/protocol/src/updater/VylineUpdater.ts:118` / `Vyline/backend/src/vyline/profileBridge.ts:28`
+Vyline は LINE サーバに送る `User-Agent` / `X-Line-Application` を実機の LINE Desktop と完全一致させる必要がある（不一致だと弾かれる）。`VylineUpdater` が起動時にインストール版 `LINE.exe` からプロファイル（`desktop-profile.json`）を確定し、以後はファイル監視で追従する。— `packages/protocol/src/updater/VylineUpdater.ts:118` / `src/backend/vyline/profileBridge.ts:28`
 
 | ログ | 意味 |
 | ---- | ---- |
@@ -117,7 +119,7 @@ Vyline は LINE サーバに送る `User-Agent` / `X-Line-Application` を実機
 
 ### `reason` 一覧
 
-`Vyline/packages/protocol/src/updater/watcher.ts:30,42,50,58`
+`packages/protocol/src/updater/watcher.ts:30,42,50,58`
 
 | `reason` | 監視対象 | パス |
 | -------- | -------- | ---- |

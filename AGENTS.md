@@ -34,7 +34,7 @@ README はユーザー向け入口。実装判断の正本にしない。
 
 - まず `bun run vyl:doctor` で状態を確認する。
 - docs整理では既存docsをテンプレートへ機械的に当て直さない。新規docsや大改修だけ `docs/templates/` を使い、既存docsは必要箇所だけ直す。
-- ドキュメントサイトは `docs/` の Markdown を `Vyline/website/site-data.js` の `documents` に登録して生成する。掲載済みページの本文は元の Markdown から毎回生成されるため、サイト用に本文を複製しない。掲載ページを追加・削除・改名したときは `documents` の登録も同じ変更に含め、タイトル・カテゴリ・概要を更新する。
+- ドキュメントサイトは `docs/` の Markdown を `website/site-data.js` の `documents` に登録して生成する。掲載済みページの本文は元の Markdown から毎回生成されるため、サイト用に本文を複製しない。掲載ページを追加・削除・改名したときは `documents` の登録も同じ変更に含め、タイトル・カテゴリ・概要を更新する。
 - ドキュメントを変更したら `bun run docs:site` で生成できることを確認する。生成物 `dist-landing/` はコミットせず、`main` への反映後は `.github/workflows/pages.yml` がサイトを自動ビルド・デプロイする。サイトのビルド・デプロイ設定を変える場合は、同workflowのPRチェックも通す。
 - README の正本は日本語が `README.src.md`、英語が `README.en.src.md`。`README.md` / `README.en.md` は生成物なので、原則として直接編集しない。README変更は両方の source に同じ内容を反映し、`bun run docs:readme` で生成して差分を確認する。
 - README は元の構成を守る。新導線を入れる場合も、該当セクションへの追記に留める。
@@ -48,7 +48,7 @@ README はユーザー向け入口。実装判断の正本にしない。
 
 ### 検索ツール: RPC_DICTIONARY
 
-**`Vyline/packages/protocol/src/dictionary/rpcMap.ts`** — LINE.js 名 → Desktop 証拠 → Vyline 実装の対応表。
+**`packages/protocol/src/dictionary/rpcMap.ts`** — LINE.js 名 → Desktop 証拠 → Vyline 実装の対応表。
 
 ```ts
 // 機能の実装場所を調べる:
@@ -73,8 +73,8 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 - `bun run unpack` — Themida 保護された LINE.exe の unpack（LINE 稼働中は Frida 注入拒否されるため停止して実行）。`--version <ver>` でインストール済み過去版を明示選択可
 - `bun run find -- <name>` — Desktop LINE.exe 内シンボル検索 (unpack → string scan → Ghidra)
 - `bun run focus` — 逆コンパイル結果のキーワード分類
-- `Vyline/packages/plugin-sdk` — plugin-sdk
-- `Vyline/packages/themes` — VyTheme プリセット
+- `packages/plugin-sdk` — plugin-sdk
+- `packages/themes` — VyTheme プリセット
 - `source/desktop/` — 解析データ (gitignore)
 - `docs/tools/` — ツール使用ガイド
 
@@ -132,7 +132,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 
 ## UI 多言語対応
 
-- Desktop の表示文字列は `Vyline/apps/desktop/src/i18n/` のカタログを使う。新しい静的 JSX 文言は `uiText("日本語の原文")` で包み、キー一覧と `locales/<locale>.json` を更新する。
+- Desktop の表示文字列は `src/desktop/src/i18n/` のカタログを使う。新しい静的 JSX 文言は `uiText("日本語の原文")` で包み、キー一覧と `locales/<locale>.json` を更新する。
 - 表示言語は IndexedDB に保存し、`system`、日本語、英語、繁体字中国語（台湾）、簡体字中国語、インドネシア語、韓国語、スペイン語、フランス語、ドイツ語、ブラジルポルトガル語、ベトナム語、タイ語を扱う。
 - 未翻訳キーは日本語原文へフォールバックする。LINEメッセージ本文、プロフィール名、ユーザー入力、API / protocol 値は翻訳しない。
 - 文言の長さは言語で変わる。固定幅で切らず折り返しを許容し、言語変更時にチャット選択・入力中の下書き・スクロール位置を壊さない。
@@ -168,14 +168,14 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 
 ```text
 ┌─ Frontend (React + Vite) ─────────────────────────────┐
-│  apps/desktop/src/                                      │
+│  src/desktop/src/                                       │
 │  ├── lib/store.ts        Zustand persist ストア (正本)   │
 │  ├── lib/mappers.ts      LINE API型 → UI型              │
 │  ├── api/client.ts       backend BFF HTTP client        │
 │  ├── hooks/useVylineSync.ts  同期・ポーリング            │
 │  └── components/         UI コンポーネント               │
 ├─ Backend (Hono on Bun) ────────────────────────────────┤
-│  backend/src/                                           │
+│  src/backend/                                           │
 │  ├── api/line.ts         BFF routes (入出力のみ)         │
 │  ├── service/lineService.ts  ビジネスロジック (正本)     │
 │  ├── line/clientManager.ts   セッション管理              │
@@ -202,16 +202,16 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 
 | ファイル                                     | 役割                                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `backend/src/service/lineService.ts`         | ビジネスロジックの公開窓口 (facade)。実装は `service/lineService/` のドメイン別モジュール (chats, messages, send, contacts, e2ee, media, stickers, groups, calls, sync, readReceipts, chatCache, runtime) |
-| `apps/desktop/src/lib/store.ts`              | Zustand ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`       |
-| `apps/desktop/src/lib/mappers.ts`            | `mapChat`, `mapMessage`, `mapMember`, `looksLikeMid`                         |
-| `apps/desktop/src/api/client.ts`             | backend HTTP client                                                          |
+| `src/backend/service/lineService.ts`         | ビジネスロジックの公開窓口 (facade)。実装は `service/lineService/` のドメイン別モジュール (chats, messages, send, contacts, e2ee, media, stickers, groups, calls, sync, readReceipts, chatCache, runtime) |
+| `src/desktop/src/lib/store.ts`              | Zustand ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`       |
+| `src/desktop/src/lib/mappers.ts`            | `mapChat`, `mapMessage`, `mapMember`, `looksLikeMid`                         |
+| `src/desktop/src/api/client.ts`             | backend HTTP client                                                          |
 | `packages/protocol/src/dictionary/rpcMap.ts` | RPC_DICTIONARY (検索ツール)                                                  |
 | `packages/protocol/stack/base/e2ee/mod.ts`   | E2EE 復号エンジン                                                            |
-| `backend/src/storage/vylineCache.ts`         | プロフィール/グループキャッシュ                                              |
-| `backend/src/storage/featureLocks.ts`        | 操作ロック管理                                                               |
-| `backend/src/storage/messageLog.ts`          | チャット詳細ログ（JSONL、`data/logs/`）                                      |
-| `backend/src/service/backupService.ts`       | VylineBackup スナップショット作成/復元（`data/backups/`）                    |
+| `src/backend/storage/vylineCache.ts`         | プロフィール/グループキャッシュ                                              |
+| `src/backend/storage/featureLocks.ts`        | 操作ロック管理                                                               |
+| `src/backend/storage/messageLog.ts`          | チャット詳細ログ（JSONL、`data/logs/`）                                      |
+| `src/backend/service/backupService.ts`       | VylineBackup スナップショット作成/復元（`data/backups/`）                    |
 
 ### 重要定数
 
@@ -268,7 +268,7 @@ bun run lint
 bun test
 
 # Vyline 特化
-cd Vyline/packages/protocol
+cd packages/protocol
 bun run delta          # Desktop 差分調査
 bun run stack:types    # Thrift 型ビルド
 ```
@@ -277,13 +277,12 @@ bun run stack:types    # Thrift 型ビルド
 
 製品バージョンの正本はルート `package.json` の `version`。次の値をリリース時に照合する：
 
-| 場所                                   | フィールド             |
-| -------------------------------------- | ---------------------- |
-| ルート `package.json`                  | 製品バージョンの正本   |
-| `Vyline/apps/desktop/package.json`     | 製品バージョンのミラー |
-| `Vyline/apps/desktop/src/lib/store.ts` | `PRODUCT_VERSION` から `UPDATE_NOTES.version` を取得 |
-| Git タグ                               | コミット後に `v<version>` を作成し、そのコミットを指す |
-| `README.src.md` / `README.md`          | バッジとREADME記載のバージョン |
+| 場所                           | フィールド                                             |
+| ------------------------------ | ------------------------------------------------------ |
+| ルート `package.json`          | 製品バージョンの正本                                   |
+| `src/desktop/src/lib/store.ts` | `PRODUCT_VERSION` から `UPDATE_NOTES.version` を取得   |
+| Git タグ                       | コミット後に `v<version>` を作成し、そのコミットを指す |
+| `README.src.md` / `README.md`  | バッジとREADME記載のバージョン                         |
 
 - バージョン形式: セマンティックバージョン（`X.Y.Z` または `X.Y.Z-beta`）
 - beta は非公開テスト段階。public リリース前に外す
@@ -312,7 +311,7 @@ bun run version:check                     # package / notes / changelog / README
 
 ## 秘密情報
 
-- `desktop-e2ee-keys.json` / tokens / session / `Vyline/backend/data/` は **gitignore・コミット禁止**
+- `desktop-e2ee-keys.json` / tokens / session / `data/` / `storage/`（以前の `Vyline/backend/` の下も）は **gitignore・コミット禁止**
 - PR・チャット・docs に鍵・トークン実値を貼らない
 
 ## ロゴ・ブランド資産の扱い
@@ -376,25 +375,25 @@ bun run version:check                     # package / notes / changelog / README
 
 ## ドキュメント索引
 
-| ドキュメント                                                                                    | 内容                                     |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| [docs/README.md](docs/README.md)                                                                | 全体索引                                 |
-| [docs/onboarding.md](docs/onboarding.md)                                                        | 初日チェックリスト                       |
-| [docs/architecture.md](docs/architecture.md)                                                    | 層構造・データフロー                     |
-| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)                                                    | 機能追加フロー (辞書→Desktop→domain→BFF) |
-| [docs/development.md](docs/development.md)                                                      | 開発コマンド・環境変数                   |
-| [docs/protocol/dictionary.md](docs/protocol/dictionary.md)                                      | RPC 辞書・Desktop 検証表                 |
-| [docs/tools/find-native-symbol.md](docs/tools/find-native-symbol.md)                            | Desktop 内シンボル検索                   |
-| [packages/protocol/src/dictionary/rpcMap.ts](Vyline/packages/protocol/src/dictionary/rpcMap.ts) | RPC_DICTIONARY (検索ツール)              |
-| [packages/protocol/README.md](Vyline/packages/protocol/README.md)                               | Vyline パッケージ                        |
-| [docs/analysis/README.md](docs/analysis/README.md)                                              | 機能別解析メモ索引                       |
+| ドキュメント                                                                             | 内容                                     |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------- |
+| [docs/README.md](docs/README.md)                                                         | 全体索引                                 |
+| [docs/onboarding.md](docs/onboarding.md)                                                 | 初日チェックリスト                       |
+| [docs/architecture.md](docs/architecture.md)                                             | 層構造・データフロー                     |
+| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)                                             | 機能追加フロー (辞書→Desktop→domain→BFF) |
+| [docs/development.md](docs/development.md)                                               | 開発コマンド・環境変数                   |
+| [docs/protocol/dictionary.md](docs/protocol/dictionary.md)                               | RPC 辞書・Desktop 検証表                 |
+| [docs/tools/find-native-symbol.md](docs/tools/find-native-symbol.md)                     | Desktop 内シンボル検索                   |
+| [packages/protocol/src/dictionary/rpcMap.ts](packages/protocol/src/dictionary/rpcMap.ts) | RPC_DICTIONARY (検索ツール)              |
+| [packages/protocol/README.md](packages/protocol/README.md)                               | Vyline パッケージ                        |
+| [docs/analysis/README.md](docs/analysis/README.md)                                       | 機能別解析メモ索引                       |
 
 ## 編集哲学
 
 - **最大反復速度優先**: 編集→即反映→即検証。overengineering 禁止
-- **編集範囲**: `Vyline/` 以下のみ
+- **編集範囲**: `src/`・`packages/`・`cloudflare/`・`website/` 以下のみ
 - **BFF 層**: HTTP 入出力のみ → `service/lineService.ts` に委譲
-- **コード正本**: `backend/src/service/lineService.ts` と `apps/desktop/src/lib/store.ts`
+- **コード正本**: `src/backend/service/lineService.ts` と `src/desktop/src/lib/store.ts`
 - **新機能追加**: CONTRIBUTING.md のフローに従う (辞書→Desktop→domain→BFF)
 
 ## 作者クレジットについて

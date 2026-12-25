@@ -2,22 +2,28 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "bun": false,
   "ignoreBinaries": ["check", "fmt", "lychee"],
-  "ignore": ["Vyline/packages/protocol/**", "Vyline/cloudflare/**", "examples/**"],
+  "ignore": ["packages/protocol/**", "cloudflare/**"],
+  "paths": {
+    "@/*": ["src/desktop/src/*"],
+    "@vyline/types": ["src/types/index.ts"]
+  },
   "workspaces": {
     ".": {
       "entry": [
         "scripts/*.ts",
         "examples/**/*.ts",
-        "Vyline/website/*.js"
+        "website/*.{js,css}",
+        "src/backend/tools/*.ts",
+        "src/backend/**/*.fixture.ts",
+        "src/types/*.ts",
+        "src/desktop/src/{main.tsx,*.d.ts}",
+        "src/desktop/vite.config.ts",
+        "src/desktop/scripts/*.ts",
+        "src/desktop/e2e/**/*.ts",
+        "{src,website}/**/*.test.{ts,tsx}"
       ]
     },
-    "Vyline/backend": {
-      "entry": ["src/tools/*.ts", "src/**/*.test.ts", "src/**/*.fixture.ts"]
-    },
-    "Vyline/apps/desktop": {
-      "entry": ["scripts/*.ts", "e2e/**/*.ts", "src/**/*.test.{ts,tsx}"]
-    },
-    "Vyline/packages/*": {
+    "packages/*": {
       "entry": ["src/**/*.test.ts"]
     }
   }

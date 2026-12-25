@@ -37,21 +37,14 @@ await mkdir(webDir, { recursive: true });
 const iconsetDir = join(resourcesDir, "Vyline.iconset");
 await mkdir(iconsetDir, { recursive: true });
 run("bun", ["run", "build"]);
-await cp(join(root, "Vyline", "apps", "desktop", "dist"), webDir, { recursive: true });
+await cp(join(root, "src", "desktop", "dist"), webDir, { recursive: true });
 await cp(join(root, "openapi.yaml"), join(resourcesDir, "openapi.yaml"));
 await cp(join(root, "LICENSE"), join(resourcesDir, "LICENSE"));
 await cp(join(root, "logo", "LICENCE"), join(resourcesDir, "BRAND-LICENCE"));
 await cp(join(root, "scripts", "macos", "ja.lproj"), join(resourcesDir, "ja.lproj"), {
   recursive: true,
 });
-const fallbackProfile = join(
-  root,
-  "Vyline",
-  "packages",
-  "protocol",
-  "data",
-  "desktop-profile.fallback.json",
-);
+const fallbackProfile = join(root, "packages", "protocol", "data", "desktop-profile.fallback.json");
 await mkdir(join(resourcesDir, "data"), { recursive: true });
 await cp(fallbackProfile, join(resourcesDir, "data", "desktop-profile.fallback.json"));
 
@@ -86,7 +79,7 @@ run("bun", [
   `--target=${target}`,
   "--outfile",
   join(resourcesDir, "VylineBackend"),
-  join(root, "Vyline", "backend", "src", "index.ts"),
+  join(root, "src", "backend", "index.ts"),
 ]);
 run("xcrun", [
   "swiftc",

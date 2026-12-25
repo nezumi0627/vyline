@@ -20,6 +20,6 @@ The diagnostic events attached to GitHub issue #408 predate the reported restore
 
 ## UI implementation
 
-Place `ActionFeedback` from `apps/desktop/src/components/action-feedback.tsx` near the action control. It reserves a minimum height while empty, announces updates through `aria-live`, and wraps long messages.
+Place `ActionFeedback` from `src/desktop/src/components/action-feedback.tsx` near the action control. It reserves a minimum height while empty, announces updates through `aria-live`, and wraps long messages.
 
 For new user actions, verify success, failure, and connection-loss outcomes. Document intentional quiet catches near their call sites. Do not mechanically turn every `catch` into a user notification.

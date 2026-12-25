@@ -10,7 +10,7 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lineOpenApiSpec } from "../Vyline/backend/src/api/openapi.line.js";
+import { lineOpenApiSpec } from "../src/backend/api/openapi.line.js";
 
 const outDir = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), "..", "dist-api-docs");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");

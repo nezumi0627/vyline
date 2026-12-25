@@ -136,10 +136,10 @@ i32/i64: [zigzag varint]
 現在の Vyline はアカウント単位で認証情報を分離する。
 
 ```text
-Vyline/backend/data/accounts/<accountId>/
+data/accounts/<accountId>/
   credentials.json  # primary access token + session metadata
   protocol.json     # 旧 protocol storage。初回アクセス時に一度だけ protocol_kv へ移行する移行元で、もう書き込まない
-Vyline/backend/data/vyline.sqlite  # protocol_kv: refreshToken / expire / cert / qrCert / channel / E2EE 等
+data/vyline.sqlite  # protocol_kv: refreshToken / expire / cert / qrCert / channel / E2EE 等
 ```
 
 Windows の primary access token は DPAPI CurrentUser で保護する。
@@ -190,7 +190,7 @@ const refreshed = await loginWithStoredRefreshToken(init);
 - Desktop ヘッダー追従: `patchDesktopTransport` / `VylineUpdater`
 - ログイン RPC パッチ: `patchDesktopLogin`（DESKTOPWIN 時）
 - token refresh: `AuthService.tryRefreshToken()` / backend token watcher
-- 詳細: [packages/protocol/README.md](../Vyline/packages/protocol/README.md)
+- 詳細: [packages/protocol/README.md](../packages/protocol/README.md)
 
 ---
 
@@ -201,6 +201,6 @@ const refreshed = await loginWithStoredRefreshToken(init);
 - Vyline はログイン後に Desktop 抽出の E2EE 自己鍵一式を取り込み、サーバ公開鍵と照合する。
 - 公式 Desktop が復号できる過去メッセージは、同じ自己鍵（keychain）があれば Vyline でも復号できる。
 - それでも復号できない場合は「暗号化メッセージ（復号キーなし）」と表示する。
-- Desktop 鍵の取り込み: `Vyline/backend/data/desktop-e2ee-keys.json`（LINE.exe 稼働中にメモリ抽出）を置くと自動 import。
+- Desktop 鍵の取り込み: `data/desktop-e2ee-keys.json`（LINE.exe 稼働中にメモリ抽出）を置くと自動 import。
 - **送信**はサーバ上の最新 E2EE 公開鍵の秘密鍵が必須。無い／不一致だと `E2EE_UPDATE_SENDER_KEY` になる。
   その場合は旧鍵（履歴用）を残したまま新規 sender 鍵を登録して再送する。

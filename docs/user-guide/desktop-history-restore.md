@@ -21,6 +21,6 @@ LINE Desktopは暗号化したSQLiteデータベース（EDB）を使います�
 
 ## 関連実装
 
-- UI/API: `apps/desktop/src/components/settings-sections.tsx`, `apps/desktop/src/api/client.ts`, `backend/src/api/line.ts`
-- 取り込み・マージ: `backend/src/service/desktopMessagesRestore.ts`, `backend/src/service/desktopHistoryRestore.ts`, `backend/src/storage/chatStore.ts`
+- UI/API: `src/desktop/src/components/settings-sections.tsx`, `src/desktop/src/api/client.ts`, `src/backend/api/line.ts`
+- 取り込み・マージ: `src/backend/service/desktopMessagesRestore.ts`, `src/backend/service/desktopHistoryRestore.ts`, `src/backend/storage/chatStore.ts`
 - EDB/WALスナップショット: `packages/protocol/src/tools/decryptDesktopEdb.ts`

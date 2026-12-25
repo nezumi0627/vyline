@@ -14,7 +14,7 @@ E2EE レビュー（2026-12-21）の M2「復号済み平文の広範な永続�
 
 ### (a) 平文に依存している箇所
 
-すべて `Vyline/backend/src/storage/` 配下。対象 DB は単一ファイル
+すべて `src/backend/storage/` 配下。対象 DB は単一ファイル
 `vyline.sqlite`（`sqlite.ts`、`VYLINE_SQLITE_PATH` で変更可）。
 
 | 箇所 | ファイル・行 | 内容 |
@@ -101,7 +101,7 @@ PR #538 までの対応で、message-log・旧 JSON・ダンプ・パーミッ�
 
 PR #537（`fix/e2ee-encrypted-storage`、執筆時点で open の draft PR）は、
 保存鍵・トークン暗号化のために次の基盤を導入する
-（`Vyline/backend/src/storage/storageKey.ts`）：
+（`src/backend/storage/storageKey.ts`）：
 
 - 32 バイトのランダムなストレージ暗号化鍵（SEK）。AES-256-GCM、
   値ごとの envelope は `enc:v1:<base64(iv[12] || ciphertext || tag[16])>`、

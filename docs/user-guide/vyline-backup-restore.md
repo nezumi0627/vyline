@@ -2,7 +2,7 @@
 
 最終更新: 2026-11-23
 
-VylineBackup は、指定アカウントの chatdb と保存済みメディア参照を JSON スナップショットとして保存します。認証情報や E2EE 秘密鍵は含みません。保存先は `VYLINE_BACKUP_DIR`（未指定時は `backend/data/backups`）です。
+VylineBackup は、指定アカウントの chatdb と保存済みメディア参照を JSON スナップショットとして保存します。認証情報や E2EE 秘密鍵は含みません。保存先は `VYLINE_BACKUP_DIR`（未指定時は `data/backups`）です。
 
 ## 保持するデータ
 

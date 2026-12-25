@@ -4,46 +4,32 @@
   "workspaces": {
     "": {
       "name": "vyline",
-      "devDependencies": {
-        "@types/bun": "^1.5.0",
-      },
-    },
-    "Vyline/apps/desktop": {
-      "name": "@vyline/desktop",
-      "version": "1.2.4",
-      "dependencies": {
-        "@vyline-dev/themes": "workspace:*",
-        "@vyline/types": "workspace:*",
-        "qrcode.react": "^4.2.0",
-        "react": "^19.1.0",
-        "react-dom": "^19.1.0",
-        "tailwind-merge": "^3.6.0",
-        "zustand": "^5.0.4",
-      },
-      "devDependencies": {
-        "@playwright/test": "^1.55.0",
-        "@tailwindcss/vite": "^4.3.5",
-        "@types/react": "^19.1.4",
-        "@types/react-dom": "^19.1.2",
-        "@vitejs/plugin-react": "^6.3.1",
-        "tailwindcss": "^4.3.5",
-        "vite": "^8.4.5",
-      },
-    },
-    "Vyline/backend": {
-      "name": "@vyline/backend",
-      "version": "0.1.0",
       "dependencies": {
         "@modelcontextprotocol/server": "^2.4.0",
         "@vyline-dev/plugin-sdk": "workspace:*",
         "@vyline-dev/protocol": "workspace:*",
-        "@vyline/types": "workspace:*",
         "fflate": "^0.8.3",
         "hono": "^5.0.0",
         "zod": "^4.2.0",
       },
+      "devDependencies": {
+        "@playwright/test": "^1.55.0",
+        "@tailwindcss/vite": "^4.3.5",
+        "@types/bun": "^1.5.0",
+        "@types/react": "^19.1.4",
+        "@types/react-dom": "^19.1.2",
+        "@vitejs/plugin-react": "^6.3.1",
+        "@vyline-dev/themes": "workspace:*",
+        "qrcode.react": "^4.2.0",
+        "react": "^19.1.0",
+        "react-dom": "^19.1.0",
+        "tailwind-merge": "^3.6.0",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.5",
+        "zustand": "^5.0.4",
+      },
     },
-    "Vyline/packages/cli": {
+    "packages/cli": {
       "name": "@vyline-dev/cli",
       "version": "0.1.0",
       "bin": {
@@ -51,11 +37,11 @@
         "vyline": "src/index.ts",
       },
     },
-    "Vyline/packages/plugin-sdk": {
+    "packages/plugin-sdk": {
       "name": "@vyline-dev/plugin-sdk",
       "version": "1.0.0",
     },
-    "Vyline/packages/protocol": {
+    "packages/protocol": {
       "name": "@vyline-dev/protocol",
       "version": "0.1.0",
       "dependencies": {
@@ -66,12 +52,8 @@
         "@types/node": "^26.0.0",
       },
     },
-    "Vyline/packages/themes": {
+    "packages/themes": {
       "name": "@vyline-dev/themes",
-      "version": "0.1.0",
-    },
-    "Vyline/packages/types": {
-      "name": "@vyline/types",
       "version": "0.1.0",
     },
   },
@@ -168,19 +150,13 @@
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.3.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw=="],
 
-    "@vyline-dev/cli": ["@vyline-dev/cli@workspace:Vyline/packages/cli"],
+    "@vyline-dev/cli": ["@vyline-dev/cli@workspace:packages/cli"],
 
-    "@vyline-dev/plugin-sdk": ["@vyline-dev/plugin-sdk@workspace:Vyline/packages/plugin-sdk"],
+    "@vyline-dev/plugin-sdk": ["@vyline-dev/plugin-sdk@workspace:packages/plugin-sdk"],
 
-    "@vyline-dev/protocol": ["@vyline-dev/protocol@workspace:Vyline/packages/protocol"],
+    "@vyline-dev/protocol": ["@vyline-dev/protocol@workspace:packages/protocol"],
 
-    "@vyline-dev/themes": ["@vyline-dev/themes@workspace:Vyline/packages/themes"],
-
-    "@vyline/backend": ["@vyline/backend@workspace:Vyline/backend"],
-
-    "@vyline/desktop": ["@vyline/desktop@workspace:Vyline/apps/desktop"],
-
-    "@vyline/types": ["@vyline/types@workspace:Vyline/packages/types"],
+    "@vyline-dev/themes": ["@vyline-dev/themes@workspace:packages/themes"],
 
     "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 

@@ -77,4 +77,4 @@ Public API (/v1) を使う場合は `Authorization: Bearer vyl_...` ヘッダー
   （キャッシュ付き）。base64 で受けないこと
 - **アカウントスコープを明示**: すべてのエンドポイントは accountId ごとに分離。
   マルチアカウントでは切り替え時に state を初期化する
-- **UI は Telegram 風に**: 公式フロントエンド（`apps/desktop`）が実装の参考になります
+- **UI は Telegram 風に**: 公式フロントエンド（`src/desktop`）が実装の参考になります

@@ -24,12 +24,12 @@ export async function buildStandalone(
 ): Promise<void> {
   run("bun", ["run", "build"]);
   await mkdir(join(workDir, "data"), { recursive: true });
-  await cp(join(root, "Vyline", "apps", "desktop", "dist"), join(workDir, "web"), {
+  await cp(join(root, "src", "desktop", "dist"), join(workDir, "web"), {
     recursive: true,
   });
   await cp(join(root, "openapi.yaml"), join(workDir, "data", "openapi.yaml"));
   await cp(
-    join(root, "Vyline", "packages", "protocol", "data", "desktop-profile.fallback.json"),
+    join(root, "packages", "protocol", "data", "desktop-profile.fallback.json"),
     join(workDir, "data", "desktop-profile.fallback.json"),
   );
 
