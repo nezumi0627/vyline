@@ -5,6 +5,9 @@
 - フォルダの構成を変更し、`Vyline/` の中身を `src/` と `packages/` などに移動（#621）
   - ソースから動かしている人のデータは移しません。`Vyline/backend/data/` か `Vyline/backend/storage/` にファイルがあれば、そのまま使い続けます。`Vyline/` フォルダは消さないでください
   - `vyl register` をした人は、更新の後に `bun run vyl register` をもう 1 度実行してください（[ほかに作業が要る場合](docs/user-guide/update.md#vyline-フォルダがあった版から更新するとき)）
+- 画面のビルドと開発サーバーを、Vite から Bun に変更（#621）
+  - 最初に読み込む CSS に Flex メッセージの分も入ります
+  - `bun run preview` は削除しました。ビルドした画面は `bun run build` の後に `bun run server` で確かめられます
 
 ### 削除
 

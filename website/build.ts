@@ -211,7 +211,7 @@ for (const section of ["docs", "wiki"]) {
           .join("")}</div></section>`,
     )
     .join("");
-  const map = `<section class="system-map" aria-labelledby="system-map-heading"><div class="section-heading"><h2 id="system-map-heading">コードの全体像</h2><a href="${urlFor("docs/architecture.md")}">構成を詳しく読む</a></div><div class="system-flow"><a href="${urlFor("docs/architecture.md")}#全体構成"><span>画面と操作</span><strong>React + Vite</strong><code>src/desktop</code></a><span class="system-connector">HTTP<br>↔</span><a href="${urlFor("docs/architecture.md")}#レイヤー責務"><span>API とデータ管理</span><strong>Hono + Bun</strong><code>src/backend</code></a><span class="system-connector">RPC<br>↔</span><a href="${urlFor("docs/architecture.md")}#protocol-直接-import"><span>LINE との通信</span><strong>@vyline-dev/protocol</strong><code>packages/protocol</code></a></div><p>画面からAPI、プロトコルへ。各レイヤーの役割と接点を辿れます。</p></section>`;
+  const map = `<section class="system-map" aria-labelledby="system-map-heading"><div class="section-heading"><h2 id="system-map-heading">コードの全体像</h2><a href="${urlFor("docs/architecture.md")}">構成を詳しく読む</a></div><div class="system-flow"><a href="${urlFor("docs/architecture.md")}#全体構成"><span>画面と操作</span><strong>React</strong><code>src/desktop</code></a><span class="system-connector">HTTP<br>↔</span><a href="${urlFor("docs/architecture.md")}#レイヤー責務"><span>API とデータ管理</span><strong>Hono + Bun</strong><code>src/backend</code></a><span class="system-connector">RPC<br>↔</span><a href="${urlFor("docs/architecture.md")}#protocol-直接-import"><span>LINE との通信</span><strong>@vyline-dev/protocol</strong><code>packages/protocol</code></a></div><p>画面からAPI、プロトコルへ。各レイヤーの役割と接点を辿れます。</p></section>`;
   await page(
     `${section}/index.html`,
     shell(

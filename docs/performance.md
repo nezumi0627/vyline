@@ -67,26 +67,16 @@ TTL 超過または明示 refresh の場合だけ remote sync する。
 - 通常開発は `bun --watch` を使い、別 watcher を重ねない。
 - `--smol` はメモリ削減と引き換えに性能を落とすため既定値にはしない。
 - CPU 調査は `--cpu-prof` / `--cpu-prof-md`、メモリ調査は `--heap-prof` / `--heap-prof-md` を使う。
-- Bun / Vite の cache directory は常用で削除しない。削除すると依存再最適化コストを再度払う。
 
 ## 計測手順
 
-### Vite 起動
+### 開発サーバー
 
 ```powershell
 bun run dev:frontend
-bun run dev:frontend --force
 ```
 
-`ready in ... ms` を最低 3 回記録し、warm と `--force` を混ぜて比較しない。
-
-### transform のボトルネック
-
-```powershell
-bun run dev:frontend --debug transform
-```
-
-ページを開き、数十〜数百 ms かかる module を確認する。巨大 component が通常起動に不要なら dynamic import / `React.lazy()` を優先する。
+ページを開き、`Bundled page in ... ms` を最低 3 回記録する。巨大 component が通常起動に不要なら dynamic import / `React.lazy()` を優先する。
 
 ### production bundle
 
@@ -119,7 +109,6 @@ profiler 自体にオーバーヘッドがあるため通常開発では有効�
 - polling / timer を追加する前に既存 scheduler に統合できないか確認する。
 - cache は上限または失効条件を持たせる。
 - `React.memo` / `useMemo` は profiler で再 render が原因と確認できた場所だけに使う。
-- `server.warmup` は広い glob を指定しない。起動時間と初回表示の両方を再計測し、明確に改善した場合だけ採用する。
 - 速度改善が計測ノイズ内ならコードを増やさない。
 
 ## 現在の判断

@@ -12,7 +12,7 @@
       "internalConsoleOptions": "neverOpen"
     },
     {
-      "name": "Vyline: Frontend (Vite)",
+      "name": "Vyline: Frontend (Bun)",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "bun",
@@ -25,7 +25,7 @@
   "compounds": [
     {
       "name": "Vyline: Full Dev",
-      "configurations": ["Vyline: Backend (Bun)", "Vyline: Frontend (Vite)"]
+      "configurations": ["Vyline: Backend (Bun)", "Vyline: Frontend (Bun)"]
     }
   ]
 }

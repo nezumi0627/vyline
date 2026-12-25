@@ -20,8 +20,8 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
 
 export function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
-  // Dev (Vite HMR) では古いキャッシュが残ると混乱するので登録しない。
-  if (import.meta.hot) return;
+  // 開発サーバーでは古いキャッシュが残ると混乱するので登録しない。
+  if (process.env.NODE_ENV !== "production") return;
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register("/sw.js").catch(() => {
       // 登録失敗は致命的ではない（通常の Web アプリとして動き続ける）。

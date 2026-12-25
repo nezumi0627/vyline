@@ -3,6 +3,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { startDevServer } from "./record-dev-server.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
 const outputDir = join(root, "recordings");
@@ -45,20 +46,17 @@ async function waitForServer(url: string): Promise<void> {
     try {
       if ((await fetch(url)).ok) return;
     } catch {
-      // Vite is still starting.
+      // The dev server is still starting.
     }
     await Bun.sleep(250);
   }
-  throw new Error(`Vite did not start at ${url}`);
+  throw new Error(`The dev server did not start at ${url}`);
 }
 
 async function main() {
   await mkdir(outputDir, { recursive: true });
   await Bun.write(srtPath, makeSrt());
-  const server = Bun.spawn(
-    ["bun", "../../node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(port)],
-    { cwd: join(root, "src", "desktop"), stdout: "ignore", stderr: "inherit" },
-  );
+  const server = startDevServer(port);
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
     browser = await chromium.launch({ headless: true });

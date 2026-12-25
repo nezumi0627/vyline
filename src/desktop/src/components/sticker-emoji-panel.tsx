@@ -111,7 +111,9 @@ export function StickerEmojiPanel({
   // デモ判定は開発時のみ有効にする。本番では /pr-demo が /* (VylineApp) に
   // 落ちるため、URL だけを見ると実チャットでサンプルカタログが有効になってしまう。
   const demoMode =
-    import.meta.env.DEV && typeof window !== "undefined" && window.location.pathname === "/pr-demo";
+    process.env.NODE_ENV !== "production" &&
+    typeof window !== "undefined" &&
+    window.location.pathname === "/pr-demo";
   const [tab, setTab] = useState<Tab>("sticker");
   const [favorites, setFavorites] = useState<StickerFavorite[]>(() =>
     accountId && !demoMode ? loadStickerFavorites(accountId) : [],
