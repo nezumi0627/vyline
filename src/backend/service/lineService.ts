@@ -59,6 +59,7 @@ export {
   reconcileChatUnreadWithLocalRead,
   fetchBootstrap,
   fetchChats,
+  fetchBuddyChatBar,
 } from "./lineService/chats.js";
 export { fetchMessagesSince, fetchMessages } from "./lineService/messages.js";
 export { pollTalkEvents, runAccountIndex } from "./lineService/sync.js";

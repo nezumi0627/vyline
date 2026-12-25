@@ -6,7 +6,7 @@ import { InternalError } from "./utils/error.js";
 import { type Continuable, continueRequest } from "./utils/continue.js";
 export type { Continuable, Device, DeviceDetails, Log };
 export { continueRequest, InternalError };
-import { AuthService, CallService, ChannelService, LiffService, RelationService, ShopService, SquareLiveTalkService, SquareService, TalkService } from "../service/mod.js";
+import { AuthService, BuddyService, CallService, ChannelService, LiffService, RelationService, ShopService, SquareLiveTalkService, SquareService, TalkService } from "../service/mod.js";
 import { Login } from "../login/mod.js";
 import { Thrift } from "../thrift/mod.js";
 import { RequestClient } from "../request/mod.js";
@@ -98,6 +98,7 @@ export declare class BaseClient extends TypedEventEmitter<ClientEvents> {
     readonly push: ConnManager;
     readonly channelTokens: ChannelTokenManager;
     readonly auth: AuthService;
+    readonly buddy: BuddyService;
     readonly call: CallService;
     readonly channel: ChannelService;
     readonly liff: LiffService;
