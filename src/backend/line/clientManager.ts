@@ -25,7 +25,6 @@ import {
   hasSavedSession,
   storagePathForAccount,
   loadTokens,
-  deleteToken,
   deleteAccountProtocolData,
   waitForCredentialMutations,
   credentialDeletionGenerationFor,
@@ -49,16 +48,33 @@ import {
   clearE2EEKeyEvents,
   type E2EEKeyEventEmitter,
 } from "./e2eeKeyEvents.js";
+import { extractLineErrorDetails, isLineSessionInvalidError } from "./sessionErrors.js";
 
 const log = childLogger("clientManager");
 const TOKEN_REFRESH_CHECK_INTERVAL_MS = 60 * 1000;
 const TOKEN_REFRESH_RETRY_BACKOFF_MS = 5 * 60 * 1000;
 const DEFAULT_TOKEN_REFRESH_LEAD_SEC = 7 * 24 * 60 * 60;
+const ANDROIDSECONDARY_TOKEN_REFRESH_LEAD_SEC = 30 * 60;
 const MIN_TOKEN_REFRESH_LEAD_SEC = 5 * 60;
 const MAX_TOKEN_REFRESH_LEAD_SEC = 30 * 24 * 60 * 60;
+const SESSION_READY_RETRY_DELAYS_MS = [0, 250, 750] as const;
 
-async function tokenRefreshLeadSeconds(accountId: string): Promise<number> {
+async function tokenRefreshLeadSeconds(accountId: string, deviceMode?: string): Promise<number> {
+  if (
+    String(deviceMode ?? "")
+      .trim()
+      .toUpperCase() === "ANDROIDSECONDARY"
+  ) {
+    return ANDROIDSECONDARY_TOKEN_REFRESH_LEAD_SEC;
+  }
   const entry = await getToken(accountId);
+  if (
+    String(entry?.deviceMode ?? "")
+      .trim()
+      .toUpperCase() === "ANDROIDSECONDARY"
+  ) {
+    return ANDROIDSECONDARY_TOKEN_REFRESH_LEAD_SEC;
+  }
   if (!entry?.mid) return DEFAULT_TOKEN_REFRESH_LEAD_SEC;
   const configured = (await loadAccountSettings(entry.mid)).auth.tokenRefreshLeadSeconds;
   if (!Number.isFinite(configured)) return DEFAULT_TOKEN_REFRESH_LEAD_SEC;
@@ -481,7 +497,11 @@ function startFetchOpsLoop(client: VylineClient, accountId: string): void {
         });
         errorStreak = 0;
       } catch (err) {
-        if (abort.signal.aborted) break;
+        if (abort.signal.aborted || clients.get(accountId)?.client !== client) break;
+        if (isLineSessionInvalidError(err)) {
+          await markSessionReauthRequired(accountId, err);
+          break;
+        }
         const msg = err instanceof Error ? err.message : String(err);
         const isTimeout =
           err instanceof Error &&
@@ -514,6 +534,10 @@ export function stopFetchOpsLoop(accountId: string): void {
 }
 
 function watchAuthToken(client: VylineClient, accountId: string): void {
+  const previousCleanup = tokenWatchCleanups.get(accountId);
+  if (previousCleanup) previousCleanup();
+  tokenWatchCleanups.delete(accountId);
+
   // このログイン時点の削除世代を記録する。persist が遅れて走ったとき、
   // その後に削除が入っていれば保存をスキップする（下記 persist 参照）。
   const deletionGenerationAtWatch = credentialDeletionGenerationFor(accountId);
@@ -551,7 +575,8 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
     );
   });
 
-  const persist = async (reason: string) => {
+  const persist = async (reason: string, tokenOverride?: string) => {
+    if (clients.get(accountId)?.client !== client) return;
     // ログイン後にセッションが削除された場合、遅れて届いた enrich /
     // リフレッシュの保存が削除済みセッションを復活させないようにする。
     // 復活は removeClient のワイプ判定も狂わせる。
@@ -559,7 +584,7 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
       log.debug({ accountId, reason }, "session deleted after login; skipping persist");
       return;
     }
-    const token = client.authToken ?? client.base.authToken;
+    const token = tokenOverride ?? client.base.authToken ?? client.authToken;
     const profile = client.base.profile;
     const meta: {
       mid?: string;
@@ -590,6 +615,7 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
   void client.base.talk
     .getProfile()
     .then(async (profile) => {
+      if (clients.get(accountId)?.client !== client) return;
       client.base.profile = profile;
       const meta: {
         mid?: string;
@@ -604,6 +630,7 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
         (profile as { pictureStatus?: string }).pictureStatus;
       if (pic) meta.picturePath = String(pic);
       if (profile.statusMessage) meta.statusMessage = String(profile.statusMessage);
+      if (credentialDeletionGenerationFor(accountId) !== deletionGenerationAtWatch) return;
       await updateSessionMeta(accountId, meta);
       await persist("profile");
     })
@@ -611,44 +638,120 @@ function watchAuthToken(client: VylineClient, accountId: string): void {
       log.debug({ accountId, err }, "profile enrich for session skipped");
     });
 
-  let lastToken = String(client.authToken ?? client.base.authToken ?? "");
+  let lastToken = String(client.base.authToken ?? client.authToken ?? "");
+  const onTokenUpdate = (nextToken: string) => {
+    if (clients.get(accountId)?.client !== client) return;
+    if (!nextToken || nextToken === lastToken) return;
+    lastToken = nextToken;
+    void persist("token-refresh", nextToken);
+  };
+  client.base.on("update:authtoken", onTokenUpdate);
+
+  let proactiveRefreshInflight = false;
   let refreshRetryAfter = 0;
-  const interval = setInterval(async () => {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const refreshLeadSec = await tokenRefreshLeadSeconds(accountId);
-    const expire = await client.base.storage.get("expire");
-    const refreshToken = await client.base.storage.get("refreshToken");
-    const shouldRefresh =
-      typeof refreshToken === "string" &&
-      refreshToken.length > 0 &&
-      typeof expire === "number" &&
-      expire <= nowSec + refreshLeadSec;
-
-    if (shouldRefresh && Date.now() >= refreshRetryAfter) {
-      try {
-        await client.base.auth.tryRefreshToken();
-        refreshRetryAfter = 0;
-        await persist("proactive-token-refresh");
-        log.info({ accountId }, "access token refreshed before expiry");
-      } catch (err) {
-        refreshRetryAfter = Date.now() + TOKEN_REFRESH_RETRY_BACKOFF_MS;
-        log.warn({ accountId, err }, "proactive token refresh failed; retry scheduled");
+  let lastRefreshedExpire: number | null = null;
+  const maybeProactiveRefresh = async (): Promise<void> => {
+    if (proactiveRefreshInflight) return;
+    if (Date.now() < refreshRetryAfter) return;
+    if (clients.get(accountId)?.client !== client) return;
+    proactiveRefreshInflight = true;
+    try {
+      const refreshToken = await client.base.storage.get("refreshToken");
+      if (typeof refreshToken !== "string" || !refreshToken) return;
+      const rawExpire = await client.base.storage.get("expire");
+      if (typeof rawExpire !== "number" && typeof rawExpire !== "string") return;
+      const expireSec = typeof rawExpire === "number" ? rawExpire : Number(rawExpire);
+      if (!Number.isFinite(expireSec) || expireSec <= 0) return;
+      if (lastRefreshedExpire === expireSec) return;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const refreshLeadSec = await tokenRefreshLeadSeconds(accountId, String(client.base.device));
+      if (nowSec + refreshLeadSec < expireSec) return;
+      log.info(
+        { accountId, remainingSec: Math.max(0, expireSec - nowSec) },
+        "proactively refreshing V3 access token before expiry",
+      );
+      await client.base.auth.tryRefreshToken();
+      refreshRetryAfter = 0;
+      const updatedRawExpire = await client.base.storage.get("expire");
+      const updatedExpireSec =
+        typeof updatedRawExpire === "number" ? updatedRawExpire : Number(updatedRawExpire);
+      if (Number.isFinite(updatedExpireSec) && updatedExpireSec > nowSec) {
+        lastRefreshedExpire = updatedExpireSec;
       }
+      const current = String(client.base.authToken ?? client.authToken ?? "");
+      if (current && current !== lastToken) {
+        lastToken = current;
+        await persist("proactive-token-refresh", current);
+      }
+    } catch (err) {
+      if (clients.get(accountId)?.client !== client) return;
+      if (isLineSessionInvalidError(err)) {
+        await markSessionReauthRequired(accountId, err);
+        return;
+      }
+      refreshRetryAfter = Date.now() + TOKEN_REFRESH_RETRY_BACKOFF_MS;
+      log.warn({ accountId, err }, "proactive V3 token refresh failed; retry scheduled");
+    } finally {
+      proactiveRefreshInflight = false;
     }
+  };
 
-    const current = String(client.authToken ?? client.base.authToken ?? "");
+  void maybeProactiveRefresh();
+
+  const interval = setInterval(() => {
+    const current = String(client.base.authToken ?? client.authToken ?? "");
     if (current && current !== lastToken) {
       lastToken = current;
-      void persist("token-refresh");
+      void persist("token-refresh", current);
     }
+    void maybeProactiveRefresh();
   }, TOKEN_REFRESH_CHECK_INTERVAL_MS);
-  // 再ログインで同じ accountId のウォッチャーが張り直されても古い interval を残さない。
-  const previous = tokenWatchIntervals.get(accountId);
-  if (previous) clearInterval(previous);
-  tokenWatchIntervals.set(accountId, interval);
+
+  // 再ログインで同じ accountId のウォッチャーが張り直されても古い interval / listener を残さない。
+  tokenWatchCleanups.set(accountId, () => {
+    clearInterval(interval);
+    (
+      client.base as unknown as {
+        off?: (event: string, listener: (token: string) => void) => void;
+      }
+    ).off?.("update:authtoken", onTokenUpdate);
+  });
 }
 
-const tokenWatchIntervals = new Map<string, ReturnType<typeof setInterval>>();
+const tokenWatchCleanups = new Map<string, () => void>();
+
+async function ensureOperationalSession(client: VylineClient, accountId: string): Promise<void> {
+  if (client.base.profile?.mid) return;
+  const loginProcess = (
+    client.base as unknown as { loginProcess?: { ready?: () => Promise<void> } }
+  ).loginProcess;
+  if (typeof loginProcess?.ready !== "function") return;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < SESSION_READY_RETRY_DELAYS_MS.length; attempt += 1) {
+    if (client.base.profile?.mid) return;
+    const delayMs = SESSION_READY_RETRY_DELAYS_MS[attempt]!;
+    if (delayMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+    }
+    try {
+      await loginProcess.ready();
+      if (client.base.profile?.mid) return;
+      lastError = new Error("profile unavailable after login readiness check");
+    } catch (error) {
+      if (isLineSessionInvalidError(error)) throw error;
+      lastError = error;
+      log.warn(
+        { accountId, attempt: attempt + 1, error },
+        "authenticated session not ready yet; retrying",
+      );
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`authenticated session not ready: ${accountId}`);
+}
 
 export async function loginWithEmail(
   accountId: string,
@@ -681,8 +784,6 @@ export async function loginWithEmail(
     loginInit(accountId),
   );
 
-  watchAuthToken(client, accountId);
-  void sessionHooks?.warmCache(accountId).catch(() => undefined);
   clients.set(accountId, {
     client,
     accountId,
@@ -692,6 +793,8 @@ export async function loginWithEmail(
     pincode: null,
     loggedInAt: Date.now(),
   });
+  watchAuthToken(client, accountId);
+  void sessionHooks?.warmCache(accountId).catch(() => undefined);
   log.info({ accountId }, "email login success");
   return client;
 }
@@ -784,7 +887,7 @@ async function loginWithTokenImpl(accountId: string): Promise<VylineClient> {
 
   const tokenState = await getProtocolTokenState(accountId);
   const nowSec = Math.floor(Date.now() / 1000);
-  const refreshLeadSec = await tokenRefreshLeadSeconds(accountId);
+  const refreshLeadSec = await tokenRefreshLeadSeconds(accountId, entry.deviceMode);
   const shouldRefreshBeforeRestore =
     tokenState.hasRefreshToken &&
     typeof tokenState.expire === "number" &&
@@ -795,16 +898,49 @@ async function loginWithTokenImpl(accountId: string): Promise<VylineClient> {
     "restoring saved LINE session via Vyline",
   );
 
-  const init = {
+  const makeInit = () => ({
     profile: getVylineProfile(),
     storage: new ProtocolSqliteStorage(accountId, entry.storageFile),
     ...(entry.deviceMode ? { deviceMode: entry.deviceMode } : {}),
-  };
-  const client = shouldRefreshBeforeRestore
-    ? await vylineLoginStoredRefreshToken(init)
-    : await vylineLoginToken(entry.authToken, init);
+  });
 
-  watchAuthToken(client, accountId);
+  let client: VylineClient;
+  if (shouldRefreshBeforeRestore) {
+    client = await vylineLoginStoredRefreshToken({
+      ...makeInit(),
+      authToken: entry.authToken,
+    });
+    await ensureOperationalSession(client, accountId);
+  } else {
+    let firstClient: VylineClient | undefined;
+    try {
+      firstClient = await vylineLoginToken(entry.authToken, makeInit());
+      await ensureOperationalSession(firstClient, accountId);
+      client = firstClient;
+    } catch (err) {
+      if (!isLineSessionInvalidError(err)) throw err;
+      if (firstClient) firstClient.base.disabled = true;
+      log.info(
+        { accountId, deviceMode: entry.deviceMode },
+        "stored authToken rejected; attempting stored refreshToken",
+      );
+      try {
+        const refreshed = await vylineLoginStoredRefreshToken({
+          ...makeInit(),
+          authToken: entry.authToken,
+        });
+        await ensureOperationalSession(refreshed, accountId);
+        client = refreshed;
+      } catch (refreshErr) {
+        const msg = refreshErr instanceof Error ? refreshErr.message : String(refreshErr);
+        if (msg.includes("refreshToken not found")) {
+          throw err;
+        }
+        throw refreshErr;
+      }
+    }
+  }
+
   clients.set(accountId, {
     client,
     accountId,
@@ -814,6 +950,7 @@ async function loginWithTokenImpl(accountId: string): Promise<VylineClient> {
     pincode: null,
     loggedInAt: Date.now(),
   });
+  watchAuthToken(client, accountId);
   void sessionHooks?.warmCache(accountId).catch(() => undefined);
   log.info({ accountId }, "token login success");
   return client;
@@ -850,7 +987,6 @@ export async function loginWithAuthToken(
     ...(deviceMode ? { deviceMode } : {}),
   });
 
-  watchAuthToken(client, accountId);
   clients.set(accountId, {
     client,
     accountId,
@@ -860,6 +996,7 @@ export async function loginWithAuthToken(
     pincode: null,
     loggedInAt: Date.now(),
   });
+  watchAuthToken(client, accountId);
   void sessionHooks?.warmCache(accountId).catch(() => undefined);
   log.info({ accountId }, "authToken login success");
   return client;
@@ -930,26 +1067,11 @@ async function restoreAllSessionsImpl(): Promise<void> {
             { event: "session-restore-failed", accountId: id },
           ).catch(() => undefined);
         }
-        const expiredDevice = msg.includes("NOT_AUTHORIZED_DEVICE") && msg.includes("EXPIRED");
-        if (expiredDevice) {
-          await removeClient(id);
-          await updateSessionMeta(id, { reauthRequired: true });
-          log.warn({ accountId: id }, "saved session expired; reauthentication required");
+        if (isLineSessionInvalidError(err)) {
+          await markSessionReauthRequired(id, err);
           return;
         }
-        const authFailed =
-          msg.includes("AUTHENTICATION_FAILED") ||
-          msg.includes("Authentication Failed") ||
-          msg.includes("status=403") ||
-          msg.includes("V3_TOKEN_CLIENT_LOGGED_OUT") ||
-          msg.includes("logged out");
-        if (authFailed) {
-          await deleteToken(id);
-          await removeClient(id);
-          log.warn({ accountId: id }, "cleared invalid saved token");
-        } else {
-          log.warn({ accountId: id, err }, "failed to restore session");
-        }
+        log.warn({ accountId: id, err }, "failed to restore session");
       }
     }),
   );
@@ -1098,6 +1220,24 @@ export function getLoggedInAt(accountId: string): number | null {
   return clients.get(accountId)?.loggedInAt ?? null;
 }
 
+export async function markSessionReauthRequired(accountId: string, err?: unknown): Promise<void> {
+  await removeClient(accountId);
+  try {
+    await updateSessionMeta(accountId, { reauthRequired: true });
+  } catch (metaErr) {
+    log.warn({ accountId, err: metaErr }, "failed to mark session reauthRequired");
+  }
+  const details = err ? extractLineErrorDetails(err) : null;
+  log.warn(
+    {
+      accountId,
+      code: details?.code || undefined,
+      reason: details?.reason || undefined,
+    },
+    "LINE session invalidated; reauthentication required",
+  );
+}
+
 export async function removeClient(accountId: string): Promise<void> {
   const listenerStartTimer = opsListenerStartTimers.get(accountId);
   if (listenerStartTimer) {
@@ -1111,10 +1251,10 @@ export async function removeClient(accountId: string): Promise<void> {
   await endManagedCallsForAccount(accountId).catch((err) => {
     log.warn({ accountId, err }, "account calls could not be ended during client removal");
   });
-  const tokenWatch = tokenWatchIntervals.get(accountId);
-  if (tokenWatch) {
-    clearInterval(tokenWatch);
-    tokenWatchIntervals.delete(accountId);
+  const cleanupTokenWatch = tokenWatchCleanups.get(accountId);
+  if (cleanupTokenWatch) {
+    cleanupTokenWatch();
+    tokenWatchCleanups.delete(accountId);
   }
   clients.delete(accountId);
   contentClients.delete(accountId);
