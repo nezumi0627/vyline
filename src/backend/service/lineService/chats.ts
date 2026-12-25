@@ -8,4 +8,6 @@
  */
 
 export { boxMeta, reconcileChatUnreadWithLocalRead } from "./chats/helpers.js";
+export { fetchBuddyChatBar } from "./chats/chatbar.js";
+export type { BuddyChatBarResult } from "./chats/chatbar.js";
 export { fetchBootstrap, fetchChats } from "./chats/fetch.js";

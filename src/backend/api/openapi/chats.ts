@@ -124,6 +124,19 @@ export const chatsRoutes: Array<[string, Method, OpSpec]> = [
     },
   ],
   [
+    "/api/line/{accountId}/chats/{chatMid}/chatbar",
+    "get",
+    {
+      op: "getBuddyChatBar",
+      summary: "公式アカウントのチャットバー（リッチメニュー）取得",
+      description:
+        "LINE: BuddyService.getBuddyChatBarV2（前段に getBuddyDetailWithPersonal で richMenuId を取得）。取得失敗時は chatBar を null で返すベストエフォート",
+      tags: ["chats"],
+      params: [acc, chatMid],
+      responses: { "200": jsonRes("チャットバー情報") },
+    },
+  ],
+  [
     "/api/line/{accountId}/chats/{chatMid}/leave",
     "post",
     {

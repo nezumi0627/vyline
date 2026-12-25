@@ -54,6 +54,18 @@ export class BuddyService implements BaseService {
     );
   }
 
+  async getBuddyChatBarV2(
+    ...param: Parameters<typeof LINEStruct.getBuddyChatBarV2_args>
+  ): Promise<LINETypes.getBuddyChatBarV2_result["success"]> {
+    return await this.client.request.request(
+      LINEStruct.getBuddyChatBarV2_args(...param),
+      "getBuddyChatBarV2",
+      this.protocolType,
+      true,
+      this.requestPath,
+    );
+  }
+
   async getBuddyDetail(
     ...param: Parameters<typeof LINEStruct.getBuddyDetail_args>
   ): Promise<LINETypes.getBuddyDetail_result["success"]> {

@@ -26,6 +26,8 @@ import {
   verifyFriendBlockStatus,
   createGroupChat,
   inviteToGroupChat,
+  fetchBuddyChatBar,
+  requireClient,
 } from "../../service/lineService.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
@@ -45,6 +47,22 @@ lineRouter.patch("/:accountId/chats/:chatMid", async (c) => {
   try {
     await updateChatName(accountId, chatMid, body.name.trim());
     return c.json({ ok: true });
+  } catch (err) {
+    return handleError(err, c);
+  }
+});
+
+// ─── GET /line/:accountId/chats/:chatMid/chatbar ────
+// 公式アカウントのチャットバー（リッチメニュー）取得。
+// chatMid は直接トークの相手 MID（公式アカウントの buddyMid）。
+// 取得失敗時は chatBar: null を返すベストエフォート（トーク自体は開ける）。
+
+lineRouter.get("/:accountId/chats/:chatMid/chatbar", async (c) => {
+  const { accountId, chatMid } = c.req.param();
+  try {
+    const client = requireClient(accountId);
+    const result = await fetchBuddyChatBar(client, chatMid);
+    return c.json({ ok: true, ...result });
   } catch (err) {
     return handleError(err, c);
   }
