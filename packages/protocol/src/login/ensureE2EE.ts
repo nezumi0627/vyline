@@ -16,6 +16,7 @@
 import { join } from "node:path";
 import type { BaseClient } from "@vyline-dev/protocol/stack/base";
 import type { Client } from "@vyline-dev/protocol/stack";
+import { invalidateSelfKeyCache } from "../e2ee/letterSealing.js";
 import { createKeyPair, verifyE2EEKeyPair } from "../e2ee/primitives.js";
 import {
   defaultDesktopE2EEKeysPath,
@@ -43,7 +44,14 @@ function keyIdOf(key: { keyId?: number; 2?: number }): number {
 function keyDataOf(key: { keyData?: string | Uint8Array; 4?: string | Uint8Array }): Buffer {
   const data = key.keyData ?? key[4];
   if (data == null) return Buffer.alloc(0);
-  return typeof data === "string" ? Buffer.from(data) : Buffer.from(data);
+  if (typeof data === "string") {
+    const utf8 = Buffer.from(data, "utf8");
+    if (utf8.length === 32) return utf8;
+    const b64 = Buffer.from(data, "base64");
+    if (b64.length === 32) return b64;
+    return utf8;
+  }
+  return Buffer.from(data);
 }
 
 export interface E2EEIdentityStatus {
@@ -71,11 +79,13 @@ function resolveDesktopKeysPath(desktopKeysPath?: string): string {
 
 async function registerFreshSenderKey(base: BaseClient, mid: string): Promise<LocalKey> {
   const { privKey, pubKey } = createKeyPair();
+  const pubBuf = Buffer.from(pubKey);
   const registered = await base.talk.registerE2EEPublicKey({
     publicKey: {
       version: 1,
       keyId: 0,
-      keyData: pubKey.toString("base64"),
+      // Thrift field 4 (keyData) は 32B 生バイナリ。Buffer を渡して writeBinary させる。
+      keyData: pubBuf as unknown as string,
       createdTime: Date.now(),
     },
   });
@@ -83,11 +93,12 @@ async function registerFreshSenderKey(base: BaseClient, mid: string): Promise<Lo
   const keyData: LocalKey = {
     keyId,
     privKey: Buffer.from(privKey).toString("base64"),
-    pubKey: pubKey.toString("base64"),
+    pubKey: pubBuf.toString("base64"),
     e2eeVersion: 1,
   };
   await base.storage.set(`e2eeKeys:${keyId}`, JSON.stringify(keyData));
   await base.storage.set(`e2eeKeys:${mid}`, JSON.stringify(keyData));
+  invalidateSelfKeyCache(base);
   base.log("vyline:e2ee", { phase: "fresh-sender-key", keyId });
   return keyData;
 }
@@ -128,6 +139,7 @@ export async function ensureValidE2EEIdentity(
   if (dump) {
     const result = await importDesktopE2EEKeys(base, dump);
     imported = result.imported;
+    if (imported > 0) invalidateSelfKeyCache(base);
     base.log("vyline:e2ee", {
       phase: "desktop-import-done",
       path: dumpPath,
@@ -165,6 +177,7 @@ export async function ensureValidE2EEIdentity(
           localPub: String(local.pubKey).slice(0, 24),
           serverPub: serverPub.toString("base64").slice(0, 24),
         });
+        invalidateSelfKeyCache(base, keyId);
         continue;
       }
       const normalized: LocalKey = {
@@ -174,6 +187,7 @@ export async function ensureValidE2EEIdentity(
         e2eeVersion: local.e2eeVersion ?? 1,
       };
       await base.storage.set(`e2eeKeys:${keyId}`, JSON.stringify(normalized));
+      invalidateSelfKeyCache(base, keyId);
       matched.push(normalized);
     } catch {
       /* ignore corrupt */

@@ -12,6 +12,7 @@ import {
   recreateE2EEGroupKey,
   decryptLetterSealingMessage,
   invalidatePeerPubCache,
+  invalidateSelfKeyCache,
   acceptPeerKeyChange,
   getPeerKeyChange,
   getPeerKeyPin,
@@ -46,8 +47,12 @@ export const groupKeyWarmFailed = new KeyedSet();
 /** warm 進行中。同時呼び出しの重複を防ぐ */
 const groupKeyWarmInflight = new InflightCache<void>();
 
-/** DM 公開鍵キャッシュ掃除を msg ごとに繰り返さない */
-const dmPubKeyCleared = new KeyedSet();
+/** DM 公開鍵キャッシュ掃除を短時間に繰り返さない（相手鍵ローテーション後の再クリアを許可） */
+const DM_PUBKEY_CLEAR_COOLDOWN_MS = 60_000;
+export const dmPubKeyCleared = new TtlCache<true>({
+  ttlMs: DM_PUBKEY_CLEAR_COOLDOWN_MS,
+  maxSize: 512,
+});
 
 /**
  * フルリトライ（鍵キャッシュ掃除＋再取得＋再復号）まで失敗した鍵ペア。
@@ -339,6 +344,8 @@ export async function decryptE2EEMessageSafe(
     );
 
     try {
+      const selfKeyId = isSelf ? senderKeyId : receiverKeyId;
+      if (selfKeyId !== null) invalidateSelfKeyCache(client, selfKeyId);
       if (!isGroupLike) {
         const clearKey = e2eeChatCacheKey(accountId, chatMid);
         if (!dmPubKeyCleared.has(clearKey)) {
@@ -353,7 +360,7 @@ export async function decryptE2EEMessageSafe(
           if (peerMid.startsWith("u") && receiverKeyId !== null) {
             invalidatePeerPubCache(client, peerMid, receiverKeyId);
           }
-          dmPubKeyCleared.add(clearKey);
+          dmPubKeyCleared.set(clearKey, true);
         }
       } else {
         if (senderKeyId !== null) {
@@ -419,6 +426,7 @@ export async function ensureE2EEIdentityCached(
     return;
   }
   await ensureValidE2EEIdentity(client, opts);
+  if (opts?.force || opts?.forceNewSenderKey) invalidateSelfKeyCache(client);
   e2eeIdentityEnsuredAt.set(accountId, true);
 }
 
@@ -464,7 +472,14 @@ function serverKeyIdOf(entry: ServerPublicKeyEntry): number | null {
 function serverKeyDataOf(entry: ServerPublicKeyEntry): Buffer | null {
   const data = entry.keyData ?? entry[4];
   if (data == null) return null;
-  return typeof data === "string" ? Buffer.from(data) : Buffer.from(data);
+  if (typeof data === "string") {
+    const utf8 = Buffer.from(data, "utf8");
+    if (utf8.length === 32) return utf8;
+    const b64 = Buffer.from(data, "base64");
+    if (b64.length === 32) return b64;
+    return utf8;
+  }
+  return Buffer.from(data);
 }
 
 /**
@@ -593,18 +608,51 @@ export async function recheckSelfKeyForAccount(
   status: SelfKeyStatus;
 }> {
   const identity = await ensureValidE2EEIdentity(client, {});
+  invalidateSelfKeyCache(client);
   e2eeIdentityEnsuredAt.set(accountId, true);
   const status = await getSelfKeyStatusForAccount(client, accountId);
   return { identity, status };
 }
 
-function protocolErrorText(error: unknown): string {
+const E2EE_RECOVERY_CODES: Record<string, number> = {
+  NOT_FOUND: 5,
+  E2EE_UPDATE_SENDER_KEY: 83,
+  E2EE_RETRY_PLAIN: 98,
+  E2EE_RECREATE_GROUP_KEY: 99,
+};
+
+function findStructuredException(
+  value: unknown,
+  depth = 0,
+): { code?: unknown; reason?: unknown } | null {
+  if (!value || typeof value !== "object" || depth > 2) return null;
+  const obj = value as Record<string, unknown>;
+  if (
+    typeof obj.code === "string" ||
+    typeof obj.code === "number" ||
+    typeof obj.reason === "string"
+  ) {
+    return obj;
+  }
+  for (const key of Object.keys(obj)) {
+    const found = findStructuredException(obj[key], depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function protocolErrorText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (!error || typeof error !== "object") return message;
-  const data = (error as { data?: unknown }).data;
-  if (!data || typeof data !== "object") return message;
-  const fields = data as { code?: unknown; reason?: unknown };
-  const code = typeof fields.code === "string" ? fields.code : "";
+  const fields = findStructuredException((error as { data?: unknown }).data);
+  if (!fields) return message;
+  const rawCode = fields.code;
+  const namedCode = Object.entries(E2EE_RECOVERY_CODES).find(
+    ([name, num]) => rawCode === name || rawCode === num || rawCode === String(num),
+  )?.[0];
+  const code =
+    namedCode ??
+    (typeof rawCode === "string" ? rawCode : typeof rawCode === "number" ? String(rawCode) : "");
   const reason = typeof fields.reason === "string" ? fields.reason : "";
   return [message, code, reason].filter(Boolean).join(" ");
 }

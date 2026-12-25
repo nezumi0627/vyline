@@ -41,7 +41,7 @@ export { selfPubCacheKey, peerPubCacheKey } from "./pubCacheKeys.js";
 type AnyClient = Client | BaseClient;
 
 /** Desktop は起動時に鍵をメモリ常駐 — storage I/O を避けるプロセス内キャッシュ */
-const selfKeyMemByClient = new WeakMap<BaseClient, Map<number, SelfKeyData | null>>();
+const selfKeyMemByClient = new WeakMap<BaseClient, Map<number, SelfKeyData>>();
 const peerPubMemByClient = new WeakMap<BaseClient, Map<string, Buffer>>();
 /** E2EE 非対応 MID（公式アカウント等）を短時間キャッシュし、履歴 fetch のたびに negotiate を繰り返さない */
 const NO_E2EE_PEER_TTL_MS = Number(process.env.VYLINE_NO_E2EE_PEER_TTL_MS ?? 300_000);
@@ -143,6 +143,13 @@ function aesGcmDecrypt(message: Buffer, gcmKey: Buffer, nonce: Buffer, aad: Buff
 
 // ─── 自己鍵の解決 ────────────────────────────────────────────────
 
+export function invalidateSelfKeyCache(client: AnyClient, keyId?: number): void {
+  const mem = selfKeyMemByClient.get(asBase(client));
+  if (!mem) return;
+  if (keyId === undefined) mem.clear();
+  else mem.delete(keyId);
+}
+
 export async function getSelfKeyByKeyId(
   client: AnyClient,
   keyId: number,
@@ -153,16 +160,11 @@ export async function getSelfKeyByKeyId(
     mem = new Map();
     selfKeyMemByClient.set(base, mem);
   }
-  if (mem.has(keyId)) {
-    const hit = mem.get(keyId);
-    return hit ?? null;
-  }
+  const hit = mem.get(keyId);
+  if (hit) return hit;
 
   const raw = await base.storage.get(`e2eeKeys:${keyId}`);
-  if (!raw || typeof raw !== "string") {
-    mem.set(keyId, null);
-    return null;
-  }
+  if (!raw || typeof raw !== "string") return null;
   try {
     const parsed = JSON.parse(raw) as SelfKeyData;
     if (parsed?.privKey) {
@@ -173,7 +175,6 @@ export async function getSelfKeyByKeyId(
   } catch {
     /* ignore corrupt cache */
   }
-  mem.set(keyId, null);
   return null;
 }
 
@@ -264,12 +265,13 @@ async function resolvePeerPubKeyForUser(
       (pk as { keyData?: Uint8Array | Buffer | string })?.keyData ??
       (pk as { 4?: Uint8Array | Buffer | string })?.[4];
     if (keyData) {
-      const b64 =
-        typeof keyData === "string"
-          ? keyData
-          : Buffer.from(keyData as Uint8Array).toString("base64");
+      const buf =
+        publicKeyEntryKeyData({ keyData }) ??
+        (typeof keyData === "string"
+          ? Buffer.from(keyData, "base64")
+          : Buffer.from(keyData as Uint8Array));
+      const b64 = buf.toString("base64");
       await base.storage.set(scopedKey, b64);
-      const buf = Buffer.from(b64, "base64");
       rememberPeerPub(base, mid, keyId, buf);
       return buf;
     }

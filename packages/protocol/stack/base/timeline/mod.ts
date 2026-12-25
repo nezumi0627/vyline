@@ -6,6 +6,17 @@ import type { LooseType } from "@vyline-dev/protocol/loose-types";
 
 const CONTENT_GATEWAY = "legy-jp.line-apps.com";
 
+function markReissued<T>(value: T, reissued: boolean): T {
+  if (reissued && value && typeof value === "object") {
+    Object.defineProperty(value, "channelTokenReissued", {
+      value: true,
+      enumerable: false,
+      configurable: true,
+    });
+  }
+  return value;
+}
+
 export type TimelineResponse<T = LooseType> = {
   code: number;
   message: string;
@@ -20,8 +31,19 @@ export class Timeline {
     this.client = client;
   }
 
-  public async initTimeline() {
-    this.timelineToken = await this.client.channelTokens.get("1341209850", { approve: true });
+  public async initTimeline(forceReissue = false) {
+    if (!this.client.profile?.mid) {
+      const talk = this.client.talk as
+        | { getProfile?: () => Promise<typeof this.client.profile> }
+        | undefined;
+      if (typeof talk?.getProfile === "function") {
+        const profile = await talk.getProfile();
+        if (profile?.mid) this.client.profile = profile;
+      }
+    }
+    this.timelineToken = forceReissue
+      ? await this.client.channelTokens.reissue("1341209850", true)
+      : await this.client.channelTokens.get("1341209850", { approve: true });
     this.timelineHeaders = {
       "x-line-bdbtemplateversion": "v1",
       "x-lsr": "JP",
@@ -29,13 +51,54 @@ export class Timeline {
       "x-line-channeltoken": this.timelineToken,
       "accept-encoding": "gzip",
       "x-line-global-config": "discover.enable=true; follow.enable=true; reboot.phase=scenario",
-      "x-line-mid": this.client.profile!.mid,
+      "x-line-mid": this.client.profile?.mid,
       "x-line-access": this.client.authToken,
       "content-type": "application/json; charset=UTF-8",
       "x-line-application": this.client.request.systemType,
       "x-lal": "ja_JP",
       "x-lpv": "1",
     };
+  }
+
+  async #fetchJson(
+    url: string,
+    lhm: "GET" | "POST",
+    init: { method?: string; body?: BodyInit } = {},
+  ): Promise<TimelineResponse> {
+    if (!this.timelineToken) await this.initTimeline(false);
+    const invoke = () =>
+      this.client.fetch(url, {
+        ...init,
+        headers: {
+          ...this.timelineHeaders,
+          "x-lhm": lhm,
+        },
+      });
+    let reissued = false;
+    let res = await invoke();
+    if (res.status === 401 || res.headers.get("x-lc") === "401") {
+      await res.body?.cancel().catch(() => undefined);
+      reissued = true;
+      await this.initTimeline(true);
+      res = await invoke();
+    }
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      throw markReissued(new Error(`Timeline HTTP ${res.status}`), reissued);
+    }
+    let json = (await res.json()) as TimelineResponse;
+    const code = Number(json?.code);
+    if (!reissued && (code === 401 || code === 101002)) {
+      reissued = true;
+      await this.initTimeline(true);
+      res = await invoke();
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined);
+        throw markReissued(new Error(`Timeline HTTP ${res.status}`), reissued);
+      }
+      json = (await res.json()) as TimelineResponse;
+    }
+    return markReissued(json, reissued);
   }
 
   public async createPost(options: {
@@ -171,54 +234,38 @@ export class Timeline {
       contents.sharedPostId = sharedPostId;
     }
     const data = { postInfo, contents, sourceType, relatedContents: {} };
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "POST",
-    };
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/create.json?${params}`,
-        { headers, body: JSON.stringify(data), method: "POST" },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/create.json?${params}`,
+      "POST",
+      { body: JSON.stringify(data), method: "POST" },
+    );
   }
 
   public async deletePost(options: { homeId: string; postId: string }): Promise<TimelineResponse> {
     await this.initTimeline();
     const { homeId, postId } = { ...options };
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "GET",
-    };
     const params = new URLSearchParams({
       homeId,
       postId,
     });
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/delete.json?${params}`,
-        { headers, method: "POST" },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/delete.json?${params}`,
+      "GET",
+      { method: "POST" },
+    );
   }
 
   public async getPost(options: { homeId: string; postId: string }): Promise<TimelineResponse> {
     await this.initTimeline();
     const { homeId, postId } = { ...options };
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "GET",
-    };
     const params = new URLSearchParams({
       homeId,
       postId,
     });
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/get.json?${params}`,
-        { headers },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/get.json?${params}`,
+      "GET",
+    );
   }
 
   public async listPost(options: {
@@ -236,10 +283,6 @@ export class Timeline {
       showVideoPostsOnly: false,
       ...options,
     };
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "GET",
-    };
     const data: Record<string, string> = {
       homeId,
       sourceType,
@@ -255,12 +298,10 @@ export class Timeline {
       data.updatedTime = updatedTime.toString();
     }
     const params = new URLSearchParams(data);
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/list.json?${params}`,
-        { headers },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/list.json?${params}`,
+      "GET",
+    );
   }
 
   public async updatePost(options: {
@@ -398,16 +439,11 @@ export class Timeline {
     const params = new URLSearchParams({
       homeId: homeId,
     });
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "POST",
-    };
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/update.json?${params}`,
-        { headers, body: JSON.stringify(data), method: "POST" },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/update.json?${params}`,
+      "POST",
+      { body: JSON.stringify(data), method: "POST" },
+    );
   }
 
   public async likePost(options: {
@@ -425,24 +461,18 @@ export class Timeline {
     const params = new URLSearchParams({
       homeId,
     });
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "POST",
-    };
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/create.json?${params}`,
-        {
-          headers,
-          method: "POST",
-          body: JSON.stringify({
-            sourceType,
-            likeType,
-            contentId,
-          }),
-        },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/create.json?${params}`,
+      "POST",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          sourceType,
+          likeType,
+          contentId,
+        }),
+      },
+    );
   }
 
   public async unlikePost(options: { contentId: string; homeId: string; sourceType?: string }): Promise<TimelineResponse> {
@@ -452,19 +482,20 @@ export class Timeline {
       sourceType: options.sourceType ?? "GROUPHOME_END",
       contentId: options.contentId,
     });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/cancel.json?${params}`,
-      { headers: { ...this.timelineHeaders, "x-lhm": "POST" }, method: "POST" },
-    ).then((r) => r.json());
+      "POST",
+      { method: "POST" },
+    );
   }
 
   public async getLike(options: { contentId: string; homeId: string }): Promise<TimelineResponse> {
     await this.initTimeline();
     const params = new URLSearchParams({ contentId: options.contentId, parentType: "activity", homeId: options.homeId });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/get.json?${params}`,
-      { headers: { ...this.timelineHeaders, "x-lhm": "GET" } },
-    ).then((r) => r.json());
+      "GET",
+    );
   }
 
   public async listLikes(options: { contentId: string; homeId: string; sourceType?: string }): Promise<TimelineResponse> {
@@ -475,10 +506,10 @@ export class Timeline {
       sourceType: options.sourceType ?? "TALKROOM",
       contentId: options.contentId,
     });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/getList.json?${params}`,
-      { headers: { ...this.timelineHeaders, "x-lhm": "GET" } },
-    ).then((r) => r.json());
+      "GET",
+    );
   }
 
   public async createComment(options: {
@@ -498,25 +529,19 @@ export class Timeline {
       sourceType,
       homeId,
     });
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "POST",
-    };
     const body = {
       commentText,
       contentId,
       contentsList,
     };
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/comment/create.json?${params}`,
-        {
-          headers,
-          method: "POST",
-          body: JSON.stringify(body),
-        },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/comment/create.json?${params}`,
+      "POST",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
   }
 
   public async listComments(options: {
@@ -530,10 +555,10 @@ export class Timeline {
       homeId: options.homeId,
       sourceType: options.sourceType ?? "GROUPHOME_END",
     });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/comment/getList.json?${params}`,
-      { headers: { ...this.timelineHeaders, "x-lhm": "GET" } },
-    ).then((r) => r.json());
+      "GET",
+    );
   }
 
   public async deleteComment(options: {
@@ -547,14 +572,14 @@ export class Timeline {
       homeId: options.homeId,
       sourceType: options.sourceType ?? "GROUPHOME_END",
     });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/comment/delete.json?${params}`,
+      "POST",
       {
-        headers: { ...this.timelineHeaders, "x-lhm": "POST" },
         method: "POST",
         body: JSON.stringify({ contentId: options.contentId, commentId: options.commentId }),
       },
-    ).then((r) => r.json());
+    );
   }
 
   public async likeComment(options: {
@@ -564,10 +589,10 @@ export class Timeline {
   }): Promise<TimelineResponse> {
     await this.initTimeline();
     const params = new URLSearchParams({ homeId: options.homeId });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/create.json?${params}`,
+      "POST",
       {
-        headers: { ...this.timelineHeaders, "x-lhm": "POST" },
         method: "POST",
         body: JSON.stringify({
           sourceType: "GROUPHOME_END",
@@ -576,7 +601,7 @@ export class Timeline {
           likeType: options.likeType ?? "1003",
         }),
       },
-    ).then((r) => r.json());
+    );
   }
 
   public async unlikeComment(options: { commentId: string; homeId: string }): Promise<TimelineResponse> {
@@ -587,10 +612,11 @@ export class Timeline {
       parentType: "comment",
       contentId: options.commentId,
     });
-    return await this.client.fetch(
+    return await this.#fetchJson(
       `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/like/cancel.json?${params}`,
-      { headers: { ...this.timelineHeaders, "x-lhm": "POST" }, method: "POST" },
-    ).then((r) => r.json());
+      "POST",
+      { method: "POST" },
+    );
   }
 
   public async sharePost(options: {
@@ -601,38 +627,26 @@ export class Timeline {
       ...options,
     };
     await this.initTimeline();
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "POST",
-    };
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/share.json?${new URLSearchParams({ homeId, ruid: crypto.randomUUID() })}`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ postId }),
-        },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/post/share.json?${new URLSearchParams({ homeId, ruid: crypto.randomUUID() })}`,
+      "POST",
+      {
+        method: "POST",
+        body: JSON.stringify({ postId }),
+      },
+    );
   }
 
   public async getGroupHomeUpdates(revision: number): Promise<TimelineResponse> {
     await this.initTimeline();
-    const headers = {
-      ...this.timelineHeaders,
-      "x-lhm": "GET",
-    };
-    return await this.client
-      .fetch(
-        `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/grouphome/isnew.json?${new URLSearchParams({ revision: String(revision) })}`,
-        {
-          method: "POST",
-          headers,
-          body: "",
-        },
-      )
-      .then((r) => r.json());
+    return await this.#fetchJson(
+      `https://${CONTENT_GATEWAY}/ext/note/nt/api/v57/grouphome/isnew.json?${new URLSearchParams({ revision: String(revision) })}`,
+      "GET",
+      {
+        method: "POST",
+        body: "",
+      },
+    );
   }
 
   /** Upload Note post media using the legacy timeline-authenticated OBS endpoint. */
@@ -686,21 +700,29 @@ export class Timeline {
       ver: "2.0",
     };
     const body = new Blob([data], { type: contentType });
-    const res: Response = await this.client.fetch(
-      `https://obs.line-apps.com/${obsPath}/upload.nhn`,
-      {
+    const obsParams = Buffer.from(JSON.stringify(params)).toString("base64");
+    const invoke = () =>
+      this.client.fetch(`https://obs.line-apps.com/${obsPath}/upload.nhn`, {
         method: "POST",
         headers: {
           ...this.timelineHeaders,
           "content-type": contentType,
           "content-length": String(body.size),
-          "x-obs-params": Buffer.from(JSON.stringify(params)).toString("base64"),
+          "x-obs-params": obsParams,
         },
         body,
-      },
-    );
+      });
+    let reissued = false;
+    let res: Response = await invoke();
+    if (res.status === 401 || res.headers.get("x-lc") === "401") {
+      await res.body?.cancel().catch(() => undefined);
+      reissued = true;
+      await this.initTimeline(true);
+      res = await invoke();
+    }
     if (res.status !== 201) {
-      throw new Error(`Note media upload failed (${obsPath}): HTTP ${res.status}`);
+      await res.body?.cancel().catch(() => undefined);
+      throw markReissued(new Error(`Note media upload failed (${obsPath}): HTTP ${res.status}`), reissued);
     }
     return res;
   }
