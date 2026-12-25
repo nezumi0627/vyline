@@ -5,7 +5,11 @@
  */
 
 import { runTalkFetchUrgent, runSendRpc } from "../../../line/clientManager.js";
-import { ensureValidE2EEIdentity, recreateE2EEGroupKey } from "@vyline-dev/protocol";
+import {
+  ensureValidE2EEIdentity,
+  invalidateSelfKeyCache,
+  recreateE2EEGroupKey,
+} from "@vyline-dev/protocol";
 import { writeMediaStorage } from "../../../storage/mediaStorage.js";
 import { assertChatUnlocked, log, requireClient, resolveMyMid } from "../runtime.js";
 import {
@@ -298,6 +302,7 @@ export async function sendMediaBatch(
             );
             try {
               await ensureValidE2EEIdentity(client, { forceNewSenderKey: true });
+              invalidateSelfKeyCache(client);
               const message = await tryUpload();
               previousMessageId = message.id;
               count++;

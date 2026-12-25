@@ -114,3 +114,53 @@ test("new video encryptors match the independent official fixture", async () => 
   await encryptE2eeMediaFile(source, target, keys, plain.length, undefined, "video");
   expect(await readFile(target)).toEqual(expected);
 });
+
+test("短尺動画より大きい JPEG サムネイルを持つ動画でも uploadMediaByE2EEFromFile が成功する", async () => {
+  const e2ee = new E2EE({} as never);
+  const shortVideo = Buffer.alloc(256, 0x37);
+  const largerPreview = Buffer.alloc(1024, 0xff);
+  const uploads: Array<{ obsPath: string; size: number }> = [];
+  let sentMeta: Record<string, string> = {};
+  const obs = new LineObs({
+    e2ee: {
+      deriveKeyMaterial: e2ee.deriveKeyMaterial.bind(e2ee),
+      encryptByKeyMaterial: e2ee.encryptByKeyMaterial.bind(e2ee),
+      encryptE2EEMessage: async () => [Buffer.from("synthetic envelope")],
+    },
+    talk: {
+      sendMessage: async (msg: { contentMetadata: Record<string, string> }) => {
+        sentMeta = msg.contentMetadata;
+        return { ...msg, id: "short-video-msg" };
+      },
+    },
+  } as never);
+  obs.uploadObjectForService = (async (upload: { data: Blob; obsPath: string }) => {
+    uploads.push({ obsPath: upload.obsPath, size: upload.data.size });
+    return { objId: "short-obj", objHash: "h", headers: new Headers() };
+  }) as never;
+
+  const root = await mkdtemp(join(tmpdir(), "vyline-short-video-"));
+  roots.push(root);
+  const source = join(root, "short.mp4");
+  const poster = join(root, "thumb.jpg");
+  await writeFile(source, shortVideo);
+  await writeFile(poster, largerPreview);
+
+  await obs.uploadMediaByE2EEFromFile({
+    dataPath: source,
+    size: shortVideo.length,
+    mimeType: "video/mp4",
+    oType: "video",
+    to: `u${"1".repeat(32)}`,
+    filename: "short.mp4",
+    durationMs: 2500,
+    previewPath: poster,
+    previewSize: largerPreview.length,
+  });
+
+  expect(uploads.map((u) => u.obsPath)).toEqual([
+    expect.stringContaining("talk/emv/reqid-"),
+    "talk/emv/short-obj__ud-preview",
+  ]);
+  expect(sentMeta.DURATION).toBe("2500");
+});

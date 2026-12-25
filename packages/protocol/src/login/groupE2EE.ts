@@ -448,27 +448,35 @@ export function patchGroupKeyLookup(client: AnyClient): void {
         const prepared = await ensureGroupKeyById(client, mid, id);
         return prepared;
       }
-      // keyId 無し: 単一キャッシュのみ。無ければ last を取得。
+      // 送信は常にサーバ最新の groupKeyId を確認する。
+      // 単一互換キャッシュ e2eeGroupKeys:${mid} は履歴復号時の by-id 取得でも上書きされるため使わない。
       // NOT_FOUND（共有鍵未作成）のときは送信経路向けに register する。
-      const legacy = await base.storage.get(`e2eeGroupKeys:${mid}`);
-      if (legacy && typeof legacy === "string") {
-        try {
-          return JSON.parse(legacy) as GroupKeyMaterial;
-        } catch {
-          /* fall through */
-        }
-      }
       try {
         const last = await base.talk.getLastE2EEGroupSharedKey({
           keyVersion: 2,
           chatMid: mid,
         });
-        return ensureGroupKeyById(client, mid, Number(last.groupKeyId));
+        return await ensureGroupKeyById(client, mid, Number(last.groupKeyId));
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        const lower = msg.toLowerCase();
+        const errCode =
+          err &&
+          typeof err === "object" &&
+          "data" in err &&
+          err.data &&
+          typeof err.data === "object"
+            ? ((err.data as { code?: unknown; e?: { code?: unknown } }).code ??
+              (err.data as { e?: { code?: unknown } }).e?.code)
+            : undefined;
+        const isNotFoundCode = errCode === 5 || errCode === "5" || errCode === "NOT_FOUND";
         const missing =
+          isNotFoundCode ||
           msg.includes("no valid group key") ||
-          (msg.includes("NOT_FOUND") && msg.toLowerCase().includes("group key"));
+          (msg.includes("NOT_FOUND") &&
+            (lower.includes("group key") ||
+              lower.includes("groupsharedkey") ||
+              lower.includes("e2eegroupsharedkey")));
         if (!missing) throw err;
         const originalRegister = e2ee.__vylineOriginalTryRegisterE2EEGroupKey as
           ((chatMid: string) => Promise<unknown>) | undefined;
@@ -500,14 +508,19 @@ export function patchGroupKeyLookup(client: AnyClient): void {
           });
           const keyData =
             (pk as { keyData?: Uint8Array | Buffer | string })?.keyData ??
-            (pk as { 2?: Uint8Array | Buffer | string })?.[2];
+            (pk as { 4?: Uint8Array | Buffer | string })?.[4];
           if (keyData) {
-            const b64 =
+            const buf =
               typeof keyData === "string"
-                ? keyData
-                : Buffer.from(keyData as Uint8Array).toString("base64");
-            await base.storage.set(peerPubCacheKey(mid, id), b64);
-            return Buffer.from(b64, "base64");
+                ? (() => {
+                    const utf8 = Buffer.from(keyData, "utf8");
+                    if (utf8.length === 32) return utf8;
+                    const b64 = Buffer.from(keyData, "base64");
+                    return b64.length === 32 ? b64 : utf8;
+                  })()
+                : Buffer.from(keyData as Uint8Array);
+            await base.storage.set(peerPubCacheKey(mid, id), buf.toString("base64"));
+            return buf;
           }
         } catch (err) {
           base.log("vyline:group-e2ee", {

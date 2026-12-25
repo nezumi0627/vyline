@@ -7,6 +7,7 @@
 import { runSendRpc } from "../../../line/clientManager.js";
 import {
   ensureValidE2EEIdentity,
+  invalidateSelfKeyCache,
   recreateE2EEGroupKey,
   encryptLetterSealingMessage,
   LETTER_SEALING_CONTENT_TYPE,
@@ -221,6 +222,7 @@ export async function sendMessage(
           const status = await ensureValidE2EEIdentity(client, {
             forceNewSenderKey: true,
           });
+          invalidateSelfKeyCache(client);
           log.info({ accountId, ...status }, "E2EE sender key rotated");
           const sent = await tryE2eeSend();
           return await finish(sent, true);

@@ -62,7 +62,7 @@ export class E2EE {
       if (regKeyId == null) continue;
       const regKeyData = key.keyData ?? (key as unknown as { "4"?: string })[4];
       if (!regKeyData) continue;
-      registeredById.set(String(regKeyId), Buffer.from(regKeyData));
+      registeredById.set(String(regKeyId), decodePublicKeyBytes(regKeyData));
     }
     const results = new Map<string, boolean>();
     for (const { keyId, privKey } of entries) {
@@ -131,9 +131,9 @@ export class E2EE {
               keyVersion: 1,
               keyId: Number(keyId),
             });
-            const keyData = pk?.keyData ?? (pk as { 4?: Uint8Array })?.[4];
+            const keyData = pk?.keyData ?? (pk as { 4?: Uint8Array | string })?.[4];
             if (keyData) {
-              key = Buffer.from(keyData as Uint8Array).toString("base64");
+              key = decodePublicKeyBytes(keyData).toString("base64");
               await this.client.storage.set(scopedPeerKey, key);
             }
           } catch {
@@ -321,97 +321,11 @@ export class E2EE {
     return Buffer.concat([cipher.update(plainData), cipher.final()]);
   }
 
-  public async decodeE2EEKeyV1(
-    data: LooseType,
-    secret: Buffer,
-  ): Promise<
-    | {
-        keyId: LooseType;
-        privKey: Buffer;
-        pubKey: Buffer;
-        e2eeVersion: LooseType;
-      }
-    | undefined
-  > {
-    if (data.encryptedKeyChain) {
-      const encryptedKeyChain = Buffer.from(data.encryptedKeyChain, "base64");
-      const keyId = data.keyId;
-      const publicKey = Buffer.from(data.publicKey, "base64");
-      const e2eeVersion = data.e2eeVersion;
-      const [privKey, pubKey] = this.decryptKeyChain(publicKey, secret, encryptedKeyChain);
-      this.e2eeLog("decodeE2EEKeyV1E2EEKeyInfo", {
-        e2eeKey: {
-          keyId,
-          privKey,
-          pubKey,
-          e2eeVersion,
-        },
-      });
-      const derivedPub = x25519PublicKey(privKey);
-      if (!derivedPub.equals(pubKey)) {
-        this.e2eeLog("decodeE2EEKeyV1KeyMismatch", {
-          keyId,
-          derivedPub: derivedPub.toString("base64"),
-          chainPub: pubKey.toString("base64"),
-        });
-        this.client.emit("e2ee:keyMismatch" as LooseType, {
-          keyId,
-          reason: "privKey does not derive to pubKey in chain",
-        });
-        return undefined;
-      }
-      const verified = await this.verifyStoredKeyAgainstServer(keyId, privKey).catch(
-        (error: unknown) => {
-          // 照合不能（ログイン時の auth 前で getE2EEPublicKeys が呼べない場合や
-          // 一時的なネットワーク障害）。保存しないとログイン時の keychain
-          // 取り込み自体が壊れるため保存はするが、未検証であることをイベントと
-          // ログで明示し、ログイン後の ensureValidE2EEIdentity によるサーバ照合
-          // に委譲する。未検証の鍵が送信鍵に選ばれることはない（同関数は
-          // サーバ一致鍵のみを送信鍵にする）。不一致が確定した場合は下で保存しない。
-          this.e2eeLog("decodeE2EEKeyV1ServerVerifyUnavailable", {
-            keyId,
-            error: error instanceof Error ? error.message : String(error),
-          });
-          this.client.emit("e2ee:keyUnverified" as LooseType, {
-            keyId,
-            reason: "server verification unavailable; deferred to post-login check",
-          });
-          return null;
-        },
-      );
-      if (verified === false) {
-        this.e2eeLog("decodeE2EEKeyV1ServerKeyMismatch", {
-          keyId,
-          derivedPub: derivedPub.toString("base64"),
-        });
-        this.client.emit("e2ee:keyMismatch" as LooseType, {
-          keyId,
-          reason: "privKey does not match server-registered pubKey",
-        });
-        return undefined;
-      }
-      await this.client.storage.set(
-        "e2eeKeys:" + keyId,
-        JSON.stringify({
-          keyId,
-          privKey: privKey.toString("base64"),
-          pubKey: pubKey.toString("base64"),
-          e2eeVersion,
-        }),
-      );
-      return {
-        keyId,
-        privKey,
-        pubKey,
-        e2eeVersion,
-      };
-    }
-  }
-  public decryptKeyChain(
+  private decryptKeyChainEntries(
     publicKey: Buffer,
     privateKey: Buffer,
     encryptedKeyChain: Buffer,
-  ): Buffer[] {
+  ): Array<{ keyId?: number | string; privKey: Buffer; pubKey: Buffer }> {
     this.e2eeLog("decryptKeyChainKeyInfo", {
       decryptKeyChain: {
         publicKey: publicKey.toString("base64"),
@@ -428,10 +342,213 @@ export class E2EE {
     this.e2eeLog("decryptKeyChainBinKeyInfo", {
       binkey: keychainData.toString("hex"),
     });
-    const key = this.client.thrift.readThriftStruct(keychainData)[1];
-    const publicKeyBytes = Buffer.from(key[0][4]);
-    const privateKeyBytes = Buffer.from(key[0][5]);
-    return [privateKeyBytes, publicKeyBytes];
+    const rawEntries = (this.client.thrift.readThriftStruct(keychainData)[1] ?? []) as Array<
+      Record<number, unknown>
+    >;
+    const entries: Array<{ keyId?: number | string; privKey: Buffer; pubKey: Buffer }> = [];
+    for (const raw of rawEntries) {
+      if (!raw?.[4] || !raw?.[5]) continue;
+      entries.push({
+        ...(raw[2] != null ? { keyId: raw[2] as number | string } : {}),
+        pubKey: decodePublicKeyBytes(raw[4] as string | Uint8Array),
+        privKey: decodePublicKeyBytes(raw[5] as string | Uint8Array),
+      });
+    }
+    return entries;
+  }
+
+  public async decodeE2EEKeyV1(
+    rawInput: LooseType,
+    secret: Buffer,
+  ): Promise<
+    | {
+        keyId: LooseType;
+        privKey: Buffer;
+        pubKey: Buffer;
+        e2eeVersion: LooseType;
+      }
+    | undefined
+  > {
+    let data: LooseType = rawInput;
+    if (typeof data === "string") {
+      try {
+        data = JSON.parse(data);
+      } catch {
+        return undefined;
+      }
+    }
+    if (
+      data &&
+      typeof data === "object" &&
+      !data.encryptedKeyChain &&
+      typeof data.e2eeInfo === "string"
+    ) {
+      try {
+        data = JSON.parse(data.e2eeInfo);
+      } catch {
+        return undefined;
+      }
+    }
+    if (!data?.encryptedKeyChain) return undefined;
+
+    const encryptedKeyChain = Buffer.from(data.encryptedKeyChain, "base64");
+    const metadataKeyId = data.keyId;
+    const publicKey = Buffer.from(data.publicKey, "base64");
+    const e2eeVersion = data.e2eeVersion;
+    const entries: Array<{ keyId?: number | string; privKey: Buffer; pubKey: Buffer }> =
+      Object.hasOwn(this, "decryptKeyChain")
+        ? (() => {
+            const [privKey, pubKey] = this.decryptKeyChain(publicKey, secret, encryptedKeyChain);
+            return [{ keyId: metadataKeyId, privKey, pubKey }];
+          })()
+        : this.decryptKeyChainEntries(publicKey, secret, encryptedKeyChain);
+
+    const candidates: Array<{
+      keyId: number | string;
+      privKey: Buffer;
+      pubKey: Buffer;
+      derivedPub: Buffer;
+    }> = [];
+    for (let idx = 0; idx < entries.length; idx++) {
+      const entry = entries[idx]!;
+      const entryKeyId = entry.keyId ?? (entries.length === 1 ? metadataKeyId : undefined);
+      const derivedPub = x25519PublicKey(entry.privKey);
+      if (!derivedPub.equals(entry.pubKey)) {
+        this.e2eeLog("decodeE2EEKeyV1KeyMismatch", {
+          keyId: entryKeyId ?? idx,
+          derivedPub: derivedPub.toString("base64"),
+          chainPub: entry.pubKey.toString("base64"),
+        });
+        this.client.emit("e2ee:keyMismatch" as LooseType, {
+          keyId: entryKeyId ?? idx,
+          reason: "privKey does not derive to pubKey in chain",
+        });
+        continue;
+      }
+      if (entryKeyId == null) continue;
+      candidates.push({
+        keyId: entryKeyId,
+        privKey: entry.privKey,
+        pubKey: entry.pubKey,
+        derivedPub,
+      });
+    }
+    if (candidates.length === 0) return undefined;
+
+    // サーバ登録公開鍵と一括照合する（RPC 1回）。
+    // 照合不能（ログイン時の auth 前で getE2EEPublicKeys が呼べない場合や一時的なネットワーク障害）は
+    // M4 方針に従い keyUnverified を emit して保存し、ログイン後の ensureValidE2EEIdentity に委譲する。
+    let registeredById: Map<string, Buffer> | null = null;
+    try {
+      const registeredKeys = await this.client.talk.getE2EEPublicKeys();
+      registeredById = new Map<string, Buffer>();
+      for (const key of registeredKeys) {
+        const regKeyId = key.keyId ?? (key as unknown as { "2"?: number })[2];
+        if (regKeyId == null) continue;
+        const regKeyData = key.keyData ?? (key as unknown as { "4"?: string })[4];
+        if (!regKeyData) continue;
+        registeredById.set(String(regKeyId), decodePublicKeyBytes(regKeyData));
+      }
+    } catch (error) {
+      const errText = error instanceof Error ? error.message : String(error);
+      for (const c of candidates) {
+        this.e2eeLog("decodeE2EEKeyV1ServerVerifyUnavailable", {
+          keyId: c.keyId,
+          error: errText,
+        });
+        this.client.emit("e2ee:keyUnverified" as LooseType, {
+          keyId: c.keyId,
+          reason: "server verification unavailable; deferred to post-login check",
+        });
+      }
+      registeredById = null;
+    }
+
+    const anyServerMatched =
+      registeredById !== null &&
+      candidates.some((c) => {
+        const reg = registeredById.get(String(c.keyId));
+        return reg ? this.verifyE2EEKeyPair(c.privKey, reg) : false;
+      });
+
+    let preferred:
+      | { keyId: LooseType; privKey: Buffer; pubKey: Buffer; e2eeVersion: LooseType }
+      | undefined;
+    let latestValid:
+      | { keyId: LooseType; privKey: Buffer; pubKey: Buffer; e2eeVersion: LooseType }
+      | undefined;
+
+    for (const c of candidates) {
+      if (registeredById !== null) {
+        const regPub = registeredById.get(String(c.keyId));
+        const isMetadataTarget = String(c.keyId) === String(metadataKeyId);
+        if (regPub) {
+          if (!this.verifyE2EEKeyPair(c.privKey, regPub)) {
+            this.e2eeLog("decodeE2EEKeyV1ServerKeyMismatch", {
+              keyId: c.keyId,
+              derivedPub: c.derivedPub.toString("base64"),
+            });
+            this.client.emit("e2ee:keyMismatch" as LooseType, {
+              keyId: c.keyId,
+              reason: "privKey does not match server-registered pubKey",
+            });
+            continue;
+          }
+        } else if (!anyServerMatched || isMetadataTarget) {
+          this.e2eeLog("decodeE2EEKeyV1ServerKeyMismatch", {
+            keyId: c.keyId,
+            derivedPub: c.derivedPub.toString("base64"),
+          });
+          this.client.emit("e2ee:keyMismatch" as LooseType, {
+            keyId: c.keyId,
+            reason: "privKey does not match server-registered pubKey",
+          });
+          continue;
+        }
+      }
+
+      await this.client.storage.set(
+        "e2eeKeys:" + c.keyId,
+        JSON.stringify({
+          keyId: c.keyId,
+          privKey: c.privKey.toString("base64"),
+          pubKey: c.pubKey.toString("base64"),
+          e2eeVersion,
+        }),
+      );
+      const item = {
+        keyId: c.keyId,
+        privKey: c.privKey,
+        pubKey: c.pubKey,
+        e2eeVersion,
+      };
+      latestValid = item;
+      if (String(c.keyId) === String(metadataKeyId)) {
+        preferred = item;
+      }
+    }
+
+    const selected = preferred ?? latestValid;
+    if (selected) {
+      this.e2eeLog("decodeE2EEKeyV1E2EEKeyInfo", {
+        e2eeKey: selected,
+        totalEntries: entries.length,
+      });
+      return selected;
+    }
+    return undefined;
+  }
+  public decryptKeyChain(
+    publicKey: Buffer,
+    privateKey: Buffer,
+    encryptedKeyChain: Buffer,
+  ): Buffer[] {
+    const entries = this.decryptKeyChainEntries(publicKey, privateKey, encryptedKeyChain);
+    const chosen = entries[entries.length - 1];
+    if (!chosen) {
+      throw new InternalError("DecodeE2EEKeyError", "encryptedKeyChain had no key entries");
+    }
+    return [chosen.privKey, chosen.pubKey];
   }
 
   public encryptDeviceSecret(
@@ -1030,11 +1147,13 @@ export class E2EE {
   > {
     const { privKey, pubKey } = x25519KeyPair();
     try {
+      const pubBuf = Buffer.from(pubKey);
       const registered = await this.client.talk.registerE2EEPublicKey({
         publicKey: {
           version: 1,
           keyId: 0,
-          keyData: pubKey.toString("base64"),
+          // Thrift field 4 (keyData) は 32B 生バイナリ。Buffer を渡して writeBinary させる。
+          keyData: pubBuf as unknown as string,
           createdTime: 0,
         },
       });
@@ -1195,6 +1314,14 @@ export class E2EE {
     }
     return await this.___decryptAESCTR(keys.encKey, keys.nonce, ciphertext);
   }
+}
+
+function decodePublicKeyBytes(raw: string | Uint8Array): Buffer {
+  if (typeof raw !== "string") return Buffer.from(raw);
+  const utf8 = Buffer.from(raw, "utf8");
+  if (utf8.length === 32) return utf8;
+  const b64 = Buffer.from(raw, "base64");
+  return b64.length === 32 ? b64 : utf8;
 }
 
 /** V1（AES-256-CBC、認証なし）の復号を許可するか。既定は拒否。 */

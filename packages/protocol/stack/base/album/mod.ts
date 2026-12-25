@@ -62,6 +62,23 @@ export function buildAlbumUrl(
 
 const ALBUM_GATEWAY = "legy-jp.line-apps.com";
 const ALBUM_OBS = "obs-jp.line-apps.com";
+const STRIPPED_OBS_HEADERS = new Set(["host", "accept", "content-type", "x-lhm"]);
+
+function isChannelAuthCode(code: unknown): boolean {
+  const n = Number(code);
+  return n === 401 || n === 101002;
+}
+
+function markReissued<T>(value: T, reissued: boolean): T {
+  if (reissued && value && typeof value === "object") {
+    Object.defineProperty(value, "channelTokenReissued", {
+      value: true,
+      enumerable: false,
+      configurable: true,
+    });
+  }
+  return value;
+}
 
 /** LINE Album JSON REST client (iOS 26.12.1 observed API). */
 export class Album {
@@ -72,8 +89,36 @@ export class Album {
     this.client = client;
   }
 
-  private async channelToken(): Promise<string> {
+  private async channelToken(reissue = false): Promise<string> {
+    if (reissue) {
+      return this.client.channelTokens.reissue(ALBUM_CHANNEL_ID, true);
+    }
     return this.client.channelTokens.get(ALBUM_CHANNEL_ID, { approve: true });
+  }
+
+  private obsBaseHeaders(method: "GET" | "POST"): Record<string, string> {
+    const raw = this.client.request.getHeader(method);
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (STRIPPED_OBS_HEADERS.has(key.toLowerCase())) continue;
+      out[key] = value;
+    }
+    return out;
+  }
+
+  private async ensureMid(): Promise<string> {
+    if (this.client.profile?.mid) return this.client.profile.mid;
+    const talk = this.client.talk as
+      | { getProfile?: () => Promise<typeof this.client.profile> }
+      | undefined;
+    if (typeof talk?.getProfile === "function") {
+      const profile = await talk.getProfile();
+      if (profile?.mid) {
+        this.client.profile = profile;
+        return profile.mid;
+      }
+    }
+    throw new Error("Album API requires a logged-in profile");
   }
 
   private async json<T extends { code?: number; message?: string }>(
@@ -82,69 +127,127 @@ export class Album {
     extraHeaders: Record<string, string> = {},
     body?: unknown,
   ): Promise<T> {
-    const mid = this.client.profile?.mid;
-    if (!mid) throw new Error("Album API requires a logged-in profile");
-    const response = await this.client.fetch(buildAlbumUrl(ALBUM_GATEWAY, path, query), {
-      method: "POST",
-      headers: {
-        ...this.client.request.getHeader("GET"),
-        accept: "application/json",
-        "content-type": "application/json; charset=UTF-8",
-        "X-Line-ChannelToken": await this.channelToken(),
-        "X-Line-Mid": mid,
-        ...extraHeaders,
-      },
-      body: body === undefined ? new Uint8Array() : JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Album ${path} HTTP ${response.status}`);
-    const result = (await response.json()) as T;
+    const mid = await this.ensureMid();
+    const url = buildAlbumUrl(ALBUM_GATEWAY, path, query);
+    const encodedBody = body === undefined ? new Uint8Array() : JSON.stringify(body);
+    const invoke = async (token: string) =>
+      this.client.fetch(url, {
+        method: "POST",
+        headers: {
+          ...this.client.request.getHeader("GET"),
+          accept: "application/json",
+          "content-type": "application/json; charset=UTF-8",
+          "X-Line-ChannelToken": token,
+          "X-Line-Mid": mid,
+          ...extraHeaders,
+        },
+        body: encodedBody,
+      });
+
+    let reissued = false;
+    let response = await invoke(await this.channelToken(false));
+    if (response.status === 401 || response.headers.get("x-lc") === "401") {
+      await response.body?.cancel().catch(() => undefined);
+      reissued = true;
+      response = await invoke(await this.channelToken(true));
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw markReissued(new Error(`Album ${path} HTTP ${response.status}`), reissued);
+    }
+    let result = (await response.json()) as T;
+    if (!reissued && isChannelAuthCode(result?.code)) {
+      reissued = true;
+      response = await invoke(await this.channelToken(true));
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        throw markReissued(new Error(`Album ${path} HTTP ${response.status}`), reissued);
+      }
+      result = (await response.json()) as T;
+    }
     if (result.code !== undefined && result.code !== 0) {
-      throw new Error(`Album ${path} code=${result.code}: ${result.message ?? "unknown error"}`);
+      throw markReissued(new Error(`Album ${path} code=${result.code}: ${result.message ?? "unknown error"}`), reissued);
     }
     return result;
   }
 
-  public list(options: { chatId: string; cursor?: string; orderBy?: string; include?: string } ): Promise<AlbumsResponse> {
-    return this.json("/api/v6/albums", {
-      cursor: options.cursor ?? "",
-      orderBy: options.orderBy ?? "createTimeDesc",
-      include: options.include ?? "",
-    }, { "X-Line-Chat-Id": options.chatId, "x-lhm": "GET" });
+  public list(options: {
+    chatId: string;
+    cursor?: string;
+    orderBy?: string;
+    include?: string;
+  }): Promise<AlbumsResponse> {
+    return this.json(
+      "/api/v6/albums",
+      {
+        cursor: options.cursor ?? "",
+        orderBy: options.orderBy ?? "createTimeDesc",
+        include: options.include ?? "",
+      },
+      { "X-Line-Chat-Id": options.chatId, "x-lhm": "GET" },
+    );
   }
 
-  public preview(options: { chatId: string; pageSize?: number; thumbnailCount?: number; viewType?: string }) {
-    return this.json("/api/v6/albums/preview", {
-      pageSize: options.pageSize ?? 2,
-      thumbnailCount: options.thumbnailCount ?? 1,
-      viewType: options.viewType ?? "chatMenu",
-    }, { "X-Line-Chat-Id": options.chatId, "x-lhm": "GET" });
+  public preview(options: {
+    chatId: string;
+    pageSize?: number;
+    thumbnailCount?: number;
+    viewType?: string;
+  }) {
+    return this.json(
+      "/api/v6/albums/preview",
+      {
+        pageSize: options.pageSize ?? 2,
+        thumbnailCount: options.thumbnailCount ?? 1,
+        viewType: options.viewType ?? "chatMenu",
+      },
+      { "X-Line-Chat-Id": options.chatId, "x-lhm": "GET" },
+    );
   }
 
   public create(options: { chatId: string; title: string; modifyDuplicateTitle?: boolean }) {
-    return this.json("/api/v6/albums/create", {
-      modifyDuplicateTitle: options.modifyDuplicateTitle === false ? "false" : "true",
-    }, { "X-Line-Chat-Id": options.chatId, "x-lhm": "POST" }, { title: options.title });
+    return this.json(
+      "/api/v6/albums/create",
+      {
+        modifyDuplicateTitle: options.modifyDuplicateTitle === false ? "false" : "true",
+      },
+      { "X-Line-Chat-Id": options.chatId, "x-lhm": "POST" },
+      { title: options.title },
+    );
   }
 
   public update(options: { chatId: string; albumId: string | number; title: string }) {
-    return this.json(`/api/v6/albums/${encodeURIComponent(String(options.albumId))}/update`, {}, {
-      "X-Line-Chat-Id": options.chatId,
-      "x-lhm": "POST",
-    }, { title: options.title });
+    return this.json(
+      `/api/v6/albums/${encodeURIComponent(String(options.albumId))}/update`,
+      {},
+      {
+        "X-Line-Chat-Id": options.chatId,
+        "x-lhm": "POST",
+      },
+      { title: options.title },
+    );
   }
 
   public delete(options: { chatId: string; albumId: string | number }) {
-    return this.json(`/api/v6/albums/${encodeURIComponent(String(options.albumId))}/delete`, {}, {
-      "X-Line-Chat-Id": options.chatId,
-      "x-lhm": "POST",
-    });
+    return this.json(
+      `/api/v6/albums/${encodeURIComponent(String(options.albumId))}/delete`,
+      {},
+      {
+        "X-Line-Chat-Id": options.chatId,
+        "x-lhm": "POST",
+      },
+    );
   }
 
   public share(options: { chatId: string; albumId: string | number }) {
-    return this.json(`/api/v6/albums/${encodeURIComponent(String(options.albumId))}/share`, {}, {
-      "X-Line-Chat-Id": options.chatId,
-      "x-lhm": "POST",
-    });
+    return this.json(
+      `/api/v6/albums/${encodeURIComponent(String(options.albumId))}/share`,
+      {},
+      {
+        "X-Line-Chat-Id": options.chatId,
+        "x-lhm": "POST",
+      },
+    );
   }
 
   public photos(options: {
@@ -171,7 +274,11 @@ export class Album {
     );
   }
 
-  public addPhotos(options: { chatId: string; albumId: string | number; photos: AlbumPhotoCreateInput[] }) {
+  public addPhotos(options: {
+    chatId: string;
+    albumId: string | number;
+    photos: AlbumPhotoCreateInput[];
+  }) {
     const photos = options.photos.map((photo) => ({
       ...photo,
       obsResourceId: {
@@ -180,45 +287,77 @@ export class Album {
         ...photo.obsResourceId,
       },
     }));
-    return this.json(`/api/v6/albums/${encodeURIComponent(String(options.albumId))}/photos/create`, {}, {
-      "X-Line-Chat-Id": options.chatId,
-      "x-lhm": "POST",
-    }, { photos });
+    return this.json(
+      `/api/v6/albums/${encodeURIComponent(String(options.albumId))}/photos/create`,
+      {},
+      {
+        "X-Line-Chat-Id": options.chatId,
+        "x-lhm": "POST",
+      },
+      { photos },
+    );
   }
 
-  public deletePhotos(options: { chatId: string; albumId: string | number; photoIds: Array<string | number> }) {
-    return this.json(`/api/v6/albums/${encodeURIComponent(String(options.albumId))}/photos/delete`, {}, {
-      "X-Line-Chat-Id": options.chatId,
-      "x-lhm": "POST",
-    }, { photoIds: options.photoIds.map(String) });
+  public deletePhotos(options: {
+    chatId: string;
+    albumId: string | number;
+    photoIds: Array<string | number>;
+  }) {
+    return this.json(
+      `/api/v6/albums/${encodeURIComponent(String(options.albumId))}/photos/delete`,
+      {},
+      {
+        "X-Line-Chat-Id": options.chatId,
+        "x-lhm": "POST",
+      },
+      { photoIds: options.photoIds.map(String) },
+    );
   }
 
-  public async upload(options: { chatId: string; albumId: string | number; oid: string; data: Blob }) {
+  public async upload(options: {
+    chatId: string;
+    albumId: string | number;
+    oid: string;
+    data: Blob;
+  }) {
     const params = {
       ver: "2.0",
       type: "image",
       name: `${options.oid}.jpeg`,
     };
-    const response = await this.client.fetch(
-      `https://${ALBUM_OBS}/r/album/a/${encodeURIComponent(options.oid)}`,
-      {
+    const url = `https://${ALBUM_OBS}/r/album/a/${encodeURIComponent(options.oid)}`;
+    const obsParams = Buffer.from(JSON.stringify(params)).toString("base64");
+    const invoke = async (token: string) =>
+      this.client.fetch(url, {
         method: "POST",
         headers: {
-          ...this.client.request.getHeader("POST"),
-          "X-Line-ChannelToken": await this.channelToken(),
+          ...this.obsBaseHeaders("POST"),
+          "X-Line-ChannelToken": token,
           "X-Line-Mid": options.chatId,
           "X-Line-Album": String(options.albumId),
           "Upload-Draft-Interop-Version": "6",
           "Upload-Complete": "?1",
           "content-type": "application/octet-stream",
           "content-length": String(options.data.size),
-          "x-obs-params": Buffer.from(JSON.stringify(params)).toString("base64"),
+          "x-obs-params": obsParams,
         },
         body: options.data,
-      },
-    );
-    if (!response.ok) throw new Error(`Album upload ${options.oid} HTTP ${response.status}`);
-    return { oid: response.headers.get("x-obs-oid") ?? options.oid };
+      });
+
+    let reissued = false;
+    let response = await invoke(await this.channelToken(false));
+    if (response.status === 401 || response.headers.get("x-lc") === "401") {
+      await response.body?.cancel().catch(() => undefined);
+      reissued = true;
+      response = await invoke(await this.channelToken(true));
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw markReissued(new Error(`Album upload ${options.oid} HTTP ${response.status}`), reissued);
+    }
+    const oid = response.headers.get("x-obs-oid") ?? options.oid;
+    await response.body?.cancel().catch(() => undefined);
+    return { oid };
   }
 
   public async download(options: {
@@ -228,31 +367,42 @@ export class Album {
     mediaType?: "image" | "video";
   }): Promise<Response> {
     const suffix = options.mediaType === "video" ? "m1200" : "m1200";
-    const response = await this.client.fetch(
-      `https://${ALBUM_OBS}/r/album/a/${encodeURIComponent(options.oid)}/${suffix}`,
-      {
+    const url = `https://${ALBUM_OBS}/r/album/a/${encodeURIComponent(options.oid)}/${suffix}`;
+    const invoke = async (token: string) =>
+      this.client.fetch(url, {
         method: "GET",
         headers: {
-          ...this.client.request.getHeader("GET"),
-          "X-Line-ChannelToken": await this.channelToken(),
+          ...this.obsBaseHeaders("GET"),
+          "X-Line-ChannelToken": token,
           "X-Line-Mid": options.chatId,
           "X-Line-Album": String(options.albumId),
         },
-      },
-    );
-    if (!response.ok) throw new Error(`Album media ${options.oid} HTTP ${response.status}`);
+      });
+
+    let reissued = false;
+    let response = await invoke(await this.channelToken(false));
+    if (response.status === 401 || response.headers.get("x-lc") === "401") {
+      await response.body?.cancel().catch(() => undefined);
+      reissued = true;
+      response = await invoke(await this.channelToken(true));
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw markReissued(new Error(`Album media ${options.oid} HTTP ${response.status}`), reissued);
+    }
     return response;
   }
 
   private async headers(): Promise<Record<string, string>> {
+    const mid = await this.ensureMid();
     const token = await this.client.channelTokens.get(Album.CHANNEL_ID, { approve: true });
     return {
       "x-line-bdbtemplateversion": "v1",
       "x-lsr": "JP",
       "user-agent": this.client.request.userAgent,
       "x-line-channeltoken": token,
-      "x-line-mid": this.client.profile!.mid,
-      "x-line-access": this.client.authToken,
+      "x-line-mid": mid,
+      "x-line-access": this.client.authToken ?? "",
       "content-type": "application/json; charset=UTF-8",
       accept: "application/json",
     };
@@ -277,11 +427,20 @@ export class Album {
         headers: await this.headers(),
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
+    let reissued = false;
     let response = await invoke();
-    if (response.status === 401) {
+    if (response.status === 401 || response.headers.get("x-lc") === "401") {
+      await response.body?.cancel().catch(() => undefined);
+      reissued = true;
       await this.client.channelTokens.reissue(Album.CHANNEL_ID, true);
       response = await invoke();
     }
-    return (await response.json()) as AlbumResponse<T>;
+    let json = (await response.json()) as AlbumResponse<T>;
+    if (!reissued && isChannelAuthCode(json?.code)) {
+      await this.client.channelTokens.reissue(Album.CHANNEL_ID, true);
+      response = await invoke();
+      json = (await response.json()) as AlbumResponse<T>;
+    }
+    return json;
   }
 }

@@ -11,7 +11,7 @@ export declare class Timeline {
     timelineHeaders: Record<string, string | undefined>;
     client: BaseClient;
     constructor(client: BaseClient);
-    initTimeline(): Promise<void>;
+    initTimeline(forceReissue?: boolean): Promise<void>;
     createPost(options: {
         homeId: string;
         text?: string;

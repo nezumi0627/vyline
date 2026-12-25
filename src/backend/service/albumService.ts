@@ -1,5 +1,7 @@
 import type { VylineClient } from "@vyline-dev/protocol";
 
+export const ALBUM_CHANNEL_ID = "1375220249";
+
 type AlbumClient = {
   list(options: {
     chatId: string;
@@ -61,30 +63,86 @@ type AlbumClient = {
 const albumClient = (client: VylineClient) =>
   (client.base as typeof client.base & { album: AlbumClient }).album;
 
+async function ensureAlbumProfile(client: VylineClient): Promise<void> {
+  if (client.base.profile?.mid) return;
+  const talk = client.base.talk as
+    { getProfile?: () => Promise<typeof client.base.profile> } | undefined;
+  if (typeof talk?.getProfile !== "function") return;
+  const profile = await talk.getProfile();
+  if (profile?.mid) client.base.profile = profile;
+}
+
+function isAlreadyReissued(value: unknown): boolean {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    (value as { channelTokenReissued?: unknown }).channelTokenReissued === true,
+  );
+}
+
+function isAlbumChannelAuthError(error: unknown): boolean {
+  if (!(error instanceof Error) || isAlreadyReissued(error)) return false;
+  return /\bHTTP 401\b|\bcode=(?:401|101002)\b/.test(error.message);
+}
+
+function isAlbumChannelAuthPayload(value: unknown): boolean {
+  if (!value || typeof value !== "object" || isAlreadyReissued(value)) return false;
+  const code = Number((value as { code?: unknown }).code);
+  return code === 401 || code === 101002;
+}
+
+async function reissueAlbumChannelToken(client: VylineClient): Promise<boolean> {
+  const tokens = (
+    client.base as {
+      channelTokens?: { reissue?: (channelId: string, approve?: boolean) => Promise<string> };
+    }
+  ).channelTokens;
+  if (typeof tokens?.reissue !== "function") return false;
+  await tokens.reissue(ALBUM_CHANNEL_ID, true);
+  return true;
+}
+
+async function withAlbumChannelRetry<T>(client: VylineClient, run: () => Promise<T>): Promise<T> {
+  await ensureAlbumProfile(client);
+  let first: T;
+  try {
+    first = await run();
+  } catch (error) {
+    if (!isAlbumChannelAuthError(error)) throw error;
+    if (!(await reissueAlbumChannelToken(client))) throw error;
+    return await run();
+  }
+  if (!isAlbumChannelAuthPayload(first)) return first;
+  if (!(await reissueAlbumChannelToken(client))) return first;
+  return await run();
+}
+
 export function listAlbums(
   client: VylineClient,
   query: { chatId: string; cursor?: string; orderBy?: string; include?: string },
 ) {
-  return albumClient(client).list(query);
+  return withAlbumChannelRetry(client, () => albumClient(client).list(query));
 }
 
 export function previewAlbums(
   client: VylineClient,
   query: { chatId: string; pageSize?: string; thumbnailCount?: string; viewType?: string },
 ) {
-  return albumClient(client).preview({
-    chatId: query.chatId,
-    ...(query.pageSize ? { pageSize: Number(query.pageSize) } : {}),
-    ...(query.thumbnailCount ? { thumbnailCount: Number(query.thumbnailCount) } : {}),
-    ...(query.viewType ? { viewType: query.viewType } : {}),
-  });
+  return withAlbumChannelRetry(client, () =>
+    albumClient(client).preview({
+      chatId: query.chatId,
+      ...(query.pageSize ? { pageSize: Number(query.pageSize) } : {}),
+      ...(query.thumbnailCount ? { thumbnailCount: Number(query.thumbnailCount) } : {}),
+      ...(query.viewType ? { viewType: query.viewType } : {}),
+    }),
+  );
 }
 
 export function createAlbum(
   client: VylineClient,
   input: { chatId: string; title: string; modifyDuplicateTitle?: boolean },
 ) {
-  return albumClient(client).create(input);
+  return withAlbumChannelRetry(client, () => albumClient(client).create(input));
 }
 
 export function updateAlbum(
@@ -92,15 +150,15 @@ export function updateAlbum(
   albumId: string,
   input: { chatId: string; title: string },
 ) {
-  return albumClient(client).update({ albumId, ...input });
+  return withAlbumChannelRetry(client, () => albumClient(client).update({ albumId, ...input }));
 }
 
 export function deleteAlbum(client: VylineClient, albumId: string, chatId: string) {
-  return albumClient(client).delete({ albumId, chatId });
+  return withAlbumChannelRetry(client, () => albumClient(client).delete({ albumId, chatId }));
 }
 
 export function shareAlbum(client: VylineClient, albumId: string, chatId: string) {
-  return albumClient(client).share({ albumId, chatId });
+  return withAlbumChannelRetry(client, () => albumClient(client).share({ albumId, chatId }));
 }
 
 export function listAlbumPhotos(
@@ -116,16 +174,18 @@ export function listAlbumPhotos(
     targetUser?: string;
   },
 ) {
-  return albumClient(client).photos({
-    chatId: query.chatId,
-    albumId,
-    ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
-    ...(query.pageSize !== undefined ? { pageSize: Number(query.pageSize) } : {}),
-    ...(query.orderBy !== undefined ? { orderBy: query.orderBy } : {}),
-    ...(query.include !== undefined ? { include: query.include } : {}),
-    ...(query.filterType !== undefined ? { filterType: query.filterType } : {}),
-    ...(query.targetUser !== undefined ? { targetUser: query.targetUser } : {}),
-  });
+  return withAlbumChannelRetry(client, () =>
+    albumClient(client).photos({
+      chatId: query.chatId,
+      albumId,
+      ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
+      ...(query.pageSize !== undefined ? { pageSize: Number(query.pageSize) } : {}),
+      ...(query.orderBy !== undefined ? { orderBy: query.orderBy } : {}),
+      ...(query.include !== undefined ? { include: query.include } : {}),
+      ...(query.filterType !== undefined ? { filterType: query.filterType } : {}),
+      ...(query.targetUser !== undefined ? { targetUser: query.targetUser } : {}),
+    }),
+  );
 }
 
 export function addAlbumPhotos(
@@ -133,7 +193,7 @@ export function addAlbumPhotos(
   albumId: string,
   input: Parameters<AlbumClient["addPhotos"]>[0],
 ) {
-  return albumClient(client).addPhotos({ ...input, albumId });
+  return withAlbumChannelRetry(client, () => albumClient(client).addPhotos({ ...input, albumId }));
 }
 
 export function deleteAlbumPhotos(
@@ -142,7 +202,9 @@ export function deleteAlbumPhotos(
   chatId: string,
   photoIds: string[],
 ) {
-  return albumClient(client).deletePhotos({ albumId, chatId, photoIds });
+  return withAlbumChannelRetry(client, () =>
+    albumClient(client).deletePhotos({ albumId, chatId, photoIds }),
+  );
 }
 
 export async function uploadAlbumMedia(
@@ -156,12 +218,14 @@ export async function uploadAlbumMedia(
   const dd = String(now.getUTCDate()).padStart(2, "0");
   const hh = String(now.getUTCHours()).padStart(2, "0");
   const oid = input.oid ?? `${crypto.randomUUID().replaceAll("-", "")}.${yy}${mm}${dd}${hh}`;
-  return await albumClient(client).upload({
-    albumId,
-    chatId: input.chatId,
-    oid,
-    data: input.data,
-  });
+  return await withAlbumChannelRetry(client, () =>
+    albumClient(client).upload({
+      albumId,
+      chatId: input.chatId,
+      oid,
+      data: input.data,
+    }),
+  );
 }
 
 export function downloadAlbumMedia(
@@ -169,5 +233,5 @@ export function downloadAlbumMedia(
   albumId: string,
   options: { chatId: string; oid: string; mediaType?: "image" | "video" },
 ) {
-  return albumClient(client).download({ albumId, ...options });
+  return withAlbumChannelRetry(client, () => albumClient(client).download({ albumId, ...options }));
 }

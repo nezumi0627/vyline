@@ -43,7 +43,8 @@ export declare class E2EE {
     xor(buf: Buffer): Buffer;
     getSHA256Sum(...args: (string | Buffer)[]): Buffer;
     encryptAESECB(aesKey: Buffer, plainData: Buffer): Buffer;
-    decodeE2EEKeyV1(data: LooseType, secret: Buffer): Promise<{
+    private decryptKeyChainEntries;
+    decodeE2EEKeyV1(rawInput: LooseType, secret: Buffer): Promise<{
         keyId: LooseType;
         privKey: Buffer;
         pubKey: Buffer;

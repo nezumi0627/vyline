@@ -63,6 +63,8 @@ export declare class Album {
     private static readonly CHANNEL_ID;
     constructor(client: BaseClient);
     private channelToken;
+    private obsBaseHeaders;
+    private ensureMid;
     private json;
     list(options: {
         chatId: string;

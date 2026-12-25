@@ -10,6 +10,8 @@ import { childLogger } from "../logger.js";
 
 const log = childLogger("note");
 
+export const NOTE_CHANNEL_ID = "1341209850";
+
 type NoteContentInput = {
   text?: string;
   sharedPostId?: string;
@@ -24,19 +26,77 @@ type NoteContentInput = {
   postInfo?: Record<string, unknown>;
 };
 
+async function ensureNoteProfile(client: VylineClient): Promise<void> {
+  if (client.base.profile?.mid) return;
+  const talk = client.base.talk as
+    { getProfile?: () => Promise<typeof client.base.profile> } | undefined;
+  if (typeof talk?.getProfile !== "function") return;
+  const profile = await talk.getProfile();
+  if (profile?.mid) client.base.profile = profile;
+}
+
+function isAlreadyReissued(value: unknown): boolean {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    (value as { channelTokenReissued?: unknown }).channelTokenReissued === true,
+  );
+}
+
+function isNoteChannelAuthError(error: unknown): boolean {
+  if (!(error instanceof Error) || isAlreadyReissued(error)) return false;
+  return /\bHTTP 401\b|\bcode=(?:401|101002)\b/.test(error.message);
+}
+
+function isNoteChannelAuthPayload(value: unknown): boolean {
+  if (!value || typeof value !== "object" || isAlreadyReissued(value)) return false;
+  const code = Number((value as { code?: unknown }).code);
+  return code === 401 || code === 101002;
+}
+
+async function reissueNoteChannelToken(client: VylineClient): Promise<boolean> {
+  const tokens = (
+    client.base as {
+      channelTokens?: { reissue?: (channelId: string, approve?: boolean) => Promise<string> };
+    }
+  ).channelTokens;
+  if (typeof tokens?.reissue !== "function") return false;
+  await tokens.reissue(NOTE_CHANNEL_ID, true);
+  return true;
+}
+
+async function withNoteChannelRetry<T>(client: VylineClient, run: () => Promise<T>): Promise<T> {
+  await ensureNoteProfile(client);
+  let first: T;
+  try {
+    first = await run();
+  } catch (error) {
+    if (!isNoteChannelAuthError(error)) throw error;
+    if (!(await reissueNoteChannelToken(client))) throw error;
+    return await run();
+  }
+  if (!isNoteChannelAuthPayload(first)) return first;
+  if (!(await reissueNoteChannelToken(client))) return first;
+  return await run();
+}
+
 export async function listNotes(
   accountId: string,
   client: VylineClient,
   homeId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.listPost({ homeId, sourceType: "GROUPHOME" });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.listPost({ homeId, sourceType: "GROUPHOME" }),
+  );
 }
 
 export async function getGroupHomeUpdates(
   client: VylineClient,
   revision: number,
 ): Promise<unknown> {
-  return await client.base.timeline.getGroupHomeUpdates(revision);
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.getGroupHomeUpdates(revision),
+  );
 }
 
 export async function createNote(
@@ -45,12 +105,14 @@ export async function createNote(
   homeId: string,
   input: NoteContentInput,
 ): Promise<unknown> {
-  const res = await client.base.timeline.createPost({
-    homeId,
-    ...input,
-    readPermissionType: "ALL",
-    sourceType: "GROUPHOME",
-  });
+  const res = await withNoteChannelRetry(client, () =>
+    client.base.timeline.createPost({
+      homeId,
+      ...input,
+      readPermissionType: "ALL",
+      sourceType: "GROUPHOME",
+    }),
+  );
   log.info({ accountId, homeId }, "note created");
   return res;
 }
@@ -61,7 +123,7 @@ export async function getNote(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.getPost({ homeId, postId });
+  return await withNoteChannelRetry(client, () => client.base.timeline.getPost({ homeId, postId }));
 }
 
 export async function deleteNote(
@@ -70,7 +132,9 @@ export async function deleteNote(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  const res = await client.base.timeline.deletePost({ homeId, postId });
+  const res = await withNoteChannelRetry(client, () =>
+    client.base.timeline.deletePost({ homeId, postId }),
+  );
   log.info({ accountId, homeId, postId }, "note deleted");
   return res;
 }
@@ -81,7 +145,9 @@ export async function shareNoteToChat(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  const res = await client.base.timeline.sharePost({ postId, homeId });
+  const res = await withNoteChannelRetry(client, () =>
+    client.base.timeline.sharePost({ postId, homeId }),
+  );
   log.info({ accountId, homeId, postId }, "note shared");
   return res;
 }
@@ -92,7 +158,9 @@ export async function updateNote(
   postId: string,
   input: NoteContentInput,
 ): Promise<unknown> {
-  return await client.base.timeline.updatePost({ ...input, homeId, postId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.updatePost({ ...input, homeId, postId }),
+  );
 }
 
 export async function likeNote(
@@ -101,11 +169,13 @@ export async function likeNote(
   postId: string,
   likeType?: "1001" | "1002" | "1003" | "1004" | "1005" | "1006",
 ): Promise<unknown> {
-  return await client.base.timeline.likePost({
-    contentId: postId,
-    homeId,
-    ...(likeType ? { likeType } : {}),
-  });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.likePost({
+      contentId: postId,
+      homeId,
+      ...(likeType ? { likeType } : {}),
+    }),
+  );
 }
 
 export async function unlikeNote(
@@ -113,7 +183,9 @@ export async function unlikeNote(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.unlikePost({ contentId: postId, homeId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.unlikePost({ contentId: postId, homeId }),
+  );
 }
 
 export async function getNoteLike(
@@ -121,7 +193,9 @@ export async function getNoteLike(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.getLike({ contentId: postId, homeId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.getLike({ contentId: postId, homeId }),
+  );
 }
 
 export async function listNoteLikes(
@@ -129,7 +203,9 @@ export async function listNoteLikes(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.listLikes({ contentId: postId, homeId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.listLikes({ contentId: postId, homeId }),
+  );
 }
 
 export async function commentNote(
@@ -139,12 +215,14 @@ export async function commentNote(
   commentText: string,
   contentsList?: unknown[],
 ): Promise<unknown> {
-  return await client.base.timeline.createComment({
-    contentId: postId,
-    homeId,
-    commentText,
-    ...(contentsList ? { contentsList } : {}),
-  });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.createComment({
+      contentId: postId,
+      homeId,
+      commentText,
+      ...(contentsList ? { contentsList } : {}),
+    }),
+  );
 }
 
 export async function listNoteComments(
@@ -152,7 +230,9 @@ export async function listNoteComments(
   homeId: string,
   postId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.listComments({ contentId: postId, homeId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.listComments({ contentId: postId, homeId }),
+  );
 }
 
 export async function deleteNoteComment(
@@ -161,7 +241,9 @@ export async function deleteNoteComment(
   postId: string,
   commentId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.deleteComment({ contentId: postId, commentId, homeId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.deleteComment({ contentId: postId, commentId, homeId }),
+  );
 }
 
 export async function likeNoteComment(
@@ -170,11 +252,13 @@ export async function likeNoteComment(
   commentId: string,
   likeType?: "1001" | "1002" | "1003" | "1004" | "1005" | "1006",
 ): Promise<unknown> {
-  return await client.base.timeline.likeComment({
-    commentId,
-    homeId,
-    ...(likeType ? { likeType } : {}),
-  });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.likeComment({
+      commentId,
+      homeId,
+      ...(likeType ? { likeType } : {}),
+    }),
+  );
 }
 
 export async function unlikeNoteComment(
@@ -182,7 +266,9 @@ export async function unlikeNoteComment(
   homeId: string,
   commentId: string,
 ): Promise<unknown> {
-  return await client.base.timeline.unlikeComment({ commentId, homeId });
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.unlikeComment({ commentId, homeId }),
+  );
 }
 
 export async function uploadNoteMedia(
@@ -190,12 +276,14 @@ export async function uploadNoteMedia(
   type: "image" | "video",
   data: Blob,
 ): Promise<{ objId: string; objHash: string }> {
-  return await client.base.timeline.uploadNoteMedia(type, data);
+  return await withNoteChannelRetry(client, () => client.base.timeline.uploadNoteMedia(type, data));
 }
 
 export async function uploadNoteCommentImage(
   client: VylineClient,
   data: Blob,
 ): Promise<{ objId: string; objHash: string }> {
-  return await client.base.timeline.uploadNoteCommentImage(data);
+  return await withNoteChannelRetry(client, () =>
+    client.base.timeline.uploadNoteCommentImage(data),
+  );
 }
