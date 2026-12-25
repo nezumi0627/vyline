@@ -58,7 +58,7 @@ describe("fetchBuddyChatBar", () => {
     ]);
   });
 
-  test("showRichMenu が false なら getBuddyChatBarV2 を呼ばない", async () => {
+  test("showRichMenu が false でも richMenuId が無ければ getBuddyChatBarV2 を呼ばない", async () => {
     const calls: { detail: unknown[]; chatBar: unknown[] } = { detail: [], chatBar: [] };
     const client = fakeClient({
       detail: {
@@ -71,6 +71,33 @@ describe("fetchBuddyChatBar", () => {
     const result = await fetchBuddyChatBar(client, BUDDY_MID);
     expect(result).toEqual({ showRichMenu: false, richMenuId: null, chatBar: null });
     expect(calls.chatBar).toEqual([]);
+  });
+
+  test("showRichMenu が false でも richMenuId があれば getBuddyChatBarV2 を呼ぶ", async () => {
+    const calls: { detail: unknown[]; chatBar: unknown[] } = { detail: [], chatBar: [] };
+    const client = fakeClient({
+      detail: {
+        buddyDetail: { showRichMenu: false, richMenuRevision: 1798089543 },
+        personalDetail: { richMenuId: "richmenu-abc" },
+      },
+      chatBar,
+      calls,
+    });
+    const result = await fetchBuddyChatBar(client, BUDDY_MID);
+    expect(result).toEqual({
+      showRichMenu: false,
+      richMenuId: "richmenu-abc",
+      chatBar,
+    });
+    expect(calls.chatBar).toEqual([
+      {
+        request: {
+          buddyMid: BUDDY_MID,
+          chatBarRevision: 1798089543,
+          richMenuId: "richmenu-abc",
+        },
+      },
+    ]);
   });
 
   test("richMenuId が無ければ getBuddyChatBarV2 を呼ばない", async () => {

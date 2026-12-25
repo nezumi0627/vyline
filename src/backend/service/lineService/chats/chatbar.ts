@@ -49,7 +49,10 @@ export async function fetchBuddyChatBar(
   const showRichMenu = detail.buddyDetail?.showRichMenu ?? false;
   const richMenuId = detail.personalDetail?.richMenuId || null;
   const richMenuRevision = detail.buddyDetail?.richMenuRevision ?? 0;
-  if (!showRichMenu || !richMenuId) return { showRichMenu, richMenuId, chatBar: null };
+  // セカンダリからは showRichMenu が常に false で返るため、V2 を呼ぶかは
+  // richMenuId の有無だけで判断する（live 確認 2026-12-26：公式アカウント
+  // 58件全てで showRichMenu=false だった）。
+  if (!richMenuId) return { showRichMenu, richMenuId, chatBar: null };
   try {
     const chatBar = await withTimeout(
       client.base.buddy.getBuddyChatBarV2({
