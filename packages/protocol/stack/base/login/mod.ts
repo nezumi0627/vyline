@@ -195,23 +195,37 @@ export class Login {
 
   public async requestSQR(): Promise<string> {
     const { 1: sqr } = await this.createSession();
-    let { 1: url } = await this.createQrCode(sqr);
+    const forSecure = await this.createQrCodeForSecure(sqr);
+    let url: string = forSecure[1];
+    const longPollingMaxCount: number = forSecure[2] ?? 12;
+    const longPollingIntervalSec: number = forSecure[3] ?? 30;
+    const nonce: string = forSecure[4] ?? "";
     const [secret, secretUrl] = this.client.e2ee.createSqrSecret();
     url = url + secretUrl;
     this.client.emit("qrcall", url);
-    if (await this.checkQrCodeVerified(sqr)) {
+    if (await this.checkQrCodeVerified(sqr, longPollingMaxCount, longPollingIntervalSec)) {
       try {
         await this.verifyCertificate(sqr, await this.getQrCert());
       } catch (_e) {
         const { 1: pincode } = await this.createPinCode(sqr);
         this.client.emit("pincall", pincode);
-        await this.checkPinCodeVerified(sqr);
+        await this.checkPinCodeVerified(sqr, longPollingMaxCount, longPollingIntervalSec);
       }
-      const response = await this.qrCodeLogin(sqr);
-      const { 1: pem, 2: authToken, 4: e2eeInfo, 5: _mid } = response;
+      const response = await this.qrCodeLoginForSecure(sqr, nonce);
+      const { 1: pem, 2: authToken, 4: metaData, 5: _mid } = response;
       if (pem) {
         this.client.emit("update:qrcert", pem);
         await this.registerQrCert(pem);
+      }
+      const rawE2eeInfo =
+        metaData?.["e2eeInfo"] ?? (metaData?.["encryptedKeyChain"] ? metaData : undefined);
+      let e2eeInfo: LooseType = rawE2eeInfo;
+      if (typeof rawE2eeInfo === "string") {
+        try {
+          e2eeInfo = JSON.parse(rawE2eeInfo);
+        } catch {
+          e2eeInfo = undefined;
+        }
       }
       // M4: decodeE2EEKeyV1 内のサーバ照合 (getE2EEPublicKeys) が認証付きで
       // 呼べるよう、authToken を withQrCode での設定より先に立てる。
@@ -771,6 +785,40 @@ export class Login {
         ],
       ],
       "qrCodeLogin",
+      4,
+      false,
+      "/acct/lgn/sq/v1",
+    );
+  }
+
+  /**
+   * ForSecure V1 variant of {@link qrCodeLogin} (official LINE iPad 26.17.0 flow).
+   * Field map (LoginQrCodeQrCodeLoginForSecureRequest):
+   *   1: authSessionId       (string)
+   *   2: systemName          (string)
+   *   3: autoLoginIsRequired (bool)
+   *   4: nonce               (string)
+   */
+  public async qrCodeLoginForSecure(
+    authSessionId: string,
+    nonce: string,
+    systemName: string = this.client.device === "IOSIPAD" ? "iPad" : this.client.device,
+    autoLoginIsRequired: boolean = true,
+  ): Promise<LooseType> {
+    return await this.client.request.request(
+      [
+        [
+          12,
+          1,
+          [
+            [11, 1, authSessionId],
+            [11, 2, systemName],
+            [2, 3, autoLoginIsRequired],
+            [11, 4, nonce],
+          ],
+        ],
+      ],
+      "qrCodeLoginForSecure",
       4,
       false,
       "/acct/lgn/sq/v1",

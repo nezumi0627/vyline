@@ -29,9 +29,11 @@ import {
   getAuthToken,
   getContentQrState,
   loginContentWithQRCode,
+  markSessionReauthRequired,
   removeClient,
   waitForSessionRestore,
 } from "../line/clientManager.js";
+import { isLineSessionInvalidError, SESSION_REAUTH_MESSAGE } from "../line/sessionErrors.js";
 import {
   deleteToken,
   deleteAccountProtocolData,
@@ -442,16 +444,13 @@ authRouter.post("/restore", async (c) => {
     await loginWithToken(body.accountId);
     return c.json({ ok: true, accountId: body.accountId });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (message.includes("NOT_AUTHORIZED_DEVICE") && message.includes("EXPIRED")) {
-      const { updateSessionMeta } = await import("../storage/tokenStore.js");
-      await updateSessionMeta(body.accountId, { reauthRequired: true });
+    if (isLineSessionInvalidError(err)) {
+      await markSessionReauthRequired(body.accountId, err);
       return c.json(
         {
           ok: false,
-          error:
-            "セッションの有効期限が切れました。再認証すると履歴・E2EE鍵・設定はそのまま引き継がれます。",
           code: "REAUTH_REQUIRED",
+          error: SESSION_REAUTH_MESSAGE,
         },
         401,
       );
@@ -515,6 +514,17 @@ authRouter.post("/switch/:id", async (c) => {
     await loginWithToken(accountId);
     return c.json({ ok: true, accountId, restored: true });
   } catch (err) {
+    if (isLineSessionInvalidError(err)) {
+      await markSessionReauthRequired(accountId, err);
+      return c.json(
+        {
+          ok: false,
+          code: "REAUTH_REQUIRED",
+          error: SESSION_REAUTH_MESSAGE,
+        },
+        401,
+      );
+    }
     log.error({ accountId, err }, "switch restore failed");
     return c.json({ ok: false, error: "internal server error" }, 500);
   }
