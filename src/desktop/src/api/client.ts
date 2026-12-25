@@ -20,7 +20,9 @@ import type {
   AccountSettings,
 } from "@vyline/types";
 
-import { request } from "./http.js";
+import type { diagnosticsRouter } from "../../../backend/api/diagnostics.js";
+import type { handoffRouter } from "../../../backend/api/handoff.js";
+import { request, rpc, rpcJson } from "./http.js";
 
 export { captureBackendFetch, ensureSubdeviceAuthCookies } from "./http.js";
 export type { Announcement } from "./line/announce.js";
@@ -42,6 +44,11 @@ interface AgentIHistoryItem {
   role: "user" | "assistant";
   text: string;
 }
+
+const diagnostics = rpc<typeof diagnosticsRouter>("/diagnostics");
+const handoff = rpc<typeof handoffRouter>("/handoff");
+// hc は param を URL エンコードしない。
+const midParam = (mid: string) => ({ mid: encodeURIComponent(mid) });
 
 // ─── api ──────────────────────────────────────
 
@@ -280,88 +287,27 @@ export const api = {
   },
   handoff: {
     inspect: (mid: string, archiveBase64: string) =>
-      request<{
-        ok: boolean;
-        error?: string;
-        files?: string[];
-        matchesCurrentAccount?: boolean;
-        manifest?: {
-          source: { platform: "desktop" | "web"; appVersion: string; schemaVersion: number };
-          createdAt: string;
-        };
-      }>("POST", `/handoff/${encodeURIComponent(mid)}/inspect`, { archiveBase64 }),
+      rpcJson(handoff[":mid"].inspect.$post({ param: midParam(mid), json: { archiveBase64 } })),
     export: (mid: string) =>
-      request<{ ok: boolean; filename: string; archiveBase64: string; manifest: unknown }>(
-        "POST",
-        `/handoff/${encodeURIComponent(mid)}/export`,
-        {},
-        { "x-vyline-platform": "desktop" },
+      rpcJson(
+        handoff[":mid"].export.$post(
+          { param: midParam(mid) },
+          { headers: { "x-vyline-platform": "desktop" } },
+        ),
       ),
     import: (mid: string, archiveBase64: string, mode: "overwrite" | "merge" | "cancel") =>
-      request<{ ok: boolean; imported: string[]; manifest: unknown }>(
-        "POST",
-        `/handoff/${encodeURIComponent(mid)}/import`,
-        { archiveBase64, mode },
+      rpcJson(
+        handoff[":mid"].import.$post({ param: midParam(mid), json: { archiveBase64, mode } }),
       ),
   },
   diagnostics: {
-    status: (mid: string) =>
-      request<{
-        ok: boolean;
-        status: {
-          enabled: boolean;
-          retentionDays: number;
-          level: "error" | "warn" | "info" | "debug";
-          allowAutoShare: boolean;
-          sizeBytes: number;
-          entryCount: number;
-        };
-      }>("GET", `/diagnostics/${encodeURIComponent(mid)}/status`),
-    configure: (
-      mid: string,
-      patch: Partial<{
-        enabled: boolean;
-        retentionDays: number;
-        level: "error" | "warn" | "info" | "debug";
-        allowAutoShare: boolean;
-      }>,
-    ) =>
-      request<{
-        ok: boolean;
-        status: {
-          enabled: boolean;
-          retentionDays: number;
-          level: "error" | "warn" | "info" | "debug";
-          allowAutoShare: boolean;
-          sizeBytes: number;
-          entryCount: number;
-        };
-      }>("PATCH", `/diagnostics/${encodeURIComponent(mid)}/status`, patch),
-    list: (mid: string) =>
-      request<{ ok: boolean; entries: unknown[] }>(
-        "GET",
-        `/diagnostics/${encodeURIComponent(mid)}`,
-      ),
-    clear: (mid: string) =>
-      request<{ ok: boolean }>("DELETE", `/diagnostics/${encodeURIComponent(mid)}`),
-    export: (mid: string) =>
-      request<{ ok: boolean; content: string }>(
-        "GET",
-        `/diagnostics/${encodeURIComponent(mid)}/export`,
-      ),
-    issuePreview: (
-      mid: string,
-      input: { summary?: string; reproduction?: string; expected?: string; actual?: string } = {},
-    ) =>
-      request<{
-        ok: boolean;
-        preview: {
-          title: string;
-          report: string;
-          occurredAt: string;
-          delivery: "github" | "copy";
-          issueUrl?: string;
-        };
-      }>("POST", `/diagnostics/${encodeURIComponent(mid)}/issue-preview`, input),
+    status: (mid: string) => rpcJson(diagnostics[":mid"].status.$get({ param: midParam(mid) })),
+    configure: (mid: string, json: Partial<AccountSettings["debug"]>) =>
+      rpcJson(diagnostics[":mid"].status.$patch({ param: midParam(mid), json })),
+    list: (mid: string) => rpcJson(diagnostics[":mid"].$get({ param: midParam(mid) })),
+    clear: (mid: string) => rpcJson(diagnostics[":mid"].$delete({ param: midParam(mid) })),
+    export: (mid: string) => rpcJson(diagnostics[":mid"].export.$get({ param: midParam(mid) })),
+    issuePreview: (mid: string) =>
+      rpcJson(diagnostics[":mid"]["issue-preview"].$post({ param: midParam(mid) })),
   },
 };

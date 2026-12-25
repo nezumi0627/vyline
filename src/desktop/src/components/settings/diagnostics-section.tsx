@@ -1,33 +1,27 @@
 import { tr as uiText, getIntlLocale } from "@/i18n";
 import { useState, useEffect, useCallback, useRef } from "react";
+import type { LogLevel } from "@vyline/types";
 import { api } from "@/api/client";
 import { useResolvedDiagnosticsMid } from "@/lib/diagnosticsMid";
 import { downloadBlob } from "@/utils/clipboard";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section, formatBytes } from "@/components/settings/shared";
 
+type Ok<F extends (...args: never[]) => unknown> = Extract<Awaited<ReturnType<F>>, { ok: true }>;
+
 export function DiagnosticsSection() {
   const diagnosticMid = useResolvedDiagnosticsMid();
   const [message, setMessage] = useState<string | null>(null);
-  const [entries, setEntries] = useState<unknown[]>([]);
-  const [diagnosticStatus, setDiagnosticStatus] = useState<{
-    enabled: boolean;
-    retentionDays: number;
-    level: "error" | "warn" | "info" | "debug";
-    allowAutoShare: boolean;
-    sizeBytes: number;
-    entryCount: number;
-  } | null>(null);
+  const [entries, setEntries] = useState<Ok<typeof api.diagnostics.list>["entries"]>([]);
+  const [diagnosticStatus, setDiagnosticStatus] = useState<
+    Ok<typeof api.diagnostics.status>["status"] | null
+  >(null);
   const [diagnosticSaving, setDiagnosticSaving] = useState(false);
   const [diagnosticLoading, setDiagnosticLoading] = useState(false);
   const [diagnosticStatusError, setDiagnosticStatusError] = useState<string | null>(null);
-  const [issuePreview, setIssuePreview] = useState<{
-    title: string;
-    report: string;
-    occurredAt: string;
-    delivery: "github" | "copy";
-    issueUrl?: string;
-  } | null>(null);
+  const [issuePreview, setIssuePreview] = useState<
+    Ok<typeof api.diagnostics.issuePreview>["preview"] | null
+  >(null);
   const diagnosticRequestId = useRef(0);
   const loadDiagnosticStatus = useCallback(async () => {
     const requestId = ++diagnosticRequestId.current;
@@ -63,18 +57,13 @@ export function DiagnosticsSection() {
     };
   }, [loadDiagnosticStatus]);
 
-  const updateDiagnostics = async (
-    patch: Partial<{
-      enabled: boolean;
-      retentionDays: number;
-      level: "error" | "warn" | "info" | "debug";
-    }>,
-  ) => {
+  const updateDiagnostics = async (patch: Parameters<typeof api.diagnostics.configure>[1]) => {
     if (!diagnosticMid)
       return setMessage("MIDを取得できていません。同期完了後に再試行してください");
     setDiagnosticSaving(true);
     try {
       const result = await api.diagnostics.configure(diagnosticMid, patch);
+      if (!result.ok) throw new Error("診断ログ設定の更新に失敗しました");
       setDiagnosticStatus(result.status);
       setDiagnosticStatusError(null);
       setMessage(
@@ -91,6 +80,7 @@ export function DiagnosticsSection() {
       return setMessage("MIDを取得できていません。同期完了後に再試行してください");
     try {
       const result = await api.diagnostics.export(diagnosticMid);
+      if (!result.ok) throw new Error(uiText("ログ出力に失敗しました"));
       downloadBlob(
         new Blob([result.content], { type: "application/json" }),
         "vyline-diagnostics.json",
@@ -105,6 +95,7 @@ export function DiagnosticsSection() {
       return setMessage("MIDを取得できていません。同期完了後に再試行してください");
     try {
       const result = await api.diagnostics.list(diagnosticMid);
+      if (!result.ok) throw new Error("ログ一覧の取得に失敗しました");
       setEntries(result.entries);
       setMessage(`${result.entries.length}件のログを読み込みました`);
     } catch (error) {
@@ -116,6 +107,7 @@ export function DiagnosticsSection() {
       return setMessage("MIDを取得できていません。同期完了後に再試行してください");
     try {
       const result = await api.diagnostics.issuePreview(diagnosticMid);
+      if (!result.ok) throw new Error("Issue作成情報の生成に失敗しました");
       setIssuePreview(result.preview);
       setMessage("GitHubへ送る前に、下の内容を確認してください");
     } catch (error) {
@@ -151,7 +143,7 @@ export function DiagnosticsSection() {
               disabled={!diagnosticMid || !diagnosticStatus || diagnosticSaving}
               onChange={(event) =>
                 void updateDiagnostics({
-                  level: event.target.value as "error" | "warn" | "info" | "debug",
+                  level: event.target.value as LogLevel,
                 })
               }
               className="rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface)] px-2 py-1.5 text-xs"
@@ -233,9 +225,11 @@ export function DiagnosticsSection() {
                 window.confirm(uiText("保存済みの診断ログをすべて削除しますか？")) &&
                 void api.diagnostics
                   .clear(diagnosticMid)
-                  .then(async () => {
+                  .then(async (cleared) => {
+                    if (!cleared.ok) throw new Error("ログ削除に失敗しました");
                     setEntries([]);
                     const result = await api.diagnostics.status(diagnosticMid);
+                    if (!result.ok) throw new Error("診断ログの状態を読み込めませんでした");
                     setDiagnosticStatus(result.status);
                     setMessage("ログを削除しました");
                   })

@@ -22,5 +22,6 @@
       "@vyline/types": ["../types/index.ts"]
     }
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [{ "path": "../backend" }]
 }

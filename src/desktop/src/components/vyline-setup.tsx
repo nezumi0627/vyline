@@ -98,13 +98,12 @@ export function VylineSetup({
           String.fromCharCode(...new Uint8Array(await file.arrayBuffer())),
         );
         const preview = await api.handoff.inspect(mid, archiveBase64);
-        if (!preview.ok || !preview.manifest)
-          throw new Error(preview.error ?? "引継ぎZIPを確認できませんでした");
+        if (!preview.ok) throw new Error(preview.error);
         if (!preview.matchesCurrentAccount)
           throw new Error("この引継ぎZIPは別のLINEアカウント向けです");
         if (
           !window.confirm(
-            `${preview.manifest.source.platform}版・${new Date(preview.manifest.createdAt).toLocaleString(getIntlLocale())}の設定を統合します。\n対象: ${preview.files?.join(uiText(", ")) ?? uiText("設定")}`,
+            `${preview.manifest.source.platform}版・${new Date(preview.manifest.createdAt).toLocaleString(getIntlLocale())}の設定を統合します。\n対象: ${preview.files.join(uiText(", "))}`,
           )
         )
           return;

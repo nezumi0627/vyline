@@ -3,6 +3,7 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "composite": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -11,5 +12,6 @@
     "paths": {
       "@vyline/types": ["../types/index.ts"]
     }
-  }
+  },
+  "include": [".", "../types"]
 }

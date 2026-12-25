@@ -3,12 +3,10 @@ import { redactError, redactForDiagnostics, sanitizeStringValue } from "./servic
 
 const LEVELS = { trace: 10, debug: 20, info: 30, warn: 40, error: 50 };
 
-interface LogMethod {
-  (message: string): void;
-  (fields: object, message?: string): void;
-}
-
-type Logger = Record<keyof typeof LEVELS, LogMethod>;
+type Logger = Record<
+  keyof typeof LEVELS,
+  { (message: string): void; (fields: object, message?: string): void }
+>;
 
 const levelName = (process.env.LOG_LEVEL ?? "info").toLowerCase();
 const threshold = new Map(
@@ -55,7 +53,7 @@ function write(level: number, bindings: object, first: unknown, second?: unknown
 }
 
 function createLogger(bindings: object): Logger {
-  const method = (level: number): LogMethod =>
+  const method = (level: number): Logger["info"] =>
     level < minLevel
       ? () => undefined
       : (first: unknown, second?: unknown) => write(level, bindings, first, second);
