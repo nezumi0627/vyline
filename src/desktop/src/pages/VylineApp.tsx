@@ -1,5 +1,5 @@
 import { tr as uiText } from "@/i18n";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { navigate, Redirect } from "../lib/navigation.js";
 import { useAuthStore } from "../stores/authStore.js";
 import { useStore } from "../lib/store.js";
@@ -49,6 +49,8 @@ export function VylineApp() {
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [setupChecked, setSetupChecked] = useState<string | null>(null);
   const [setupCheckError, setSetupCheckError] = useState(false);
+  // 描き直すたびに変わると、セットアップ画面が設定を読み直し、エラーの表示が消える
+  const completeSetup = useCallback(() => setSetupDone(true), []);
 
   useEffect(() => {
     void bootstrap();
@@ -186,7 +188,7 @@ export function VylineApp() {
           mid={mid}
           accountId={setupAccountId}
           profileName={profileName}
-          onComplete={() => setSetupDone(true)}
+          onComplete={completeSetup}
         />
       </Suspense>
     );

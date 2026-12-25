@@ -20,8 +20,14 @@ import type {
   AccountSettings,
 } from "@vyline/types";
 
+import type { accountSettingsRouter } from "../../../backend/api/accountSettings.js";
+import type { agentIRouter } from "../../../backend/api/agentI.js";
+import type { debugRouter } from "../../../backend/api/debug.js";
 import type { diagnosticsRouter } from "../../../backend/api/diagnostics.js";
 import type { handoffRouter } from "../../../backend/api/handoff.js";
+import type { subdeviceRouter } from "../../../backend/api/subdevices.js";
+import type { updaterRouter } from "../../../backend/api/updater.js";
+import type { AgentIHistoryItem } from "../../../backend/service/agentIService.js";
 import { request, rpc, rpcJson } from "./http.js";
 
 export { captureBackendFetch, ensureSubdeviceAuthCookies } from "./http.js";
@@ -40,80 +46,49 @@ import { lineAnnounce } from "./line/announce.js";
 import { lineNotes } from "./line/notes.js";
 import { lineAlbums } from "./line/albums.js";
 
-interface AgentIHistoryItem {
-  role: "user" | "assistant";
-  text: string;
-}
-
+const accountSettings = rpc<typeof accountSettingsRouter>("/settings/accounts");
+const agentI = rpc<typeof agentIRouter>("/beta/agent-i");
+const debug = rpc<typeof debugRouter>("/debug");
 const diagnostics = rpc<typeof diagnosticsRouter>("/diagnostics");
 const handoff = rpc<typeof handoffRouter>("/handoff");
+const subdevices = rpc<typeof subdeviceRouter>("/auth/subdevices");
+const updater = rpc<typeof updaterRouter>("/updater");
 // hc は param を URL エンコードしない。
 const midParam = (mid: string) => ({ mid: encodeURIComponent(mid) });
+const accountParam = (accountId: string) => ({ accountId: encodeURIComponent(accountId) });
 
 // ─── api ──────────────────────────────────────
 
 export const api = {
   updater: {
-    capability: () =>
-      request<{ ok: boolean; canLaunchInstaller: boolean }>("GET", "/updater/capability"),
+    capability: () => rpcJson(updater.capability.$get()),
     launchInstaller: (version: string, channel: "stable" | "beta") =>
-      request<{ ok: boolean; launched?: boolean; error?: string }>("POST", "/updater/launch", {
-        version,
-        channel,
-      }),
+      rpcJson(updater.launch.$post({ json: { version, channel } })),
   },
   subdevices: {
     createPairing: (accountId: string, origin?: string) =>
-      request<{
-        ok: boolean;
-        token?: string;
-        expiresAt?: number;
-        pairingUrl?: string;
-        lanAccessRequired?: boolean;
-        error?: string;
-      }>("POST", "/auth/subdevices/pairing", { accountId, origin }),
-    list: () =>
-      request<{
-        ok: boolean;
-        devices?: Array<{
-          id: string;
-          accountId: string;
-          name: string;
-          platform: "ios" | "android" | "web" | "unknown";
-          createdAt: string;
-          lastSeenAt: string | null;
-          blocked: boolean;
-        }>;
-      }>("GET", "/auth/subdevices"),
+      rpcJson(subdevices.pairing.$post({ json: { accountId, origin } })),
+    list: () => rpcJson(subdevices.index.$get()),
     remove: (id: string) =>
-      request<{ ok: boolean }>("DELETE", `/auth/subdevices/${encodeURIComponent(id)}`),
+      rpcJson(subdevices[":id"].$delete({ param: { id: encodeURIComponent(id) } })),
     block: (id: string) =>
-      request<{ ok: boolean }>("POST", `/auth/subdevices/${encodeURIComponent(id)}/block`),
+      rpcJson(subdevices[":id"].block.$post({ param: { id: encodeURIComponent(id) } })),
     unblock: (id: string) =>
-      request<{ ok: boolean }>("DELETE", `/auth/subdevices/${encodeURIComponent(id)}/block`),
+      rpcJson(subdevices[":id"].block.$delete({ param: { id: encodeURIComponent(id) } })),
     pairingInfo: (token: string) =>
-      request<{ ok: boolean; expiresAt?: number }>(
-        "GET",
-        `/auth/subdevices/pairing/${encodeURIComponent(token)}`,
-      ),
+      rpcJson(subdevices.pairing[":token"].$get({ param: { token: encodeURIComponent(token) } })),
     complete: (token: string, name: string, platform: "ios" | "android" | "web" | "unknown") =>
-      request<{
-        ok: boolean;
-        sessionToken?: string;
-        device?: { accountId: string };
-        error?: string;
-      }>("POST", `/auth/subdevices/pairing/${encodeURIComponent(token)}/complete`, {
-        name,
-        platform,
-      }),
+      rpcJson(
+        subdevices.pairing[":token"].complete.$post({
+          param: { token: encodeURIComponent(token) },
+          json: { name, platform },
+        }),
+      ),
     heartbeat: (sessionToken: string) =>
-      request<{ ok: boolean; device?: { accountId: string } }>(
-        "POST",
-        "/auth/subdevices/heartbeat",
-        undefined,
-        {
-          Authorization: `Bearer ${sessionToken}`,
-        },
+      rpcJson(
+        subdevices.heartbeat.$post(undefined, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        }),
       ),
   },
   agentI: {
@@ -123,29 +98,25 @@ export const api = {
       history?: AgentIHistoryItem[],
       authMode?: "anonymous" | "authenticated",
     ) =>
-      request<{ ok: boolean; text?: string; error?: string }>(
-        "POST",
-        `/beta/agent-i/${encodeURIComponent(accountId)}/chat`,
-        { prompt, history, authMode },
+      rpcJson(
+        agentI[":accountId"].chat.$post({
+          param: accountParam(accountId),
+          json: { prompt, history, authMode },
+        }),
       ),
     credentialStatus: (accountId: string) =>
-      request<{ ok: boolean; yahooCookieConfigured?: boolean }>(
-        "GET",
-        `/beta/agent-i/${encodeURIComponent(accountId)}/credentials`,
-      ),
+      rpcJson(agentI[":accountId"].credentials.$get({ param: accountParam(accountId) })),
     setYahooCookie: (accountId: string, yahooCookie: string) =>
-      request<{ ok: boolean; error?: string }>(
-        "PUT",
-        `/beta/agent-i/${encodeURIComponent(accountId)}/credentials`,
-        { yahooCookie },
+      rpcJson(
+        agentI[":accountId"].credentials.$put({
+          param: accountParam(accountId),
+          json: { yahooCookie },
+        }),
       ),
     clearYahooCookie: (accountId: string) =>
-      request<{ ok: boolean }>(
-        "DELETE",
-        `/beta/agent-i/${encodeURIComponent(accountId)}/credentials`,
-      ),
+      rpcJson(agentI[":accountId"].credentials.$delete({ param: accountParam(accountId) })),
     reset: (accountId: string) =>
-      request<{ ok: boolean }>("DELETE", `/beta/agent-i/${encodeURIComponent(accountId)}/session`),
+      rpcJson(agentI[":accountId"].session.$delete({ param: accountParam(accountId) })),
   },
   auth: {
     loginEmail: (params: { accountId: string; email: string; password: string }) =>
@@ -251,38 +222,17 @@ export const api = {
     albums: lineAlbums,
   },
   debug: {
-    health: () =>
-      request<{
-        ok: boolean;
-        uptime: number;
-        memory: {
-          rssBytes: number;
-          heapUsedBytes: number;
-          externalBytes: number;
-          arrayBuffersBytes: number;
-        };
-        cpu: { userSeconds: number; systemSeconds: number };
-      }>("GET", "/debug/health"),
+    health: () => rpcJson(debug.health.$get()),
 
-    tokens: () => request<{ ok: boolean; tokens: Record<string, unknown> }>("GET", "/debug/tokens"),
+    tokens: () => rpcJson(debug.tokens.$get()),
   },
   settings: {
-    account: (mid: string) =>
-      request<{ ok: boolean; settings: AccountSettings }>(
-        "GET",
-        `/settings/accounts/${encodeURIComponent(mid)}`,
-      ),
-    saveAccount: (mid: string, settings: Partial<AccountSettings>) =>
-      request<{ ok: boolean; settings: AccountSettings }>(
-        "PUT",
-        `/settings/accounts/${encodeURIComponent(mid)}`,
-        settings,
-      ),
+    account: (mid: string) => rpcJson(accountSettings[":mid"].$get({ param: midParam(mid) })),
+    saveAccount: (mid: string, json: Partial<AccountSettings>) =>
+      rpcJson(accountSettings[":mid"].$put({ param: midParam(mid), json })),
     saveSetup: (mid: string, step: number, settings: Partial<AccountSettings>) =>
-      request<{ ok: boolean; settings: AccountSettings }>(
-        "PATCH",
-        `/settings/accounts/${encodeURIComponent(mid)}/setup`,
-        { step, settings },
+      rpcJson(
+        accountSettings[":mid"].setup.$patch({ param: midParam(mid), json: { step, settings } }),
       ),
   },
   handoff: {

@@ -10,7 +10,7 @@ export function SubdevicesSection() {
   const demoMode = useStore((s) => s.demoMode);
   const [pairingUrl, setPairingUrl] = useState<string | null>(null);
   const [devices, setDevices] = useState<
-    Awaited<ReturnType<typeof api.subdevices.list>>["devices"]
+    Extract<Awaited<ReturnType<typeof api.subdevices.list>>, { ok: true }>["devices"]
   >(() =>
     demoMode
       ? [
@@ -30,7 +30,8 @@ export function SubdevicesSection() {
 
   const load = async () => {
     const res = await api.subdevices.list();
-    if (res.ok) setDevices(res.devices ?? []);
+    if (res.ok) setDevices(res.devices);
+    else setMessage("サブデバイスの一覧を取得できませんでした");
   };
   useEffect(() => {
     if (demoMode) return;
@@ -41,7 +42,7 @@ export function SubdevicesSection() {
     if (!pairingUrl || demoMode) return;
     const timer = window.setInterval(() => {
       void api.subdevices.list().then((res) => {
-        if (res.ok) setDevices(res.devices ?? []);
+        if (res.ok) setDevices(res.devices);
       });
     }, 1500);
     return () => window.clearInterval(timer);
@@ -51,7 +52,7 @@ export function SubdevicesSection() {
     if (!pairingUrl) return;
     const timer = window.setInterval(() => {
       void api.subdevices.list().then((res) => {
-        if (res.ok) setDevices(res.devices ?? []);
+        if (res.ok) setDevices(res.devices);
       });
     }, 1500);
     return () => window.clearInterval(timer);
@@ -65,7 +66,7 @@ export function SubdevicesSection() {
     }
     if (!accountId) return setMessage("LINEログインが必要です");
     const res = await api.subdevices.createPairing(accountId, window.location.origin);
-    if (!res.ok || !res.token) return setMessage(res.error ?? "QRコードを作成できませんでした");
+    if (!res.ok) return setMessage(res.error);
     if (!res.pairingUrl) {
       setPairingUrl(null);
       setMessage(
@@ -90,8 +91,8 @@ export function SubdevicesSection() {
     if (demoMode) {
       setDevices((current) =>
         kind === "remove"
-          ? (current ?? []).filter((device) => device.id !== id)
-          : (current ?? []).map((device) =>
+          ? current.filter((device) => device.id !== id)
+          : current.map((device) =>
               device.id === id ? { ...device, blocked: kind === "block" } : device,
             ),
       );
@@ -104,9 +105,9 @@ export function SubdevicesSection() {
       );
       return;
     }
-    if (kind === "remove") await api.subdevices.remove(id);
-    if (kind === "block") await api.subdevices.block(id);
-    if (kind === "unblock") await api.subdevices.unblock(id);
+    const res = await api.subdevices[kind](id);
+    if (!res.ok) return setMessage("サブデバイスを変更できませんでした");
+    if (!pairingUrl) setMessage(null);
     await load();
   };
 
@@ -154,12 +155,12 @@ export function SubdevicesSection() {
         )}
         {message && !pairingUrl && <p className="text-xs text-[var(--vy-text-dim)]">{message}</p>}
         <Card>
-          {(devices ?? []).length === 0 && (
+          {devices.length === 0 && (
             <p className="py-4 text-sm text-[var(--vy-text-dim)]">
               {uiText("接続中のサブデバイスはありません。")}{" "}
             </p>
           )}
-          {(devices ?? []).map((device) => (
+          {devices.map((device) => (
             <div key={device.id} className="flex items-center justify-between gap-3 py-3.5">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">

@@ -228,9 +228,7 @@ export function LoginPage() {
           ? "android"
           : "web";
       const result = await api.subdevices.complete(pairingToken, subdeviceName, platform);
-      if (!result.ok || !result.sessionToken || !result.device) {
-        throw new Error(result.error ?? "サブデバイス接続に失敗しました。");
-      }
+      if (!result.ok) throw new Error(result.error);
       localStorage.setItem("vyline:subdevice-session", result.sessionToken);
       setStoreAccountId(result.device.accountId);
       setScreen("chat");

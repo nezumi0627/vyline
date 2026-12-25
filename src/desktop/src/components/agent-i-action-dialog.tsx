@@ -44,7 +44,8 @@ export function AgentIActionDialog({
     void api.agentI
       .chat(accountId!, requestPrompt)
       .then((res) => {
-        if (!res.ok || !res.text) throw new Error(res.error ?? uiText("回答を返しませんでした"));
+        if (!res.ok) throw new Error(res.error);
+        if (!res.text) throw new Error(uiText("回答を返しませんでした"));
         setResult(res.text);
       })
       .catch((caught) => setError(caught instanceof Error ? caught.message : String(caught)))
@@ -71,7 +72,8 @@ export function AgentIActionDialog({
       .chat(accountId, prompt)
       .then((res) => {
         if (cancelled) return;
-        if (!res.ok || !res.text) throw new Error(res.error ?? uiText("回答を返しませんでした"));
+        if (!res.ok) throw new Error(res.error);
+        if (!res.text) throw new Error(uiText("回答を返しませんでした"));
         setResult(res.text);
       })
       .catch((caught) => {

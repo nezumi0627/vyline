@@ -65,7 +65,9 @@ export function SessionSection() {
       const mid = current?.mid ?? selfMid;
       if (!mid) return;
       const settingsRes = await api.settings.account(mid);
-      if (!cancelled && settingsRes.ok) setAccountSettings(settingsRes.settings);
+      if (cancelled) return;
+      if (settingsRes.ok) setAccountSettings(settingsRes.settings);
+      else setMessage("設定を読み込めませんでした");
     });
     return () => {
       cancelled = true;
