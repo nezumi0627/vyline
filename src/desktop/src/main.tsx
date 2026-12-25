@@ -89,9 +89,8 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
   }
 }
 
-const appRoot: Root = import.meta.hot?.data.appRoot ?? createReactRoot(root);
+const appRoot: Root = (import.meta.hot.data.appRoot ??= createReactRoot(root));
 let disposed = false;
-if (import.meta.hot) import.meta.hot.data.appRoot = appRoot;
 appRoot.render(
   <div
     role="status"
@@ -104,7 +103,7 @@ appRoot.render(
 
 const stores = [useAuthStore, useDraftStore, useThemeStore, useStore];
 let startupInitializationFailed = false;
-import.meta.hot?.dispose(() => {
+import.meta.hot.dispose(() => {
   disposed = true;
 });
 void Promise.all(stores.map((store) => Promise.resolve(store.persist.rehydrate())))

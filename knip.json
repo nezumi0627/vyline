@@ -17,7 +17,6 @@
         "src/backend/**/*.fixture.ts",
         "src/types/*.ts",
         "src/desktop/src/{main.tsx,*.d.ts}",
-        "src/desktop/vite.config.ts",
         "src/desktop/scripts/*.ts",
         "src/desktop/e2e/**/*.ts",
         "{src,website}/**/*.test.{ts,tsx}"

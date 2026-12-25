@@ -21,11 +21,11 @@ async function waitForServer(url: string): Promise<void> {
     try {
       if ((await fetch(url)).ok) return;
     } catch {
-      // Vite is still starting.
+      // The dev server is still starting.
     }
     await Bun.sleep(250);
   }
-  throw new Error(`Vite did not start at ${url}`);
+  throw new Error(`The dev server did not start at ${url}`);
 }
 
 function srt(title: string): string {
@@ -67,10 +67,11 @@ async function perform(page: Page, id: string): Promise<void> {
 
 async function main() {
   await mkdir(outputDir, { recursive: true });
-  const server = Bun.spawn(
-    ["bun", "../../node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(port)],
-    { cwd: join(root, "src", "desktop"), stdout: "ignore", stderr: "inherit" },
-  );
+  const server = Bun.spawn(["bun", "--no-env-file", join(import.meta.dir, "dev.ts"), "--no-hmr"], {
+    cwd: root,
+    stdout: "ignore",
+    stderr: "inherit",
+  });
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
     await waitForServer(`http://127.0.0.1:${port}/pr-demo`);

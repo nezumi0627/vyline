@@ -9,7 +9,7 @@
 <figure class="architecture-map" role="group" aria-labelledby="architecture-map-title">
 <figcaption id="architecture-map-title">Vyline の通信経路</figcaption>
 <div class="architecture-layer">
-<div class="architecture-node"><small>01 · FRONTEND</small><strong>src/desktop</strong><span>React + Vite — 画面と操作</span></div>
+<div class="architecture-node"><small>01 · FRONTEND</small><strong>src/desktop</strong><span>React — 画面と操作</span></div>
 <div class="architecture-connector"><span>HTTP · WebSocket</span><b aria-hidden="true">↓</b></div>
 <div class="architecture-node"><small>02 · BACKEND</small><strong>Hono on Bun</strong><span>api/ → lineService → clientManager</span></div>
 <div class="architecture-connector"><span>@vyline-dev/protocol</span><b aria-hidden="true">↓</b></div>
