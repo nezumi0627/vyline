@@ -1,6 +1,7 @@
 import { mkdir, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { startDevServer } from "./record-dev-server.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
 const desktopDir = join(root, "src", "desktop");
@@ -779,11 +780,7 @@ async function main(): Promise<void> {
     throw new Error(
       `unknown scenario: ${requested.filter((id) => !scenarios.some((scenario) => scenario.id === id)).join(", ")}`,
     );
-  const server = Bun.spawn(["bun", "--no-env-file", join(import.meta.dir, "dev.ts"), "--no-hmr"], {
-    cwd: root,
-    stdout: "ignore",
-    stderr: "inherit",
-  });
+  const server = startDevServer(port);
   await waitForServer(appUrl);
   const report: Array<Record<string, unknown>> = [];
   const allStartedAt = Date.now();

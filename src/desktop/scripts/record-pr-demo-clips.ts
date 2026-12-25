@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
+import { startDevServer } from "./record-dev-server.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
 const outputDir = join(root, "recordings", "demo-clips");
@@ -67,11 +68,7 @@ async function perform(page: Page, id: string): Promise<void> {
 
 async function main() {
   await mkdir(outputDir, { recursive: true });
-  const server = Bun.spawn(["bun", "--no-env-file", join(import.meta.dir, "dev.ts"), "--no-hmr"], {
-    cwd: root,
-    stdout: "ignore",
-    stderr: "inherit",
-  });
+  const server = startDevServer(port);
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
     await waitForServer(`http://127.0.0.1:${port}/pr-demo`);
