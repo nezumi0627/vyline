@@ -12,22 +12,25 @@ const SubdevicePage = lazy(() =>
   import("./pages/SubdevicePage.js").then((module) => ({ default: module.SubdevicePage })),
 );
 // デモページ (PR 動画撮影・UI カタログ用) は開発時のみ使う。
-// 本番ビルドでは import.meta.env.DEV が false になり、ルートもチャンクも残らない。
-const PrDemoPage = import.meta.env.DEV
-  ? lazy(() => import("./pages/PrDemoPage.js").then((module) => ({ default: module.PrDemoPage })))
-  : null;
-const UiCatalogPage = import.meta.env.DEV
-  ? lazy(() =>
-      import("./pages/UiCatalogPage.js").then((module) => ({ default: module.UiCatalogPage })),
-    )
-  : null;
-const SquareDemoPage = import.meta.env.DEV
-  ? lazy(() =>
-      import("./pages/SquareDemoPage.js").then((module) => ({
-        default: module.SquareDemoPage,
-      })),
-    )
-  : null;
+// 本番ビルドでは NODE_ENV の条件が false になり、ルートもチャンクも残らない。
+const PrDemoPage =
+  process.env.NODE_ENV !== "production"
+    ? lazy(() => import("./pages/PrDemoPage.js").then((module) => ({ default: module.PrDemoPage })))
+    : null;
+const UiCatalogPage =
+  process.env.NODE_ENV !== "production"
+    ? lazy(() =>
+        import("./pages/UiCatalogPage.js").then((module) => ({ default: module.UiCatalogPage })),
+      )
+    : null;
+const SquareDemoPage =
+  process.env.NODE_ENV !== "production"
+    ? lazy(() =>
+        import("./pages/SquareDemoPage.js").then((module) => ({
+          default: module.SquareDemoPage,
+        })),
+      )
+    : null;
 
 const pages: Record<string, ComponentType> = {
   ...(PrDemoPage ? { "/pr-demo": PrDemoPage } : {}),

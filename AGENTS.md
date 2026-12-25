@@ -145,7 +145,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | Runtime           | **Bun**                                        | 超高速起動・TypeScript 直接実行・Node 互換 |
 | Backend Framework | **Hono**                                       | 軽量・高速・構造がシンプル                 |
 | LINE Backend      | **@vyline-dev/protocol** (stack + Desktop patches) | 自前プロトコル・外部 linejs 依存なし       |
-| Frontend          | **React + Vite**                               | HMR 最速クラス                             |
+| Frontend          | **React** (Bun でビルド)                       | 高速な HMR・追加のビルドツール不要         |
 | 言語              | **TypeScript**                                 | AI 生成との相性最高                        |
 | State 管理        | **Zustand**                                    | 軽量・高速                                 |
 | UI                | **Tailwind + shadcn/ui**                       | 高速 UI 構築                               |
@@ -167,7 +167,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 ## アーキテクチャ (最新)
 
 ```text
-┌─ Frontend (React + Vite) ─────────────────────────────┐
+┌─ Frontend (React) ────────────────────────────────────┐
 │  src/desktop/src/                                       │
 │  ├── lib/store.ts        Zustand persist ストア (正本)   │
 │  ├── lib/mappers.ts      LINE API型 → UI型              │

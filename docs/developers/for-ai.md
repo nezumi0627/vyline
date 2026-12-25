@@ -54,7 +54,7 @@
 
 ```txt
 src/
-  desktop/          React + Vite フロントエンド (state: src/lib/store.ts)
+  desktop/          React フロントエンド (state: src/lib/store.ts)
   backend/          Hono BFF (ロジック: service/lineService.ts)
   types/            フロントエンドとバックエンドで共有する型
 packages/           npm で公開するパッケージ

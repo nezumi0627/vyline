@@ -11,8 +11,15 @@ import {
   ChatLockedError,
 } from "../../service/lineService.js";
 import { LiffNotLoggedInError } from "../../service/liffFeatures.js";
+import { markSessionReauthRequired } from "../../line/clientManager.js";
+import {
+  extractLineErrorDetails,
+  isLineSessionInvalidError,
+  SESSION_REAUTH_MESSAGE,
+} from "../../line/sessionErrors.js";
 import { childLogger } from "../../logger.js";
 import { PlainSendConfirmRequiredError } from "../../service/lineService/e2ee.js";
+import { getToken } from "../../storage/tokenStore.js";
 
 const log = childLogger("bff:line");
 
@@ -65,8 +72,33 @@ export function handleError(err: unknown, c: Context<any, any, any>) {
       );
     }
   }
-  if (err instanceof NotLoggedInError || err instanceof LiffNotLoggedInError) {
-    return c.json({ ok: false, error: "not logged in" }, 401);
+  if (
+    err instanceof NotLoggedInError ||
+    err instanceof LiffNotLoggedInError ||
+    (err instanceof Error && (err.name === "NotLoggedInError" || err.message === "not logged in"))
+  ) {
+    const accountId = c.req?.param?.("accountId");
+    if (!accountId) {
+      return c.json({ ok: false, error: "not logged in" }, 401);
+    }
+    return (async () => {
+      const saved = await getToken(accountId).catch(() => undefined);
+      if (saved?.reauthRequired) {
+        c.header?.("Cache-Control", "private, no-store");
+        return c.json({ ok: false, code: "REAUTH_REQUIRED", error: SESSION_REAUTH_MESSAGE }, 401);
+      }
+      return c.json({ ok: false, error: "not logged in" }, 401);
+    })();
+  }
+  if (isLineSessionInvalidError(err)) {
+    return (async () => {
+      const accountId = c.req?.param?.("accountId");
+      if (accountId) {
+        await markSessionReauthRequired(accountId, err);
+      }
+      c.header?.("Cache-Control", "private, no-store");
+      return c.json({ ok: false, code: "REAUTH_REQUIRED", error: SESSION_REAUTH_MESSAGE }, 401);
+    })();
   }
   if (err instanceof CallNotAllowedError) {
     return c.json({ ok: false, error: err.message }, 403);
@@ -169,6 +201,14 @@ export function handleError(err: unknown, c: Context<any, any, any>) {
       502,
     );
   }
-  log.error({ err }, "line api error");
+  const details = extractLineErrorDetails(err);
+  log.error(
+    {
+      err,
+      lineCode: details.code || undefined,
+      lineReason: details.reason || undefined,
+    },
+    "line api error",
+  );
   return c.json({ ok: false, error: "internal server error" }, 500);
 }

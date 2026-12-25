@@ -16,9 +16,8 @@
     "server": "bun src/backend/index.ts",
     "cli": "bun src/backend/cli.ts",
     "mcp": "bun src/backend/mcp.ts",
-    "dev:frontend": "bun --cwd src/desktop ../../node_modules/vite/bin/vite.js",
-    "build": "bun check -p src/desktop && vite build src/desktop",
-    "preview": "vite preview src/desktop",
+    "dev:frontend": "bun --no-env-file src/desktop/scripts/dev.ts",
+    "build": "bun check -p src/desktop && bun src/desktop/scripts/build.ts",
     "build:packages": "bun run --cwd packages/protocol build",
     "vyl": "bun packages/cli/src/index.ts",
     "vyl:init": "bun packages/cli/src/index.ts init",
@@ -71,18 +70,15 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
-    "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.2",
-    "@vitejs/plugin-react": "^6.3.1",
     "@vyline-dev/themes": "workspace:*",
     "qrcode.react": "^4.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.5",
     "zustand": "^5.0.4"
   }
 }

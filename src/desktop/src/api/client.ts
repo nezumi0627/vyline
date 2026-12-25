@@ -2,7 +2,7 @@
  * api/client.ts
  *
  * backend への HTTP クライアント。集約モジュール。
- * Vite の proxy 経由で /api/* → http://localhost:3001/* に転送される。
+ * 開発時は scripts/dev.ts が /api/* を http://127.0.0.1:3001 へ中継する。
  * 型は @vyline/types から import する。
  *
  * `api.line` の実装は機能別に api/line/*.ts へ分割されている。

@@ -151,6 +151,15 @@ export declare class Login {
     createPinCode(qrcode: string): Promise<LooseType>;
     checkPinCodeVerified(qrcode: string, maxCount?: number, intervalSec?: number): Promise<boolean>;
     qrCodeLogin(authSessionId: string, autoLoginIsRequired?: boolean): Promise<LooseType>;
+    /**
+     * ForSecure V1 variant of {@link qrCodeLogin} (official LINE iPad 26.17.0 flow).
+     * Field map (LoginQrCodeQrCodeLoginForSecureRequest):
+     *   1: authSessionId       (string)
+     *   2: systemName          (string)
+     *   3: autoLoginIsRequired (bool)
+     *   4: nonce               (string)
+     */
+    qrCodeLoginForSecure(authSessionId: string, nonce: string, systemName?: string, autoLoginIsRequired?: boolean): Promise<LooseType>;
     qrCodeLoginV2(authSessionId: string, modelName?: string, systemName?: string, autoLoginIsRequired?: boolean): Promise<LooseType>;
     /**
      * ForSecure variant of {@link createQrCode}.  The newer LINE-Android

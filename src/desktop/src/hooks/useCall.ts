@@ -8,7 +8,7 @@ import type { ActiveCall, CallUiState } from "@/utils/callAllowlist";
 
 /**
  * 通話 WebSocket の URL。API と同じく、画面を配信しているオリジンへつなぐ。
- * 開発時だけは、Vite が /line を中継しないため backend (:3001) へ直接つなぐ。
+ * 開発時だけは、開発サーバーが /line を中継しないため backend (:3001) へ直接つなぐ。
  */
 export function callWsUrl(
   page: Pick<Location, "protocol" | "host" | "hostname">,
@@ -141,7 +141,9 @@ export function useCall(accountId: string | null) {
 
   const connectWs = useCallback(
     (sessionId: string, accId: string) => {
-      const ws = new WebSocket(callWsUrl(location, import.meta.env.DEV, accId, sessionId));
+      const ws = new WebSocket(
+        callWsUrl(location, process.env.NODE_ENV !== "production", accId, sessionId),
+      );
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
       ws.onmessage = (ev) => {

@@ -11,7 +11,7 @@
 <figure class="architecture-map" role="group" aria-labelledby="contribution-map-title">
 <figcaption id="contribution-map-title">画面からLINEサーバーまで</figcaption>
 <div class="architecture-flow">
-<div class="architecture-node architecture-frontend"><small>FRONTEND</small><strong>src/desktop</strong><span>React · Vite</span></div>
+<div class="architecture-node architecture-frontend"><small>FRONTEND</small><strong>src/desktop</strong><span>React</span></div>
 <div class="architecture-connector"><span>HTTP</span><b aria-hidden="true">→</b></div>
 <div class="architecture-node architecture-backend"><small>BACKEND</small><strong>backend</strong><span>Hono · 入出力とサービス</span></div>
 </div>

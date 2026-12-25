@@ -1,6 +1,7 @@
 import { mkdir, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { startDevServer } from "./record-dev-server.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
 const desktopDir = join(root, "src", "desktop");
@@ -541,7 +542,7 @@ async function waitForServer(url: string): Promise<void> {
     try {
       if ((await fetch(url)).ok) return;
     } catch {
-      /* Vite is still starting. */
+      /* The dev server is still starting. */
     }
     await pause(250);
   }
@@ -580,9 +581,9 @@ async function openDemo(): Promise<{
   await page.addInitScript(() => window.localStorage.clear());
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
-    const localVite = url.origin === `http://127.0.0.1:${port}`;
+    const local = url.origin === `http://127.0.0.1:${port}`;
     const safeInline = url.protocol === "data:" || url.protocol === "blob:";
-    if ((localVite && !url.pathname.startsWith("/api/")) || safeInline) await route.continue();
+    if ((local && !url.pathname.startsWith("/api/")) || safeInline) await route.continue();
     else {
       forbiddenRequests.push(url.toString());
       await route.abort();
@@ -779,10 +780,7 @@ async function main(): Promise<void> {
     throw new Error(
       `unknown scenario: ${requested.filter((id) => !scenarios.some((scenario) => scenario.id === id)).join(", ")}`,
     );
-  const server = Bun.spawn(
-    ["bun", "../../node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(port)],
-    { cwd: desktopDir, stdout: "ignore", stderr: "inherit" },
-  );
+  const server = startDevServer(port);
   await waitForServer(appUrl);
   const report: Array<Record<string, unknown>> = [];
   const allStartedAt = Date.now();

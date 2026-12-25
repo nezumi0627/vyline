@@ -5,6 +5,7 @@
  * 更新があれば対応OSの公式成果物とリリース情報を案内する。
  */
 
+import { commitSha } from "../../scripts/commit-sha" with { type: "macro" };
 import { UPDATE_NOTES } from "./store";
 
 const REPO_OWNER = "nezumi0627";
@@ -58,8 +59,7 @@ export function releaseChannel(version: string): ReleaseChannel {
   if (label === "rc") return "RC";
   return "Pre-release";
 }
-export const BUILD_COMMIT_SHA =
-  typeof __VYLINE_COMMIT_SHA__ === "string" ? __VYLINE_COMMIT_SHA__ : "unknown";
+export const BUILD_COMMIT_SHA = commitSha();
 
 interface ReleaseAsset {
   name?: string;

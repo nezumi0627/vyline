@@ -55,7 +55,7 @@ export function buildPairingUrl(origin: string | undefined, token: string): stri
     const url = new URL(origin);
     if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
     if (LOOPBACK_HOSTS.has(url.hostname)) {
-      // Vite/backend が loopback 待受のままでは、LAN IP の QR を発行しても
+      // 開発サーバー/backend が loopback 待受のままでは、LAN IP の QR を発行しても
       // スマホからページ/APIへ到達できない。壊れたQRを返さずUI側で案内する。
       if (!isLanAccessEnabled()) return undefined;
       const lanHost = getLanHost();

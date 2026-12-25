@@ -8,3 +8,6 @@ printWidth = 100
 "@typescript-eslint/no-explicit-any" = "off"
 "@typescript-eslint/no-empty-object-type" = "off"
 "react-hooks/exhaustive-deps" = "off"
+
+[serve.static]
+plugins = ["./src/desktop/scripts/tailwind.ts"]

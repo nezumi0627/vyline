@@ -209,7 +209,7 @@ lineRouter.get("/:accountId/fetchOperations", async (c) => {
 // Talk Push バッファの新着を SSE で即時通知し、フロントの定期 events poll を置き換える。
 // payload は流さず seq だけを通知する。本文は従来どおり fetchOperations で取得するため、
 // ローカル削除フィルタ等の既存意味論を push 経路へ複製しないで済む。
-// vite proxy の socket timeout (60s) 対策として heartbeat を 20s 間隔で送る。
+// 途中のプロキシに無通信で切られないよう、heartbeat を 20s 間隔で送る。
 
 const EVENTS_STREAM_HEARTBEAT_MS = 20_000;
 
