@@ -1,0 +1,75 @@
+# Re-runs CI jobs cancelled before GitHub assigned them a runner.
+#
+# Since November 2026, hosted macOS arm64 runners have been
+# capacity-constrained: a job can wait ~15 minutes in the queue and
+# then be cancelled without ever running. This watchdog re-runs only
+# jobs cancelled that way; genuine failures are never re-run.
+# Re-running with GITHUB_TOKEN does not fire a new workflow_run
+# event, so this job polls the re-run itself. At most 2 automatic
+# re-runs (3 attempts in total). No checkout, no secrets, and no
+# code from the run is executed, so it is safe for fork PRs.
+name: Rerun unacquired jobs
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: write # re-run failed jobs
+  checks: read # read check-run annotations
+
+jobs:
+  rerun-unacquired:
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'failure'
+      || github.event.workflow_run.conclusion == 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Re-run jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          # A job counts as "never acquired" only if it was cancelled,
+          # ran no steps, has no runner, waited >= 14 minutes (shorter
+          # waits are usually the concurrency setting cancelling an
+          # older run), and its annotation says it was not acquired.
+          for round in 1 2; do
+            run=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
+            attempt=$(echo "$run" | jq -r '.run_attempt')
+            [ "$attempt" -ge 3 ] && { echo "Already at attempt $attempt."; exit 0; }
+            jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")
+            failed=$(echo "$jobs" | jq -c '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")')
+            [ -z "$failed" ] && { echo "No failed jobs left."; exit 0; }
+            ok=true
+            while IFS= read -r job; do
+              IFS=$'\t' read -r name steps runner created finished check_run_id <<< "$(echo "$job" | jq -r '[.name, (.steps | length), (.runner_id // 0), .created_at, .completed_at, (.check_run_url | split("/") | last)] | @tsv')"
+              wait=$(( $(date -d "$finished" +%s) - $(date -d "$created" +%s) ))
+              notes=$(gh api "repos/$REPO/check-runs/$check_run_id/annotations" 2>/dev/null || echo '[]')
+              if [ "$steps" != 0 ] || [ "$runner" != 0 ] || [ "$wait" -lt 840 ] || ! echo "$notes" | jq -e 'any(.[]; (.message // "" | contains("not acquired by Runner") or contains("not acquired by runner")))' >/dev/null; then
+                echo "Job '$name' is a genuine failure; not re-running."
+                ok=false
+              fi
+            done <<< "$failed"
+            [ "$ok" = true ] || exit 0
+            recent=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?per_page=5")
+            newer=$(echo "$recent" | jq --arg b "$HEAD_BRANCH" --argjson n "$RUN_NUMBER" '[.workflow_runs[] | select(.head_branch == $b and .run_number > $n)] | length')
+            [ "$newer" -gt 0 ] && { echo "A newer run exists; skipping."; exit 0; }
+            echo "Round $round: re-running failed jobs (attempt $attempt -> $((attempt + 1)))."
+            gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
+            deadline=$((SECONDS + 2400))
+            while true; do
+              sleep 60
+              IFS=$'\t' read -r attempt_now status_now <<< "$(gh api "repos/$REPO/actions/runs/$RUN_ID" | jq -r '[.run_attempt, .status] | @tsv')"
+              { [ "$attempt_now" -gt "$attempt" ] && [ "$status_now" = "completed" ]; } && break
+              [ "$SECONDS" -ge "$deadline" ] && { echo "Timed out waiting for the re-run."; exit 0; }
+            done
+          done
+          echo "Automatic re-runs used up."
