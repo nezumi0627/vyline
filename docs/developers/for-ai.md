@@ -20,7 +20,7 @@
 | --- | --- |
 | UI / state / sync | `architecture.md` → `src/desktop/src/lib/store.ts` → 対象 component/hook |
 | Backend / BFF | `architecture.md` → `CONTRIBUTING.md` → `src/backend/service/lineService.ts` → `src/backend/api/line.ts` |
-| API | `api/openapi.md` → `openapi.yaml` → BFF route → service |
+| API | `api/openapi.md` → BFF route → service |
 | LINE RPC | `protocol/dictionary.md` → `api-rpc-mapping.md` → `packages/protocol/src/dictionary/rpcMap.ts` |
 | Security | `security/threat-model.md` → 最新 findings → 対象コード / regression test |
 | Performance | `performance.md` → 実測対象コード / benchmark |
@@ -83,10 +83,9 @@ docs/
 ### BFF エンドポイント追加
 
 1. `src/backend/service/<name>Service.ts` にロジック（api 層は入出力のみ）
-2. `src/backend/api/line.ts` にルート（`handleError` を使用）
-3. `src/backend/api/openapi.line.ts` に spec 追加（Redocly valid 維持）
-4. 型は `@vyline-dev/protocol/line-types` の Thrift Request に合わせる
-5. `/api/auth`・`/api/push`・`/api/plugins`・`/api/settings/accounts`・`/api/beta/agent-i`・`/api/updater`・`/api/diagnostics`・`/api/handoff` と、`/api/debug` の `health`・`tokens`、`/api/line` の通話の録音（`recordings.ts`）以外は、画面が返り値と本文の型をルーターから受け取る（Hono RPC）。ルートは `new Hono().get(…).post(…)` とつなげて書き、本文の型は `jsonBody<T>()`、クエリの型は `queryOf<T>()` で付ける。画面側は `rpc<typeof router>(path)` を使い、返り値の型を手で書かない。パスの引数は `encodeParams` でエンコードする
+2. `src/backend/api/line/` のルーターにルート（`createRoute` で書く。`handleError` を使用）。OpenAPI の仕様はここから出る（[書き方](../api/openapi.md#変更フロー)）
+3. 型は `@vyline-dev/protocol/line-types` の Thrift Request に合わせる
+4. `/api/auth`・`/api/push`・`/api/plugins`・`/api/settings/accounts`・`/api/beta/agent-i`・`/api/updater`・`/api/diagnostics`・`/api/handoff` と、`/api/debug` の `health`・`tokens`、`/api/line` の通話の録音（`recordings.ts`）以外は、画面が返り値と本文の型をルーターから受け取る（Hono RPC）。ルートは `createRouter().openapi(…).openapi(…)` とつなげて書く。画面側は `rpc<typeof router>(path)` を使い、返り値の型を手で書かない。パスの引数は `encodeParams` でエンコードする
 
 ### プラグイン関連
 

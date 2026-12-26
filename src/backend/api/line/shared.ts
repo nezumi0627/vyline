@@ -1,6 +1,4 @@
-import type { Context, TypedResponse } from "hono";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { ApiError } from "@vyline/types";
+import type { Context } from "hono";
 import { isPeerKeyChangedError, type PeerKeyChangedError } from "@vyline-dev/protocol";
 import {
   SquareDisabledError,
@@ -19,6 +17,7 @@ import {
   isLineSessionInvalidError,
   SESSION_REAUTH_MESSAGE,
 } from "../../line/sessionErrors.js";
+import type { ErrorResponse } from "../openapi.js";
 import { childLogger } from "../../logger.js";
 import { PlainSendConfirmRequiredError } from "../../service/lineService/e2ee.js";
 import { getToken } from "../../storage/tokenStore.js";
@@ -37,9 +36,6 @@ export function isLiffError(res: unknown): LiffError | null {
   if (typeof code === "string" && /^(4|5)\d\d$/.test(code)) return error;
   return null;
 }
-
-/** 応答の本文の型は、どの失敗でも `ApiError` にそろえる。 */
-type ErrorResponse = Response & TypedResponse<ApiError, ContentfulStatusCode, "json">;
 
 export function handleError(
   err: unknown,

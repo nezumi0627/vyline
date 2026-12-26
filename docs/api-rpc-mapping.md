@@ -21,7 +21,7 @@ Vyline の HTTP BFF、service/domain、LINE transport/RPC の対応を evidence-
 
 LINE BFF は原則 `src/backend/api/line.ts` の `/api/line/:accountId/...`。`:accountId` が account scope であり、service へ同 ID を渡して session/client を分離する。
 
-OpenAPI は `src/backend/api/openapi.line.ts`。通常 HTTP route は実 BFF と機械比較し、WebSocket upgrade の `/line/{accountId}/call/ws` は `src/backend/index.ts` に実体があるため別扱いとする。
+OpenAPI はルートの定義から作る（`src/backend/api/spec.ts`）。WebSocket upgrade の `/line/{accountId}/call/ws` は `src/backend/index.ts` に実体があるため別扱いとする。
 
 ## Evidence-backed mappings
 

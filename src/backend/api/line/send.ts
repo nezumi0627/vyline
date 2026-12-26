@@ -4,7 +4,6 @@
  * api/line.ts が lineRouter にまとめる。
  */
 
-import { Hono } from "hono";
 import {
   MAX_MEDIA_BASE64_CHARS,
   MAX_MEDIA_BATCH_BASE64_CHARS,
@@ -28,151 +27,183 @@ import {
   restoreRevokedMessage,
   getMessageHistory,
 } from "../../service/lineService.js";
-import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
+import {
+  Account,
+  AccountChat,
+  array,
+  createRoute,
+  createRouter,
+  errors,
+  fail,
+  failure,
+  jsonBody,
+  object,
+  ok,
+  okWith,
+  oneOf,
+  optional,
+  params,
+  required,
+  success,
+  typed,
+  z,
+  type Result,
+} from "../openapi.js";
 
-// 画面から送る値の型
-type MediaItem = {
-  dataBase64: string;
-  mimeType?: string | undefined;
-  filename?: string | undefined;
-  mediaType?: "image" | "video" | "audio" | "file" | "gif" | undefined;
+const Message = typed<NonNullable<Result<typeof sendMessage>["message"]>>();
+const CombinationStickerItem = object({
+  packageId: z.string(),
+  stickerId: z.string(),
+  x: optional(z.number()),
+  y: optional(z.number()),
+  size: optional(z.number()),
+});
+const mediaItem = {
+  dataBase64: required().openapi({
+    maxLength: MAX_MEDIA_BASE64_CHARS,
+    description: "base64（最大 " + MAX_MEDIA_BASE64_CHARS.toLocaleString("en") + " 文字）",
+  }),
+  mimeType: optional(z.string().openapi({ example: "image/png" })),
+  filename: optional(z.string()),
+  mediaType: oneOf(["image", "video", "audio", "file", "gif"]),
 };
-type CombinationStickerItem = {
-  packageId: string;
-  stickerId: string;
-  x?: number;
-  y?: number;
-  size?: number;
-};
-type SendMessage = {
-  chatMid: string;
-  text: string;
-  relatedMessageId?: string | undefined;
-  contentMetadata?: Record<string, string> | undefined;
-  mute?: boolean;
-  allowPlain?: boolean | undefined;
-};
-type SendSticker = {
-  chatMid: string;
-  packageId: string;
-  stickerId: string;
-  isPremium?: boolean | undefined;
-  allowPlain?: boolean | undefined;
-};
-type StickerPackage = { packageId: string };
-type CreateCombinationSticker = {
-  items: CombinationStickerItem[];
-  idOfPreviousVersionOfCombinationSticker?: string;
-};
-type SendCombinationSticker = {
-  chatMid: string;
-  items: CombinationStickerItem[];
-  idOfPreviousVersionOfCombinationSticker?: string;
-  allowPlain?: boolean;
-};
-type SendEmoji = {
-  chatMid: string;
-  packageId: string;
-  sticonId: string;
-  allowPlain?: boolean | undefined;
-};
-type SendMedia = { chatMid: string; allowPlain?: boolean | undefined } & MediaItem;
-type SendMediaBatch = { chatMid: string; items: MediaItem[]; allowPlain?: boolean | undefined };
-type EditMessage = { chatMid: string; messageId: string; text: string };
 
-export const sendRouter = new Hono()
+export const sendRouter = createRouter()
   // ─── POST /line/:accountId/send ───────────────
-  .post("/:accountId/sendMessage", jsonBody<SendMessage>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid?: string;
-      text?: string;
-      relatedMessageId?: string;
-      contentMetadata?: Record<string, string>;
-      mute?: boolean;
-      allowPlain?: boolean;
-    }>();
-
-    if (!body.chatMid || !body.text) {
-      return c.json({ ok: false, error: "chatMid and text required" }, 400);
-    }
-
-    try {
-      const opts: {
-        relatedMessageId?: string;
-        contentMetadata?: Record<string, string>;
-        mute?: boolean;
-        allowPlain?: boolean;
-      } = {};
-      if (body.relatedMessageId) opts.relatedMessageId = body.relatedMessageId;
-      if (body.contentMetadata) opts.contentMetadata = body.contentMetadata;
-      if (body.mute) opts.mute = true;
-      if (body.allowPlain) opts.allowPlain = true;
-      const { message, e2ee } = await sendMessage(accountId, body.chatMid, body.text, opts);
-      return c.json({ ok: true, message: message ?? undefined, e2ee });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
-  // ─── POST /line/:accountId/send-sticker ───────
-  // { chatMid, packageId?, stickerId? }
-  .post("/:accountId/send-sticker", jsonBody<SendSticker>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid?: string;
-      packageId?: string;
-      stickerId?: string;
-      isPremium?: boolean;
-      allowPlain?: boolean;
-    }>();
-
-    if (!body.chatMid) {
-      return c.json({ ok: false, error: "chatMid required" }, 400);
-    }
-
-    try {
-      const opts: {
-        packageId?: string;
-        stickerId?: string;
-        isPremium?: boolean;
-        allowPlain?: boolean;
-      } = {};
-      if (body.packageId) opts.packageId = body.packageId;
-      if (body.stickerId) opts.stickerId = body.stickerId;
-      if (body.isPremium) opts.isPremium = true;
-      if (body.allowPlain) opts.allowPlain = true;
-      const { message, e2ee } = await sendSticker(accountId, body.chatMid, opts);
-      return c.json({ ok: true, message: message ?? undefined, e2ee });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
-  // ─── GET /line/:accountId/stickers ────────────
-  // 所持スタンプ / LINE絵文字 + プレミアム状態
-  .get("/:accountId/stickers", async (c) => {
-    const accountId = c.req.param("accountId");
-    try {
-      const catalog = await fetchStickersCatalog(accountId);
-      return c.json({ ok: true, ...catalog });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
-  // ─── POST /line/:accountId/combination-stickers/can-create ───────
-  // { packageIds: string[] }
-  .post(
-    "/:accountId/canCreateCombinationSticker",
-    jsonBody<{ packageIds: string[] }>(),
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/sendMessage",
+      operationId: "sendMessage",
+      summary: "テキスト送信",
+      description: "LINE: TalkService.sendMessage（メンションは contentMetadata.MENTION）",
+      tags: ["messages"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          chatMid: required(),
+          text: required(),
+          relatedMessageId: optional(z.string()),
+          contentMetadata: optional(z.record(z.string(), z.string())),
+          mute: optional(z.boolean()),
+          allowPlain: optional(z.boolean()),
+        }),
+      },
+      responses: {
+        200: ok("送信結果", { message: Message.optional(), e2ee: z.boolean() }),
+        ...errors,
+      },
+    }),
     async (c) => {
       const accountId = c.req.param("accountId");
-      const body = await c.req.json<{ packageIds?: string[] }>();
-      if (!body.packageIds?.length) {
-        return c.json({ ok: false, error: "packageIds required" }, 400);
+      const body = c.req.valid("json");
+
+      try {
+        const opts: {
+          relatedMessageId?: string;
+          contentMetadata?: Record<string, string>;
+          mute?: boolean;
+          allowPlain?: boolean;
+        } = {};
+        if (body.relatedMessageId) opts.relatedMessageId = body.relatedMessageId;
+        if (body.contentMetadata) opts.contentMetadata = body.contentMetadata;
+        if (body.mute) opts.mute = true;
+        if (body.allowPlain) opts.allowPlain = true;
+        const { message, e2ee } = await sendMessage(accountId, body.chatMid, body.text, opts);
+        return success(c, { message: message ?? undefined, e2ee });
+      } catch (err) {
+        return handleError(err, c);
       }
+    },
+  )
+  // ─── POST /line/:accountId/send-sticker ───────
+  // { chatMid, packageId?, stickerId? }
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/send-sticker",
+      operationId: "sendSticker",
+      summary: "スタンプ送信",
+      description: "LINE: sendMessage (contentType STICKER)",
+      tags: ["stickers"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          chatMid: required(),
+          packageId: optional(z.string()),
+          stickerId: optional(z.string()),
+          isPremium: optional(z.boolean()),
+          allowPlain: optional(z.boolean()),
+        }),
+      },
+      responses: { 200: ok("結果", { message: Message.optional(), e2ee: z.boolean() }), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
+
+      try {
+        const opts: {
+          packageId?: string;
+          stickerId?: string;
+          isPremium?: boolean;
+          allowPlain?: boolean;
+        } = {};
+        if (body.packageId) opts.packageId = body.packageId;
+        if (body.stickerId) opts.stickerId = body.stickerId;
+        if (body.isPremium) opts.isPremium = true;
+        if (body.allowPlain) opts.allowPlain = true;
+        const { message, e2ee } = await sendSticker(accountId, body.chatMid, opts);
+        return success(c, { message: message ?? undefined, e2ee });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
+  // ─── GET /line/:accountId/stickers ────────────
+  // 所持スタンプ / LINE絵文字 + プレミアム状態
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{accountId}/stickers",
+      operationId: "getOwnedStickers",
+      summary: "所持スタンプ一覧",
+      tags: ["stickers"],
+      request: { params: Account },
+      responses: {
+        200: okWith<Result<typeof fetchStickersCatalog>>("スタンプパック配列"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      try {
+        const catalog = await fetchStickersCatalog(accountId);
+        return success(c, { ...catalog });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
+  // ─── POST /line/:accountId/combination-stickers/can-create ───────
+  // { packageIds: string[] }
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/canCreateCombinationSticker",
+      operationId: "canCreateCombinationSticker",
+      summary: "コンビネーションスタンプ作成可否",
+      tags: ["stickers"],
+      request: { params: Account, body: jsonBody({ packageIds: array(z.string()) }) },
+      responses: { 200: okWith<Result<typeof canCreateCombinationSticker>>("可否"), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
       try {
         const result = await canCreateCombinationSticker(accountId, body.packageIds);
-        return c.json({ ok: true, ...result });
+        return success(c, { ...result });
       } catch (err) {
         return handleError(err, c);
       }
@@ -180,18 +211,25 @@ export const sendRouter = new Hono()
   )
   // ─── POST /line/:accountId/combination-stickers/available ───────
   // { packageId: string }
-  .post(
-    "/:accountId/isStickerAvailableForCombinationSticker",
-    jsonBody<StickerPackage>(),
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/isStickerAvailableForCombinationSticker",
+      operationId: "isStickerAvailableForCombinationSticker",
+      summary: "利用可能スタンプ一覧",
+      tags: ["stickers"],
+      request: { params: Account, body: jsonBody({ packageId: required() }) },
+      responses: {
+        200: okWith<Result<typeof isStickerAvailableForCombinationSticker>>("スタンプ配列"),
+        ...errors,
+      },
+    }),
     async (c) => {
       const accountId = c.req.param("accountId");
-      const body = await c.req.json<{ packageId?: string }>();
-      if (!body.packageId) {
-        return c.json({ ok: false, error: "packageId required" }, 400);
-      }
+      const body = c.req.valid("json");
       try {
         const result = await isStickerAvailableForCombinationSticker(accountId, body.packageId);
-        return c.json({ ok: true, ...result });
+        return success(c, { ...result });
       } catch (err) {
         return handleError(err, c);
       }
@@ -199,162 +237,200 @@ export const sendRouter = new Hono()
   )
   // ─── POST /line/:accountId/combination-stickers ───────
   // { items: [{ packageId, stickerId }], idOfPreviousVersionOfCombinationSticker? }
-  .post("/:accountId/createCombinationSticker", jsonBody<CreateCombinationSticker>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      items?: Array<{
-        packageId: string;
-        stickerId: string;
-        x?: number;
-        y?: number;
-        size?: number;
-      }>;
-      idOfPreviousVersionOfCombinationSticker?: string;
-    }>();
-    if (!body.items?.length) {
-      return c.json({ ok: false, error: "items required" }, 400);
-    }
-    try {
-      const result =
-        body.idOfPreviousVersionOfCombinationSticker != null
-          ? await createCombinationSticker(accountId, body.items, {
-              idOfPreviousVersionOfCombinationSticker: body.idOfPreviousVersionOfCombinationSticker,
-            })
-          : await createCombinationSticker(accountId, body.items);
-      return c.json({ ok: true, ...result });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/createCombinationSticker",
+      operationId: "createCombinationSticker",
+      summary: "コンビネーションスタンプ作成",
+      tags: ["stickers"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          items: array(CombinationStickerItem),
+          idOfPreviousVersionOfCombinationSticker: optional(z.string()),
+        }),
+      },
+      responses: { 200: okWith<Result<typeof createCombinationSticker>>("作成結果"), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
+      try {
+        const result =
+          body.idOfPreviousVersionOfCombinationSticker != null
+            ? await createCombinationSticker(accountId, body.items, {
+                idOfPreviousVersionOfCombinationSticker:
+                  body.idOfPreviousVersionOfCombinationSticker,
+              })
+            : await createCombinationSticker(accountId, body.items);
+        return success(c, { ...result });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/send-combination-sticker ───────
   // { chatMid, items: [{ packageId, stickerId }], idOfPreviousVersionOfCombinationSticker? }
-  .post("/:accountId/send-combination-sticker", jsonBody<SendCombinationSticker>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid?: string;
-      items?: Array<{
-        packageId: string;
-        stickerId: string;
-        x?: number;
-        y?: number;
-        size?: number;
-      }>;
-      idOfPreviousVersionOfCombinationSticker?: string;
-      allowPlain?: boolean;
-    }>();
-    if (!body.chatMid) {
-      return c.json({ ok: false, error: "chatMid required" }, 400);
-    }
-    if (!body.items?.length) {
-      return c.json({ ok: false, error: "items required" }, 400);
-    }
-    try {
-      const { message, e2ee } = await sendCombinationSticker(accountId, body.chatMid, body.items, {
-        ...(body.idOfPreviousVersionOfCombinationSticker != null
-          ? {
-              idOfPreviousVersionOfCombinationSticker: body.idOfPreviousVersionOfCombinationSticker,
-            }
-          : {}),
-        ...(body.allowPlain ? { allowPlain: true } : {}),
-      });
-      return c.json({ ok: true, message: message ?? undefined, e2ee });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/send-combination-sticker",
+      operationId: "sendCombinationSticker",
+      summary: "コンビネーションスタンプ送信",
+      tags: ["stickers"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          chatMid: required(),
+          items: array(CombinationStickerItem),
+          idOfPreviousVersionOfCombinationSticker: optional(z.string()),
+          allowPlain: optional(z.boolean()),
+        }),
+      },
+      responses: { 200: ok("結果", { message: Message.optional(), e2ee: z.boolean() }), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
+      try {
+        const { message, e2ee } = await sendCombinationSticker(
+          accountId,
+          body.chatMid,
+          body.items,
+          {
+            ...(body.idOfPreviousVersionOfCombinationSticker != null
+              ? {
+                  idOfPreviousVersionOfCombinationSticker:
+                    body.idOfPreviousVersionOfCombinationSticker,
+                }
+              : {}),
+            ...(body.allowPlain ? { allowPlain: true } : {}),
+          },
+        );
+        return success(c, { message: message ?? undefined, e2ee });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/send-emoji ─────────
   // { chatMid, packageId, sticonId }
-  .post("/:accountId/send-emoji", jsonBody<SendEmoji>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid?: string;
-      packageId?: string;
-      sticonId?: string;
-      allowPlain?: boolean;
-    }>();
-    if (!body.chatMid || !body.packageId || !body.sticonId) {
-      return c.json({ ok: false, error: "chatMid, packageId, sticonId required" }, 400);
-    }
-    try {
-      const { e2ee } = await sendLineEmoji(accountId, body.chatMid, {
-        packageId: body.packageId,
-        sticonId: body.sticonId,
-        ...(body.allowPlain ? { allowPlain: true } : {}),
-      });
-      return c.json({ ok: true, e2ee });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/send-emoji",
+      operationId: "sendEmoji",
+      summary: "LINE 絵文字送信",
+      description: "LINE: sendMessage (contentType EMOJI / productIds)",
+      tags: ["stickers"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          chatMid: required(),
+          packageId: required(),
+          sticonId: required(),
+          allowPlain: optional(z.boolean()),
+        }),
+      },
+      responses: { 200: ok("結果", { e2ee: z.boolean() }), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
+      try {
+        const { e2ee } = await sendLineEmoji(accountId, body.chatMid, {
+          packageId: body.packageId,
+          sticonId: body.sticonId,
+          ...(body.allowPlain ? { allowPlain: true } : {}),
+        });
+        return success(c, { e2ee });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/send-media ─────────
   // { chatMid, dataBase64, mimeType?, filename?, mediaType? }
-  .post("/:accountId/send-media", jsonBody<SendMedia>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid?: string;
-      dataBase64?: string;
-      mimeType?: string;
-      filename?: string;
-      mediaType?: "image" | "video" | "audio" | "file" | "gif";
-      allowPlain?: boolean;
-    }>();
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/send-media",
+      operationId: "sendMedia",
+      summary: "単体メディア送信",
+      description: "LINE OBS: uploadMediaByE2EE / uploadObjectForService",
+      tags: ["media"],
+      request: {
+        params: Account,
+        body: jsonBody({ chatMid: required(), ...mediaItem, allowPlain: optional(z.boolean()) }),
+      },
+      responses: { 200: ok("結果", { e2ee: z.boolean() }), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
 
-    if (!body.chatMid || !body.dataBase64) {
-      return c.json({ ok: false, error: "chatMid and dataBase64 required" }, 400);
-    }
-    if (body.dataBase64.length > MAX_MEDIA_BASE64_CHARS) {
-      return c.json({ ok: false, error: "file too large" }, 413);
-    }
+      if (body.dataBase64.length > MAX_MEDIA_BASE64_CHARS) {
+        return fail(c, 413, "file too large");
+      }
 
-    try {
-      const opts: {
-        mimeType?: string;
-        filename?: string;
-        mediaType?: "image" | "video" | "audio" | "file" | "gif";
-        allowPlain?: boolean;
-      } = {};
-      if (body.mimeType) opts.mimeType = body.mimeType;
-      if (body.filename) opts.filename = body.filename;
-      if (body.mediaType) opts.mediaType = body.mediaType;
-      if (body.allowPlain) opts.allowPlain = true;
-      const { e2ee } = await sendMedia(accountId, body.chatMid, body.dataBase64, opts);
-      return c.json({ ok: true, e2ee });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+      try {
+        const opts: {
+          mimeType?: string;
+          filename?: string;
+          mediaType?: "image" | "video" | "audio" | "file" | "gif";
+          allowPlain?: boolean;
+        } = {};
+        if (body.mimeType) opts.mimeType = body.mimeType;
+        if (body.filename) opts.filename = body.filename;
+        if (body.mediaType) opts.mediaType = body.mediaType;
+        if (body.allowPlain) opts.allowPlain = true;
+        const { e2ee } = await sendMedia(accountId, body.chatMid, body.dataBase64, opts);
+        return success(c, { e2ee });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/send-media-batch ───────
   // { chatMid, items: [{ dataBase64, mimeType?, filename?, mediaType? }] }
-  .post("/:accountId/send-media-batch", jsonBody<SendMediaBatch>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid?: string;
-      items?: Array<{
-        dataBase64?: string;
-        mimeType?: string;
-        filename?: string;
-        mediaType?: "image" | "video" | "audio" | "file" | "gif";
-      }>;
-      allowPlain?: boolean;
-    }>();
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/send-media-batch",
+      operationId: "sendMediaBatch",
+      summary: "複数メディアの一括送信",
+      description:
+        "各アイテムは個別の IMAGE メッセージとして送信される。plain 経路では OBS /r/talk/m/reqseq 連番アップロードにより LINE サーバ側がメッセージを生成する。",
+      tags: ["media"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          chatMid: required(),
+          items: array(object(mediaItem)).openapi({ maxItems: MAX_MEDIA_BATCH_ITEMS }),
+          allowPlain: optional(z.boolean()),
+        }),
+      },
+      responses: {
+        200: ok("送信完了", {
+          count: z.number().openapi({ description: "送信できたアイテム数" }),
+          e2ee: z.boolean(),
+        }),
+        400: failure("chatMid/items 不備"),
+        413: failure("ファイル超過"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
 
-    if (!body.chatMid || !Array.isArray(body.items) || body.items.length === 0) {
-      return c.json({ ok: false, error: "chatMid and items required" }, 400);
-    }
-    if (body.items.length > MAX_MEDIA_BATCH_ITEMS) {
-      return c.json({ ok: false, error: "too many media items" }, 413);
-    }
-
-    try {
-      if (body.items.some((item) => !item?.dataBase64)) {
-        // 黙めて除外すると count < items.length になりクライアントが二重送信しかねない
-        return c.json({ ok: false, error: "all items require dataBase64" }, 400);
+      if (body.items.length > MAX_MEDIA_BATCH_ITEMS) {
+        return fail(c, 413, "too many media items");
       }
-      const items = body.items
-        .filter((item): item is NonNullable<typeof item> & { dataBase64: string } =>
-          Boolean(item?.dataBase64),
-        )
-        .map((item) => {
+
+      try {
+        const items = body.items.map((item) => {
           const opts: {
             dataBase64: string;
             mimeType?: string;
@@ -367,124 +443,197 @@ export const sendRouter = new Hono()
           return opts;
         });
 
-      if (items.length === 0) {
-        return c.json({ ok: false, error: "items required" }, 400);
-      }
-
-      const encodedBytes = items.reduce((sum, item) => sum + item.dataBase64.length, 0);
-      if (encodedBytes > MAX_MEDIA_BATCH_BASE64_CHARS) {
-        return c.json({ ok: false, error: "media batch too large" }, 413);
-      }
-      for (const item of items) {
-        if (item.dataBase64.length > MAX_MEDIA_BASE64_CHARS) {
-          return c.json({ ok: false, error: "file too large" }, 413);
+        const encodedBytes = items.reduce((sum, item) => sum + item.dataBase64.length, 0);
+        if (encodedBytes > MAX_MEDIA_BATCH_BASE64_CHARS) {
+          return fail(c, 413, "media batch too large");
         }
-      }
-
-      const { count, e2ee } = await sendMediaBatch(
-        accountId,
-        body.chatMid,
-        items,
-        body.allowPlain ? { allowPlain: true } : undefined,
-      );
-      return c.json({ ok: true, count, e2ee });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
-  // ─── POST /line/:accountId/unsend ─────────────
-  .post("/:accountId/unsendMessage", jsonBody<{ messageId: string }>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ messageId?: string }>();
-
-    if (!body.messageId) {
-      return c.json({ ok: false, error: "messageId required" }, 400);
-    }
-
-    try {
-      await unsendMessage(accountId, body.messageId);
-      return c.json({ ok: true });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
-  // ─── POST /line/:accountId/restore ─────────────
-  .post(
-    "/:accountId/restore",
-    jsonBody<{ messageId: string }>(),
-    queryOf<{ chatMid: string }>(),
-    async (c) => {
-      const accountId = c.req.param("accountId");
-      const body = await c.req.json<{ messageId?: string }>();
-
-      if (!body.messageId) {
-        return c.json({ ok: false, error: "messageId required" }, 400);
-      }
-
-      try {
-        const chatMid = c.req.query("chatMid") ?? "";
-        const restored = await restoreRevokedMessage(accountId, chatMid, body.messageId);
-        if (!restored) {
-          return c.json({ ok: false, error: "no history to restore" }, 400);
+        for (const item of items) {
+          if (item.dataBase64.length > MAX_MEDIA_BASE64_CHARS) {
+            return fail(c, 413, "file too large");
+          }
         }
-        return c.json({ ok: true, text: restored.text, contentType: restored.contentType });
+
+        const { count, e2ee } = await sendMediaBatch(
+          accountId,
+          body.chatMid,
+          items,
+          body.allowPlain ? { allowPlain: true } : undefined,
+        );
+        return success(c, { count, e2ee });
       } catch (err) {
         return handleError(err, c);
       }
     },
   )
-  .delete("/:accountId/messages/:chatMid/:messageId", async (c) => {
-    const { accountId, chatMid, messageId } = c.req.param();
-    try {
-      const result = await deleteRevokedMessage(accountId, chatMid, messageId);
-      if (result === "not-found")
-        return c.json({ ok: false, error: "メッセージが見つかりません" }, 404);
-      if (result === "not-revoked") {
-        return c.json({ ok: false, error: "取り消し済みメッセージのみ削除できます" }, 409);
+  // ─── POST /line/:accountId/unsend ─────────────
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/unsendMessage",
+      operationId: "unsendMessage",
+      summary: "メッセージ送信取り消し",
+      description: "LINE: TalkService.unsendMessage",
+      tags: ["messages"],
+      request: { params: Account, body: jsonBody({ messageId: required() }) },
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
+
+      try {
+        await unsendMessage(accountId, body.messageId);
+        return success(c);
+      } catch (err) {
+        return handleError(err, c);
       }
-      return c.json({ ok: true });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+    },
+  )
+  // ─── POST /line/:accountId/restore ─────────────
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/restore",
+      operationId: "restoreRevokedMessage",
+      summary: "取り消されたメッセージを履歴から復元",
+      description: "Vyline 拡張",
+      tags: ["misc"],
+      request: {
+        params: Account,
+        query: object({ chatMid: z.string().optional() }),
+        body: jsonBody({ messageId: required() }),
+      },
+      responses: {
+        200: ok("復元結果", { text: z.string().nullable(), contentType: z.string() }),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
+
+      try {
+        const chatMid = c.req.valid("query").chatMid ?? "";
+        const restored = await restoreRevokedMessage(accountId, chatMid, body.messageId);
+        if (!restored) {
+          return fail(c, 400, "no history to restore");
+        }
+        return success(c, { text: restored.text, contentType: restored.contentType });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{accountId}/messages/{chatMid}/{messageId}",
+      operationId: "deleteRevokedMessage",
+      summary: "取消済みメッセージをこの端末から削除",
+      description: "Vyline拡張。アカウント・チャット・メッセージ単位のSQLite記録を削除する",
+      tags: ["messages"],
+      request: { params: Account.extend({ chatMid: params.chatMid, messageId: params.messageId }) },
+      responses: {
+        200: ok("結果"),
+        404: failure("メッセージなし"),
+        409: failure("取消済み以外"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const { accountId, chatMid, messageId } = c.req.param();
+      try {
+        const result = await deleteRevokedMessage(accountId, chatMid, messageId);
+        if (result === "not-found") return fail(c, 404, "メッセージが見つかりません");
+        if (result === "not-revoked") {
+          return fail(c, 409, "取り消し済みメッセージのみ削除できます");
+        }
+        return success(c);
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── GET /line/:accountId/messages/:chatMid/:messageId/history ──
-  .get("/:accountId/getMessageHistory/:chatMid/:messageId", async (c) => {
-    const accountId = c.req.param("accountId");
-    const chatMid = c.req.param("chatMid");
-    const messageId = c.req.param("messageId");
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{accountId}/getMessageHistory/{chatMid}/{messageId}",
+      operationId: "getMessageHistory",
+      summary: "単一メッセージの詳細履歴",
+      description: "Vyline 拡張",
+      tags: ["messages"],
+      request: { params: Account.extend({ chatMid: params.chatMid, messageId: params.messageId }) },
+      responses: {
+        200: ok("履歴", {
+          history: z
+            .array(typed<NonNullable<Result<typeof getMessageHistory>>[number]>())
+            .optional(),
+        }),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const chatMid = c.req.param("chatMid");
+      const messageId = c.req.param("messageId");
 
-    try {
-      const history = await getMessageHistory(accountId, chatMid, messageId);
-      return c.json({ ok: true, history });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+      try {
+        const history = await getMessageHistory(accountId, chatMid, messageId);
+        return success(c, { history });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/edit ───────────────
-  .post("/:accountId/edit", jsonBody<EditMessage>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ chatMid?: string; messageId?: string; text?: string }>();
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/edit",
+      operationId: "editMessage",
+      summary: "メッセージ編集",
+      description: "Vyline 拡張",
+      tags: ["messages"],
+      request: {
+        params: Account,
+        body: jsonBody({ chatMid: required(), messageId: required(), text: required() }),
+      },
+      responses: { 200: ok("結果", { message: Message }), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = c.req.valid("json");
 
-    if (!body.chatMid || !body.messageId || !body.text) {
-      return c.json({ ok: false, error: "chatMid, messageId and text required" }, 400);
-    }
-
-    try {
-      const res = await editMessage(accountId, body.chatMid, body.messageId, body.text);
-      return c.json({ ok: true, message: res.message });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+      try {
+        const res = await editMessage(accountId, body.chatMid, body.messageId, body.text);
+        return success(c, { message: res.message });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── GET /line/:accountId/edit-notice/:chatMid ──
-  .get("/:accountId/getEditNotice/:chatMid", async (c) => {
-    const accountId = c.req.param("accountId");
-    const chatMid = c.req.param("chatMid");
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{accountId}/getEditNotice/{chatMid}",
+      operationId: "getEditNotice",
+      summary: "編集通知取得",
+      description: "Vyline 拡張",
+      tags: ["messages"],
+      request: { params: AccountChat },
+      responses: { 200: okWith<Result<typeof getMessageEditNotice>>("編集通知"), ...errors },
+    }),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const chatMid = c.req.param("chatMid");
 
-    try {
-      const res = await getMessageEditNotice(accountId, chatMid);
-      return c.json({ ok: true, ...res });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  });
+      try {
+        const res = await getMessageEditNotice(accountId, chatMid);
+        return success(c, { ...res });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  );

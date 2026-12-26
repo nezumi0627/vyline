@@ -128,5 +128,9 @@ export function isMalformedJsonError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if (error.name === "SyntaxError") return true;
   const message = error.message.toLowerCase();
-  return message.includes("invalid json") || message.includes("unexpected end of json");
+  return (
+    message.includes("malformed json") ||
+    message.includes("invalid json") ||
+    message.includes("unexpected end of json")
+  );
 }

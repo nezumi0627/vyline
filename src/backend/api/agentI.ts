@@ -1,4 +1,3 @@
-import { Hono } from "hono";
 import { childLogger } from "../logger.js";
 import {
   agentILimits,
@@ -11,8 +10,24 @@ import {
   type AgentIHistoryItem,
 } from "../service/agentIService.js";
 import { getSubdeviceSession } from "../storage/subdeviceStore.js";
-import { jsonBody } from "./jsonBody.js";
 import { isLanAccessActive } from "./lanSubdeviceAuth.js";
+import {
+  Account,
+  createRoute,
+  createRouter,
+  errors,
+  fail,
+  jsonBody,
+  object,
+  ok,
+  okWith,
+  oneOf,
+  optional,
+  success,
+  typed,
+  z,
+  type Result,
+} from "./openapi.js";
 
 const log = childLogger("bff:agent-i");
 
@@ -30,103 +45,146 @@ function accountIdFromPath(path: string): string {
   }
 }
 
-function validHistory(value: unknown): AgentIHistoryItem[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .slice(-agentILimits.MAX_CONTEXT_ITEMS)
-    .filter((item): item is { role: "user" | "assistant"; text: string } => {
-      if (!item || typeof item !== "object") return false;
-      const candidate = item as Record<string, unknown>;
-      return (
-        (candidate.role === "user" || candidate.role === "assistant") &&
-        typeof candidate.text === "string"
-      );
-    })
-    .map((item) => ({ role: item.role, text: item.text.slice(0, agentILimits.MAX_CONTEXT_TEXT) }));
-}
+const router = createRouter();
+router.use("*", async (c, next) => {
+  if (!isLanAccessEnabled() || c.req.header("x-vyline-local-request") === "1") return next();
 
-export const agentIRouter = new Hono()
-  .use("*", async (c, next) => {
-    if (!isLanAccessEnabled() || c.req.header("x-vyline-local-request") === "1") return next();
+  const auth = c.req.header("authorization") ?? "";
+  const session = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  const installationId = c.req.header("x-vyline-installation-id");
+  const device = await getSubdeviceSession(session, installationId);
+  if (!device) {
+    return fail(c, 401, "subdevice authentication required");
+  }
+  if (accountIdFromPath(c.req.path) !== device.accountId) {
+    return fail(c, 403, "subdevice account mismatch");
+  }
+  return next();
+});
 
-    const auth = c.req.header("authorization") ?? "";
-    const session = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    const installationId = c.req.header("x-vyline-installation-id");
-    const device = await getSubdeviceSession(session, installationId);
-    if (!device) {
-      return c.json({ ok: false, error: "subdevice authentication required" }, 401);
-    }
-    if (accountIdFromPath(c.req.path) !== device.accountId) {
-      return c.json({ ok: false, error: "subdevice account mismatch" }, 403);
-    }
-    return next();
-  })
-  .post(
-    "/:accountId/chat",
-    jsonBody<{
-      prompt: string;
-      history?: AgentIHistoryItem[] | undefined;
-      authMode?: "anonymous" | "authenticated" | undefined;
-    }>(),
+export const agentIRouter = router
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/chat",
+      operationId: "askAgentI",
+      summary: "Agent i に質問する",
+      tags: ["agent-i"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          prompt: z
+            .string()
+            .regex(/\S/, "prompt is required")
+            .max(agentILimits.MAX_PROMPT_LENGTH, "prompt is too long"),
+          history: optional(
+            z.array(object({ role: z.enum(["user", "assistant"]), text: z.string() })),
+          ),
+          authMode: oneOf(["anonymous", "authenticated"]),
+        }),
+      },
+      responses: { 200: okWith<Result<typeof askAgentI>>("回答"), ...errors },
+    }),
     async (c) => {
-      const accountId = c.req.param("accountId");
-      const body = await c.req
-        .json<{ prompt?: unknown; history?: unknown; authMode?: unknown }>()
-        .catch(() => null);
-      if (!body || typeof body.prompt !== "string" || !body.prompt.trim()) {
-        return c.json({ ok: false, error: "prompt is required" }, 400);
-      }
-      if (body.prompt.length > agentILimits.MAX_PROMPT_LENGTH) {
-        return c.json({ ok: false, error: "prompt is too long" }, 422);
-      }
-      const authMode = body.authMode === "authenticated" ? "authenticated" : "anonymous";
+      const { accountId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const history = body.history
+        ?.slice(-agentILimits.MAX_CONTEXT_ITEMS)
+        .map(({ role, text }) => ({ role, text: text.slice(0, agentILimits.MAX_CONTEXT_TEXT) }));
       try {
-        const result = await askAgentI(
-          accountId,
-          body.prompt,
-          validHistory(body.history),
-          authMode,
-        );
-        return c.json({ ok: true, ...result });
+        const result = await askAgentI(accountId, body.prompt, history, body.authMode);
+        return success(c, { ...result });
       } catch (error) {
         log.warn({ err: error, accountId }, "agent i upstream request failed");
-        return c.json({ ok: false, error: "upstream service unavailable" }, 502);
+        return fail(c, 502, "upstream service unavailable");
       }
     },
   )
-  .get("/:accountId/credentials", (c) => {
-    return c.json({
-      ok: true,
-      yahooCookieConfigured: hasAgentIYahooCookie(c.req.param("accountId")),
-    });
-  })
-  .put("/:accountId/credentials", jsonBody<{ yahooCookie: string }>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ yahooCookie?: unknown }>().catch(() => null);
-    if (!body || typeof body.yahooCookie !== "string") {
-      return c.json({ ok: false, error: "Yahoo Cookieを入力してください" }, 400);
-    }
-    try {
-      setAgentIYahooCookie(accountId, body.yahooCookie);
-      return c.json({ ok: true });
-    } catch (error) {
-      return c.json(
-        {
-          ok: false,
-          error: error instanceof Error ? error.message : "Cookieを保存できませんでした",
-        },
-        400,
-      );
-    }
-  })
-  .delete("/:accountId/credentials", (c) => {
-    clearAgentIYahooCookie(c.req.param("accountId"));
-    return c.json({ ok: true });
-  })
-  .get("/:accountId/history", (c) => {
-    return c.json({ ok: true, history: getAgentIHistory(c.req.param("accountId")) });
-  })
-  .delete("/:accountId/session", (c) => {
-    resetAgentISession(c.req.param("accountId"));
-    return c.json({ ok: true });
-  });
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{accountId}/credentials",
+      operationId: "getAgentICredentials",
+      summary: "Yahoo Cookie を設定済みか確かめる",
+      tags: ["agent-i"],
+      request: { params: Account },
+      responses: { 200: ok("設定の有無", { yahooCookieConfigured: z.boolean() }), ...errors },
+    }),
+    (c) => {
+      return success(c, {
+        yahooCookieConfigured: hasAgentIYahooCookie(c.req.valid("param").accountId),
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/{accountId}/credentials",
+      operationId: "setAgentICredentials",
+      summary: "Yahoo Cookie を設定",
+      tags: ["agent-i"],
+      request: {
+        params: Account,
+        body: jsonBody({ yahooCookie: z.string("Yahoo Cookieを入力してください") }),
+      },
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      const { accountId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      try {
+        setAgentIYahooCookie(accountId, body.yahooCookie);
+        return success(c);
+      } catch (error) {
+        return fail(
+          c,
+          400,
+          error instanceof Error ? error.message : "Cookieを保存できませんでした",
+        );
+      }
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{accountId}/credentials",
+      operationId: "clearAgentICredentials",
+      summary: "Yahoo Cookie を消す",
+      tags: ["agent-i"],
+      request: { params: Account },
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    (c) => {
+      clearAgentIYahooCookie(c.req.valid("param").accountId);
+      return success(c);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{accountId}/history",
+      operationId: "getAgentIHistory",
+      summary: "Agent i との会話の履歴",
+      tags: ["agent-i"],
+      request: { params: Account },
+      responses: { 200: ok("履歴", { history: z.array(typed<AgentIHistoryItem>()) }), ...errors },
+    }),
+    (c) => {
+      return success(c, { history: getAgentIHistory(c.req.valid("param").accountId) });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{accountId}/session",
+      operationId: "resetAgentISession",
+      summary: "Agent i との会話を終える",
+      tags: ["agent-i"],
+      request: { params: Account },
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    (c) => {
+      resetAgentISession(c.req.valid("param").accountId);
+      return success(c);
+    },
+  );

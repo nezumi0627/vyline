@@ -61,7 +61,7 @@ test("ノート・アルバム・OpenChat の設定は、サーバーのエラ�
 
 test("rpc は個別のヘッダを足し、パスの引数をエンコードする", async () => {
   respond((request) => app.request(request));
-  expect(await api.handoff.export("a/b")).toEqual({ ok: false, error: "invalid account MID" });
+  expect(await api.handoff.export("a/b")).toEqual({ ok: false, error: "mid: invalid account MID" });
   expect(new URL(sent[0]!.url).pathname).toBe("/api/handoff/a%2Fb/export");
   expect(sent[0]!.headers.get("x-vyline-platform")).toBe("desktop");
 });

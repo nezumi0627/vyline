@@ -18,7 +18,7 @@ Vyline の文書は「現在仕様」「調査記録」「作業計画」を混�
 | アーキテクチャ | `docs/architecture.md` | 実コードと食い違う場合はコードを再確認して更新 |
 | 開発手順 | `docs/developers/index.md`, `docs/development.md`, `docs/CONTRIBUTING.md` | 人間向け |
 | AI 作業ルーティング | `AGENTS.md`, `docs/developers/for-ai.md` | `AGENTS.md` が必須ルール、`for-ai.md` は短い router |
-| API 仕様 | `openapi.yaml`, `docs/api/openapi.md` | BFF 実装との整合を必ず確認 |
+| API 仕様 | `src/backend/api/`, `docs/api/openapi.md` | BFF 実装との整合を必ず確認 |
 | LINE RPC 対応 | `packages/protocol/src/dictionary/rpcMap.ts`, `docs/protocol/dictionary.md`, `docs/api-rpc-mapping.md` | RPC 名・path・consumer chain の根拠 |
 | Security | `docs/security/threat-model.md`, `docs/security/forward-secrecy.md`, `docs/security/findings-2026-08-31.md`, `docs/security/e2ee-closeout.md`, `docs/security/chatstore-encryption-design.md`, `docs/security/self-key-rotation-design.md` | 個別の過去調査は analysis へ |
 | Performance | `docs/performance.md` | ベンチマーク条件と結果を併記 |

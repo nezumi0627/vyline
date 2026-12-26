@@ -43,7 +43,6 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/packages ./packages
-COPY --from=build /app/openapi.yaml ./openapi.yaml
 COPY --from=build /app/src/backend ./src/backend
 COPY --from=build /app/src/types ./src/types
 COPY --from=build /app/src/desktop/dist ./src/desktop/dist

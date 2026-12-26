@@ -1,67 +1,89 @@
 import { createHash } from "node:crypto";
-import { Hono } from "hono";
 import { addSubscription, getVapidKeys, removeSubscription } from "../push/pushStore.js";
-import { jsonBody } from "./jsonBody.js";
 import { isAllowedPushEndpoint } from "../push/webPush.js";
 import { isValidInstallationId } from "../storage/subdeviceStore.js";
+import {
+  Account,
+  createRoute,
+  createRouter,
+  errors,
+  jsonBody,
+  object,
+  ok,
+  optional,
+  required,
+  success,
+  z,
+} from "./openapi.js";
 
-export const pushRouter = new Hono()
-  .get("/:accountId/vapid-public-key", async (c) => {
-    const keys = await getVapidKeys();
-    return c.json({ ok: true, publicKey: keys.publicKey });
-  })
-  .post(
-    "/:accountId/subscribe",
-    jsonBody<{
-      endpoint: string;
-      keys: { p256dh: string; auth: string };
-      hideContent?: boolean | undefined;
-      mutedChatIds?: string[] | undefined;
-    }>(),
+export const pushRouter = createRouter()
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{accountId}/vapid-public-key",
+      operationId: "getVapidPublicKey",
+      summary: "プッシュ通知の公開鍵を取得",
+      tags: ["push"],
+      request: { params: Account },
+      responses: { 200: ok("公開鍵", { publicKey: z.string() }), ...errors },
+    }),
     async (c) => {
-      const accountId = c.req.param("accountId");
-      const body = await c.req
-        .json<{
-          endpoint?: unknown;
-          keys?: { p256dh?: unknown; auth?: unknown };
-          hideContent?: unknown;
-          mutedChatIds?: unknown;
-        }>()
-        .catch(() => null);
-      const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
-      const p256dh = typeof body?.keys?.p256dh === "string" ? body.keys.p256dh : "";
-      const auth = typeof body?.keys?.auth === "string" ? body.keys.auth : "";
-      if (!isAllowedPushEndpoint(endpoint) || !p256dh || !auth) {
-        return c.json({ ok: false, error: "invalid subscription" }, 422);
-      }
+      const keys = await getVapidKeys();
+      return success(c, { publicKey: keys.publicKey });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/subscribe",
+      operationId: "subscribePush",
+      summary: "プッシュ通知の購読を登録",
+      tags: ["push"],
+      request: {
+        params: Account,
+        body: jsonBody({
+          endpoint: z.string().refine(isAllowedPushEndpoint, "invalid subscription"),
+          keys: object({ p256dh: required(), auth: required() }),
+          hideContent: optional(z.boolean()),
+          mutedChatIds: optional(z.array(z.string())),
+        }),
+      },
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      const { accountId } = c.req.valid("param");
+      const { endpoint, keys, hideContent, mutedChatIds } = c.req.valid("json");
       const installationId = c.req.header("x-vyline-installation-id");
       await addSubscription({
         accountId,
         endpoint,
-        keys: { p256dh, auth },
+        keys: { p256dh: keys.p256dh, auth: keys.auth },
         createdAt: new Date().toISOString(),
         ...(isValidInstallationId(installationId)
           ? {
               installationIdHash: createHash("sha256").update(installationId).digest("hex"),
             }
           : {}),
-        ...(typeof body?.hideContent === "boolean" ? { hideContent: body.hideContent } : {}),
-        ...(Array.isArray(body?.mutedChatIds)
-          ? {
-              mutedChatIds: body.mutedChatIds
-                .filter((id): id is string => typeof id === "string" && id.length <= 200)
-                .slice(0, 1000),
-            }
-          : {}),
+        ...(hideContent !== undefined && { hideContent }),
+        ...(mutedChatIds && {
+          mutedChatIds: mutedChatIds.filter((id) => id.length <= 200).slice(0, 1000),
+        }),
       });
-      return c.json({ ok: true });
+      return success(c);
     },
   )
-  .post("/:accountId/unsubscribe", jsonBody<{ endpoint: string }>(), async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ endpoint?: unknown }>().catch(() => null);
-    const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
-    if (!endpoint) return c.json({ ok: false, error: "invalid endpoint" }, 422);
-    await removeSubscription(accountId, endpoint);
-    return c.json({ ok: true });
-  });
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{accountId}/unsubscribe",
+      operationId: "unsubscribePush",
+      summary: "プッシュ通知の購読を解除",
+      tags: ["push"],
+      request: { params: Account, body: jsonBody({ endpoint: required() }) },
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      await removeSubscription(c.req.valid("param").accountId, c.req.valid("json").endpoint);
+      return success(c);
+    },
+  );

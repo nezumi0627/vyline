@@ -4,8 +4,9 @@ import { api } from "@/api/client";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
 
-type InstalledPlugin = Awaited<
-  ReturnType<Awaited<ReturnType<typeof api.plugins.list>>["json"]>
+type InstalledPlugin = Extract<
+  Awaited<ReturnType<Awaited<ReturnType<typeof api.plugins.list>>["json"]>>,
+  { plugins: unknown }
 >["plugins"][number];
 
 export function PluginsSection() {

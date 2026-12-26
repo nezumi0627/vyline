@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AccountSettings, LogLevel } from "@vyline/types";
+import type { AccountSettings, AccountSettingsPatch, LogLevel } from "@vyline/types";
+import { StoredAccountSettingsSchema } from "./accountSettingsSchema.js";
 import { safePathComponent, writeJsonAtomic } from "../storage/safeFile.js";
 import { getDataDir } from "../storage/dataDir.js";
 
@@ -42,17 +43,18 @@ function pathFor(mid: string): string {
   return join(getDataDir(), "accounts", safePathComponent(mid), "settings.json");
 }
 
-function migrate(value: Partial<AccountSettings>): AccountSettings {
+/** 無い項目と、形に合わない項目 (引き継ぎの取り込みや手での編集で入る) を既定値にする。 */
+function migrate(stored: unknown): AccountSettings {
+  const value = StoredAccountSettingsSchema.parse(stored);
   const base = defaultAccountSettings();
   return {
     ...base,
     ...value,
-    schemaVersion: 1,
     setup: { ...base.setup, ...(value.setup ?? {}) },
     theme: { ...base.theme, ...(value.theme ?? {}) },
     notifications: { ...base.notifications, ...(value.notifications ?? {}) },
     storage: { ...base.storage, ...(value.storage ?? {}) },
-    privacy: { ...base.privacy, ...(value.privacy ?? {}), includeMessageTextInLogs: false },
+    privacy: { ...base.privacy, ...(value.privacy ?? {}) },
     debug: { ...base.debug, ...(value.debug ?? {}) },
     handoff: { ...base.handoff, ...(value.handoff ?? {}) },
     performance: { ...base.performance, ...(value.performance ?? {}) },
@@ -65,7 +67,7 @@ export async function loadAccountSettings(mid: string): Promise<AccountSettings>
   const path = pathFor(mid);
   if (!existsSync(path)) return defaultAccountSettings();
   try {
-    return migrate(JSON.parse(await readFile(path, "utf8")) as Partial<AccountSettings>);
+    return migrate(JSON.parse(await readFile(path, "utf8")));
   } catch {
     return defaultAccountSettings();
   }
@@ -73,7 +75,7 @@ export async function loadAccountSettings(mid: string): Promise<AccountSettings>
 
 async function saveAccountSettingsUnlocked(
   mid: string,
-  patch: Partial<AccountSettings>,
+  patch: AccountSettingsPatch,
 ): Promise<AccountSettings> {
   const next = migrate({ ...(await loadAccountSettings(mid)), ...patch });
   await writeJsonAtomic(pathFor(mid), next);
@@ -82,7 +84,7 @@ async function saveAccountSettingsUnlocked(
 
 export function saveAccountSettings(
   mid: string,
-  patch: Partial<AccountSettings>,
+  patch: AccountSettingsPatch,
 ): Promise<AccountSettings> {
   return serialize(mid, () => saveAccountSettingsUnlocked(mid, patch));
 }
@@ -90,7 +92,7 @@ export function saveAccountSettings(
 export async function updateSetup(
   mid: string,
   step: number,
-  patch: Partial<AccountSettings>,
+  patch: AccountSettingsPatch,
 ): Promise<AccountSettings> {
   return serialize(mid, async () => {
     const current = await loadAccountSettings(mid);

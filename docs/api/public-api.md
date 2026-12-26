@@ -18,7 +18,7 @@ curl -X POST https://vyline.example/v1/tokens \
 The plaintext token is returned once. Store it in a secret manager. Choose `read` unless the integration must send messages; `write` grants message sending for the bound accounts. `accountIds` accepts more than one account; list every account the integration may touch.
 
 ```bash
-curl https://vyline.example/v1/accounts/<active-account-id>/chats \
+curl https://vyline.example/v1/accounts/<active-account-id>/getMessageBoxes \
   -H "Authorization: Bearer $VYLINE_API_TOKEN"
 ```
 

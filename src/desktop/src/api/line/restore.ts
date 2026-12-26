@@ -33,8 +33,8 @@ export const lineRestore = {
   restoreDesktopHistory: (
     accountId: string,
     databaseId: string,
-    acceptedMemoryScan: boolean,
-    confirmedSameAccount: boolean,
+    acceptedMemoryScan: true,
+    confirmedSameAccount: true,
   ) =>
     rpcJson(
       restore.desktop.history.$post({
