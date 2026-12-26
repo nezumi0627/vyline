@@ -477,6 +477,7 @@ export function ProfileDrawer({
                     <div className="mt-3 flex w-full items-center gap-2">
                       <input
                         value={nameInput}
+                        maxLength={1000}
                         onChange={(e) => setNameInput(e.target.value)}
                         className="w-full rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-2 text-center text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
                         aria-label={chat.type === "friend" ? "友だち表示名" : "表示名（ローカル）"}

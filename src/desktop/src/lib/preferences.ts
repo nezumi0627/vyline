@@ -46,7 +46,9 @@ export function mergePreferences(base: Preferences, changes: Preferences): Prefe
 export function withoutSaved(pending: Preferences, saved: Preferences): Preferences {
   const rest = <T extends object>(from: T, done: Partial<T> | undefined) =>
     Object.fromEntries(
-      Object.entries(from).filter(([key, value]) => done?.[key as keyof T] !== value),
+      Object.entries(from).filter(
+        ([key, value]) => JSON.stringify(done?.[key as keyof T]) !== JSON.stringify(value),
+      ),
     ) as T;
   const { chats = {}, ...items } = pending;
   const { chats: savedChats, ...savedItems } = saved;
@@ -59,10 +61,17 @@ export function withoutSaved(pending: Preferences, saved: Preferences): Preferen
   };
 }
 
+/** 1 項目ずつ、1 トークずつに分ける。 */
+export const splitPreferences = ({ chats = {}, ...items }: Preferences): Preferences[] => [
+  ...Object.entries(items).map(([key, value]) => ({ [key]: value })),
+  ...Object.entries(chats).map(([id, chat]) => ({ chats: { [id]: chat } })),
+];
+
 const LEGACY_KEY = "vyline:preferences-before-server";
 
 /** 設定をブラウザだけに保存していた版の、最後の中身。 */
 type LegacySnapshot = {
+  savedAt: number;
   accountId?: string | null;
   settings?: Partial<Settings>;
   theme?: VyTheme;
@@ -73,36 +82,34 @@ type LegacySnapshot = {
 
 /**
  * 前の版の設定を別に写しておく。`vyline:store` は、この後アカウントの設定で上書きされる。
- * 新しいブラウザでは空のまま記録し、既定値を「前からの設定」としてサーバーへ送らない。
+ * この版は `serverPreferences` を付けて書くので、無ければ前の版が書いたもの。前の版に戻してから
+ * また更新したときも、写し直す。
  */
 export async function keepLegacyPreferences(): Promise<void> {
-  if (await getPersistedValue(LEGACY_KEY)) return;
-  const state = (await getPersistedValue<{ state?: LegacySnapshot }>("vyline:store"))?.state;
+  type Stored = { state?: Omit<LegacySnapshot, "savedAt"> & { serverPreferences?: true } };
+  const state = (await getPersistedValue<Stored>("vyline:store"))?.state;
+  if (!state || state.serverPreferences) return;
   let accountId: string | null = null;
   try {
     accountId = JSON.parse(localStorage.getItem("vyline:auth") ?? "{}").state?.activeAccountId;
   } catch {
     /* どのアカウントのトークか分からない。トークごとの設定は写さない。 */
   }
-  await setPersistedValue<LegacySnapshot>(
-    LEGACY_KEY,
-    state
-      ? {
-          accountId,
-          settings: state.settings ?? {},
-          ...(state.theme ? { theme: state.theme } : {}),
-          chats: state.chats ?? [],
-          customOrder: state.customOrder ?? [],
-          readDisabledMids: state.readDisabledMids ?? {},
-        }
-      : {},
-  );
+  await setPersistedValue<LegacySnapshot>(LEGACY_KEY, {
+    savedAt: Date.now(),
+    accountId,
+    settings: state.settings ?? {},
+    ...(state.theme ? { theme: state.theme } : {}),
+    chats: state.chats ?? [],
+    customOrder: state.customOrder ?? [],
+    readDisabledMids: state.readDisabledMids ?? {},
+  });
 }
 
 /** このアカウントのためにサーバーへ写す設定。前の版を使っていなければ `null`。 */
 export async function readLegacyPreferences(
   accountId: string,
-): Promise<{ preferences: Preferences; chatImage: string } | null> {
+): Promise<{ savedAt: number; preferences: Preferences; chatImage: string } | null> {
   const [legacy, hidden, stickerFavorites] = await Promise.all([
     getPersistedValue<LegacySnapshot>(LEGACY_KEY),
     getPersistedValue<Record<string, string[]>>("vyline:hiddenChatsByAccount"),
@@ -133,5 +140,5 @@ export async function readLegacyPreferences(
     }
   }
   for (const id of hidden?.[accountId] ?? []) add(id, { hidden: true });
-  return { preferences, chatImage: theme?.chatImage ?? "" };
+  return { savedAt: legacy.savedAt, preferences, chatImage: theme?.chatImage ?? "" };
 }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AccountSettings, AccountSettingsPatch, LogLevel } from "@vyline/types";
 import {
+  COPIED,
   deleteAccountItems,
   readAccountItems,
   writeAccountItems,
@@ -116,11 +117,7 @@ export function importSettingsFile(mid: string): void {
     }
     if (!isRecord(file)) return;
     const { settings, preferences } = splitFileSettings(file);
-    writeAccountItems(
-      mid,
-      { ...toItems(settings), ...preferences },
-      { missingOnly: true, source: "file" },
-    );
+    writeAccountItems(mid, { ...toItems(settings), ...preferences }, COPIED.file);
   });
   importedFiles.add(path);
 }
@@ -167,7 +164,7 @@ export function importAccountSettings(mid: string, file: unknown, merge: boolean
   if (!isRecord(file)) throw new Error("settings.json is invalid");
   const { settings, preferences } = splitFileSettings(file);
   replaceAccountSettings(mid, { ...(merge ? readAccountSettings(mid) : {}), ...settings });
-  writeAccountItems(mid, preferences, { missingOnly: true, source: "file" });
+  writeAccountItems(mid, preferences, COPIED.file);
 }
 
 export async function updateSetup(

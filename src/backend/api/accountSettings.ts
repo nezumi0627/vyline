@@ -141,7 +141,7 @@ export const accountSettingsRouter = createRouter()
       operationId: "importPreferences",
       summary: "ブラウザに保存していた設定を写す",
       description:
-        "`preferences` は `PATCH` の本文と同じ形。もう保存してある項目は変えず、形に合わない項目は飛ばす。",
+        "`preferences` は `PATCH` の本文と同じ形。もう保存してある項目は変えず、形に合わない項目は飛ばす。既読を送らない設定だけは、前に写した値より優先する。",
       tags: ["settings"],
       request: { params: AccountMid, body: jsonBody({ preferences: typed<Preferences>() }) },
       responses: preferencesResponse,

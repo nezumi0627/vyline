@@ -73,6 +73,7 @@ export const useStore = create<State>()(
       storage: indexedDbPersistStorage,
       skipHydration: true,
       partialize: (s) => ({
+        serverPreferences: true, // lib/preferences.ts が、前の版の中身と見分ける
         showManualWhatsNew: s.showManualWhatsNew,
         theme: s.theme,
         settings: s.settings,
@@ -189,6 +190,8 @@ if (typeof window !== "undefined") {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     const st = useStore.getState();
     const id = st.activeChatId;
+    // ほかの端末で既読を切ったかもしれない。読み直すまで送らず、読めたら送る。
+    void st.refreshPreferences();
     // readReceipts / readDisabledMids のゲートは markChatRead 内部にある。
     // ここで除外すると、非表示中に積み上がった未読が復帰後もローカルで消えない。
     if (id && sessionOpenedChats.has(id)) {
