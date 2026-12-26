@@ -91,7 +91,7 @@ const inputCls =
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p className="mb-3 rounded-lg bg-[color-mix(in_oklab,var(--vy-danger)_10%,transparent)] px-3 py-2 text-xs text-[var(--vy-danger)]">
+    <p className="sticky top-0 z-10 mb-3 rounded-lg bg-[color-mix(in_oklab,var(--vy-danger)_10%,var(--vy-surface))] px-3 py-2 text-xs text-[var(--vy-danger)]">
       {error}
     </p>
   );
