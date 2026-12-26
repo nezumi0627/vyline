@@ -74,9 +74,9 @@ const client = {
         plainUploads += 1;
         return { objId: "o1", objHash: "h1" };
       },
-      uploadObjTalkBatch: async () => {
+      uploadObjTalkBatch: async (_to: string, items: unknown[]) => {
         plainUploads += 1;
-        return [{ objId: "o1" }, { objId: "o2" }];
+        return items.map((_, i) => ({ objId: `o${i + 1}` }));
       },
     },
     shop: {

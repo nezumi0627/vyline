@@ -280,12 +280,7 @@ export async function sendMessage(
         throw err;
       }
 
-      await assertPlainAllowed(
-        client,
-        chatMid,
-        unsupported ?? "encrypt-failed",
-        opts.allowPlain,
-      );
+      await assertPlainAllowed(client, chatMid, unsupported ?? "encrypt-failed", opts.allowPlain);
 
       log.warn({ accountId, chatMid, errMsg: finalMsg }, "e2ee send failed, retrying without e2ee");
       try {
