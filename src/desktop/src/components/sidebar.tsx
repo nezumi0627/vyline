@@ -33,6 +33,7 @@ import {
   IconBellOff,
   IconSort,
   IconCheck,
+  IconClose,
   IconPlus,
   IconBlock,
   IconCopy,
@@ -737,7 +738,7 @@ function SidebarBase() {
               aria-label={uiText("検索をクリア")}
               className="text-[var(--vy-text-dim)] transition-colors hover:text-[var(--vy-text)]"
             >
-              {uiText("×")}{" "}
+              <IconClose size={14} />
             </button>
           )}
         </div>

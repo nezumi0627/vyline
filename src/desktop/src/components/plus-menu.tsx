@@ -1,5 +1,14 @@
 import { api } from "@/api/client";
-import { IconClose, IconPlus } from "@/components/icons";
+import type { ReactNode } from "react";
+import {
+  IconArrowLeft,
+  IconCalendar,
+  IconChevron,
+  IconClose,
+  IconPoll,
+  IconPlus,
+  IconTarget,
+} from "@/components/icons";
 import { tr as uiText } from "@/i18n";
 import { getIntlLocale } from "@/i18n";
 import { mapMember } from "@/lib/mappers";
@@ -1107,7 +1116,8 @@ export function NoteModal({
                   </span>
                 )}
                 <span className="mt-2 block text-[11px] text-[var(--vy-text-dim)]">
-                  {uiText("詳細を見る →")}{" "}
+                  {uiText("詳細を見る")}{" "}
+                  <IconChevron size={11} className="inline-block align-[-1px]" />
                 </span>
               </button>
             );
@@ -1126,7 +1136,8 @@ export function NoteModal({
           className="mb-4 text-xs font-medium text-[var(--vy-accent)]"
           onClick={() => setMode(mode === "edit" ? "detail" : "list")}
         >
-          {uiText("←")} {mode === "edit" ? "ノートに戻る" : "一覧に戻る"}
+          <IconArrowLeft size={12} className="inline-block align-[-2px]" />{" "}
+          {mode === "edit" ? "ノートに戻る" : "一覧に戻る"}
         </button>
       )}
       {mode === "list" ? list : mode === "create" || mode === "edit" ? editor : detail}
@@ -1416,7 +1427,7 @@ function ScheduleModal({
                 className="rounded px-1 text-[var(--vy-text-dim)] hover:text-[var(--vy-danger)]"
                 onClick={() => setCandidates((p) => p.filter((_, j) => j !== i))}
               >
-                {uiText("×")}{" "}
+                <IconClose size={14} />
               </button>
             </div>
           ))}
@@ -1531,7 +1542,7 @@ function PollModal({
                 className="rounded px-1 text-[var(--vy-text-dim)] hover:text-[var(--vy-danger)]"
                 onClick={() => setChoices((p) => (p.length > 2 ? p.filter((_, j) => j !== i) : p))}
               >
-                {uiText("×")}{" "}
+                <IconClose size={14} />
               </button>
             </div>
           ))}
@@ -1592,17 +1603,17 @@ export function PlusMenu({ chatId }: { chatId: string }) {
   const items: {
     key: "schedule" | "ladder" | "poll";
     label: string;
-    icon: string;
+    icon: ReactNode;
     disabled?: boolean;
   }[] = [
-    { key: "schedule", label: "イベントを作成", icon: "📅" },
+    { key: "schedule", label: "イベントを作成", icon: <IconCalendar size={16} /> },
     {
       key: "ladder",
       label: "あみだくじ",
-      icon: "🎯",
+      icon: <IconTarget size={16} />,
       disabled: chat?.type !== "group",
     },
-    { key: "poll", label: "アンケート", icon: "🗳️" },
+    { key: "poll", label: "アンケート", icon: <IconPoll size={16} /> },
   ];
 
   return (

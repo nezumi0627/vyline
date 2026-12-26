@@ -1,4 +1,5 @@
 import { tr as uiText } from "@/i18n";
+import { IconChat } from "@/components/icons";
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Sidebar } from "@/components/sidebar";
@@ -151,8 +152,8 @@ function ChatShellBase() {
               data-pattern="0"
             >
               <div className="flex flex-col items-center gap-3 text-center">
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--vy-surface-2)] text-3xl opacity-60">
-                  {uiText("💬")}{" "}
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--vy-surface-2)] opacity-60">
+                  <IconChat size={32} />
                 </span>
                 <div>
                   <p className="text-sm font-medium text-[var(--vy-text-dim)]">

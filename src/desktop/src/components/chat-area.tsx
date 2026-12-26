@@ -50,6 +50,8 @@ import {
   IconBellOff,
   IconPalette,
   IconArrowDown,
+  IconArrowUp,
+  IconTriangleUp,
   IconMemo,
   IconPin,
   IconChat,
@@ -1087,15 +1089,28 @@ function ChatAreaBase() {
                   disabled={olderState.loading}
                   className="rounded-xl bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--vy-text)] transition-colors disabled:cursor-wait disabled:opacity-70 disabled:cursor-wait disabled:opacity-70"
                 >
-                  {olderState.loading
-                    ? uiText("過去のメッセージを読み込み中…")
-                    : uiText("↑ 過去のメッセージを読み込む")}
+                  {olderState.loading ? (
+                    uiText("過去のメッセージを読み込み中…")
+                  ) : (
+                    <>
+                      <IconArrowUp size={12} className="inline-block align-[-2px]" />{" "}
+                      {uiText("過去のメッセージを読み込む")}
+                    </>
+                  )}
                 </button>
               ) : (
                 <span className="rounded-xl bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--vy-text)]">
-                  {chat.type === "group"
-                    ? uiText("▲ ここがトークの一番上です")
-                    : uiText("▲ ここから会話が始まります")}
+                  {chat.type === "group" ? (
+                    <>
+                      <IconTriangleUp size={12} className="inline-block align-[-2px]" />{" "}
+                      {uiText("ここがトークの一番上です")}
+                    </>
+                  ) : (
+                    <>
+                      <IconTriangleUp size={12} className="inline-block align-[-2px]" />{" "}
+                      {uiText("ここから会話が始まります")}
+                    </>
+                  )}
                 </span>
               )}
             </div>

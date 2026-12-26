@@ -113,7 +113,8 @@ test("inline URLs use the bubble text color for readable contrast", () => {
   const html = render({ text: "https://line.me/ti/g/7t6NgH3Scx" });
 
   expect(html).toContain("font-medium text-current underline");
-  expect(html).toContain("⧉ コピー");
+  expect(html).toContain("コピー");
+  expect(html).not.toContain("⧉");
 });
 
 test("revoked content has one status label and retains its snapshot", () => {

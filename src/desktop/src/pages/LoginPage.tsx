@@ -10,6 +10,7 @@ import { ThemeApplier } from "../components/theme-applier.js";
 import { lineAvatarUrl } from "../utils/lineMedia.js";
 import { getIntlLocale } from "../i18n/index.js";
 import { ActionFeedback } from "../components/action-feedback.js";
+import { IconArrowLeft } from "../components/icons.js";
 
 type Tab = "email" | "qr" | "token" | "subdevice";
 type QrStatus = "idle" | "waiting" | "completed";
@@ -312,7 +313,9 @@ export function LoginPage() {
               onClick={backToChat}
               className="absolute left-4 top-4 flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--vy-text-dim)] transition-colors hover:bg-[var(--vy-surface-2)] hover:text-[var(--vy-text)]"
             >
-              {uiText("← チャットに戻る")}{" "}
+              <>
+                <IconArrowLeft size={12} /> {uiText("チャットに戻る")}
+              </>
             </button>
           )}
           <div className="flex flex-col items-center mb-6 mt-4">

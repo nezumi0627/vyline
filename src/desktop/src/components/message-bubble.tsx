@@ -26,9 +26,12 @@ import {
   IconCopy,
   IconDownload,
   IconEdit,
+  IconFile,
   IconHeart,
+  IconMap,
   IconPin,
   IconReply,
+  IconSticker,
   IconTrash,
 } from "@/components/icons";
 import { copyText, downloadUrl } from "@/utils/clipboard";
@@ -720,8 +723,10 @@ export const MessageBubble = memo(
                 className={cn("h-32 w-32 object-contain", target.stickerSticky && "drop-shadow-md")}
                 draggable={false}
               />
+            ) : target.sticker ? (
+              <span className="text-7xl leading-none">{target.sticker}</span>
             ) : (
-              <span className="text-7xl leading-none">{target.sticker || "🎴"}</span>
+              <IconSticker size={72} />
             )}
           </div>
         );
@@ -1021,8 +1026,10 @@ export const MessageBubble = memo(
                   )}
                   draggable={false}
                 />
+              ) : message.sticker ? (
+                <span className="text-7xl leading-none">{message.sticker}</span>
               ) : (
-                <span className="text-7xl leading-none">{message.sticker || "🧩"}</span>
+                <IconSticker size={72} />
               )}
             </button>
           ) : message.kind === "emoji" ? (
@@ -1083,7 +1090,7 @@ export const MessageBubble = memo(
                   className="flex h-20 w-full items-center justify-center bg-[var(--vy-accent)]/10 text-2xl"
                   aria-label={uiText("地図を開く")}
                 >
-                  {uiText("🗺️")}{" "}
+                  <IconMap size={24} />
                 </a>
               ) : null}
               <div className="bg-[var(--vy-msg-in)] px-3 py-2 text-[var(--vy-msg-in-text)]">
@@ -1116,7 +1123,7 @@ export const MessageBubble = memo(
               {replyQuote}
               <div className="flex items-center gap-3 bg-[var(--vy-msg-in)] px-3 py-3 text-[var(--vy-msg-in-text)]">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--vy-accent)]/15 text-xl">
-                  {uiText("📄")}{" "}
+                  <IconFile size={22} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">
@@ -1139,7 +1146,7 @@ export const MessageBubble = memo(
                     className="shrink-0 rounded-md p-1.5 hover:bg-black/10"
                     style={{ color: "var(--vy-accent)" }}
                   >
-                    {uiText("⬇")}{" "}
+                    <IconDownload size={20} />
                   </a>
                 )}
               </div>
@@ -1378,7 +1385,7 @@ export const MessageBubble = memo(
                   onClick={() => setShowHistory(false)}
                   className="rounded p-1 hover:bg-[var(--vy-surface-2)]"
                 >
-                  {uiText("✕")}{" "}
+                  <IconClose size={16} />
                 </button>
               </div>
               {historyLoading && (

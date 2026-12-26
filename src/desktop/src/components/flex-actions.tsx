@@ -1,4 +1,5 @@
 import { tr as uiText } from "@/i18n";
+import { IconClose } from "@/components/icons";
 import { getIntlLocale } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
@@ -142,7 +143,7 @@ function ModalShell({
           onClick={onClose}
           className="rounded p-1 text-[var(--vy-text-dim)] hover:bg-[var(--vy-surface-2)]"
         >
-          {uiText("✕")}{" "}
+          <IconClose size={16} />
         </button>
       </div>
       <div className="overflow-y-auto px-4 py-3 text-sm text-[var(--vy-text)]">{children}</div>
