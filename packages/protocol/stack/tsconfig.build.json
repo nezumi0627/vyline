@@ -3,6 +3,6 @@
     "strict": false,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"]
+    "types": ["bun"]
   }
 }
