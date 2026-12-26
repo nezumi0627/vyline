@@ -71,7 +71,7 @@ export function detectInstalledDesktop(lineRootOverride?: string): InstalledDesk
 
   const iniVer = readIniVersion(iniPath);
   const version =
-    iniVer && versions.includes(iniVer) ? iniVer : versions.sort(compareVersions).at(-1)!;
+    iniVer && versions.includes(iniVer) ? iniVer : versions.sort(compareVersions).slice(-1)[0]!;
 
   const exePath = versionExePath(lineRoot, version);
   if (!existsSync(exePath)) return null;
