@@ -4,7 +4,6 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { strToU8, zipSync } from "fflate";
 
 const ID = "sample";
 const MANIFEST = { id: ID, name: "Sample", version: "1.0.0", main: "index.js", permissions: [] };
@@ -12,12 +11,10 @@ const FILES = {
   "index.js": 'import "./lib/helper.js"; export default { activate() {} };',
   "lib/helper.js": "export const value = 1;",
 };
-const ZIP = zipSync({
-  "manifest.json": strToU8(JSON.stringify(MANIFEST)),
-  "index.js": strToU8(FILES["index.js"]),
-  "lib/": new Uint8Array(),
-  "lib/helper.js": strToU8(FILES["lib/helper.js"]),
-});
+const ZIP = await new Bun.Archive(
+  { "manifest.json": JSON.stringify(MANIFEST), "lib/": "", ...FILES },
+  { format: "zip" },
+).bytes();
 const SHA256 = createHash("sha256").update(ZIP).digest("hex");
 
 let root: string;

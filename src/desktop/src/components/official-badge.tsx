@@ -2,13 +2,10 @@ import { tr as uiText } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** 公式アカウントバッジ（緑の丸 + 白チェックマーク） */
-export function OfficialBadge({ className }: { className?: string }) {
+export function OfficialBadge({ className = "ml-1" }: { className?: string }) {
   return (
     <span
-      className={cn(
-        "ml-1 inline-flex shrink-0 items-center justify-center rounded-full",
-        className,
-      )}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full", className)}
       style={{
         width: 14,
         height: 14,

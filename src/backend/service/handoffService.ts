@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { zipSync, unzipSync, strFromU8, strToU8 } from "fflate";
 import {
   HANDOFF_FORMAT,
   HANDOFF_VERSION,
@@ -11,6 +10,7 @@ import {
 } from "@vyline/types";
 import { accountFile, accountDir } from "../storage/accountDirs.js";
 import { safePathComponent, writeJsonAtomic } from "../storage/safeFile.js";
+import { zipEntries } from "../storage/zip.js";
 import { loadAccountSettings, withAccountSettingsWrite } from "./accountSettingsService.js";
 import { anonymousId } from "./redaction.js";
 import { getDataDir } from "../storage/dataDir.js";
@@ -31,10 +31,10 @@ function platform(value: unknown): Platform {
 
 interface ParsedHandoff {
   manifest: HandoffManifest;
-  entries: Record<string, Uint8Array>;
+  entries: Map<string, File>;
 }
 
-function parseHandoff(archiveBase64: string): ParsedHandoff {
+async function parseHandoff(archiveBase64: string): Promise<ParsedHandoff> {
   if (!archiveBase64 || archiveBase64.length > Math.ceil(MAX_ARCHIVE_BYTES * 1.4))
     throw new Error("handoff archive is too large");
   const archive = Buffer.from(archiveBase64, "base64");
@@ -42,32 +42,21 @@ function parseHandoff(archiveBase64: string): ParsedHandoff {
     throw new Error("handoff archive is too large");
   let extractedBytes = 0;
   let entryCount = 0;
-  const entries = unzipSync(archive, {
-    filter(file) {
-      entryCount++;
-      if (!/^[-a-zA-Z0-9_.]+$/.test(file.name) || file.name.includes("..")) {
-        throw new Error("unsafe handoff path");
-      }
-      if (!Number.isSafeInteger(file.originalSize) || file.originalSize < 0) {
-        throw new Error("invalid handoff entry size");
-      }
-      extractedBytes += file.originalSize;
-      if (entryCount > MAX_ARCHIVE_ENTRIES || extractedBytes > MAX_EXTRACTED_BYTES) {
-        throw new Error("handoff archive expands beyond safe limits");
-      }
-      return true;
-    },
-  });
-  const actualExtractedBytes = Object.values(entries).reduce(
-    (total, entry) => total + entry.byteLength,
-    0,
-  );
-  if (actualExtractedBytes > MAX_EXTRACTED_BYTES) {
-    throw new Error("handoff archive expands beyond safe limits");
+  for await (const file of zipEntries(new Blob([archive]))) {
+    entryCount++;
+    if (!/^[-a-zA-Z0-9_.]+$/.test(file.name) || file.name.includes("..")) {
+      throw new Error("unsafe handoff path");
+    }
+    extractedBytes += file.size;
+    if (entryCount > MAX_ARCHIVE_ENTRIES || extractedBytes > MAX_EXTRACTED_BYTES) {
+      throw new Error("handoff archive expands beyond safe limits");
+    }
   }
-  const manifestBytes = entries["manifest.json"];
-  if (!manifestBytes) throw new Error("manifest.json is required");
-  const manifest = JSON.parse(strFromU8(manifestBytes)) as HandoffManifest;
+  // 目次と違う大きさの中身は Bun.Archive が断る。
+  const entries = await new Bun.Archive(archive, { format: "zip" }).files();
+  const manifestFile = entries.get("manifest.json");
+  if (!manifestFile) throw new Error("manifest.json is required");
+  const manifest = (await manifestFile.json()) as HandoffManifest;
   if (manifest.format !== HANDOFF_FORMAT || manifest.version !== HANDOFF_VERSION)
     throw new Error("unsupported handoff format");
   if (
@@ -80,18 +69,18 @@ function parseHandoff(archiveBase64: string): ParsedHandoff {
   for (const file of manifest.files) {
     if (!/^[-a-zA-Z0-9_.]+$/.test(file.path) || file.path.includes(".."))
       throw new Error("unsafe handoff path");
-    const data = entries[file.path];
+    const data = await entries.get(file.path)?.bytes();
     if (!data || data.byteLength !== file.size || sha256(data) !== file.sha256)
       throw new Error(`handoff integrity check failed: ${file.path}`);
   }
   return { manifest, entries };
 }
 
-export function inspectHandoff(
+export async function inspectHandoff(
   mid: string,
   archiveBase64: string,
-): { manifest: HandoffManifest; files: string[]; matchesCurrentAccount: boolean } {
-  const { manifest } = parseHandoff(archiveBase64);
+): Promise<{ manifest: HandoffManifest; files: string[]; matchesCurrentAccount: boolean }> {
+  const { manifest } = await parseHandoff(archiveBase64);
   return {
     manifest,
     files: manifest.files.map((file) => file.path),
@@ -103,7 +92,7 @@ export async function exportHandoff(
   mid: string,
   sourcePlatform: unknown = "desktop",
 ): Promise<{ filename: string; archiveBase64: string; manifest: HandoffManifest }> {
-  const settings = strToU8(JSON.stringify(await loadAccountSettings(mid), null, 2));
+  const settings = Buffer.from(JSON.stringify(await loadAccountSettings(mid), null, 2));
   const files = [{ path: "settings.json", data: settings }];
   const manifest: HandoffManifest = {
     format: HANDOFF_FORMAT,
@@ -119,10 +108,13 @@ export async function exportHandoff(
     files: files.map(({ path, data }) => ({ path, sha256: sha256(data), size: data.byteLength })),
     encryption: { mode: "none" },
   };
-  const archive = zipSync({
-    "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
-    ...Object.fromEntries(files.map(({ path, data }) => [path, data])),
-  });
+  const archive = await new Bun.Archive(
+    {
+      "manifest.json": JSON.stringify(manifest, null, 2),
+      ...Object.fromEntries(files.map(({ path, data }) => [path, data])),
+    },
+    { format: "zip" },
+  ).bytes();
   if (archive.byteLength > MAX_ARCHIVE_BYTES) throw new Error("handoff archive is too large");
   return {
     filename: `${manifest.handoffId}.zip`,
@@ -137,11 +129,11 @@ export async function importHandoff(
   mode: "overwrite" | "merge" | "cancel" = "cancel",
 ): Promise<{ manifest: HandoffManifest; imported: string[] }> {
   if (mode === "cancel") throw new Error("import cancelled");
-  const { manifest, entries } = parseHandoff(archiveBase64);
+  const { manifest, entries } = await parseHandoff(archiveBase64);
   if (manifest.account.midHash !== anonymousId(mid)) throw new Error("handoff account mismatch");
-  const settingsData = entries["settings.json"];
-  if (!settingsData) throw new Error("settings.json is required");
-  const incoming = JSON.parse(strFromU8(settingsData)) as Record<string, unknown>;
+  const settingsFile = entries.get("settings.json");
+  if (!settingsFile) throw new Error("settings.json is required");
+  const incoming = (await settingsFile.json()) as Record<string, unknown>;
   return withAccountSettingsWrite(mid, async () => {
     const current = await loadAccountSettings(mid);
     const next = mode === "merge" ? { ...current, ...incoming } : incoming;

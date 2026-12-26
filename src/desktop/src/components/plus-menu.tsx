@@ -85,8 +85,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const inputCls =
-  "w-full rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-1.5 text-sm text-[var(--vy-text)] outline-none focus:border-[var(--vy-accent)]";
+const inputBaseCls =
+  "w-full rounded-lg border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3 py-1.5 text-[var(--vy-text)] outline-none focus:border-[var(--vy-accent)]";
+const inputCls = `${inputBaseCls} text-sm`;
 
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
@@ -1295,7 +1296,7 @@ function LadderModal({
             {selectedIds.map((_, i) => (
               <input
                 key={i}
-                className={cn(inputCls, "text-xs")}
+                className={cn(inputBaseCls, "text-xs")}
                 placeholder={`結果${i + 1}を入力（例: お皿洗い）`}
                 value={options[i] ?? ""}
                 onChange={(e) =>
@@ -1612,8 +1613,8 @@ export function PlusMenu({ chatId }: { chatId: string }) {
         <button
           type="button"
           className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-full text-[var(--vy-text-dim)] transition-transform duration-200 hover:bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] hover:text-[var(--vy-text)] md:h-11 md:w-11",
-            open && "rotate-45 text-[var(--vy-accent)]",
+            "flex h-10 w-10 items-center justify-center rounded-full transition-transform duration-200 hover:bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)] hover:text-[var(--vy-text)] md:h-11 md:w-11",
+            open ? "rotate-45 text-[var(--vy-accent)]" : "text-[var(--vy-text-dim)]",
           )}
           onClick={() => setOpen((p) => !p)}
           aria-label={uiText("メニューを開く")}

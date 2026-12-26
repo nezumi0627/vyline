@@ -2,7 +2,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "bun:test";
-import { strToU8, zipSync } from "fflate";
 
 const previousDataDir = process.env.VYLINE_DATA_DIR;
 
@@ -26,7 +25,7 @@ describe("handoff archive", () => {
       imported: ["settings.json"],
     });
     const tampered = Buffer.from(exported.archiveBase64, "base64");
-    // flip a byte inside the file data region to trigger hash mismatch (last byte is EOCD, may be ignored by fflate)
+    // flip a byte inside the file data region to trigger hash mismatch (last byte is EOCD)
     const pos = Math.floor(tampered.length / 3);
     tampered[pos] = (tampered[pos] ?? 0) ^ 1;
     await expect(importHandoff(mid, tampered.toString("base64"), "overwrite")).rejects.toThrow();
@@ -39,12 +38,12 @@ describe("handoff archive", () => {
     const { exportHandoff, inspectHandoff } = await import("./handoffService.js");
     const mid = "u1234567890abcdef1234567890abcdef";
     const exported = await exportHandoff(mid, "desktop");
-    expect(inspectHandoff(mid, exported.archiveBase64)).toMatchObject({
+    expect(await inspectHandoff(mid, exported.archiveBase64)).toMatchObject({
       matchesCurrentAccount: true,
       files: ["settings.json"],
     });
     expect(
-      inspectHandoff("uabcdef1234567890abcdef1234567890", exported.archiveBase64),
+      await inspectHandoff("uabcdef1234567890abcdef1234567890", exported.archiveBase64),
     ).toMatchObject({
       matchesCurrentAccount: false,
     });
@@ -67,12 +66,15 @@ describe("handoff archive", () => {
     const dataDir = await mkdtemp(join(tmpdir(), "vyline-handoff-zip-bomb-"));
     process.env.VYLINE_DATA_DIR = dataDir;
     const { inspectHandoff } = await import("./handoffService.js");
-    const archive = zipSync({ "settings.json": strToU8("A".repeat(11 * 1024 * 1024)) });
+    const archive = await new Bun.Archive(
+      { "settings.json": "A".repeat(11 * 1024 * 1024) },
+      { format: "zip" },
+    ).bytes();
 
     expect(archive.byteLength).toBeLessThan(5 * 1024 * 1024);
-    expect(() =>
+    await expect(
       inspectHandoff("u1234567890abcdef1234567890abcdef", Buffer.from(archive).toString("base64")),
-    ).toThrow("handoff archive expands beyond safe limits");
+    ).rejects.toThrow("handoff archive expands beyond safe limits");
     await rm(dataDir, { recursive: true, force: true });
   });
 
@@ -80,11 +82,13 @@ describe("handoff archive", () => {
     const dataDir = await mkdtemp(join(tmpdir(), "vyline-handoff-path-"));
     process.env.VYLINE_DATA_DIR = dataDir;
     const { inspectHandoff } = await import("./handoffService.js");
-    const archive = zipSync({ "../settings.json": strToU8("unsafe") });
+    const archive = await new Bun.Archive({ "__/settings.json": "" }, { format: "zip" }).bytes();
+    // Bun.Archive は `../` を取り除いて書くので、同じ長さの名前で作ってから書き換える。
+    const unsafe = Buffer.from(archive).toString("latin1").replaceAll("__/", "../");
 
-    expect(() =>
-      inspectHandoff("u1234567890abcdef1234567890abcdef", Buffer.from(archive).toString("base64")),
-    ).toThrow("unsafe handoff path");
+    await expect(inspectHandoff("u1234567890abcdef1234567890abcdef", btoa(unsafe))).rejects.toThrow(
+      "unsafe handoff path",
+    );
     await rm(dataDir, { recursive: true, force: true });
   });
 });
