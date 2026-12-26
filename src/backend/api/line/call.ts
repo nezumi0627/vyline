@@ -1,11 +1,10 @@
 /**
  * api/line/call.ts — BFF (/api/line) ルート: 通話
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import {
   acquireCallRoute,
   acquireGroupCallRoute,
@@ -17,7 +16,9 @@ import {
 } from "../../service/lineService.js";
 import { handleError } from "./shared.js";
 
-lineRouter.post("/:accountId/call/start", async (c) => {
+export const callRouter = new Hono();
+
+callRouter.post("/:accountId/call/start", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ to: string; callType?: "AUDIO" | "VIDEO" }>();
   if (!body.to) return c.json({ ok: false, error: "to required" }, 400);
@@ -31,7 +32,7 @@ lineRouter.post("/:accountId/call/start", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/call/end", async (c) => {
+callRouter.post("/:accountId/call/end", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ sessionId: string }>();
   if (!body.sessionId) return c.json({ ok: false, error: "sessionId required" }, 400);
@@ -43,7 +44,7 @@ lineRouter.post("/:accountId/call/end", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/call/status", async (c) => {
+callRouter.get("/:accountId/call/status", async (c) => {
   const accountId = c.req.param("accountId");
   const sessionId = c.req.query("sessionId");
   if (!sessionId) return c.json({ ok: false, error: "sessionId required" }, 400);
@@ -52,14 +53,14 @@ lineRouter.get("/:accountId/call/status", async (c) => {
   return c.json({ ok: true, session });
 });
 
-lineRouter.get("/:accountId/call/active", async (c) => {
+callRouter.get("/:accountId/call/active", async (c) => {
   const accountId = c.req.param("accountId");
   const sessions = await listDirectCalls(accountId);
   return c.json({ ok: true, sessions });
 });
 
 // グループ通話状態（通話中バッジ表示用）
-lineRouter.get("/:accountId/call/group-status", async (c) => {
+callRouter.get("/:accountId/call/group-status", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.query("chatMid");
   if (!chatMid) return c.json({ ok: false, error: "chatMid required" }, 400);
@@ -71,7 +72,7 @@ lineRouter.get("/:accountId/call/group-status", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/call", async (c) => {
+callRouter.post("/:accountId/call", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     to?: string;

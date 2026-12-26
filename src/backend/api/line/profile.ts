@@ -1,11 +1,10 @@
 /**
  * api/line/profile.ts — BFF (/api/line) ルート: プロフィール・キャッシュ・メンバー・共通グループ
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import { MAX_RAW_MEDIA_BYTES, readLimitedBytes } from "../requestLimits.js";
 import {
   getCommonGroupsForUser,
@@ -18,10 +17,12 @@ import {
 } from "../../service/lineService.js";
 import { handleError } from "./shared.js";
 
+export const profileRouter = new Hono();
+
 // ─── PATCH /line/:accountId/profile ───────────
 // Desktop: TalkService_updateProfileAttributes
 
-lineRouter.patch("/:accountId/updateProfileAttributes", async (c) => {
+profileRouter.patch("/:accountId/updateProfileAttributes", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     displayName?: string;
@@ -43,7 +44,7 @@ lineRouter.patch("/:accountId/updateProfileAttributes", async (c) => {
 // ─── GET /line/:accountId/vyline/cache ───────────
 // Vyline ブランドのプロフィール/グループキャッシュ一括
 
-lineRouter.get("/:accountId/vyline/cache", async (c) => {
+profileRouter.get("/:accountId/vyline/cache", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const cache = await loadVylineProfileCache(accountId);
@@ -57,7 +58,7 @@ lineRouter.get("/:accountId/vyline/cache", async (c) => {
 // 再取得可能な CDN / アイコンキャッシュだけを削除する。
 // 送信済みメディアは /saved-media で明示的に削除する。
 
-lineRouter.delete("/:accountId/vyline/cache", async (c) => {
+profileRouter.delete("/:accountId/vyline/cache", async (c) => {
   try {
     const [{ clearCdnCache }, { clearIconCache }] = await Promise.all([
       import("../../storage/cdnAssetCache.js"),
@@ -74,7 +75,7 @@ lineRouter.delete("/:accountId/vyline/cache", async (c) => {
 // ─── POST /line/:accountId/vyline/warm ───────────
 // { mids: string[] } — プロフィールをバッチ温める
 
-lineRouter.post("/:accountId/vyline/warm", async (c) => {
+profileRouter.post("/:accountId/vyline/warm", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ mids?: string[] }>();
   const mids = Array.isArray(body.mids) ? body.mids.slice(0, 200) : [];
@@ -102,7 +103,7 @@ lineRouter.post("/:accountId/vyline/warm", async (c) => {
 
 // ─── GET /line/:accountId/chats/:chatMid/members
 
-lineRouter.get("/:accountId/getChatMembers/:chatMid", async (c) => {
+profileRouter.get("/:accountId/getChatMembers/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -115,7 +116,7 @@ lineRouter.get("/:accountId/getChatMembers/:chatMid", async (c) => {
 
 // ─── POST /line/:accountId/profile/image ──────
 
-lineRouter.post("/:accountId/profile/image", async (c) => {
+profileRouter.post("/:accountId/profile/image", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const bytes = await readLimitedBytes(c, MAX_RAW_MEDIA_BYTES);
@@ -134,7 +135,7 @@ lineRouter.post("/:accountId/profile/image", async (c) => {
 
 // ─── POST /line/:accountId/profile/background ─
 
-lineRouter.post("/:accountId/profile/background", async (c) => {
+profileRouter.post("/:accountId/profile/background", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const bytes = await readLimitedBytes(c, MAX_RAW_MEDIA_BYTES);
@@ -154,7 +155,7 @@ lineRouter.post("/:accountId/profile/background", async (c) => {
 // ─── GET /line/:accountId/common-groups/:targetMid ─
 // 共通のグループ（VylineCache 一括読み・RPC なし）
 
-lineRouter.get("/:accountId/getCommonGroupIds/:targetMid", async (c) => {
+profileRouter.get("/:accountId/getCommonGroupIds/:targetMid", async (c) => {
   const accountId = c.req.param("accountId");
   const targetMid = c.req.param("targetMid");
   const exclude = c.req.query("exclude");

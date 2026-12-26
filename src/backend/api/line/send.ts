@@ -1,11 +1,10 @@
 /**
  * api/line/send.ts — BFF (/api/line) ルート: 送信・スタンプ・絵文字・メディア送信・取消・編集
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import {
   MAX_MEDIA_BASE64_CHARS,
   MAX_MEDIA_BATCH_BASE64_CHARS,
@@ -31,9 +30,11 @@ import {
 } from "../../service/lineService.js";
 import { handleError } from "./shared.js";
 
+export const sendRouter = new Hono();
+
 // ─── POST /line/:accountId/send ───────────────
 
-lineRouter.post("/:accountId/sendMessage", async (c) => {
+sendRouter.post("/:accountId/sendMessage", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid?: string;
@@ -69,7 +70,7 @@ lineRouter.post("/:accountId/sendMessage", async (c) => {
 // ─── POST /line/:accountId/send-sticker ───────
 // { chatMid, packageId?, stickerId? }
 
-lineRouter.post("/:accountId/send-sticker", async (c) => {
+sendRouter.post("/:accountId/send-sticker", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid?: string;
@@ -104,7 +105,7 @@ lineRouter.post("/:accountId/send-sticker", async (c) => {
 // ─── GET /line/:accountId/stickers ────────────
 // 所持スタンプ / LINE絵文字 + プレミアム状態
 
-lineRouter.get("/:accountId/stickers", async (c) => {
+sendRouter.get("/:accountId/stickers", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const catalog = await fetchStickersCatalog(accountId);
@@ -117,7 +118,7 @@ lineRouter.get("/:accountId/stickers", async (c) => {
 // ─── POST /line/:accountId/combination-stickers/can-create ───────
 // { packageIds: string[] }
 
-lineRouter.post("/:accountId/canCreateCombinationSticker", async (c) => {
+sendRouter.post("/:accountId/canCreateCombinationSticker", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ packageIds?: string[] }>();
   if (!body.packageIds?.length) {
@@ -134,7 +135,7 @@ lineRouter.post("/:accountId/canCreateCombinationSticker", async (c) => {
 // ─── POST /line/:accountId/combination-stickers/available ───────
 // { packageId: string }
 
-lineRouter.post("/:accountId/isStickerAvailableForCombinationSticker", async (c) => {
+sendRouter.post("/:accountId/isStickerAvailableForCombinationSticker", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ packageId?: string }>();
   if (!body.packageId) {
@@ -151,7 +152,7 @@ lineRouter.post("/:accountId/isStickerAvailableForCombinationSticker", async (c)
 // ─── POST /line/:accountId/combination-stickers ───────
 // { items: [{ packageId, stickerId }], idOfPreviousVersionOfCombinationSticker? }
 
-lineRouter.post("/:accountId/createCombinationSticker", async (c) => {
+sendRouter.post("/:accountId/createCombinationSticker", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     items?: Array<{ packageId: string; stickerId: string; x?: number; y?: number; size?: number }>;
@@ -176,7 +177,7 @@ lineRouter.post("/:accountId/createCombinationSticker", async (c) => {
 // ─── POST /line/:accountId/send-combination-sticker ───────
 // { chatMid, items: [{ packageId, stickerId }], idOfPreviousVersionOfCombinationSticker? }
 
-lineRouter.post("/:accountId/send-combination-sticker", async (c) => {
+sendRouter.post("/:accountId/send-combination-sticker", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid?: string;
@@ -208,7 +209,7 @@ lineRouter.post("/:accountId/send-combination-sticker", async (c) => {
 // ─── POST /line/:accountId/send-emoji ─────────
 // { chatMid, packageId, sticonId }
 
-lineRouter.post("/:accountId/send-emoji", async (c) => {
+sendRouter.post("/:accountId/send-emoji", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid?: string;
@@ -234,7 +235,7 @@ lineRouter.post("/:accountId/send-emoji", async (c) => {
 // ─── POST /line/:accountId/send-media ─────────
 // { chatMid, dataBase64, mimeType?, filename?, mediaType? }
 
-lineRouter.post("/:accountId/send-media", async (c) => {
+sendRouter.post("/:accountId/send-media", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid?: string;
@@ -273,7 +274,7 @@ lineRouter.post("/:accountId/send-media", async (c) => {
 // ─── POST /line/:accountId/send-media-batch ───────
 // { chatMid, items: [{ dataBase64, mimeType?, filename?, mediaType? }] }
 
-lineRouter.post("/:accountId/send-media-batch", async (c) => {
+sendRouter.post("/:accountId/send-media-batch", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid?: string;
@@ -343,7 +344,7 @@ lineRouter.post("/:accountId/send-media-batch", async (c) => {
 
 // ─── POST /line/:accountId/unsend ─────────────
 
-lineRouter.post("/:accountId/unsendMessage", async (c) => {
+sendRouter.post("/:accountId/unsendMessage", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ messageId?: string }>();
 
@@ -361,7 +362,7 @@ lineRouter.post("/:accountId/unsendMessage", async (c) => {
 
 // ─── POST /line/:accountId/restore ─────────────
 
-lineRouter.post("/:accountId/restore", async (c) => {
+sendRouter.post("/:accountId/restore", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ messageId?: string }>();
 
@@ -381,7 +382,7 @@ lineRouter.post("/:accountId/restore", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/messages/:chatMid/:messageId", async (c) => {
+sendRouter.delete("/:accountId/messages/:chatMid/:messageId", async (c) => {
   const { accountId, chatMid, messageId } = c.req.param();
   try {
     const result = await deleteRevokedMessage(accountId, chatMid, messageId);
@@ -398,7 +399,7 @@ lineRouter.delete("/:accountId/messages/:chatMid/:messageId", async (c) => {
 
 // ─── GET /line/:accountId/messages/:chatMid/:messageId/history ──
 
-lineRouter.get("/:accountId/getMessageHistory/:chatMid/:messageId", async (c) => {
+sendRouter.get("/:accountId/getMessageHistory/:chatMid/:messageId", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const messageId = c.req.param("messageId");
@@ -413,7 +414,7 @@ lineRouter.get("/:accountId/getMessageHistory/:chatMid/:messageId", async (c) =>
 
 // ─── POST /line/:accountId/edit ───────────────
 
-lineRouter.post("/:accountId/edit", async (c) => {
+sendRouter.post("/:accountId/edit", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ chatMid?: string; messageId?: string; text?: string }>();
 
@@ -431,7 +432,7 @@ lineRouter.post("/:accountId/edit", async (c) => {
 
 // ─── GET /line/:accountId/edit-notice/:chatMid ──
 
-lineRouter.get("/:accountId/getEditNotice/:chatMid", async (c) => {
+sendRouter.get("/:accountId/getEditNotice/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
 

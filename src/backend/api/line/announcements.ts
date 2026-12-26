@@ -1,11 +1,10 @@
 /**
  * api/line/announcements.ts — BFF (/api/line) ルート: チャットルームアナウンス
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import {
   getChatRoomAnnouncements,
   createChatRoomAnnouncement,
@@ -13,9 +12,11 @@ import {
 } from "../../service/lineService.js";
 import { handleError } from "./shared.js";
 
+export const announcementsRouter = new Hono();
+
 // ─── チャットルーム アナウンス（ピン留め） ─────────────────
 
-lineRouter.get("/:accountId/getChatRoomAnnouncements/:chatMid", async (c) => {
+announcementsRouter.get("/:accountId/getChatRoomAnnouncements/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -25,7 +26,7 @@ lineRouter.get("/:accountId/getChatRoomAnnouncements/:chatMid", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/createChatRoomAnnouncement", async (c) => {
+announcementsRouter.post("/:accountId/createChatRoomAnnouncement", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ chatMid: string; text: string; messageId?: string }>();
   if (!body.chatMid || !body.text?.trim()) {
@@ -46,7 +47,7 @@ lineRouter.post("/:accountId/createChatRoomAnnouncement", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/removeChatRoomAnnouncement/:chatMid/:seq", async (c) => {
+announcementsRouter.delete("/:accountId/removeChatRoomAnnouncement/:chatMid/:seq", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const seq = c.req.param("seq");

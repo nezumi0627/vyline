@@ -1,11 +1,10 @@
 /**
  * api/line/liff.ts — BFF (/api/line) ルート: LIFF: あみだくじ・スケジュール・アンケート
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import {
   ladderMembers,
   ladderGenerate,
@@ -31,11 +30,13 @@ import {
 import { handleError, isLiffError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
+export const liffRouter = new Hono();
+
 const log = childLogger("bff:line");
 
 // ─── LIFF 機能: あみだくじ ─────────────────────────────────
 
-lineRouter.post("/:accountId/liff/warm", async (c) => {
+liffRouter.post("/:accountId/liff/warm", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ app: "ladder" | "schedule" | "poll"; chatMid: string }>();
   try {
@@ -46,7 +47,7 @@ lineRouter.post("/:accountId/liff/warm", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/ladder/members/:chatMid", async (c) => {
+liffRouter.get("/:accountId/ladder/members/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -59,7 +60,7 @@ lineRouter.get("/:accountId/ladder/members/:chatMid", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/ladder/generate", async (c) => {
+liffRouter.post("/:accountId/ladder/generate", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ chatMid: string; memberIds: string[]; options: string[] }>();
   try {
@@ -72,7 +73,7 @@ lineRouter.post("/:accountId/ladder/generate", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/ladder/result/:chatMid/:hash", async (c) => {
+liffRouter.get("/:accountId/ladder/result/:chatMid/:hash", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const hash = c.req.param("hash");
@@ -86,7 +87,7 @@ lineRouter.get("/:accountId/ladder/result/:chatMid/:hash", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/ladder/message", async (c) => {
+liffRouter.post("/:accountId/ladder/message", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ chatMid: string; hash: string }>();
   try {
@@ -101,7 +102,7 @@ lineRouter.post("/:accountId/ladder/message", async (c) => {
 
 // ─── LIFF 機能: スケジュール ────────────────────────────────
 
-lineRouter.post("/:accountId/schedule/events", async (c) => {
+liffRouter.post("/:accountId/schedule/events", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid: string;
@@ -120,7 +121,7 @@ lineRouter.post("/:accountId/schedule/events", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/schedule/events/:eventId/answer", async (c) => {
+liffRouter.post("/:accountId/schedule/events/:eventId/answer", async (c) => {
   const accountId = c.req.param("accountId");
   const eventId = c.req.param("eventId");
   const body = await c.req.json<{
@@ -146,7 +147,7 @@ lineRouter.post("/:accountId/schedule/events/:eventId/answer", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/schedule/events/:eventId/share", async (c) => {
+liffRouter.post("/:accountId/schedule/events/:eventId/share", async (c) => {
   const accountId = c.req.param("accountId");
   const eventId = c.req.param("eventId");
   const body = await c.req.json<{ chatMid: string; groupEncIds: string[]; comment?: string }>();
@@ -166,7 +167,7 @@ lineRouter.post("/:accountId/schedule/events/:eventId/share", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/schedule/events/:eventId/:chatMid", async (c) => {
+liffRouter.get("/:accountId/schedule/events/:eventId/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const eventId = c.req.param("eventId");
   const chatMid = c.req.param("chatMid");
@@ -180,7 +181,7 @@ lineRouter.get("/:accountId/schedule/events/:eventId/:chatMid", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/schedule/groups/:chatMid", async (c) => {
+liffRouter.get("/:accountId/schedule/groups/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -194,7 +195,7 @@ lineRouter.get("/:accountId/schedule/groups/:chatMid", async (c) => {
 });
 
 // 特定グループの encId を直接取得（共有先決定のための名前マッチングを不要にする）
-lineRouter.get("/:accountId/schedule/group/:chatMid", async (c) => {
+liffRouter.get("/:accountId/schedule/group/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -207,7 +208,7 @@ lineRouter.get("/:accountId/schedule/group/:chatMid", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/schedule/friends/:chatMid", async (c) => {
+liffRouter.get("/:accountId/schedule/friends/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -222,7 +223,7 @@ lineRouter.get("/:accountId/schedule/friends/:chatMid", async (c) => {
 
 // ─── LIFF 機能: アンケート ─────────────────────────────────
 
-lineRouter.post("/:accountId/poll/create", async (c) => {
+liffRouter.post("/:accountId/poll/create", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     chatMid: string;
@@ -245,7 +246,7 @@ lineRouter.post("/:accountId/poll/create", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/poll/:questionId/vote", async (c) => {
+liffRouter.post("/:accountId/poll/:questionId/vote", async (c) => {
   const accountId = c.req.param("accountId");
   const questionId = c.req.param("questionId");
   const body = await c.req.json<{ chatMid: string; choiceIds: string[] }>();
@@ -261,7 +262,7 @@ lineRouter.post("/:accountId/poll/:questionId/vote", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/poll/:questionId/:chatMid", async (c) => {
+liffRouter.get("/:accountId/poll/:questionId/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const questionId = c.req.param("questionId");
   const chatMid = c.req.param("chatMid");
@@ -277,7 +278,7 @@ lineRouter.get("/:accountId/poll/:questionId/:chatMid", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/poll/:questionId/close/:chatMid", async (c) => {
+liffRouter.get("/:accountId/poll/:questionId/close/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const questionId = c.req.param("questionId");
   const chatMid = c.req.param("chatMid");
@@ -293,7 +294,7 @@ lineRouter.get("/:accountId/poll/:questionId/close/:chatMid", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/poll/:questionId/remove/:chatMid", async (c) => {
+liffRouter.get("/:accountId/poll/:questionId/remove/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const questionId = c.req.param("questionId");
   const chatMid = c.req.param("chatMid");
@@ -309,7 +310,7 @@ lineRouter.get("/:accountId/poll/:questionId/remove/:chatMid", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/poll/:questionId/announce", async (c) => {
+liffRouter.post("/:accountId/poll/:questionId/announce", async (c) => {
   const accountId = c.req.param("accountId");
   const questionId = c.req.param("questionId");
   const body = await c.req.json<{ chatMid: string }>();
@@ -325,7 +326,7 @@ lineRouter.post("/:accountId/poll/:questionId/announce", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/poll/:questionId/remind", async (c) => {
+liffRouter.post("/:accountId/poll/:questionId/remind", async (c) => {
   const accountId = c.req.param("accountId");
   const questionId = c.req.param("questionId");
   const body = await c.req.json<{ chatMid: string }>();
@@ -341,7 +342,7 @@ lineRouter.post("/:accountId/poll/:questionId/remind", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/poll/list/:chatMid", async (c) => {
+liffRouter.get("/:accountId/poll/list/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {

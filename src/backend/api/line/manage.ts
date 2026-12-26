@@ -1,11 +1,10 @@
 /**
  * api/line/manage.ts — BFF (/api/line) ルート: チャット設定・連絡先・ブロック・リアクション・作成・招待・プロキシ
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import { MAX_RAW_MEDIA_BYTES, readLimitedBytes } from "../requestLimits.js";
 import { getProxyConfig, setProxyConfig } from "../../proxyConfig.js";
 import { getFeatureLocks, unbanCreateGroup } from "../../storage/featureLocks.js";
@@ -32,12 +31,14 @@ import {
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
+export const manageRouter = new Hono();
+
 const log = childLogger("bff:line");
 
 // ─── PATCH /line/:accountId/chats/:chatMid ────
 // Desktop: TalkService_updateChat (NAME)
 
-lineRouter.patch("/:accountId/chats/:chatMid", async (c) => {
+manageRouter.patch("/:accountId/chats/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const body = await c.req.json<{ name?: string }>();
@@ -57,7 +58,7 @@ lineRouter.patch("/:accountId/chats/:chatMid", async (c) => {
 // chatMid は直接トークの相手 MID（公式アカウントの buddyMid）。
 // 取得失敗時は chatBar: null を返すベストエフォート（トーク自体は開ける）。
 
-lineRouter.get("/:accountId/chats/:chatMid/chatbar", async (c) => {
+manageRouter.get("/:accountId/chats/:chatMid/chatbar", async (c) => {
   const { accountId, chatMid } = c.req.param();
   try {
     const client = requireClient(accountId);
@@ -68,7 +69,7 @@ lineRouter.get("/:accountId/chats/:chatMid/chatbar", async (c) => {
   }
 });
 
-lineRouter.patch("/:accountId/chats/:chatMid/settings", async (c) => {
+manageRouter.patch("/:accountId/chats/:chatMid/settings", async (c) => {
   const { accountId, chatMid } = c.req.param();
   const body = await c.req.json<{
     notificationDisabled?: boolean;
@@ -90,7 +91,7 @@ lineRouter.patch("/:accountId/chats/:chatMid/settings", async (c) => {
 
 // ─── POST /line/:accountId/chats/:chatMid/picture
 
-lineRouter.post("/:accountId/chats/:chatMid/picture", async (c) => {
+manageRouter.post("/:accountId/chats/:chatMid/picture", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -111,7 +112,7 @@ lineRouter.post("/:accountId/chats/:chatMid/picture", async (c) => {
 // ─── PATCH /line/:accountId/contacts/:mid ─────
 // Desktop: TalkService_updateContactSetting (display name override)
 
-lineRouter.patch("/:accountId/updateContactSetting/:mid", async (c) => {
+manageRouter.patch("/:accountId/updateContactSetting/:mid", async (c) => {
   const accountId = c.req.param("accountId");
   const mid = c.req.param("mid");
   const body = await c.req.json<{ displayNameOverride?: string | null }>();
@@ -126,7 +127,7 @@ lineRouter.patch("/:accountId/updateContactSetting/:mid", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/contacts/:mid", async (c) => {
+manageRouter.delete("/:accountId/contacts/:mid", async (c) => {
   const { accountId, mid } = c.req.param();
   try {
     await deleteContactMid(accountId, mid);
@@ -141,7 +142,7 @@ lineRouter.delete("/:accountId/contacts/:mid", async (c) => {
 
 // ─── POST leave / block / react / index ────────
 
-lineRouter.post("/:accountId/chats/:chatMid/leave", async (c) => {
+manageRouter.post("/:accountId/chats/:chatMid/leave", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   try {
@@ -152,7 +153,7 @@ lineRouter.post("/:accountId/chats/:chatMid/leave", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/blockContact/:mid", async (c) => {
+manageRouter.post("/:accountId/blockContact/:mid", async (c) => {
   const accountId = c.req.param("accountId");
   const mid = c.req.param("mid");
   const sqliteDiffSync = c.req.query("sqliteDiffSync") === "1";
@@ -172,7 +173,7 @@ lineRouter.post("/:accountId/blockContact/:mid", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/unblockContact/:mid", async (c) => {
+manageRouter.delete("/:accountId/unblockContact/:mid", async (c) => {
   const accountId = c.req.param("accountId");
   const mid = c.req.param("mid");
   const sqliteDiffSync = c.req.query("sqliteDiffSync") === "1";
@@ -192,7 +193,7 @@ lineRouter.delete("/:accountId/unblockContact/:mid", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/getBlockedContactIds", async (c) => {
+manageRouter.get("/:accountId/getBlockedContactIds", async (c) => {
   const accountId = c.req.param("accountId");
   const sqliteDiffSync = c.req.query("sqliteDiffSync") === "1";
   try {
@@ -222,7 +223,7 @@ lineRouter.get("/:accountId/getBlockedContactIds", async (c) => {
 
 // ─── POST /line/:accountId/block-verification ─────────────
 // Beta: authoritative friend/block-list check only; no message or sticker probe.
-lineRouter.post("/:accountId/block-verification", async (c) => {
+manageRouter.post("/:accountId/block-verification", async (c) => {
   const accountId = c.req.param("accountId");
   const body: { mid?: string } = await c.req.json<{ mid?: string }>().catch(() => ({}));
   try {
@@ -236,7 +237,7 @@ lineRouter.post("/:accountId/block-verification", async (c) => {
 // ─── POST /line/:accountId/notifications ────────
 // モバイルプッシュ通知の有効/無効を切替 (TalkService_setNotificationsEnabled, type=USER)
 
-lineRouter.post("/:accountId/setNotificationsEnabled", async (c) => {
+manageRouter.post("/:accountId/setNotificationsEnabled", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ enable?: boolean }>();
   if (body.enable === undefined) {
@@ -250,7 +251,7 @@ lineRouter.post("/:accountId/setNotificationsEnabled", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/createChat", async (c) => {
+manageRouter.post("/:accountId/createChat", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     name?: string;
@@ -273,7 +274,7 @@ lineRouter.post("/:accountId/createChat", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/feature-locks", async (c) => {
+manageRouter.get("/:accountId/feature-locks", async (c) => {
   const accountId = c.req.param("accountId");
   const locks = await getFeatureLocks(accountId);
   return c.json({
@@ -286,7 +287,7 @@ lineRouter.get("/:accountId/feature-locks", async (c) => {
   });
 });
 
-lineRouter.delete("/:accountId/feature-locks/create-group-ban", async (c) => {
+manageRouter.delete("/:accountId/feature-locks/create-group-ban", async (c) => {
   const accountId = c.req.param("accountId");
   await unbanCreateGroup(accountId);
   const locks = await getFeatureLocks(accountId);
@@ -300,7 +301,7 @@ lineRouter.delete("/:accountId/feature-locks/create-group-ban", async (c) => {
   });
 });
 
-lineRouter.post("/:accountId/inviteIntoChat/:chatMid", async (c) => {
+manageRouter.post("/:accountId/inviteIntoChat/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const body = await c.req.json<{ memberMids?: string[] }>();
@@ -325,12 +326,12 @@ lineRouter.post("/:accountId/inviteIntoChat/:chatMid", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/proxy", async (c) => {
+manageRouter.get("/:accountId/proxy", async (c) => {
   void c.req.param("accountId");
   return c.json({ ok: true, proxy: getProxyConfig() });
 });
 
-lineRouter.put("/:accountId/proxy", async (c) => {
+manageRouter.put("/:accountId/proxy", async (c) => {
   void c.req.param("accountId");
   const body = await c.req.json<{ enabled?: boolean; url?: string }>();
   try {
@@ -347,7 +348,7 @@ lineRouter.put("/:accountId/proxy", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/messages/:messageId/react", async (c) => {
+manageRouter.post("/:accountId/messages/:messageId/react", async (c) => {
   const accountId = c.req.param("accountId");
   const messageId = c.req.param("messageId");
   const body = await c.req.json<{
@@ -378,7 +379,7 @@ lineRouter.post("/:accountId/messages/:messageId/react", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/index", async (c) => {
+manageRouter.post("/:accountId/index", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const result = await runAccountIndex(accountId);

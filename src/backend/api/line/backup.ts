@@ -1,21 +1,22 @@
 /**
  * api/line/backup.ts — BFF (/api/line) ルート: iOS/Android バックアップ復元・VylineBackup・認証情報・ストレージ
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import { getClient } from "../../line/clientManager.js";
 import type { CredentialHandoffBundle } from "../../storage/tokenStore.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
+export const backupRouter = new Hono();
+
 const log = childLogger("bff:line");
 
 // ─── iTunes / Apple Devices: iOS バックアップ復元 ───
 
-lineRouter.get("/:accountId/ios-backups", async (c) => {
+backupRouter.get("/:accountId/ios-backups", async (c) => {
   try {
     const { listIosBackups } = await import("../../service/iosBackupService.js");
     const devices = await listIosBackups();
@@ -28,7 +29,7 @@ lineRouter.get("/:accountId/ios-backups", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/restore/ios-backup", async (c) => {
+backupRouter.post("/:accountId/restore/ios-backup", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const body = await c.req.json<{ udid?: string; password?: string }>();
@@ -43,7 +44,7 @@ lineRouter.post("/:accountId/restore/ios-backup", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/restore/ios-backup/:sessionId", async (c) => {
+backupRouter.get("/:accountId/restore/ios-backup/:sessionId", async (c) => {
   const { getIosBackupSession } = await import("../../service/iosBackupService.js");
   const session = getIosBackupSession(c.req.param("accountId"), c.req.param("sessionId"));
   return session
@@ -53,7 +54,7 @@ lineRouter.get("/:accountId/restore/ios-backup/:sessionId", async (c) => {
 
 // ─── Android: naver_line DB / LEINs バックアップ復元 ───
 
-lineRouter.post("/:accountId/restore/android-backup", async (c) => {
+backupRouter.post("/:accountId/restore/android-backup", async (c) => {
   const accountId = c.req.param("accountId");
   if (!c.req.raw.body) {
     return c.json({ ok: false, error: "Androidバックアップファイルが必要です" }, 400);
@@ -69,7 +70,7 @@ lineRouter.post("/:accountId/restore/android-backup", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/restore/android-backup/chunked", async (c) => {
+backupRouter.post("/:accountId/restore/android-backup/chunked", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const body = await c.req.json<{
@@ -91,26 +92,29 @@ lineRouter.post("/:accountId/restore/android-backup/chunked", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/restore/android-backup/chunked/:uploadId/chunks/:index", async (c) => {
-  const accountId = c.req.param("accountId");
-  if (!c.req.raw.body) {
-    return c.json({ ok: false, error: "chunkデータが必要です" }, 400);
-  }
-  try {
-    const { appendAndroidBackupChunk } = await import("../../service/androidBackupService.js");
-    const result = await appendAndroidBackupChunk(
-      accountId,
-      c.req.param("uploadId"),
-      Number(c.req.param("index")),
-      c.req.raw,
-    );
-    return c.json({ ok: true, ...result });
-  } catch (err) {
-    return handleError(err, c);
-  }
-});
+backupRouter.post(
+  "/:accountId/restore/android-backup/chunked/:uploadId/chunks/:index",
+  async (c) => {
+    const accountId = c.req.param("accountId");
+    if (!c.req.raw.body) {
+      return c.json({ ok: false, error: "chunkデータが必要です" }, 400);
+    }
+    try {
+      const { appendAndroidBackupChunk } = await import("../../service/androidBackupService.js");
+      const result = await appendAndroidBackupChunk(
+        accountId,
+        c.req.param("uploadId"),
+        Number(c.req.param("index")),
+        c.req.raw,
+      );
+      return c.json({ ok: true, ...result });
+    } catch (err) {
+      return handleError(err, c);
+    }
+  },
+);
 
-lineRouter.post("/:accountId/restore/android-backup/chunked/:uploadId/complete", async (c) => {
+backupRouter.post("/:accountId/restore/android-backup/chunked/:uploadId/complete", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const { completeAndroidBackupChunkUpload } =
@@ -122,7 +126,7 @@ lineRouter.post("/:accountId/restore/android-backup/chunked/:uploadId/complete",
   }
 });
 
-lineRouter.get("/:accountId/restore/android-backup/:sessionId", async (c) => {
+backupRouter.get("/:accountId/restore/android-backup/:sessionId", async (c) => {
   const { getAndroidBackupSession } = await import("../../service/androidBackupService.js");
   const session = getAndroidBackupSession(c.req.param("accountId"), c.req.param("sessionId"));
   return session
@@ -132,7 +136,7 @@ lineRouter.get("/:accountId/restore/android-backup/:sessionId", async (c) => {
 
 // ─── VylineBackup: スナップショット作成 / 一覧 / 復元 ───
 
-lineRouter.get("/:accountId/backup/chats", async (c) => {
+backupRouter.get("/:accountId/backup/chats", async (c) => {
   const accountId = c.req.param("accountId");
   const { getBackupChatList } = await import("../../service/backupService.js");
   try {
@@ -142,7 +146,7 @@ lineRouter.get("/:accountId/backup/chats", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/backup/create", async (c) => {
+backupRouter.post("/:accountId/backup/create", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ chatMids?: string[]; includeMedia?: boolean }>();
   const { createBackup } = await import("../../service/backupService.js");
@@ -157,7 +161,7 @@ lineRouter.post("/:accountId/backup/create", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/backup/list", async (c) => {
+backupRouter.get("/:accountId/backup/list", async (c) => {
   const accountId = c.req.param("accountId");
   const { listBackups } = await import("../../service/backupService.js");
   try {
@@ -167,7 +171,7 @@ lineRouter.get("/:accountId/backup/list", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/backup/restore", async (c) => {
+backupRouter.post("/:accountId/backup/restore", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     backupId: string;
@@ -186,7 +190,7 @@ lineRouter.post("/:accountId/backup/restore", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/backup/:backupId", async (c) => {
+backupRouter.delete("/:accountId/backup/:backupId", async (c) => {
   const accountId = c.req.param("accountId");
   const backupId = c.req.param("backupId");
   const { deleteBackup } = await import("../../service/backupService.js");
@@ -199,7 +203,7 @@ lineRouter.delete("/:accountId/backup/:backupId", async (c) => {
 
 // ─── Credentials: encrypted handoff / channel-token lifecycle ───
 
-lineRouter.post("/:accountId/credentials/handoff/export", async (c) => {
+backupRouter.post("/:accountId/credentials/handoff/export", async (c) => {
   const accountId = c.req.param("accountId");
   const { passphrase } = await c.req.json<{ passphrase: string }>();
   try {
@@ -210,7 +214,7 @@ lineRouter.post("/:accountId/credentials/handoff/export", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/credentials/handoff/import", async (c) => {
+backupRouter.post("/:accountId/credentials/handoff/import", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     passphrase: string;
@@ -225,7 +229,7 @@ lineRouter.post("/:accountId/credentials/handoff/import", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/credentials/channel/:channelId/reissue", async (c) => {
+backupRouter.post("/:accountId/credentials/channel/:channelId/reissue", async (c) => {
   const accountId = c.req.param("accountId");
   const channelId = c.req.param("channelId");
   try {
@@ -241,7 +245,7 @@ lineRouter.post("/:accountId/credentials/channel/:channelId/reissue", async (c) 
   }
 });
 
-lineRouter.get("/:accountId/log", async (c) => {
+backupRouter.get("/:accountId/log", async (c) => {
   const accountId = c.req.param("accountId");
   const { readRecentMessageLog } = await import("../../storage/messageLog.js");
   const limit = Math.min(Number(c.req.query("limit") ?? 200) || 200, 2000);
@@ -254,7 +258,7 @@ lineRouter.get("/:accountId/log", async (c) => {
 
 // ─── Vyline Storage ────────────────────────────────────────
 
-lineRouter.get("/vyline/storage", async (c) => {
+backupRouter.get("/vyline/storage", async (c) => {
   try {
     const { getVylineStorageInfo } = await import("../../storage/vylineStorageInfo.js");
     const info = await getVylineStorageInfo();
@@ -264,7 +268,7 @@ lineRouter.get("/vyline/storage", async (c) => {
   }
 });
 
-lineRouter.delete("/vyline/cache/cdn", async (c) => {
+backupRouter.delete("/vyline/cache/cdn", async (c) => {
   try {
     const { clearCdnCache } = await import("../../storage/cdnAssetCache.js");
     const removed = await clearCdnCache();
@@ -274,7 +278,7 @@ lineRouter.delete("/vyline/cache/cdn", async (c) => {
   }
 });
 
-lineRouter.delete("/vyline/cache/icons", async (c) => {
+backupRouter.delete("/vyline/cache/icons", async (c) => {
   try {
     const { clearIconCache } = await import("../../storage/cdnAssetCache.js");
     const removed = await clearIconCache();
@@ -284,7 +288,7 @@ lineRouter.delete("/vyline/cache/icons", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/vyline/saved-media", async (c) => {
+backupRouter.delete("/:accountId/vyline/saved-media", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const { clearMediaStorageForAccount } = await import("../../storage/mediaStorage.js");
@@ -295,7 +299,7 @@ lineRouter.delete("/:accountId/vyline/saved-media", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/vyline/saved-media/:type", async (c) => {
+backupRouter.delete("/:accountId/vyline/saved-media/:type", async (c) => {
   const accountId = c.req.param("accountId");
   const type = c.req.param("type");
   const validTypes = new Set(["image", "video", "audio", "file"]);
@@ -314,7 +318,7 @@ lineRouter.delete("/:accountId/vyline/saved-media/:type", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/vyline/saved-media/:chatMid/:messageId/restore", async (c) => {
+backupRouter.post("/:accountId/vyline/saved-media/:chatMid/:messageId/restore", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const messageId = c.req.param("messageId");

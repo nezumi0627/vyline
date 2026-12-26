@@ -20,7 +20,9 @@ import {
 } from "../../service/albumService.js";
 import { getContentClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
+
+export const albumsRouter = new Hono();
 
 // ─── albums（固定操作のみ公開し、任意 path proxy は持たない） ───
 function albumQuery(c: Context): Record<string, string> {
@@ -37,7 +39,7 @@ async function albumClient(c: Context) {
   }
 }
 
-lineRouter.get("/:accountId/albums", async (c) => {
+albumsRouter.get("/:accountId/albums", async (c) => {
   try {
     const client = await albumClient(c);
     if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
@@ -53,7 +55,7 @@ lineRouter.get("/:accountId/albums", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.get("/:accountId/albums/preview", async (c) => {
+albumsRouter.get("/:accountId/albums/preview", async (c) => {
   try {
     const client = await albumClient(c);
     if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
@@ -69,7 +71,7 @@ lineRouter.get("/:accountId/albums/preview", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.post("/:accountId/albums", async (c) => {
+albumsRouter.post("/:accountId/albums", async (c) => {
   const body = await c.req.json<{
     chatId?: string;
     title?: string;
@@ -93,7 +95,7 @@ lineRouter.post("/:accountId/albums", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.patch("/:accountId/albums/:albumId", async (c) => {
+albumsRouter.patch("/:accountId/albums/:albumId", async (c) => {
   const body = await c.req.json<{ chatId?: string; title?: string }>();
   if (!body.chatId || !body.title?.trim())
     return c.json({ ok: false, error: "chatId and title required" }, 400);
@@ -110,7 +112,7 @@ lineRouter.patch("/:accountId/albums/:albumId", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.delete("/:accountId/albums/:albumId", async (c) => {
+albumsRouter.delete("/:accountId/albums/:albumId", async (c) => {
   const chatId = c.req.query("chatId");
   if (!chatId) return c.json({ ok: false, error: "chatId required" }, 400);
   try {
@@ -121,7 +123,7 @@ lineRouter.delete("/:accountId/albums/:albumId", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.post("/:accountId/albums/:albumId/share", async (c) => {
+albumsRouter.post("/:accountId/albums/:albumId/share", async (c) => {
   const body = await c.req.json<{ chatId?: string }>();
   if (!body.chatId) return c.json({ ok: false, error: "chatId required" }, 400);
   try {
@@ -132,7 +134,7 @@ lineRouter.post("/:accountId/albums/:albumId/share", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.post("/:accountId/albums/:albumId/media", async (c) => {
+albumsRouter.post("/:accountId/albums/:albumId/media", async (c) => {
   const chatId = c.req.query("chatId");
   if (!chatId) return c.json({ ok: false, error: "chatId required" }, 400);
   if (tooLargeContentLength(c, MAX_RAW_MEDIA_BYTES)) {
@@ -155,7 +157,7 @@ lineRouter.post("/:accountId/albums/:albumId/media", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.post("/:accountId/albums/:albumId/photos", async (c) => {
+albumsRouter.post("/:accountId/albums/:albumId/photos", async (c) => {
   const body = await c.req.json<{
     chatId?: string;
     photos?: Parameters<typeof addAlbumPhotos>[2]["photos"];
@@ -176,7 +178,7 @@ lineRouter.post("/:accountId/albums/:albumId/photos", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.delete("/:accountId/albums/:albumId/photos", async (c) => {
+albumsRouter.delete("/:accountId/albums/:albumId/photos", async (c) => {
   const body = await c.req.json<{ chatId?: string; photoIds?: string[] }>();
   if (!body.chatId || !body.photoIds?.length)
     return c.json({ ok: false, error: "chatId and photoIds required" }, 400);
@@ -190,7 +192,7 @@ lineRouter.delete("/:accountId/albums/:albumId/photos", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.get("/:accountId/albums/:albumId/photos", async (c) => {
+albumsRouter.get("/:accountId/albums/:albumId/photos", async (c) => {
   try {
     const client = await albumClient(c);
     if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
@@ -211,7 +213,7 @@ lineRouter.get("/:accountId/albums/:albumId/photos", async (c) => {
     return handleError(err, c);
   }
 });
-lineRouter.get("/:accountId/albums/:albumId/media/:oid", async (c) => {
+albumsRouter.get("/:accountId/albums/:albumId/media/:oid", async (c) => {
   try {
     const client = await albumClient(c);
     if (!client) return c.json({ ok: false, error: "not logged in" }, 401);

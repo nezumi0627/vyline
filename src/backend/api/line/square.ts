@@ -26,23 +26,25 @@ import { SquareDisabledError } from "../../service/squareFeatureGate.js";
 import { fetchLinkPreview, readLinkPreviewImage } from "../../service/linkPreviewService.js";
 import { getClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
+
+export const squareRouter = new Hono();
 
 // OpenChat / Square is an explicitly opted-in, separate transport and database.
 // The status/enable endpoints are local-only; no Square RPC occurs until a caller
 // uses overview/messages/send after enabling the feature.
-lineRouter.get("/:accountId/square/status", (c) =>
+squareRouter.get("/:accountId/square/status", (c) =>
   c.json(getSquareFeatureStatus(c.req.param("accountId"))),
 );
-lineRouter.post("/:accountId/square/enable", async (c) => {
+squareRouter.post("/:accountId/square/enable", async (c) => {
   const body = await c.req.json<{ enabled?: unknown }>().catch((): { enabled?: unknown } => ({}));
   if (body.enabled !== true) return c.json({ ok: false, error: "enabled must be true" }, 400);
   return c.json(await setSquareFeatureEnabled(c.req.param("accountId"), true));
 });
-lineRouter.post("/:accountId/square/disable", (c) =>
+squareRouter.post("/:accountId/square/disable", (c) =>
   c.json(setSquareFeatureEnabled(c.req.param("accountId"), false)),
 );
-lineRouter.get("/:accountId/square/overview", async (c) => {
+squareRouter.get("/:accountId/square/overview", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
@@ -67,7 +69,7 @@ lineRouter.get("/:accountId/square/overview", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/create", async (c) => {
+squareRouter.post("/:accountId/square/create", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req
     .json<{ name?: unknown; description?: unknown }>()
@@ -90,7 +92,7 @@ lineRouter.post("/:accountId/square/create", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.get("/:accountId/square/rooms/:roomId/announcements", async (c) => {
+squareRouter.get("/:accountId/square/rooms/:roomId/announcements", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
@@ -107,7 +109,7 @@ lineRouter.get("/:accountId/square/rooms/:roomId/announcements", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.get("/:accountId/square/rooms/:roomId/invitation", async (c) => {
+squareRouter.get("/:accountId/square/rooms/:roomId/invitation", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
@@ -118,7 +120,7 @@ lineRouter.get("/:accountId/square/rooms/:roomId/invitation", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/rooms/:roomId/announcements", async (c) => {
+squareRouter.post("/:accountId/square/rooms/:roomId/announcements", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req
     .json<{ messageId?: unknown }>()
@@ -136,25 +138,28 @@ lineRouter.post("/:accountId/square/rooms/:roomId/announcements", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.delete("/:accountId/square/rooms/:roomId/announcements/:announcementSeq", async (c) => {
-  const accountId = c.req.param("accountId");
-  try {
-    if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
-    const client = getClient(accountId);
-    if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
-    return c.json(
-      await deleteSquareAnnouncement(
-        accountId,
-        c.req.param("roomId"),
-        c.req.param("announcementSeq"),
-        client,
-      ),
-    );
-  } catch (error) {
-    return handleError(error, c);
-  }
-});
-lineRouter.get("/:accountId/square/search", async (c) => {
+squareRouter.delete(
+  "/:accountId/square/rooms/:roomId/announcements/:announcementSeq",
+  async (c) => {
+    const accountId = c.req.param("accountId");
+    try {
+      if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
+      const client = getClient(accountId);
+      if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
+      return c.json(
+        await deleteSquareAnnouncement(
+          accountId,
+          c.req.param("roomId"),
+          c.req.param("announcementSeq"),
+          client,
+        ),
+      );
+    } catch (error) {
+      return handleError(error, c);
+    }
+  },
+);
+squareRouter.get("/:accountId/square/search", async (c) => {
   const accountId = c.req.param("accountId");
   const query = c.req.query("q") ?? "";
   if (query.trim().length < 2 || query.length > 100) {
@@ -170,7 +175,7 @@ lineRouter.get("/:accountId/square/search", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.get("/:accountId/square/rooms/:roomId/messages", async (c) => {
+squareRouter.get("/:accountId/square/rooms/:roomId/messages", async (c) => {
   const accountId = c.req.param("accountId");
   const limit = Number(c.req.query("limit") ?? 50);
   const threadMid = c.req.query("threadMid") || undefined;
@@ -205,7 +210,7 @@ lineRouter.get("/:accountId/square/rooms/:roomId/messages", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/rooms/:roomId/messages", async (c) => {
+squareRouter.post("/:accountId/square/rooms/:roomId/messages", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req
     .json<{ text?: unknown; operationId?: unknown }>()
@@ -235,7 +240,7 @@ lineRouter.post("/:accountId/square/rooms/:roomId/messages", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/rooms/:roomId/stickers", async (c) => {
+squareRouter.post("/:accountId/square/rooms/:roomId/stickers", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req
     .json<{
@@ -280,7 +285,7 @@ lineRouter.post("/:accountId/square/rooms/:roomId/stickers", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/rooms/:roomId/messages/:messageId/read", async (c) => {
+squareRouter.post("/:accountId/square/rooms/:roomId/messages/:messageId/read", async (c) => {
   const accountId = c.req.param("accountId");
   const roomId = c.req.param("roomId");
   const messageId = c.req.param("messageId");
@@ -309,7 +314,7 @@ lineRouter.post("/:accountId/square/rooms/:roomId/messages/:messageId/read", asy
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/rooms/:roomId/messages/:messageId/reactions", async (c) => {
+squareRouter.post("/:accountId/square/rooms/:roomId/messages/:messageId/reactions", async (c) => {
   const accountId = c.req.param("accountId");
   const roomId = c.req.param("roomId");
   const messageId = c.req.param("messageId");
@@ -343,7 +348,7 @@ lineRouter.post("/:accountId/square/rooms/:roomId/messages/:messageId/reactions"
     return handleError(error, c);
   }
 });
-lineRouter.post("/:accountId/square/rooms/:roomId/threads/:threadMid/messages", async (c) => {
+squareRouter.post("/:accountId/square/rooms/:roomId/threads/:threadMid/messages", async (c) => {
   const accountId = c.req.param("accountId");
   const roomId = c.req.param("roomId");
   const threadMid = c.req.param("threadMid");
@@ -376,7 +381,7 @@ lineRouter.post("/:accountId/square/rooms/:roomId/threads/:threadMid/messages", 
     return handleError(error, c);
   }
 });
-lineRouter.get("/:accountId/square/rooms/:roomId/threads/:threadMid", async (c) => {
+squareRouter.get("/:accountId/square/rooms/:roomId/threads/:threadMid", async (c) => {
   const accountId = c.req.param("accountId");
   const roomId = c.req.param("roomId");
   const threadMid = c.req.param("threadMid");
@@ -389,7 +394,7 @@ lineRouter.get("/:accountId/square/rooms/:roomId/threads/:threadMid", async (c) 
     return handleError(error, c);
   }
 });
-lineRouter.get("/:accountId/square/rooms/:roomId/members", async (c) => {
+squareRouter.get("/:accountId/square/rooms/:roomId/members", async (c) => {
   const accountId = c.req.param("accountId");
   const limit = Number(c.req.query("limit") ?? 100);
   const continuationToken = c.req.query("cursor") || undefined;
@@ -410,32 +415,35 @@ lineRouter.get("/:accountId/square/rooms/:roomId/members", async (c) => {
     return handleError(error, c);
   }
 });
-lineRouter.get("/:accountId/square/rooms/:roomId/messages/:messageId/media-preview", async (c) => {
-  const accountId = c.req.param("accountId");
-  try {
-    if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
-    const client = getClient(accountId);
-    if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
-    const preview = await loadSquareMediaPreview(
-      accountId,
-      c.req.param("roomId"),
-      c.req.param("messageId"),
-      client,
-    );
-    return new Response(preview.bytes, {
-      status: 200,
-      headers: {
-        "Content-Type": preview.mediaType,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
-      },
-    });
-  } catch (error) {
-    return handleError(error, c);
-  }
-});
-lineRouter.post("/:accountId/square/rooms/:roomId/threads/:threadMid/join", async (c) => {
+squareRouter.get(
+  "/:accountId/square/rooms/:roomId/messages/:messageId/media-preview",
+  async (c) => {
+    const accountId = c.req.param("accountId");
+    try {
+      if (!getSquareFeatureStatus(accountId).enabled) throw new SquareDisabledError();
+      const client = getClient(accountId);
+      if (!client) return c.json({ ok: false, error: "not logged in" }, 401);
+      const preview = await loadSquareMediaPreview(
+        accountId,
+        c.req.param("roomId"),
+        c.req.param("messageId"),
+        client,
+      );
+      return new Response(preview.bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": preview.mediaType,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+      });
+    } catch (error) {
+      return handleError(error, c);
+    }
+  },
+);
+squareRouter.post("/:accountId/square/rooms/:roomId/threads/:threadMid/join", async (c) => {
   const accountId = c.req.param("accountId");
   const roomId = c.req.param("roomId");
   const threadMid = c.req.param("threadMid");
@@ -449,7 +457,7 @@ lineRouter.post("/:accountId/square/rooms/:roomId/threads/:threadMid/join", asyn
   }
 });
 
-lineRouter.post("/:accountId/link-preview", async (c) => {
+squareRouter.post("/:accountId/link-preview", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ url?: unknown }>().catch((): { url?: unknown } => ({}));
   if (typeof body.url !== "string" || body.url.length > 2048) {
@@ -463,7 +471,7 @@ lineRouter.post("/:accountId/link-preview", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/link-preview/image/:imageId", (c) => {
+squareRouter.get("/:accountId/link-preview/image/:imageId", (c) => {
   const image = readLinkPreviewImage(c.req.param("imageId"));
   if (!image) return c.json({ ok: false, error: "preview image not found" }, 404);
   c.header("Cache-Control", "private, max-age=14400, immutable");

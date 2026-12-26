@@ -26,10 +26,12 @@ import {
 } from "../../service/noteService.js";
 import { getContentClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
+
+export const notesRouter = new Hono();
 
 // ─── notes（LINE ノート / Timeline） ───
-lineRouter.get("/:accountId/notes", async (c) => {
+notesRouter.get("/:accountId/notes", async (c) => {
   const accountId = c.req.param("accountId");
   const homeId = c.req.query("homeId");
   if (!homeId) return c.json({ ok: false, error: "homeId required" }, 400);
@@ -42,7 +44,7 @@ lineRouter.get("/:accountId/notes", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes/updates", async (c) => {
+notesRouter.post("/:accountId/notes/updates", async (c) => {
   const accountId = c.req.param("accountId");
   const revisionRaw = c.req.query("revision");
   const revision = Number(revisionRaw);
@@ -58,7 +60,7 @@ lineRouter.post("/:accountId/notes/updates", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes", async (c) => {
+notesRouter.post("/:accountId/notes", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     homeId?: string;
@@ -91,7 +93,7 @@ lineRouter.post("/:accountId/notes", async (c) => {
   }
 });
 
-lineRouter.patch("/:accountId/notes/:postId", async (c) => {
+notesRouter.patch("/:accountId/notes/:postId", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const body = await c.req.json<Record<string, unknown> & { homeId?: string }>();
@@ -123,7 +125,7 @@ lineRouter.patch("/:accountId/notes/:postId", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes/:postId/like", async (c) => {
+notesRouter.post("/:accountId/notes/:postId/like", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const body = await c.req.json<{ homeId?: string; likeType?: string }>();
@@ -148,7 +150,7 @@ lineRouter.post("/:accountId/notes/:postId/like", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/notes/:postId/like", async (c) => {
+notesRouter.delete("/:accountId/notes/:postId/like", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const homeId = c.req.query("homeId");
@@ -161,7 +163,7 @@ lineRouter.delete("/:accountId/notes/:postId/like", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/notes/:postId/like", async (c) => {
+notesRouter.get("/:accountId/notes/:postId/like", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const homeId = c.req.query("homeId");
@@ -174,7 +176,7 @@ lineRouter.get("/:accountId/notes/:postId/like", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/notes/:postId/likes", async (c) => {
+notesRouter.get("/:accountId/notes/:postId/likes", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const homeId = c.req.query("homeId");
@@ -187,7 +189,7 @@ lineRouter.get("/:accountId/notes/:postId/likes", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes/:postId/comments", async (c) => {
+notesRouter.post("/:accountId/notes/:postId/comments", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const body = await c.req.json<{ homeId?: string; text?: string; imageObjectId?: string }>();
@@ -216,7 +218,7 @@ lineRouter.post("/:accountId/notes/:postId/comments", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/notes/:postId/comments", async (c) => {
+notesRouter.get("/:accountId/notes/:postId/comments", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const homeId = c.req.query("homeId");
@@ -230,7 +232,7 @@ lineRouter.get("/:accountId/notes/:postId/comments", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/notes/:postId/comments/:commentId", async (c) => {
+notesRouter.delete("/:accountId/notes/:postId/comments/:commentId", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const commentId = c.req.param("commentId");
@@ -245,7 +247,7 @@ lineRouter.delete("/:accountId/notes/:postId/comments/:commentId", async (c) => 
   }
 });
 
-lineRouter.post("/:accountId/notes/comments/:commentId/like", async (c) => {
+notesRouter.post("/:accountId/notes/comments/:commentId/like", async (c) => {
   const accountId = c.req.param("accountId");
   const commentId = c.req.param("commentId");
   const body = await c.req.json<{ homeId?: string; likeType?: string }>();
@@ -270,7 +272,7 @@ lineRouter.post("/:accountId/notes/comments/:commentId/like", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/notes/comments/:commentId/like", async (c) => {
+notesRouter.delete("/:accountId/notes/comments/:commentId/like", async (c) => {
   const accountId = c.req.param("accountId");
   const commentId = c.req.param("commentId");
   const homeId = c.req.query("homeId");
@@ -284,7 +286,7 @@ lineRouter.delete("/:accountId/notes/comments/:commentId/like", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes/media/:type", async (c) => {
+notesRouter.post("/:accountId/notes/media/:type", async (c) => {
   const accountId = c.req.param("accountId");
   const type = c.req.param("type");
   if (type !== "image" && type !== "video") {
@@ -306,7 +308,7 @@ lineRouter.post("/:accountId/notes/media/:type", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes/comment-image", async (c) => {
+notesRouter.post("/:accountId/notes/comment-image", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const client = await getContentClient(accountId);
@@ -321,7 +323,7 @@ lineRouter.post("/:accountId/notes/comment-image", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/notes/:postId", async (c) => {
+notesRouter.get("/:accountId/notes/:postId", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const homeId = c.req.query("homeId");
@@ -335,7 +337,7 @@ lineRouter.get("/:accountId/notes/:postId", async (c) => {
   }
 });
 
-lineRouter.delete("/:accountId/notes/:postId", async (c) => {
+notesRouter.delete("/:accountId/notes/:postId", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const homeId = c.req.query("homeId");
@@ -349,7 +351,7 @@ lineRouter.delete("/:accountId/notes/:postId", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/notes/:postId/share", async (c) => {
+notesRouter.post("/:accountId/notes/:postId/share", async (c) => {
   const accountId = c.req.param("accountId");
   const postId = c.req.param("postId");
   const body = await c.req.json<{ homeId?: string }>();

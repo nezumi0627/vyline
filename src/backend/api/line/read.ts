@@ -1,11 +1,10 @@
 /**
  * api/line/read.ts — BFF (/api/line) ルート: 既読・既読範囲（重複抑止つき）
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import {
   markAsRead,
   markAllAsRead,
@@ -16,11 +15,13 @@ import {
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
+export const readRouter = new Hono();
+
 const log = childLogger("bff:line");
 
 // ─── POST /line/:accountId/read ───────────────
 
-lineRouter.post("/:accountId/sendChatChecked", async (c) => {
+readRouter.post("/:accountId/sendChatChecked", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{ chatMid?: string; lastMessageId?: string }>();
 
@@ -36,7 +37,7 @@ lineRouter.post("/:accountId/sendChatChecked", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/read-batch", async (c) => {
+readRouter.post("/:accountId/read-batch", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req.json<{
     targets?: Array<{ chatMid?: string; lastMessageId?: string }>;
@@ -52,7 +53,7 @@ lineRouter.post("/:accountId/read-batch", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/read-all", async (c) => {
+readRouter.post("/:accountId/read-all", async (c) => {
   const accountId = c.req.param("accountId");
   const body = await c.req
     .json<{ chatMids?: string[] }>()
@@ -77,7 +78,7 @@ type ReadReceiptPayload = {
 
 const readReceiptInflight = new Map<string, Promise<ReadReceiptPayload>>();
 
-lineRouter.get("/:accountId/getMessageReadRange/:chatMid", async (c) => {
+readRouter.get("/:accountId/getMessageReadRange/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const idsParam = c.req.query("ids") ?? "";

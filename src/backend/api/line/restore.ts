@@ -1,21 +1,22 @@
 /**
  * api/line/restore.ts — BFF (/api/line) ルート: デスクトップ復元
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import { getClient } from "../../line/clientManager.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
+
+export const restoreRouter = new Hono();
 
 const log = childLogger("bff:line");
 
 // ─── POST /line/:accountId/restore/desktop ────
 // Desktop 抽出鍵の再取り込み + E2EE identity 修復
 
-lineRouter.post("/:accountId/restore/desktop", async (c) => {
+restoreRouter.post("/:accountId/restore/desktop", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const { restoreFromDesktop } = await import("../../service/restoreDesktop.js");
@@ -28,7 +29,7 @@ lineRouter.post("/:accountId/restore/desktop", async (c) => {
 
 // ─── GET /line/:accountId/restore/status ──────
 
-lineRouter.get("/:accountId/restore/status", async (c) => {
+restoreRouter.get("/:accountId/restore/status", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const { getRestoreStatus } = await import("../../service/restoreDesktop.js");
@@ -39,7 +40,7 @@ lineRouter.get("/:accountId/restore/status", async (c) => {
   }
 });
 
-lineRouter.get("/:accountId/restore/desktop/history", async (c) => {
+restoreRouter.get("/:accountId/restore/desktop/history", async (c) => {
   const accountId = c.req.param("accountId");
   if (!getClient(accountId)) return c.json({ ok: false, error: "not logged in" }, 401);
   if (process.platform !== "win32") {
@@ -54,7 +55,7 @@ lineRouter.get("/:accountId/restore/desktop/history", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/restore/desktop/history", async (c) => {
+restoreRouter.post("/:accountId/restore/desktop/history", async (c) => {
   const accountId = c.req.param("accountId");
   if (!getClient(accountId)) return c.json({ ok: false, error: "not logged in" }, 401);
   const body = await c.req.json<{

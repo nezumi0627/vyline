@@ -1,11 +1,10 @@
 /**
  * api/line/bootstrap.ts — BFF (/api/line) ルート: 初期データ・メッセージ読取・イベント・メディア取得・エクスポート・連絡先照会
  *
- * api/line.ts から挙動を変えずに切り出したもの。
- * ルートは共有の lineRouter (./router.ts) へ登録される。
+ * api/line.ts が lineRouter にまとめる。
  */
 
-import { lineRouter } from "./router.js";
+import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { getSubdeviceSession } from "../../storage/subdeviceStore.js";
 import {
@@ -42,15 +41,17 @@ import {
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
+export const bootstrapRouter = new Hono();
+
 const log = childLogger("bff:line");
 
 // ─── Chat safety locks ─────────────────────────
 
-lineRouter.get("/:accountId/chat-locks", async (c) => {
+bootstrapRouter.get("/:accountId/chat-locks", async (c) => {
   return c.json({ ok: true, chatMids: await loadLockedChats(c.req.param("accountId")) });
 });
 
-lineRouter.put("/:accountId/chat-locks/:chatMid", async (c) => {
+bootstrapRouter.put("/:accountId/chat-locks/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const body = await c.req.json<{ locked?: boolean }>();
@@ -67,7 +68,7 @@ lineRouter.put("/:accountId/chat-locks/:chatMid", async (c) => {
 
 // ─── GET /line/:accountId/profile ─────────────
 
-lineRouter.get("/:accountId/getProfile", async (c) => {
+bootstrapRouter.get("/:accountId/getProfile", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const profile = await fetchProfile(accountId);
@@ -80,7 +81,7 @@ lineRouter.get("/:accountId/getProfile", async (c) => {
 // ─── GET /line/:accountId/bootstrap ───────────
 // Desktop 相当: ローカル DB から即時 hydrate（RPC なし）
 
-lineRouter.get("/:accountId/bootstrap", async (c) => {
+bootstrapRouter.get("/:accountId/bootstrap", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     const payload = await fetchBootstrap(accountId);
@@ -96,7 +97,7 @@ lineRouter.get("/:accountId/bootstrap", async (c) => {
 
 // ─── GET /line/:accountId/chats ───────────────
 
-lineRouter.get("/:accountId/getMessageBoxes", async (c) => {
+bootstrapRouter.get("/:accountId/getMessageBoxes", async (c) => {
   const accountId = c.req.param("accountId");
   const light = c.req.query("light") === "1";
   const force = c.req.query("force") === "1";
@@ -115,7 +116,7 @@ lineRouter.get("/:accountId/getMessageBoxes", async (c) => {
 
 // ─── GET /line/:accountId/messages/:chatMid ───
 
-lineRouter.get("/:accountId/getPreviousMessagesV2WithRequest/:chatMid", async (c) => {
+bootstrapRouter.get("/:accountId/getPreviousMessagesV2WithRequest/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const limitParam = Number(c.req.query("limit") ?? "30");
@@ -163,7 +164,7 @@ lineRouter.get("/:accountId/getPreviousMessagesV2WithRequest/:chatMid", async (c
   }
 });
 
-lineRouter.get("/:accountId/messages/:chatMid/search", async (c) => {
+bootstrapRouter.get("/:accountId/messages/:chatMid/search", async (c) => {
   const { accountId, chatMid } = c.req.param();
   const query = c.req.query("q") ?? "";
   const regex = c.req.query("regex") === "1";
@@ -177,7 +178,7 @@ lineRouter.get("/:accountId/messages/:chatMid/search", async (c) => {
 
 // ─── POST /line/:accountId/chatdb/rebuild ────
 // 既存DBを退避して、復元・同期混在後の時系列と最新チャット要約を正規化する。
-lineRouter.post("/:accountId/chatdb/rebuild", async (c) => {
+bootstrapRouter.post("/:accountId/chatdb/rebuild", async (c) => {
   const accountId = c.req.param("accountId");
   try {
     return c.json({ ok: true, ...(await rebuildAccountChatDb(accountId)) });
@@ -189,7 +190,7 @@ lineRouter.post("/:accountId/chatdb/rebuild", async (c) => {
 // ─── GET /line/:accountId/events/poll ─────────
 // Talk Push バッファから新着メッセージを取得（フロント定期 poll 用）
 
-lineRouter.get("/:accountId/fetchOperations", async (c) => {
+bootstrapRouter.get("/:accountId/fetchOperations", async (c) => {
   const accountId = c.req.param("accountId");
   const cursor = Number(c.req.query("cursor") ?? "0");
   try {
@@ -213,7 +214,7 @@ lineRouter.get("/:accountId/fetchOperations", async (c) => {
 
 const EVENTS_STREAM_HEARTBEAT_MS = 20_000;
 
-lineRouter.get("/:accountId/events/stream", (c) => {
+bootstrapRouter.get("/:accountId/events/stream", (c) => {
   const accountId = c.req.param("accountId");
   // nginx 等のプロキシ配下で SSE がバッファされないようにする標準ヘッダ。
   c.header("X-Accel-Buffering", "no");
@@ -257,7 +258,7 @@ lineRouter.get("/:accountId/events/stream", (c) => {
 // ─── GET /line/:accountId/messages/:chatMid/delta ───
 // after より新しいメッセージのみ（Push 取りこぼし fallback）
 
-lineRouter.get("/:accountId/getMessageDelta/:chatMid", async (c) => {
+bootstrapRouter.get("/:accountId/getMessageDelta/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const after = c.req.query("after") ?? "";
@@ -278,7 +279,7 @@ lineRouter.get("/:accountId/getMessageDelta/:chatMid", async (c) => {
 
 // ─── GET /line/:accountId/media/:chatMid/:messageId ───
 
-lineRouter.get("/:accountId/media/:chatMid/:messageId", async (c) => {
+bootstrapRouter.get("/:accountId/media/:chatMid/:messageId", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const messageId = c.req.param("messageId");
@@ -328,7 +329,7 @@ lineRouter.get("/:accountId/media/:chatMid/:messageId", async (c) => {
 // ─── GET /line/:accountId/export/:chatMid ─────
 // format=json|txt — fetchMessages 経由で復号済み履歴をダウンロード
 
-lineRouter.get("/:accountId/export/:chatMid", async (c) => {
+bootstrapRouter.get("/:accountId/export/:chatMid", async (c) => {
   const accountId = c.req.param("accountId");
   const chatMid = c.req.param("chatMid");
   const format = (c.req.query("format") ?? "json").toLowerCase();
@@ -378,7 +379,7 @@ lineRouter.get("/:accountId/export/:chatMid", async (c) => {
 
 // ─── GET /line/:accountId/contact/:targetMid ──
 
-lineRouter.get("/:accountId/getContact/:targetMid", async (c) => {
+bootstrapRouter.get("/:accountId/getContact/:targetMid", async (c) => {
   const accountId = c.req.param("accountId");
   const targetMid = c.req.param("targetMid");
   try {
@@ -390,7 +391,7 @@ lineRouter.get("/:accountId/getContact/:targetMid", async (c) => {
   }
 });
 
-lineRouter.post("/:accountId/contacts/:mid/add", async (c) => {
+bootstrapRouter.post("/:accountId/contacts/:mid/add", async (c) => {
   const accountId = c.req.param("accountId");
   const mid = c.req.param("mid");
   const body = await c.req.json<{ reference?: string }>().catch((): { reference?: string } => ({}));
