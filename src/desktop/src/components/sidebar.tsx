@@ -988,6 +988,11 @@ function SidebarBase() {
                 ))}
               </section>
             )}
+            {squareNotice && visibleSquareRooms.length > 0 && (
+              <p role="status" className="mb-3 px-2 text-xs text-[var(--vy-text-dim)]">
+                {squareNotice}
+              </p>
+            )}
             {visibleSquareRooms.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-300">
