@@ -98,6 +98,9 @@ export class Timeline {
       }
       json = (await res.json()) as TimelineResponse;
     }
+    if (json?.code !== undefined && json.code !== 0) {
+      throw markReissued(new Error(`Timeline code=${json.code}: ${json.message ?? "unknown error"}`), reissued);
+    }
     return markReissued(json, reissued);
   }
 
