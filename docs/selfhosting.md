@@ -57,7 +57,7 @@ tar czf vyline-backup-$(date +%Y%m%d).tar.gz data storage
 | `VYLINE_CORS_ORIGIN` | `http://localhost:5173` | 許可するブラウザオリジン／**直接開く場合は設定不要**（下を参照） |
 | `VYLINE_STATIC_DIR`  | `src/desktop/dist/`    | 配信するフロントビルドの場所                                           |
 
-`VYLINE_CORS_ORIGIN` は、`http://localhost:3001` や `http://IP:3001` を直接開くなら不要です。Docker の既定の設定では、`tailscale serve` やリバースプロキシを通すときも要りません。次の場合に設定します。複数あるときはカンマで区切ります。
+`VYLINE_CORS_ORIGIN` は、`http://localhost:3001` や `http://IP:3001` を直接開くなら不要です。Docker の既定の設定では、`tailscale serve` や HTTPS のリバースプロキシを通すときも要りません。`http://` のプロキシが Host を書き換える場合は、開く URL を設定します。ほかに、次の場合に設定します。複数あるときはカンマで区切ります。
 
 - 別オリジンのページから API を呼ぶ場合: そのページのオリジン
 - Vyline が `127.0.0.1` で待ち受け（Docker を使わないときの既定）、`tailscale serve`・リバースプロキシ・Cloudflare Tunnel を通して開く場合: ブラウザで開く URL のオリジン（例: `https://<PC名>.<tailnet名>.ts.net`）。設定しないと `host not allowed` の 403 になります。認証プロキシの JWT の検証（`VYLINE_JWT_*` か `VYLINE_CF_ACCESS_*`）を設定していれば要りません
