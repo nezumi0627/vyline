@@ -15,12 +15,22 @@ import {
   updateMyProfileImage,
   updateMyProfileBackground,
 } from "../../service/lineService.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
+
+// 画面から送る値の型
+type ProfileAttributes = {
+  displayName?: string;
+  statusMessage?: string;
+  phoneticName?: string;
+  musicProfile?: string;
+};
+type CommonGroupsQuery = { exclude?: string | undefined };
 
 export const profileRouter = new Hono()
   // ─── PATCH /line/:accountId/profile ───────────
   // Desktop: TalkService_updateProfileAttributes
-  .patch("/:accountId/updateProfileAttributes", async (c) => {
+  .patch("/:accountId/updateProfileAttributes", jsonBody<ProfileAttributes>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       displayName?: string;
@@ -67,7 +77,7 @@ export const profileRouter = new Hono()
   })
   // ─── POST /line/:accountId/vyline/warm ───────────
   // { mids: string[] } — プロフィールをバッチ温める
-  .post("/:accountId/vyline/warm", async (c) => {
+  .post("/:accountId/vyline/warm", jsonBody<{ mids: string[] }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ mids?: string[] }>();
     const mids = Array.isArray(body.mids) ? body.mids.slice(0, 200) : [];
@@ -139,7 +149,7 @@ export const profileRouter = new Hono()
   })
   // ─── GET /line/:accountId/common-groups/:targetMid ─
   // 共通のグループ（VylineCache 一括読み・RPC なし）
-  .get("/:accountId/getCommonGroupIds/:targetMid", async (c) => {
+  .get("/:accountId/getCommonGroupIds/:targetMid", queryOf<CommonGroupsQuery>(), async (c) => {
     const accountId = c.req.param("accountId");
     const targetMid = c.req.param("targetMid");
     const exclude = c.req.query("exclude");

@@ -198,12 +198,8 @@ export function SettingsSections() {
         statusMessage: statusDraft,
       };
       const res = await api.line.updateProfileAttributes(accountId, body);
-      if (!res.ok || !res.profile) {
-        setProfileMsg(
-          res.ok === false
-            ? ((res as { error?: string }).error ?? uiText("更新失敗"))
-            : uiText("更新失敗"),
-        );
+      if (!res.ok) {
+        setProfileMsg(res.error);
         return;
       }
       updateSelf({

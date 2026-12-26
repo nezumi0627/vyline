@@ -28,19 +28,26 @@ import {
   fetchBuddyChatBar,
   requireClient,
 } from "../../service/lineService.js";
-import { jsonBody } from "../jsonBody.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");
 
 // 画面から送る値の型
+type ChatName = { name: string };
+type GroupSetting = { notificationDisabled: boolean } | { preventedJoinByTicket: boolean };
+type ContactName = { displayNameOverride: string | null };
+type BlockSync = { sqliteDiffSync?: "1" | undefined };
+type NewChat = { name: string; memberMids: string[]; mode?: "group" | "room" };
+type Invite = { memberMids: string[] };
+type Proxy = { enabled: boolean; url: string };
 type Reaction = { reaction: "NICE" | "LOVE" | "FUN" | "AMAZING" | "SAD" | "OMG" | "UNDO" };
 
 export const manageRouter = new Hono()
   // ─── PATCH /line/:accountId/chats/:chatMid ────
   // Desktop: TalkService_updateChat (NAME)
-  .patch("/:accountId/chats/:chatMid", async (c) => {
+  .patch("/:accountId/chats/:chatMid", jsonBody<ChatName>(), async (c) => {
     const accountId = c.req.param("accountId");
     const chatMid = c.req.param("chatMid");
     const body = await c.req.json<{ name?: string }>();
@@ -68,7 +75,7 @@ export const manageRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .patch("/:accountId/chats/:chatMid/settings", async (c) => {
+  .patch("/:accountId/chats/:chatMid/settings", jsonBody<GroupSetting>(), async (c) => {
     const { accountId, chatMid } = c.req.param();
     const body = await c.req.json<{
       notificationDisabled?: boolean;
@@ -107,7 +114,7 @@ export const manageRouter = new Hono()
   })
   // ─── PATCH /line/:accountId/contacts/:mid ─────
   // Desktop: TalkService_updateContactSetting (display name override)
-  .patch("/:accountId/updateContactSetting/:mid", async (c) => {
+  .patch("/:accountId/updateContactSetting/:mid", jsonBody<ContactName>(), async (c) => {
     const accountId = c.req.param("accountId");
     const mid = c.req.param("mid");
     const body = await c.req.json<{ displayNameOverride?: string | null }>();
@@ -145,7 +152,7 @@ export const manageRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/blockContact/:mid", async (c) => {
+  .post("/:accountId/blockContact/:mid", queryOf<BlockSync>(), async (c) => {
     const accountId = c.req.param("accountId");
     const mid = c.req.param("mid");
     const sqliteDiffSync = c.req.query("sqliteDiffSync") === "1";
@@ -164,7 +171,7 @@ export const manageRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .delete("/:accountId/unblockContact/:mid", async (c) => {
+  .delete("/:accountId/unblockContact/:mid", queryOf<BlockSync>(), async (c) => {
     const accountId = c.req.param("accountId");
     const mid = c.req.param("mid");
     const sqliteDiffSync = c.req.query("sqliteDiffSync") === "1";
@@ -183,7 +190,7 @@ export const manageRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/getBlockedContactIds", async (c) => {
+  .get("/:accountId/getBlockedContactIds", queryOf<BlockSync>(), async (c) => {
     const accountId = c.req.param("accountId");
     const sqliteDiffSync = c.req.query("sqliteDiffSync") === "1";
     try {
@@ -212,7 +219,7 @@ export const manageRouter = new Hono()
   })
   // ─── POST /line/:accountId/block-verification ─────────────
   // Beta: authoritative friend/block-list check only; no message or sticker probe.
-  .post("/:accountId/block-verification", async (c) => {
+  .post("/:accountId/block-verification", jsonBody<{ mid?: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body: { mid?: string } = await c.req.json<{ mid?: string }>().catch(() => ({}));
     try {
@@ -224,7 +231,7 @@ export const manageRouter = new Hono()
   })
   // ─── POST /line/:accountId/notifications ────────
   // モバイルプッシュ通知の有効/無効を切替 (TalkService_setNotificationsEnabled, type=USER)
-  .post("/:accountId/setNotificationsEnabled", async (c) => {
+  .post("/:accountId/setNotificationsEnabled", jsonBody<{ enable: boolean }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ enable?: boolean }>();
     if (body.enable === undefined) {
@@ -237,7 +244,7 @@ export const manageRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/createChat", async (c) => {
+  .post("/:accountId/createChat", jsonBody<NewChat>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       name?: string;
@@ -284,7 +291,7 @@ export const manageRouter = new Hono()
       },
     });
   })
-  .post("/:accountId/inviteIntoChat/:chatMid", async (c) => {
+  .post("/:accountId/inviteIntoChat/:chatMid", jsonBody<Invite>(), async (c) => {
     const accountId = c.req.param("accountId");
     const chatMid = c.req.param("chatMid");
     const body = await c.req.json<{ memberMids?: string[] }>();
@@ -312,7 +319,7 @@ export const manageRouter = new Hono()
     void c.req.param("accountId");
     return c.json({ ok: true, proxy: getProxyConfig() });
   })
-  .put("/:accountId/proxy", async (c) => {
+  .put("/:accountId/proxy", jsonBody<Proxy>(), async (c) => {
     void c.req.param("accountId");
     const body = await c.req.json<{ enabled?: boolean; url?: string }>();
     try {
