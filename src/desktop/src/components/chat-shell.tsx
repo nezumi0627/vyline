@@ -115,8 +115,8 @@ function ChatShellBase() {
             onTouchStart={() => setDragging(true)}
             onDoubleClick={() => setSidebarWidth(360)}
             className={cn(
-              "group hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-[var(--vy-border)] transition-colors hover:bg-[var(--vy-accent)] md:flex",
-              dragging && "bg-[var(--vy-accent)]",
+              "group hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center transition-colors hover:bg-[var(--vy-accent)] md:flex",
+              dragging ? "bg-[var(--vy-accent)]" : "bg-[var(--vy-border)]",
             )}
           >
             <span className="h-8 w-0.5 rounded-full bg-[var(--vy-text-dim)] opacity-40 transition-opacity group-hover:opacity-0" />

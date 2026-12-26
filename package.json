@@ -76,7 +76,6 @@
     "qrcode.react": "^4.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.3.5",
     "zustand": "^5.0.4"
   }

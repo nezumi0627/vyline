@@ -957,7 +957,7 @@ export const MessageBubble = memo(
 
         <div
           className={cn(
-            "flex min-w-0 max-w-full flex-col",
+            "flex min-w-0 flex-col",
             message.kind === "flex" || message.kind === "rich"
               ? "max-w-[min(100%,360px)]"
               : "max-w-[min(74%,560px)]",

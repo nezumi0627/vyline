@@ -7,10 +7,14 @@ type ActionFeedbackProps = {
 };
 
 /** Stable-height, accessible feedback slot for user-triggered actions. */
-export function ActionFeedback({ error, status, className }: ActionFeedbackProps) {
+export function ActionFeedback({
+  error,
+  status,
+  className = "text-xs leading-relaxed",
+}: ActionFeedbackProps) {
   return (
     <div
-      className={cn("min-h-10 pt-1 text-xs leading-relaxed", className)}
+      className={cn("min-h-10 pt-1", className)}
       aria-live={error ? "assertive" : "polite"}
       aria-atomic="true"
     >

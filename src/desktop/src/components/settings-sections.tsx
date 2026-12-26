@@ -425,7 +425,10 @@ export function SettingsSections() {
 
         {/* content */}
         <div
-          className={cn("flex w-full flex-col overflow-hidden", !mobileDetail && "hidden md:flex")}
+          className={cn(
+            "w-full flex-col overflow-hidden",
+            mobileDetail ? "flex" : "hidden md:flex",
+          )}
         >
           <div className="vy-scroll flex-1 overflow-y-auto px-4 py-6 md:px-6">
             <div key={section} className="vy-section-enter mx-auto max-w-2xl">

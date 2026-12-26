@@ -614,9 +614,10 @@ export function StickerEmojiPanel({
                   <div
                     key={item.uid}
                     className={cn(
-                      "absolute rounded-2xl border border-transparent bg-transparent transition-transform",
-                      dragging &&
-                        "scale-105 border-[color-mix(in_oklab,var(--vy-accent)_65%,transparent)]",
+                      "absolute rounded-2xl border bg-transparent transition-transform",
+                      dragging
+                        ? "scale-105 border-[color-mix(in_oklab,var(--vy-accent)_65%,transparent)]"
+                        : "border-transparent",
                     )}
                     style={{ left: item.x, top: item.y, width: item.size, height: item.size }}
                   >
