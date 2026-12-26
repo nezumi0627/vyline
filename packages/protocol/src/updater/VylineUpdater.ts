@@ -249,7 +249,7 @@ export class VylineUpdater {
           }
           return 0;
         })
-        .at(-1) ?? null
+        .slice(-1)[0] ?? null
     );
   }
 }
