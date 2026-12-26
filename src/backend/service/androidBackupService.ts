@@ -42,7 +42,7 @@ const SQLITE_MAGIC = "SQLite format 3\u0000";
 const MEDIA_CONTENT_TYPES = new Set(["IMAGE", "VIDEO", "AUDIO", "FILE"]);
 const UNSENT_HISTORY_TYPES = new Set([27, 28, 38]);
 
-interface AndroidBackupProgress {
+export interface AndroidBackupProgress {
   stage: string;
   current: number;
   total: number;
