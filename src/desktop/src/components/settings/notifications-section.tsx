@@ -103,6 +103,8 @@ export function NotificationsSection() {
                 void enableWebPush(accountId, {
                   hideContent: v,
                   mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                }).then((result) => {
+                  setMsg(result.ok ? null : uiText("設定の保存に失敗しました"));
                 });
               }
             }}

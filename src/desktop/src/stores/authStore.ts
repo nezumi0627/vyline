@@ -245,7 +245,8 @@ export const useAuthStore = create<AuthState>()(
         activateAccount(set, get, accountId, () => api.auth.switch_(accountId), "switch failed"),
 
       deleteSession: async (accountId) => {
-        await api.auth.deleteSession(accountId, { logout: true });
+        const result = await api.auth.deleteSession(accountId, { logout: true });
+        if (!result.ok) throw new Error("delete session failed");
         await get().refreshSessions();
         if (get().activeAccountId === accountId) {
           set({ activeAccountId: get().accounts[0] ?? null });
