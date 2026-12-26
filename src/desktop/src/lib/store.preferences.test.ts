@@ -322,6 +322,7 @@ test("画面に戻ったら、設定を読み直すまで既読を送らない",
   showPeerMessage();
   online = false;
   const failed = useStore.getState().refreshPreferences();
+  useStore.getState().openChat(chat);
   expect(await useStore.getState().markChatRead(chat)).toBe(false);
   await failed;
   expect(await useStore.getState().markChatRead(chat)).toBe(false);
