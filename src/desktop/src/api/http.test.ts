@@ -49,6 +49,16 @@ test("rpc は認証ヘッダと本文を backend のルートへ送る", async (
   expect(await sent[0]!.json()).toEqual({ archiveBase64: "AA==", mode: "cancel" });
 });
 
+test("ノート・アルバム・OpenChat の設定は、サーバーのエラーを例外にする", async () => {
+  respond(() => Response.json({ ok: false, error: "LINE の失敗" }, { status: 500 }));
+  for (const call of [
+    () => api.line.notes.create(MID, { homeId: "c1", text: "下書き" }),
+    () => api.line.albums.remove(MID, "a1", "c1"),
+    () => api.line.squareEnable(MID),
+  ])
+    await expect(call()).rejects.toThrow("LINE の失敗");
+});
+
 test("rpc は個別のヘッダを足し、パスの引数をエンコードする", async () => {
   respond((request) => app.request(request));
   expect(await api.handoff.export("a/b")).toEqual({ ok: false, error: "invalid account MID" });

@@ -5,7 +5,7 @@
  */
 
 import type { InferRequestType } from "hono/client";
-import { captureBackendFetch, encodeParams, rpc, rpcJson } from "../http.js";
+import { captureBackendFetch, encodeParams, rpc, rpcJson, rpcOk } from "../http.js";
 import type { squareRouter } from "../../../../backend/api/line/square.js";
 
 const square = rpc<typeof squareRouter>("/line")[":accountId"].square;
@@ -17,13 +17,13 @@ type Reaction = InferRequestType<typeof message.reactions.$post>["json"]["reacti
 
 export const lineSquare = {
   squareStatus: (accountId: string) =>
-    rpcJson(square.status.$get({ param: encodeParams({ accountId }) })),
+    rpcOk(square.status.$get({ param: encodeParams({ accountId }) })),
 
   squareEnable: (accountId: string) =>
-    rpcJson(square.enable.$post({ param: encodeParams({ accountId }), json: { enabled: true } })),
+    rpcOk(square.enable.$post({ param: encodeParams({ accountId }), json: { enabled: true } })),
 
   squareDisable: (accountId: string) =>
-    rpcJson(square.disable.$post({ param: encodeParams({ accountId }) })),
+    rpcOk(square.disable.$post({ param: encodeParams({ accountId }) })),
 
   squareOverview: (accountId: string) =>
     rpcJson(square.overview.$get({ param: encodeParams({ accountId }) })),

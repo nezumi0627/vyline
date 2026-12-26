@@ -5,7 +5,7 @@
  */
 
 import type { InferRequestType, InferResponseType } from "hono/client";
-import { encodeParams, requestBlob, rpc, rpcJson } from "../http.js";
+import { encodeParams, requestBlob, rpc, rpcOk } from "../http.js";
 import type { albumsRouter } from "../../../../backend/api/line/albums.js";
 
 const albums = rpc<typeof albumsRouter>("/line")[":accountId"].albums;
@@ -17,17 +17,17 @@ type NewPhotos = InferRequestType<typeof album.photos.$post>["json"]["photos"];
 
 export const lineAlbums = {
   list: (accountId: string, query: AlbumsQuery) =>
-    rpcJson(albums.$get({ param: encodeParams({ accountId }), query })),
+    rpcOk(albums.$get({ param: encodeParams({ accountId }), query })),
   preview: (accountId: string, chatId: string) =>
-    rpcJson(albums.preview.$get({ param: encodeParams({ accountId }), query: { chatId } })),
+    rpcOk(albums.preview.$get({ param: encodeParams({ accountId }), query: { chatId } })),
   create: (accountId: string, chatId: string, title: string) =>
-    rpcJson(albums.$post({ param: encodeParams({ accountId }), json: { chatId, title } })),
+    rpcOk(albums.$post({ param: encodeParams({ accountId }), json: { chatId, title } })),
   rename: (accountId: string, albumId: string, chatId: string, title: string) =>
-    rpcJson(album.$patch({ param: encodeParams({ accountId, albumId }), json: { chatId, title } })),
+    rpcOk(album.$patch({ param: encodeParams({ accountId, albumId }), json: { chatId, title } })),
   remove: (accountId: string, albumId: string, chatId: string) =>
-    rpcJson(album.$delete({ param: encodeParams({ accountId, albumId }), query: { chatId } })),
+    rpcOk(album.$delete({ param: encodeParams({ accountId, albumId }), query: { chatId } })),
   share: (accountId: string, albumId: string, chatId: string) =>
-    rpcJson(album.share.$post({ param: encodeParams({ accountId, albumId }), json: { chatId } })),
+    rpcOk(album.share.$post({ param: encodeParams({ accountId, albumId }), json: { chatId } })),
   uploadMedia: (accountId: string, albumId: string, chatId: string, blob: Blob) =>
     requestBlob<Exclude<InferResponseType<typeof album.media.$post>, { ok: false }>>(
       "POST",
@@ -35,11 +35,11 @@ export const lineAlbums = {
       blob,
     ),
   addPhotos: (accountId: string, albumId: string, chatId: string, photos: NewPhotos) =>
-    rpcJson(
+    rpcOk(
       album.photos.$post({ param: encodeParams({ accountId, albumId }), json: { chatId, photos } }),
     ),
   deletePhotos: (accountId: string, albumId: string, chatId: string, photoIds: string[]) =>
-    rpcJson(
+    rpcOk(
       album.photos.$delete({
         param: encodeParams({ accountId, albumId }),
         json: { chatId, photoIds },
@@ -51,7 +51,7 @@ export const lineAlbums = {
     chatId: string,
     query: Omit<PhotosQuery, "chatId"> = {},
   ) =>
-    rpcJson(
+    rpcOk(
       album.photos.$get({
         param: encodeParams({ accountId, albumId }),
         query: { chatId, ...query },
