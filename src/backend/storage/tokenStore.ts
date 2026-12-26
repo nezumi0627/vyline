@@ -38,7 +38,7 @@ import {
 import { MemoryStorage, type Storage } from "@vyline-dev/protocol/stack/storage";
 import { ProtocolSqliteStorage } from "./protocolSqliteStorage.js";
 import { childLogger } from "../logger.js";
-import { protectSecret, unprotectSecret } from "./secureStore.js";
+import { deleteSecret, protectSecret, unprotectSecret } from "./secureStore.js";
 import { decryptValue, encryptValue } from "./storageKey.js";
 import { writeJsonAtomic } from "./safeFile.js";
 import { getDataDir } from "./dataDir.js";
@@ -741,12 +741,25 @@ export function credentialDeletionGenerationFor(accountId: string): number {
   return credentialDeletionGeneration.get(accountId) ?? 0;
 }
 
+/** 鍵束に入れた authToken を消す。消せなくても、ファイルの削除は続ける。 */
+async function deleteStoredSecret(accountId: string): Promise<void> {
+  const path = accountTokenFile(accountId);
+  if (!existsSync(path)) return;
+  try {
+    const entry = JSON.parse(await readFile(path, "utf8")) as Partial<TokenEntry>;
+    if (typeof entry.authTokenProtected === "string") await deleteSecret(entry.authTokenProtected);
+  } catch (err) {
+    log.warn({ accountId, err }, "failed to remove the auth token from OS secure storage");
+  }
+}
+
 export async function deleteToken(accountId: string): Promise<void> {
   credentialDeletionGeneration.set(
     accountId,
     (credentialDeletionGeneration.get(accountId) ?? 0) + 1,
   );
   await withCredentialMutation(accountId, async () => {
+    await deleteStoredSecret(accountId);
     try {
       await unlink(accountTokenFile(accountId));
     } catch {
