@@ -9,7 +9,7 @@ OS標準のコマンドではなく `vyl` で起動する場合は、[Bun + vyl�
 
 ## ダウンロードして起動する
 
-1. [Vyline-linux-x64-1.2.4.tar.gz](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-linux-x64-1.2.4.tar.gz)を保存します。
+1. [Vyline-linux-x64-1.2.4.tar.gz](https://github.com/vyline-dev/vyline/releases/download/v1.2.4/Vyline-linux-x64-1.2.4.tar.gz)を保存します。
 2. 保存したディレクトリで、次を実行します。
 
 ```bash
@@ -24,7 +24,7 @@ cd Vyline-linux-x64-1.2.4
 
 ## 配布物の整合性を確認する
 
-[SHA256SUMS.txt](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/SHA256SUMS.txt)を同じディレクトリに保存します。
+[SHA256SUMS.txt](https://github.com/vyline-dev/vyline/releases/download/v1.2.4/SHA256SUMS.txt)を同じディレクトリに保存します。
 
 ```bash
 sha256sum Vyline-linux-x64-1.2.4.tar.gz

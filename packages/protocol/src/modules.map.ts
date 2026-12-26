@@ -3,7 +3,7 @@
  *
  * LINE Desktop 更新で壊れたとき、agents が「どこを見るか」を即決するための地図。
  * 詳細手順は vyline モノレポの docs/tools/desktop-delta.md を参照
- * (https://github.com/nezumi0627/vyline/blob/main/docs/tools/desktop-delta.md )。
+ * (https://github.com/vyline-dev/vyline/blob/main/docs/tools/desktop-delta.md )。
  */
 
 export const FEATURE_IDS = [
@@ -40,7 +40,7 @@ export interface FeatureModule {
   /**
    * ソースへのポインタ。
    * 本パッケージ内のファイルはこのリポジトリ相対 (`src/...`, `stack/...`)、
-   * backend と画面は nezumi0627/vyline モノレポルート相対 (`src/backend/...`, `src/desktop/src/...`)
+   * backend と画面は vyline-dev/vyline モノレポルート相対 (`src/backend/...`, `src/desktop/src/...`)
    */
   vylineFiles: string[];
   desktop: FeatureDesktopHints;

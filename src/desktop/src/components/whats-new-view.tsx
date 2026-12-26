@@ -10,7 +10,7 @@ export function WhatsNewView({ mode }: WhatsNewViewProps) {
   const dismissUpdateNote = useStore((s) => s.dismissUpdateNote);
   const closeManualWhatsNew = useStore((s) => s.closeManualWhatsNew);
   const [detailsUrl, setDetailsUrl] = useState(
-    "https://github.com/nezumi0627/Vyline/blob/main/CHANGELOG.md",
+    "https://github.com/vyline-dev/vyline/blob/main/CHANGELOG.md",
   );
   const [detailsReady, setDetailsReady] = useState(false);
   const backButton = useRef<HTMLButtonElement>(null);

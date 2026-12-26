@@ -9,7 +9,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: ghcr.io/nezumi0627/vyline
+  IMAGE_NAME: ghcr.io/vyline-dev/vyline
 
 jobs:
   quality:

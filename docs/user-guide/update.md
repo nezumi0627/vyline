@@ -2,7 +2,7 @@
 
 最終更新: 2026-12-22
 
-**安定版: 1.2.4** — [リリース一覧と各 OS の配布物](https://github.com/nezumi0627/vyline/releases/tag/v1.2.4)
+**安定版: 1.2.4** — [リリース一覧と各 OS の配布物](https://github.com/vyline-dev/vyline/releases/tag/v1.2.4)
 
 ## ソースから実行している場合
 
@@ -54,7 +54,7 @@ bun install && bun run build
 ## Docker の場合
 
 ```bash
-export VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:v1.2.4
+export VYLINE_IMAGE=ghcr.io/vyline-dev/vyline:v1.2.4
 docker compose pull
 docker compose up -d
 ```

@@ -20,10 +20,10 @@ To download from the command line without typing the version number:
 
 ```bash
 # GitHub CLI
-gh release download --repo nezumi0627/vyline --pattern 'VylineSetup-*.exe'
+gh release download --repo vyline-dev/vyline --pattern 'VylineSetup-*.exe'
 
 # curl（GitHub API で最新リリースのダウンロード URL を解決します）
-curl -s https://api.github.com/repos/nezumi0627/vyline/releases/latest \
+curl -s https://api.github.com/repos/vyline-dev/vyline/releases/latest \
   | grep -o '"browser_download_url": *"[^"]*VylineSetup-[^"]*\.exe"' \
   | cut -d'"' -f4 | xargs curl -LO
 ```
@@ -37,7 +37,7 @@ The macOS app has an ad-hoc code signature for integrity verification, but it is
 - macOS: `shasum -a 256 -c SHA256SUMS.txt`
 - Windows PowerShell: `Get-FileHash <file> -Algorithm SHA256` の結果を `SHA256SUMS.txt` と照合
 
-Docker image: `ghcr.io/nezumi0627/vyline:latest`（バージョン指定のタグは `ghcr.io/nezumi0627/vyline:vX.Y.Z` の形式です）
+Docker image: `ghcr.io/vyline-dev/vyline:latest`（バージョン指定のタグは `ghcr.io/vyline-dev/vyline:vX.Y.Z` の形式です）
 
 ## 変更内容 / Changes
 

@@ -235,8 +235,8 @@ function sourceLink(sourcePath: string, href: string) {
   if (href.startsWith(base)) {
     return href === `${base}#start` || href === `${base}#tour` ? `${base}install/` : href;
   }
-  if (href.startsWith("https://nezumi0627.github.io/vyline/")) {
-    const suffix = href.slice("https://nezumi0627.github.io/vyline/".length);
+  if (href.startsWith("https://vyline-dev.github.io/vyline/")) {
+    const suffix = href.slice("https://vyline-dev.github.io/vyline/".length);
     return /^#(?:start|tour)/.test(suffix) ? `${base}install/` : base + suffix;
   }
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href) || href.startsWith("#")) return href;
@@ -300,7 +300,7 @@ function renderMarkdown(markdown: string, sourcePath: string) {
   html = html.replace(/(href|src)="([^"]*)"/g, (_, attribute, href) => {
     let linked = sourceLink(sourcePath, decode(href));
     if (attribute === "src" && linked.startsWith(github))
-      linked = linked.replace(github, "https://raw.githubusercontent.com/nezumi0627/vyline/main/");
+      linked = linked.replace(github, "https://raw.githubusercontent.com/vyline-dev/vyline/main/");
     return `${attribute}="${escapeHtml(linked)}"`;
   });
   html = html.replace(

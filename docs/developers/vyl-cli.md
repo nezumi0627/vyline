@@ -13,7 +13,7 @@ The goal is to make Vyline easier to try without forcing users to understand the
 Clone the repository and run `vyl` from inside the checkout:
 
 ```bash
-git clone https://github.com/nezumi0627/vyline.git
+git clone https://github.com/vyline-dev/vyline.git
 cd vyline
 bun install
 bun run vyl init

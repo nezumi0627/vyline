@@ -1,5 +1,5 @@
 export const version = "1.2.4";
-export const repository = "https://github.com/nezumi0627/vyline";
+export const repository = "https://github.com/vyline-dev/vyline";
 export const release = `${repository}/releases/tag/v${version}`;
 export const download = (name: string) => `${repository}/releases/download/v${version}/${name}`;
 

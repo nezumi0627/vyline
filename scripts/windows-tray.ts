@@ -147,7 +147,7 @@ export function startTray({ url, version, notice, open, openUrl, stop }: TrayOpt
   async function update(target: string) {
     // portable 版は置き換えられないので、配布ページを開くだけにする。
     if (!installed) {
-      openUrl(`https://github.com/nezumi0627/Vyline/releases/tag/v${target}`);
+      openUrl(`https://github.com/vyline-dev/vyline/releases/tag/v${target}`);
       return;
     }
     if (busy) return;
