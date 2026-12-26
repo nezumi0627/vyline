@@ -131,3 +131,17 @@ test("Timeline (Note) は JSON code=401 / HTTP 401 / OBS 401 でノート用チ�
   expect(f.requests[2]?.headers.get("x-line-channeltoken")).toBe("tok-2");
   expect(f.requests[3]?.headers.get("x-line-channeltoken")).toBe("tok-3");
 });
+
+test("Timeline (Note) は HTTP 200 でも code が 0 以外なら例外にする", async () => {
+  const f = makeAlbumFixture([
+    () => Response.json({ code: 403, message: "not allowed" }),
+    () => Response.json({ code: 401, message: "expired" }),
+    () => Response.json({ code: 401, message: "expired" }),
+    () => Response.json({ result: {} }),
+  ]);
+  await expect(f.timeline.createPost({ homeId: "c1", text: "t" })).rejects.toThrow("Timeline code=403: not allowed");
+  expect(f.requests).toHaveLength(1);
+  await expect(f.timeline.listPost({ homeId: "c1" })).rejects.toMatchObject({ channelTokenReissued: true });
+  expect(f.requests).toHaveLength(3);
+  expect(await f.timeline.listPost({ homeId: "c1" })).toEqual({ result: {} });
+});
