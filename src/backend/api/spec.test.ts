@@ -53,15 +53,15 @@ test("公開 API の仕様は、登録したルートと過不足が無い", () 
 
 test("アカウントの設定は、一部だけ・知らない項目・null を受け、項目を仕様に載せる", () => {
   const input: Record<string, unknown> = {
-    theme: { mode: "dark", old: 1 },
+    notifications: { sounds: false, old: 1 },
     layout: null,
     unknown: { a: [1] },
   };
   expect<unknown>(AccountSettingsPatchSchema.parse(input)).toStrictEqual({
-    theme: input.theme,
+    notifications: input.notifications,
     unknown: input.unknown,
   });
-  expect(AccountSettingsPatchSchema.safeParse({ theme: { mode: 1 } }).success).toBe(false);
+  expect(AccountSettingsPatchSchema.safeParse({ layout: { initialTab: 1 } }).success).toBe(false);
   const { privacy } = AccountSettingsPatchSchema.parse({
     privacy: { includeMessageTextInLogs: true },
   });

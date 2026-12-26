@@ -6,7 +6,8 @@ import type { Announcement } from "../../api/client.js";
 import type { MentionDraft } from "../../utils/mention.js";
 import type { ContactInfo } from "../mappers.js";
 import type { Chat, Message, Screen, SelfProfile, Settings, VyTheme } from "../store-types.js";
-import type { Chat as LineChat, Message as LineMessage } from "@vyline/types";
+import type { StickerFavorite } from "../../utils/stickerFavorites.js";
+import type { Chat as LineChat, Message as LineMessage, Preferences } from "@vyline/types";
 
 export type State = {
   screen: Screen;
@@ -143,6 +144,9 @@ export type State = {
   indexing: { active: boolean; label: string } | null;
   /** 個別チャットの「既読を無効化」設定（mid → 無効化） */
   readDisabledMids: Record<string, boolean>;
+  stickerFavorites: StickerFavorite[];
+  /** サーバーの設定を読めたか。読めるまでは、既読を自動で送らない。 */
+  preferencesReady: boolean;
   /** ブロック中のユーザー MID 一覧（送信抑止・UI 表示に使用） */
   blockedMids: string[];
   /** 誤操作防止のため操作を禁止するチャット MID 一覧 */
@@ -172,6 +176,15 @@ export type State = {
 
   setScreen: (s: Screen) => void;
   setAccountId: (id: string | null) => void;
+  /** このアカウントの、ブラウザに残した設定を開く */
+  openPreferences: (accountId: string | null) => void;
+  /** サーバーの設定を読み、残っている変更を送る。失敗しても、後で繰り返す。 */
+  connectPreferences: (accountId: string, mid: string) => Promise<void>;
+  /** ほかの端末や引き継ぎで変わった設定を読み直す */
+  refreshPreferences: () => Promise<void>;
+  /** 変えた項目をサーバーに保存する */
+  savePreferences: (changes: Preferences) => void;
+  saveChatImage: (image: string) => void;
   toggleChatReadDisabled: (id: string) => void;
   /** ブロック中一覧をサーバから再取得して反映（アカウント切替時・UI からの呼び出し） */
   syncBlockedMids: () => Promise<void>;
@@ -216,7 +229,6 @@ export type State = {
     chats: LineChat[];
     messages: LineMessage[];
     readyChatId: string | null;
-    hiddenMids: Set<string>;
     contactCache: Map<string, ContactInfo>;
   }) => void;
 
@@ -278,6 +290,7 @@ export type State = {
   /** テーマ・設定・表示状態を初期値へ戻す（ログイン状態・チャット・メッセージは保持） */
   resetSettings: () => void;
   setLocalName: (chatId: string, name: string) => void;
+  toggleStickerFavorite: (favorite: StickerFavorite) => void;
   updateSelf: (patch: Partial<SelfProfile>) => void;
 
   refreshChats: () => Promise<void>;

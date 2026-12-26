@@ -5,12 +5,7 @@
 import type { State, StoreGet, StoreSet } from "./state.js";
 import { api } from "../../api/client.js";
 import { revokeMessageObjectUrls, revokeObjectUrl } from "./messageUtils.js";
-import {
-  clearAccountRuntimeState,
-  noticeTimer,
-  resetRestoredChatPrefs,
-  sessionOpenedChats,
-} from "./runtime.js";
+import { clearAccountRuntimeState, noticeTimer, sessionOpenedChats } from "./runtime.js";
 import { PRODUCT_VERSION } from "../productVersion.js";
 
 export function createAccountSlice(
@@ -43,13 +38,6 @@ export function createAccountSlice(
       const currentAccountId = get().accountId;
       const accountChanged = id !== currentAccountId;
       if (accountChanged) {
-        resetRestoredChatPrefs(
-          currentAccountId === null
-            ? get().chats.map((c) => [c.id, { pinned: c.pinned, localName: c.localName }])
-            : [],
-        );
-      }
-      if (accountChanged) {
         clearAccountRuntimeState();
       }
       if (accountChanged) {
@@ -81,12 +69,15 @@ export function createAccountSlice(
           readWatermarks: {},
           announcements: {},
           readDisabledMids: {},
+          stickerFavorites: [],
+          preferencesReady: false,
           blockedMids: [],
           lockedChatMids: [],
         });
       } else {
         set({ accountId: id });
       }
+      get().openPreferences(id);
       if (id) void get().syncChatLocks();
       // #541 の自己鍵イベントはログイン時に発火するため、push だけでは
       // 拾えない。アカウント有効化時に現在状態を取得して反映する。
@@ -137,6 +128,7 @@ export function createAccountSlice(
         return { readDisabledMids: next };
       });
       const st = get();
+      st.savePreferences({ chats: { [id]: { readDisabled: Boolean(st.readDisabledMids[id]) } } });
       if (
         !st.readDisabledMids[id] &&
         st.settings.readReceipts &&

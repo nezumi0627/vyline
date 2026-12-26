@@ -39,13 +39,13 @@ if (process.env.VYLINE_ACCOUNT_SETTINGS_TEST_CHILD !== "1") {
       await Promise.all([
         settings.saveAccountSettings("account-a", { displayName: "Alice" }),
         settings.saveAccountSettings("account-a", {
-          layout: { ...defaults.layout, compact: true },
+          layout: { ...defaults.layout, initialTab: "chat" },
         }),
       ]);
 
       const saved = await settings.loadAccountSettings("account-a");
       expect(saved.displayName).toBe("Alice");
-      expect(saved.layout.compact).toBe(true);
+      expect(saved.layout.initialTab).toBe("chat");
     });
   });
 }

@@ -1,10 +1,13 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { closeSqlite } from "../storage/sqlite.js";
 
 const previousDataDir = process.env.VYLINE_DATA_DIR;
 
+// テストごとに VYLINE_DATA_DIR を変える。
+beforeEach(closeSqlite);
 afterAll(() => {
   if (previousDataDir === undefined) {
     // assigning undefined recreates the data-dir bug as a literal path.
@@ -22,13 +25,14 @@ describe("handoff archive", () => {
     expect(exported.filename).toMatch(/^[0-9a-f-]+\.zip$/);
     expect(exported.manifest.account.midHash).toHaveLength(16);
     await expect(importHandoff(mid, exported.archiveBase64, "overwrite")).resolves.toMatchObject({
-      imported: ["settings.json"],
+      imported: ["settings.json", "preferences.json"],
     });
     const tampered = Buffer.from(exported.archiveBase64, "base64");
     // flip a byte inside the file data region to trigger hash mismatch (last byte is EOCD)
     const pos = Math.floor(tampered.length / 3);
     tampered[pos] = (tampered[pos] ?? 0) ^ 1;
     await expect(importHandoff(mid, tampered.toString("base64"), "overwrite")).rejects.toThrow();
+    closeSqlite();
     await rm(dataDir, { recursive: true, force: true });
   });
 
@@ -40,13 +44,14 @@ describe("handoff archive", () => {
     const exported = await exportHandoff(mid, "desktop");
     expect(await inspectHandoff(mid, exported.archiveBase64)).toMatchObject({
       matchesCurrentAccount: true,
-      files: ["settings.json"],
+      files: ["settings.json", "preferences.json"],
     });
     expect(
       await inspectHandoff("uabcdef1234567890abcdef1234567890", exported.archiveBase64),
     ).toMatchObject({
       matchesCurrentAccount: false,
     });
+    closeSqlite();
     await rm(dataDir, { recursive: true, force: true });
   });
 
@@ -59,6 +64,7 @@ describe("handoff archive", () => {
     await expect(
       importHandoff("uabcdef1234567890abcdef1234567890", exported.archiveBase64, "overwrite"),
     ).rejects.toThrow("handoff account mismatch");
+    closeSqlite();
     await rm(dataDir, { recursive: true, force: true });
   });
 
@@ -67,7 +73,7 @@ describe("handoff archive", () => {
     process.env.VYLINE_DATA_DIR = dataDir;
     const { inspectHandoff } = await import("./handoffService.js");
     const archive = await new Bun.Archive(
-      { "settings.json": "A".repeat(11 * 1024 * 1024) },
+      { "settings.json": "A".repeat(21 * 1024 * 1024) },
       { format: "zip" },
     ).bytes();
 
@@ -75,6 +81,7 @@ describe("handoff archive", () => {
     await expect(
       inspectHandoff("u1234567890abcdef1234567890abcdef", Buffer.from(archive).toString("base64")),
     ).rejects.toThrow("handoff archive expands beyond safe limits");
+    closeSqlite();
     await rm(dataDir, { recursive: true, force: true });
   });
 
@@ -89,6 +96,7 @@ describe("handoff archive", () => {
     await expect(inspectHandoff("u1234567890abcdef1234567890abcdef", btoa(unsafe))).rejects.toThrow(
       "unsafe handoff path",
     );
+    closeSqlite();
     await rm(dataDir, { recursive: true, force: true });
   });
 });

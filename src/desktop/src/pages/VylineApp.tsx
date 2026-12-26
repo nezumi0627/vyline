@@ -93,6 +93,8 @@ export function VylineApp() {
       const result = await api.settings.account(resolvedMid);
       if (!result.ok) throw new Error("setup status unavailable");
       if (cancelled) return;
+      await useStore.getState().connectPreferences(setupAccountId, resolvedMid);
+      if (cancelled) return;
       setSetupDone(Boolean(result.settings.setup.completed));
       setSetupNeeded(!result.settings.setup.completed);
       setSetupChecked(setupAccountId);

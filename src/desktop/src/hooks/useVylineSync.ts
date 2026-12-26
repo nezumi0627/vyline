@@ -10,8 +10,6 @@ import { useAuthStore } from "../stores/authStore.js";
 
 import { useLineData } from "../hooks/useLineData.js";
 
-import { useHiddenChats } from "../hooks/useHiddenChats.js";
-
 import { createMarkReadRetry } from "./markReadRetry.js";
 
 import { useStore } from "../lib/store.js";
@@ -52,8 +50,6 @@ export function useVylineSync(enabled = true) {
   const showUpdateNote = useStore((s) => s.showUpdateNote);
 
   const line = useLineData({ accountId: enabled ? accountId : null });
-
-  const { hiddenSet } = useHiddenChats(enabled ? accountId : null);
 
   const syncingChat = useRef(false);
   const lastHydrateAt = useRef(0);
@@ -147,9 +143,12 @@ export function useVylineSync(enabled = true) {
     };
 
     document.addEventListener("visibilitychange", onVisibility);
+    const onOnline = () => void useStore.getState().refreshPreferences();
+    window.addEventListener("online", onOnline);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("online", onOnline);
 
       eventsPush.close();
 
@@ -314,7 +313,6 @@ export function useVylineSync(enabled = true) {
         chats: line.chats,
         messages: line.messages,
         readyChatId: line.readyChatId,
-        hiddenMids: hiddenSet,
         contactCache: line.contactCache,
       });
     };
@@ -351,8 +349,6 @@ export function useVylineSync(enabled = true) {
     storeChatId,
 
     line.contactCache,
-
-    hiddenSet,
 
     hydrateLineData,
   ]);

@@ -1,10 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { useStore } from "./store.js";
 import { applyReadWatermarkLocal } from "./store/readWatermarks.js";
 import type { Message } from "./store-types.js";
 
 const originalFetch = globalThis.fetch;
 
+beforeEach(() => useStore.setState({ preferencesReady: true }));
 afterEach(() => {
   globalThis.fetch = originalFetch;
   useStore.setState({

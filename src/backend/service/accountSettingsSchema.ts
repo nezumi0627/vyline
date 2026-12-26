@@ -2,20 +2,15 @@
  * service/accountSettingsSchema.ts — アカウントごとの設定の形
  *
  * 型 (`AccountSettings`) も仕様もここから出す。画面は型だけを使う。
+ * 画面で変える設定 (既読を送るか、テーマなど) は preferencesSchema.ts にある。
  */
 import { object, optional, z } from "../schema.js";
 
 const sections = {
   setup: { completed: z.boolean(), step: z.number(), completedAt: optional(z.string()) },
-  theme: { preset: z.string(), mode: z.enum(["system", "light", "dark"]) },
   notifications: { enabled: z.boolean(), sounds: z.boolean() },
-  storage: {
-    mediaPath: optional(z.string()),
-    cachePath: optional(z.string()),
-    autoDownload: z.boolean(),
-  },
+  storage: { mediaPath: optional(z.string()), cachePath: optional(z.string()) },
   privacy: {
-    showReadReceipts: z.boolean(),
     includeMessageTextInLogs: z
       .boolean()
       .openapi({ description: "`true` を送っても `false` で保存する" })
@@ -28,8 +23,8 @@ const sections = {
     allowAutoShare: z.boolean(),
   },
   handoff: { lastImportedAt: optional(z.string()), lastExportedAt: optional(z.string()) },
-  performance: { reducedMotion: z.boolean(), maxCachedMessages: z.number() },
-  layout: { initialTab: z.enum(["home", "chat", "settings"]), compact: z.boolean() },
+  performance: { maxCachedMessages: z.number() },
+  layout: { initialTab: z.enum(["home", "chat", "settings"]) },
   auth: { tokenRefreshLeadSeconds: z.number() },
 };
 const top = {
@@ -44,7 +39,6 @@ const top = {
 export const AccountSettingsSchema = object({
   ...top,
   setup: object(sections.setup),
-  theme: object(sections.theme),
   notifications: object(sections.notifications),
   storage: object(sections.storage),
   privacy: object(sections.privacy),
@@ -66,7 +60,6 @@ const patch = (item: typeof optional) =>
   object({
     ...partial(top, item).shape,
     setup: item(partial(sections.setup, item)),
-    theme: item(partial(sections.theme, item)),
     notifications: item(partial(sections.notifications, item)),
     storage: item(partial(sections.storage, item)),
     privacy: item(partial(sections.privacy, item)),

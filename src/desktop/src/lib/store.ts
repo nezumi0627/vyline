@@ -8,7 +8,7 @@
  * - readWatermarks.ts 既読ウォーターマーク計算と遅延着信の未読解決
  * - messageUtils.ts メッセージ整形・プレビュー等の純粋ヘルパー
  * - display.ts      表示・ソートの純粋ユーティリティ
- * - <slice>.ts      actions (account/chatActivation/prefs/hydrate/send/
+ * - <slice>.ts      actions (account/chatActivation/preferences/prefs/hydrate/send/
  *                   readReceipts/refresh/incoming/polling)
  *
  * UPDATE_NOTES は scripts/bump-version.ts / check-version-consistency.ts が
@@ -26,6 +26,7 @@ import { createInitialState } from "./store/initialState.js";
 import { createAccountSlice } from "./store/account.js";
 import { createE2EESelfKeySlice } from "./store/e2eeSelfKey.js";
 import { createChatActivationSlice } from "./store/chatActivation.js";
+import { createPreferencesSlice } from "./store/preferences.js";
 import { createPrefsSlice } from "./store/prefs.js";
 import { createHydrateSlice } from "./store/hydrate.js";
 import { createSendSlice } from "./store/send.js";
@@ -58,6 +59,7 @@ export const useStore = create<State>()(
       ...createAccountSlice(set, get),
       ...createE2EESelfKeySlice(set, get),
       ...createChatActivationSlice(set, get),
+      ...createPreferencesSlice(set, get),
       ...createPrefsSlice(set, get),
       ...createHydrateSlice(set, get),
       ...createSendSlice(set, get),
@@ -71,6 +73,7 @@ export const useStore = create<State>()(
       storage: indexedDbPersistStorage,
       skipHydration: true,
       partialize: (s) => ({
+        serverPreferences: true, // lib/preferences.ts が、前の版の中身と見分ける
         showManualWhatsNew: s.showManualWhatsNew,
         theme: s.theme,
         settings: s.settings,
@@ -187,6 +190,8 @@ if (typeof window !== "undefined") {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     const st = useStore.getState();
     const id = st.activeChatId;
+    // ほかの端末で既読を切ったかもしれない。読み直すまで送らず、読めたら送る。
+    void st.refreshPreferences();
     // readReceipts / readDisabledMids のゲートは markChatRead 内部にある。
     // ここで除外すると、非表示中に積み上がった未読が復帰後もローカルで消えない。
     if (id && sessionOpenedChats.has(id)) {

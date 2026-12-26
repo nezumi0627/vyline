@@ -11,7 +11,7 @@
  * 挙動は分割前と同一。
  */
 
-import type { AccountSettings } from "@vyline/types";
+import type { AccountSettings, Preferences } from "@vyline/types";
 
 import type { accountSettingsRouter } from "../../../backend/api/accountSettings.js";
 import type { agentIRouter } from "../../../backend/api/agentI.js";
@@ -215,6 +215,25 @@ export const api = {
       rpcJson(
         accountSettings[":mid"].setup.$patch({ param: midParam(mid), json: { step, settings } }),
       ),
+    preferences: (mid: string) =>
+      rpcJson(accountSettings[":mid"].preferences.$get({ param: midParam(mid) })),
+    importPreferences: (mid: string, preferences: Preferences) =>
+      rpcJson(
+        accountSettings[":mid"].preferences.import.$post({
+          param: midParam(mid),
+          json: { preferences },
+        }),
+      ),
+    // 送り直しても通らない応答 (400 など) を見分けるので、応答をそのまま返す
+    savePreferences: (mid: string, json: Preferences) =>
+      accountSettings[":mid"].preferences.$patch({ param: midParam(mid), json }),
+    chatImage: (mid: string) =>
+      rpcJson(accountSettings[":mid"]["chat-image"].$get({ param: midParam(mid) })),
+    saveChatImage: (mid: string, image: string, onlyMissing = false) =>
+      accountSettings[":mid"]["chat-image"].$put({
+        param: midParam(mid),
+        json: { image, onlyMissing },
+      }),
   },
   handoff: {
     inspect: (mid: string, archiveBase64: string) =>

@@ -21,6 +21,10 @@ export const MAX_JSON_BODY_BYTES = Number(
   process.env.VYLINE_MAX_JSON_BODY_BYTES ?? 10 * 1024 * 1024,
 );
 
+/** 設定の背景画像 (data URL) と、それを含む引き継ぎ ZIP (base64)。 */
+const MAX_CHAT_IMAGE_BODY_BYTES = 15_000_000;
+const MAX_HANDOFF_BODY_BYTES = 23_000_000;
+
 /** Android バックアップの非分割アップロード上限 (数百MBの正規用途のため 2GB 既定)。 */
 export const MAX_ANDROID_BACKUP_UPLOAD_BYTES = Number(
   process.env.VYLINE_ANDROID_BACKUP_MAX_BYTES ?? 2 * 1024 * 1024 * 1024,
@@ -60,6 +64,8 @@ export function requestBodyLimitForPath(path: string, method: string): number | 
   if (/^\/line\/[^/]+\/restore\/android-backup\/chunked\/[^/]+\/chunks\/\d+$/.test(local)) {
     return MAX_ANDROID_BACKUP_CHUNK_BYTES;
   }
+  if (/^\/settings\/accounts\/[^/]+\/chat-image$/.test(local)) return MAX_CHAT_IMAGE_BODY_BYTES;
+  if (/^\/handoff\/[^/]+\/(?:inspect|import)$/.test(local)) return MAX_HANDOFF_BODY_BYTES;
   if (local === "/plugins/install") return MAX_PLUGIN_ZIP_BYTES;
   if (
     /^\/line\/[^/]+\/(?:profile\/(?:image|background)|chats\/[^/]+\/picture|albums\/[^/]+\/media|notes\/media\/(?:image|video)|notes\/comment-image)$/.test(

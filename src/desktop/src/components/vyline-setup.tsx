@@ -3,10 +3,12 @@ import { getIntlLocale } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import type { AccountSettings } from "@vyline/types";
 import { api } from "../api/client.js";
+import { useStore } from "../lib/store.js";
+import { fileToBase64 } from "../utils/base64.js";
 import { Button, SettingsRow, Toggle } from "./vy-ui.js";
 
 const TOTAL_STEPS = 5;
-const MAX_HANDOFF_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_HANDOFF_FILE_BYTES = 16 * 1024 * 1024;
 type Backup = Extract<
   Awaited<ReturnType<typeof api.line.backupList>>,
   { ok: true }
@@ -23,6 +25,8 @@ export function VylineSetup({
   profileName: string;
   onComplete: () => void;
 }) {
+  const preferences = useStore((s) => s.settings);
+  const updateSetting = useStore((s) => s.updateSetting);
   const [step, setStep] = useState(0);
   const [settings, setSettings] = useState<AccountSettings | null>(null);
   const [backups, setBackups] = useState<Backup[]>([]);
@@ -95,11 +99,9 @@ export function VylineSetup({
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
-      if (file.size > MAX_HANDOFF_FILE_BYTES) return setError("引継ぎZIPは5MB以下にしてください");
+      if (file.size > MAX_HANDOFF_FILE_BYTES) return setError("引継ぎZIPは16MB以下にしてください");
       try {
-        const archiveBase64 = btoa(
-          String.fromCharCode(...new Uint8Array(await file.arrayBuffer())),
-        );
+        const archiveBase64 = await fileToBase64(file);
         const preview = await api.handoff.inspect(mid, archiveBase64);
         if (!preview.ok) throw new Error(preview.error);
         if (!preview.matchesCurrentAccount)
@@ -112,6 +114,7 @@ export function VylineSetup({
           return;
         const result = await api.handoff.import(mid, archiveBase64, "merge");
         if (!result.ok) throw new Error("引継ぎZIPを適用できませんでした");
+        await useStore.getState().refreshPreferences();
         await load();
         setMessage("引継ぎ設定を統合しました");
       } catch (cause) {
@@ -213,34 +216,22 @@ export function VylineSetup({
                 <SettingsRow title={uiText("メディアを自動ダウンロード")}>
                   <Toggle
                     label={uiText("メディアを自動ダウンロード")}
-                    checked={settings.storage.autoDownload}
-                    onChange={(value) =>
-                      setSettings({
-                        ...settings,
-                        storage: { ...settings.storage, autoDownload: value },
-                      })
-                    }
+                    checked={preferences.mediaAutoSave}
+                    onChange={(value) => updateSetting("mediaAutoSave", value)}
                   />
                 </SettingsRow>
                 <SettingsRow title={uiText("動きを減らす")}>
                   <Toggle
                     label={uiText("動きを減らす")}
-                    checked={settings.performance.reducedMotion}
-                    onChange={(value) =>
-                      setSettings({
-                        ...settings,
-                        performance: { ...settings.performance, reducedMotion: value },
-                      })
-                    }
+                    checked={preferences.animationMode === "none"}
+                    onChange={(value) => updateSetting("animationMode", value ? "none" : "vyline")}
                   />
                 </SettingsRow>
                 <SettingsRow title={uiText("コンパクト表示")}>
                   <Toggle
                     label={uiText("コンパクト表示")}
-                    checked={settings.layout.compact}
-                    onChange={(value) =>
-                      setSettings({ ...settings, layout: { ...settings.layout, compact: value } })
-                    }
+                    checked={preferences.compactDensity}
+                    onChange={(value) => updateSetting("compactDensity", value)}
                   />
                 </SettingsRow>
               </div>
@@ -277,13 +268,8 @@ export function VylineSetup({
                 <SettingsRow title={uiText("既読を送る")}>
                   <Toggle
                     label={uiText("既読を送る")}
-                    checked={settings.privacy.showReadReceipts}
-                    onChange={(value) =>
-                      setSettings({
-                        ...settings,
-                        privacy: { ...settings.privacy, showReadReceipts: value },
-                      })
-                    }
+                    checked={preferences.readReceipts}
+                    onChange={(value) => updateSetting("readReceipts", value)}
                   />
                 </SettingsRow>
                 <SettingsRow title={uiText("サニタイズ済み診断ログを収集")}>

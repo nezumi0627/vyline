@@ -3,6 +3,7 @@
  * アカウント単位の永続 state ではなく、セッション内の揮発状態を置く。
  */
 
+import type { ChatPreferences } from "@vyline/types";
 import type { Message } from "../store-types.js";
 
 /** 一覧の最後の時刻が履歴の最新よりこれ以上新しければ、履歴に出てこないメッセージがあるとみなす。 */
@@ -71,25 +72,8 @@ export const deferredPeerMessagesByChat = new Map<
 
 /** 最近既読にした chat の時刻（サーバ反映前の未読上書き抑止） */
 export const recentlyReadAt = new Map<string, number>();
-/**
- * 読み直し直後は accountId が null から始まり、setAccountId で一覧が空になる。
- * そのとき端末内に保存していたピン留め・ローカル名を退避し、一覧の再取得時に戻す。
- */
-let restoredChatPrefs = new Map<string, { pinned?: boolean; localName?: string }>();
-
-/** setAccountId で復元済み設定を作り直す。モジュール外から let を再代入できないため setter を供給。 */
-export function resetRestoredChatPrefs(
-  entries: Iterable<readonly [string, { pinned?: boolean; localName?: string }]>,
-): void {
-  restoredChatPrefs = new Map(entries);
-}
-
-export function getRestoredChatPrefs(): ReadonlyMap<
-  string,
-  { pinned?: boolean; localName?: string }
-> {
-  return restoredChatPrefs;
-}
+/** 開いているアカウントの、トークごとの設定。まだ一覧に無いトークの分も持つ。 */
+export const chatPreferences: { current: Record<string, ChatPreferences> } = { current: {} };
 export const RECENTLY_READ_WINDOW_MS = 60_000;
 
 export const accountChatKey = (accountId: string, chatId: string) => `${accountId}:${chatId}`;

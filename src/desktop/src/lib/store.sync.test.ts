@@ -66,7 +66,6 @@ test("hydrating an exited selection keeps available chats but opens none", () =>
     profile: null,
     messages: [],
     readyChatId: null,
-    hiddenMids: new Set(),
     contactCache: new Map(),
     chats: [
       {
@@ -104,7 +103,6 @@ test("a fresh startup hydrates the chat list without opening the first chat", ()
     profile: null,
     messages: [],
     readyChatId: null,
-    hiddenMids: new Set(),
     contactCache: new Map(),
     chats: [
       {
@@ -163,7 +161,6 @@ test("hydrating Keep Memo drops other users' messages already in the store", () 
     profile: null,
     messages: [],
     readyChatId: null,
-    hiddenMids: new Set(),
     contactCache: new Map(),
     chats: [{ mid: selfMid, name: "Keep", kind: "direct", hasMessages: true, lastMessageTime: 3 }],
   });
@@ -191,7 +188,6 @@ test("hydrating Keep Memo accepts only messages sent from self to self", () => {
       message("missing-to", selfMid, undefined),
     ],
     readyChatId: selfMid,
-    hiddenMids: new Set(),
     contactCache: new Map(),
     chats: [
       {

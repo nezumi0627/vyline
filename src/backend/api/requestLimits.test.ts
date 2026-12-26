@@ -84,6 +84,14 @@ describe("requestBodyLimitForPath (S-02)", () => {
     expect(requestBodyLimitForPath("/v1/messages", "POST")).toBe(MAX_JSON_BODY_BYTES);
   });
 
+  test("画面の設定の背景画像と、それが入る引き継ぎ ZIP は、大きい本文を受ける", () => {
+    expect(requestBodyLimitForPath("/api/settings/accounts/u1/chat-image", "PUT")).toBe(15_000_000);
+    expect(requestBodyLimitForPath("/api/handoff/u1/import", "POST")).toBe(23_000_000);
+    expect(requestBodyLimitForPath("/api/settings/accounts/u1/preferences", "PATCH")).toBe(
+      MAX_JSON_BODY_BYTES,
+    );
+  });
+
   test("keeps the existing send-media limits", () => {
     expect(requestBodyLimitForPath("/api/line/a/send-media", "POST")).toBe(15_000_000 + 1_000_000);
     expect(requestBodyLimitForPath("/api/line/a/send-media-batch", "POST")).toBe(

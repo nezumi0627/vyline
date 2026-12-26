@@ -16,7 +16,7 @@ import {
 } from "../mappers.js";
 import type { Message, MessageState } from "../store-types.js";
 import { mergePreservingComboStickerPreview } from "./messageUtils.js";
-import { withRestoredPrefs } from "./readWatermarks.js";
+import { withChatPreferences } from "./preferences.js";
 import {
   RECENTLY_READ_WINDOW_MS,
   accountChatKey,
@@ -93,7 +93,7 @@ export function createRefreshSlice(
                           : prev.lastMessagePreview,
                       lastMessageTime: c.lastMessageTime ?? prev.lastMessageTime,
                     }
-                  : withRestoredPrefs(base);
+                  : withChatPreferences(base);
               });
             const activeChatId =
               st.activeChatId && chats.some((chat) => chat.id === st.activeChatId)

@@ -46,7 +46,7 @@ export function createReadReceiptsSlice(
     markChatRead: async (id, target) => {
       const force = typeof target === "object" && target?.force === true;
       const requestedMessageId = typeof target === "string" ? target : undefined;
-      const { accountId, messages, settings, readDisabledMids, demoMode } = get();
+      const { accountId, messages, settings, readDisabledMids, demoMode, preferencesReady } = get();
       const latest = findLatestReceivedMessage(messages, id);
       const last =
         (requestedMessageId
@@ -108,6 +108,8 @@ export function createReadReceiptsSlice(
         };
       });
       if (demoMode) return true;
+      // 設定を読めるまでは、既読を送ってよいか分からない。読めたら preferences.ts が送り直す。
+      if (accountId && !force && !preferencesReady) return false;
       if (!accountId || (!force && (!settings.readReceipts || readDisabledMids[id]))) return true;
       const lastId = boxIsAhead ? boxMessageId : last?.id;
       // 同じ最終メッセージへの既読は再送しない。ID が無い場合のみ一覧時刻へフォールバックする。

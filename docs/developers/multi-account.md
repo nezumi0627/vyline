@@ -8,8 +8,8 @@ Vyline はログインセッションの `accountId` と、設定・引継ぎ・
 
 | データ | パス | 分離 |
 | --- | --- | --- |
-| アカウント設定 | `data/accounts/<safe-mid>/settings.json` | ✅ MID ごと。スキーマ version を持ち、原子的に書き込む |
-| Setup 進捗 | `settings.json` 内の `setup` | ✅ MID ごと。途中再開・完了済み判定に使用 |
+| アカウント設定 | SQLite `account_settings`（`data/vyline.sqlite`） | ✅ MID ごと。1 項目を 1 行で保存する。旧 `data/accounts/<safe-mid>/settings.json` は初回移行元のみ |
+| Setup 進捗 | アカウント設定の `setup` | ✅ MID ごと。途中再開・完了済み判定に使用 |
 | 引継ぎ記録 | `data/accounts/<safe-mid>/handoff.json` | ✅ MID ごと。認証情報は含めない |
 | 診断ログ | `data/logs/diagnostics-<safe-mid>.jsonl` | ✅ MID ごと。保存前にマスキング |
 | Primary セッション / auth token | `data/accounts/<accountId>/credentials.json` | ✅ accountId ごと。Windows は DPAPI(CurrentUser) で暗号化して保存 |
@@ -36,7 +36,9 @@ Vyline はログインセッションの `accountId` と、設定・引継ぎ・
 4. 設定画面からはいつでも再実行・変更できる
 5. アカウント切替時はチャット、既読、下書きなどの一時 UI 状態をクリアし、前アカウントの表示を残さない
 
-設定 JSON は一時ファイルへの書き込み後に rename するため、途中終了しても完成済みファイルを壊しません。読み込み時は schema version に応じて既定値と統合します。
+設定は変えた項目だけを保存するため、2 台で同時に変えても、別の項目は両方残ります。同じ項目は、後からサーバーに届いたほうが残ります。読み込み時、値が無い項目と形の合わない項目は既定値になります。
+
+ブラウザは設定の写しを持ち、サーバーにつながらない間の変更は、つながったときに送ります。サーバーの設定を読めるまで、既読は自動で送りません。サイドバーの幅や文字の大きさなど、端末ごとの設定はブラウザだけに保存します。どの項目をサーバーに置くかは `src/backend/service/preferencesSchema.ts` にあります。
 
 ## 移行方針
 

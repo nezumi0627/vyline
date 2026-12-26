@@ -1,7 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
 import {
   HANDOFF_FORMAT,
   HANDOFF_VERSION,
@@ -9,17 +7,25 @@ import {
   type Platform,
 } from "@vyline/types";
 import { accountFile, accountDir } from "../storage/accountDirs.js";
-import { safePathComponent, writeJsonAtomic } from "../storage/safeFile.js";
+import { deleteAccountItems, readAccountItems } from "../storage/accountSettingsStore.js";
+import { sqlite } from "../storage/sqlite.js";
 import { zipEntries } from "../storage/zip.js";
-import { loadAccountSettings, withAccountSettingsWrite } from "./accountSettingsService.js";
+import { importAccountSettings, loadAccountSettings } from "./accountSettingsService.js";
+import { ChatImage, StoredPreferencesSchema } from "./preferencesSchema.js";
+import {
+  loadChatImage,
+  loadPreferences,
+  preferenceItems,
+  readRefusals,
+  saveChatImage,
+  savePreferences,
+} from "./preferencesService.js";
 import { anonymousId } from "./redaction.js";
-import { getDataDir } from "../storage/dataDir.js";
 
-const MAX_ARCHIVE_BYTES = 5 * 1024 * 1024;
-const MAX_EXTRACTED_BYTES = 5 * 1024 * 1024;
+// 背景画像 (data URL、14 MB まで) が入る大きさ。
+const MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
+const MAX_EXTRACTED_BYTES = 20 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES = 16;
-// Resolve per call: tests re-point VYLINE_DATA_DIR after module evaluation.
-const dataDir = () => getDataDir();
 
 function sha256(data: Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
@@ -92,8 +98,13 @@ export async function exportHandoff(
   mid: string,
   sourcePlatform: unknown = "desktop",
 ): Promise<{ filename: string; archiveBase64: string; manifest: HandoffManifest }> {
-  const settings = Buffer.from(JSON.stringify(await loadAccountSettings(mid), null, 2));
-  const files = [{ path: "settings.json", data: settings }];
+  const { image } = loadChatImage(mid);
+  // 前の版は settings.json だけを読み、ほかのファイルは無視する。
+  const files = Object.entries({
+    "settings.json": await loadAccountSettings(mid),
+    "preferences.json": loadPreferences(mid),
+    ...(image ? { "chat-image.json": image } : {}),
+  }).map(([path, value]) => ({ path, data: Buffer.from(JSON.stringify(value, null, 2)) }));
   const manifest: HandoffManifest = {
     format: HANDOFF_FORMAT,
     version: HANDOFF_VERSION,
@@ -133,30 +144,37 @@ export async function importHandoff(
   if (manifest.account.midHash !== anonymousId(mid)) throw new Error("handoff account mismatch");
   const settingsFile = entries.get("settings.json");
   if (!settingsFile) throw new Error("settings.json is required");
-  const incoming = (await settingsFile.json()) as Record<string, unknown>;
-  return withAccountSettingsWrite(mid, async () => {
-    const current = await loadAccountSettings(mid);
-    const next = mode === "merge" ? { ...current, ...incoming } : incoming;
-    const dir = accountDir(mid);
-    await mkdir(dir, { recursive: true });
-    const backup = join(
-      dataDir(),
-      "accounts",
-      `${safePathComponent(mid)}.handoff-backup-${Date.now()}`,
-    );
-    const currentPath = accountFile(mid, "settings.json");
-    if (existsSync(currentPath)) await rename(currentPath, backup);
-    try {
-      await writeJsonAtomic(currentPath, next);
-    } catch (error) {
-      if (existsSync(backup)) await rename(backup, currentPath).catch(() => undefined);
-      throw error;
-    }
-    await rm(backup, { force: true }).catch(() => undefined);
-    await writeFile(
-      accountFile(mid, "handoff.json"),
-      JSON.stringify({ handoffId: manifest.handoffId, importedAt: new Date().toISOString() }),
-    );
-    return { manifest, imported: ["settings.json"] };
-  });
+  const settings: unknown = await settingsFile.json();
+  const stored = async (path: string) =>
+    manifest.files.some((file) => file.path === path) ? entries.get(path)?.json() : undefined;
+  const preferences: unknown = await stored("preferences.json");
+  const image = ChatImage.safeParse(await stored("chat-image.json"));
+  sqlite
+    .transaction(() => {
+      importAccountSettings(mid, settings, mode === "merge");
+      // 前の版の ZIP には画面の設定が無い。今の設定を残す。
+      if (preferences === undefined) return;
+      const next = StoredPreferencesSchema.parse(preferences);
+      // 既読を送らない設定は、ZIP の値で送るほうに戻さない。
+      const refusals = readRefusals(loadPreferences(mid));
+      if (mode === "overwrite") {
+        const items = preferenceItems(next);
+        deleteAccountItems(
+          mid,
+          Object.keys(readAccountItems(mid, "")).filter(
+            (key) => !key.startsWith("account:") && !(key in items),
+          ),
+        );
+      }
+      savePreferences(mid, next);
+      savePreferences(mid, refusals);
+      if (image.success) saveChatImage(mid, image.data);
+    })
+    .immediate();
+  await mkdir(accountDir(mid), { recursive: true });
+  await writeFile(
+    accountFile(mid, "handoff.json"),
+    JSON.stringify({ handoffId: manifest.handoffId, importedAt: new Date().toISOString() }),
+  );
+  return { manifest, imported: manifest.files.map((file) => file.path) };
 }

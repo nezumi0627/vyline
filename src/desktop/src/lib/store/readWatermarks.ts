@@ -3,7 +3,7 @@
  */
 
 import type { Chat, Message } from "../store-types.js";
-import { deferredPeerMessagesByChat, getRestoredChatPrefs } from "./runtime.js";
+import { deferredPeerMessagesByChat } from "./runtime.js";
 import { indexReadIntervalsV4, readersAtMessageV4 } from "@vyline/types";
 
 export function isMessageIdAtOrAfter(candidate: string, target: string): boolean {
@@ -104,18 +104,6 @@ export function advanceChatMessageIdWatermark(
   }
   const latest = fromPeers.reduce((a, b) => (a.createdAt >= b.createdAt ? a : b));
   return latest.createdAt > (currentTime ?? 0) ? latest.id : currentId;
-}
-
-export function withRestoredPrefs<T extends { id: string; pinned?: boolean; localName?: string }>(
-  chat: T,
-): T {
-  const prefs = getRestoredChatPrefs().get(chat.id);
-  if (!prefs) return chat;
-  return {
-    ...chat,
-    pinned: prefs.pinned ?? chat.pinned,
-    localName: prefs.localName ?? chat.localName,
-  };
 }
 
 /**
