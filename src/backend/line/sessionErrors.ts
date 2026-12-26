@@ -67,6 +67,12 @@ export function extractLineErrorDetails(err: unknown): LineErrorDetails {
   return { code, reason, message };
 }
 
+/** LINE が利用者向けに返した文 (alertMessage)。無ければ null。 */
+export function extractLineAlertMessage(err: unknown): string | null {
+  const alertMessage = asRecord(asRecord(err)?.data)?.alertMessage;
+  return (typeof alertMessage === "string" && alertMessage.trim()) || null;
+}
+
 export function classifyLineSessionError(err: unknown): LineSessionErrorKind | null {
   const { code, reason, message } = extractLineErrorDetails(err);
   const upperCode = code.toUpperCase();
