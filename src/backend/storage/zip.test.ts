@@ -40,6 +40,18 @@ test("stops when an entry is larger or smaller than the directory says", async (
   }
 });
 
+test("stops when the content does not match its CRC", async () => {
+  for (const content of ["small", LARGE]) {
+    const zip = await new Bun.Archive(
+      { "a.txt": content },
+      { format: "zip", compress: "store" },
+    ).bytes();
+    const at = Buffer.from(zip.buffer, zip.byteOffset).indexOf(content);
+    zip[at + content.length - 1]! ^= 1;
+    await expect(readAll(zip)).rejects.toThrow("invalid zip archive");
+  }
+});
+
 test("rejects archives that are cut off", async () => {
   const zip = await new Bun.Archive(FILES, { format: "zip" }).bytes();
   for (const length of [0, 21, zip.length >> 1, zip.length - 1]) {

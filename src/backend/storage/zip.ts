@@ -1,4 +1,4 @@
-import { inflateRawSync } from "node:zlib";
+import { crc32, inflateRawSync } from "node:zlib";
 
 /**
  * ZIP の目次と、1 件ずつの展開。
@@ -7,6 +7,7 @@ import { inflateRawSync } from "node:zlib";
 interface ZipEntry {
   /** 検査用の、ZIP に書かれたままの名前 (`../` や `\` を含みうる)。 */
   name: string;
+  crc: number;
   size: number;
   compressedSize: number;
   method: number;
@@ -79,6 +80,7 @@ export async function* zipEntries(zip: Blob): AsyncGenerator<ZipEntry> {
       name: new TextDecoder().decode(
         new DataView(entry.buffer, entry.byteOffset + 46, nameEnd - 46),
       ),
+      crc: entry.getUint32(16, true),
       size: size!,
       compressedSize: compressedSize!,
       method: entry.getUint16(10, true),
@@ -111,10 +113,10 @@ function zip64Values(entry: DataView, extraStart: number, extraEnd: number): num
   return values;
 }
 
-/** 1 件ずつ流しながら展開する関数を返す。目次に書かれた大きさと違うものはエラーにする。 */
+/** 1 件ずつ流しながら展開する関数を返す。目次に書かれた大きさや CRC と違うものはエラーにする。 */
 export function zipEntryReader(zip: Blob): (entry: ZipEntry) => AsyncGenerator<Uint8Array> {
   const read = windowReader(zip);
-  return async function* ({ offset, method, encrypted, size, compressedSize }) {
+  return async function* ({ offset, method, encrypted, crc, size, compressedSize }) {
     const header = await read(offset, 30);
     if (header.getUint32(0, true) !== 0x04034b50) throw invalid();
     if (encrypted || (method !== 0 && method !== 8)) throw invalid();
@@ -122,6 +124,7 @@ export function zipEntryReader(zip: Blob): (entry: ZipEntry) => AsyncGenerator<U
     const end = start + compressedSize;
     if (end > zip.size) throw invalid();
     let bytes = 0;
+    let sum = 0;
     try {
       if (size <= WINDOW_BYTES && compressedSize <= WINDOW_BYTES) {
         // 小さなファイルは、流すための準備のほうが長くかかる。
@@ -129,6 +132,7 @@ export function zipEntryReader(zip: Blob): (entry: ZipEntry) => AsyncGenerator<U
         const raw = new Uint8Array(buffer, byteOffset, compressedSize);
         const data = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: size || 1 });
         bytes = data.length;
+        sum = crc32(data);
         if (bytes === size) yield data;
       } else {
         const raw = zip.slice(start, end).stream();
@@ -136,12 +140,13 @@ export function zipEntryReader(zip: Blob): (entry: ZipEntry) => AsyncGenerator<U
         for await (const chunk of method === 0 ? raw : raw.pipeThrough(inflate)) {
           bytes += chunk.byteLength;
           if (bytes > size) break;
+          sum = crc32(chunk, sum);
           yield chunk;
         }
       }
     } catch (cause) {
       throw invalid(cause);
     }
-    if (bytes !== size) throw invalid();
+    if (bytes !== size || sum !== crc) throw invalid();
   };
 }
