@@ -108,7 +108,10 @@ test("途中で失敗したら何も残さず、次にやり直せる", () => {
 test("後の日時の SQL が先に当たっていても、まだの SQL を飛ばさない", () => {
   const db = new Database(":memory:");
   migrateSchema(db);
-  db.run("UPDATE __drizzle_migrations SET created_at = created_at + 1e9");
+  // 0000_init だけが、まだ当たっていない状態にする。
+  db.run("UPDATE __drizzle_migrations SET created_at = 9e12 WHERE created_at = ?", [
+    journal.entries[0]!.when,
+  ]);
   db.run("DROP TABLE talk_event_outbox_v1");
   migrateSchema(db);
   expect(tables(db)).toContain("talk_event_outbox_v1");
