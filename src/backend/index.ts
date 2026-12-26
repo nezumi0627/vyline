@@ -9,16 +9,12 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { logger } from "./logger.js";
-import { authRouter } from "./api/auth.js";
-import { lineRouter } from "./api/lineMediaCompat.js";
-import { agentIRouter } from "./api/agentI.js";
-import { debugRouter } from "./api/debug.js";
-import { cdnRouter } from "./api/cdn.js";
 import { publicRouter } from "./api/public.js";
+import { bffRouter, statusRouter } from "./api/routes.js";
 import { mcpRouter } from "./api/mcp.js";
 import {
   assertContainerAccessConfigured,
@@ -26,13 +22,12 @@ import {
   IS_PROXY_JWT_REQUIRED,
   requireCfAccess,
 } from "./api/cfAccess.js";
-import { lineOpenApiSpec } from "./api/openapi.line.js";
+import { bffSpec, publicSpecYaml } from "./api/spec.js";
 import { getClient, restoreAllSessions } from "./line/clientManager.js";
 import { initVylineProfile } from "./vyline/profileBridge.js";
 import type { CallWsData } from "./call/callManager.js";
 import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
-import { subdeviceRouter } from "./api/subdevices.js";
 import {
   authorizeSubdeviceRoute,
   isLanAccessEnabled,
@@ -41,13 +36,8 @@ import {
 import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { LAN_ACCESS, subdeviceBearer, subdeviceInstallationId } from "./api/lanSubdeviceAuth.js";
-import { accountSettingsRouter } from "./api/accountSettings.js";
-import { handoffRouter } from "./api/handoff.js";
-import { diagnosticsRouter } from "./api/diagnostics.js";
-import { pushRouter } from "./api/push.js";
-import { pluginsApi } from "./api/plugins.js";
 import { initPlugins } from "./line/pluginPlatform.js";
-import { isLoopbackHost, updaterRouter } from "./api/updater.js";
+import { isLoopbackHost } from "./api/updater.js";
 import {
   appendDiagnosticToKnownAccounts,
   initializeDiagnostics,
@@ -203,15 +193,7 @@ app.use(
   }),
 );
 
-app.get("/healthz", (c) => c.json({ ok: true, status: "ready" }));
-app.get("/api/v1/status", (c) =>
-  c.json({
-    ok: true,
-    status: "ready",
-    uptimeSec: Math.floor(performance.now() / 1000),
-    version: process.env.npm_package_version ?? "dev",
-  }),
-);
+app.route("/", statusRouter);
 
 // 軽量メトリクス: リクエストカウンタ + プロセス統計のみ（重い集計は行わない）
 const metricsState = { requests: 0, errors: 0 };
@@ -260,48 +242,23 @@ app.get("/metrics", (_c) => {
     headers: { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" },
   });
 });
-// BFF・管理系は /api プレフィックスのみで提供する（フロントは BASE="/api"）。
-// 素の /auth・/line・/beta/agent-i・/debug・/cdn マウントは廃止した。
-// 通話 WebSocket だけは例外で、Hono の外で /line/:accountId/call/ws を受ける。
-app.route("/api/auth", authRouter);
-app.route("/api/auth/subdevices", subdeviceRouter);
-app.route("/api/line", lineRouter);
-app.route("/api/beta/agent-i", agentIRouter);
-app.route("/api/debug", debugRouter);
-app.route("/api/cdn", cdnRouter);
-app.route("/api/settings/accounts", accountSettingsRouter);
-app.route("/api/handoff", handoffRouter);
-app.route("/api/diagnostics", diagnosticsRouter);
-app.route("/api/updater", updaterRouter);
-app.route("/api/push", pushRouter);
-app.route("/api/plugins", pluginsApi);
+app.route("/", bffRouter);
 
 // 公開 REST API（Bearer トークン認証）
 app.route("/v1", publicRouter);
 app.route("/mcp", mcpRouter);
 app.route("/api/v1", publicRouter);
 
-// OpenAPI 仕様
+// OpenAPI 仕様 (api/spec.ts がルートの定義から作る)
 // /openapi.yaml      — 公開 REST API (/v1) の YAML
-// /openapi.json      — BFF (/line) API の JSON
-// /openapi/v1.yaml   — 公開 REST API (/v1) の YAML（Swagger UI 用エイリアス）
+// /openapi/v1.yaml   — 同じ YAML へ転送
+// /openapi.json      — 画面用 API (BFF) の JSON
 // /docs, /swagger    — Swagger UI（CDN）
-app.get("/openapi.yaml", async (c) => {
-  try {
-    const yamlPath =
-      process.env.VYLINE_OPENAPI_PATH ??
-      join(dirname(fileURLToPath(import.meta.url)), "../../openapi.yaml");
-    const yaml = await readFile(yamlPath, "utf8");
-    return new Response(yaml, {
-      status: 200,
-      headers: { "Content-Type": "text/yaml; charset=utf-8" },
-    });
-  } catch {
-    return c.json({ ok: false, error: "openapi.yaml not found" }, 404);
-  }
-});
+app.get("/openapi.yaml", (c) =>
+  c.body(publicSpecYaml(), 200, { "Content-Type": "text/yaml; charset=utf-8" }),
+);
 app.get("/openapi/v1.yaml", (c) => c.redirect("/openapi.yaml"));
-app.get("/openapi.json", (c) => c.json(lineOpenApiSpec));
+app.get("/openapi.json", (c) => c.json(bffSpec()));
 app.get("/docs", (c) => docsHtml(c));
 app.get("/swagger", (c) => docsHtml(c));
 
@@ -321,10 +278,10 @@ function docsHtml(_c: Context): Response {
       window.onload = () =>
         SwaggerUIBundle({
           urls: [
-            { name: "BFF API (/api/line)", url: "/openapi.json" },
+            { name: "BFF API (/api)", url: "/openapi.json" },
             { name: "Public API (/v1)", url: "/openapi.yaml" },
           ],
-          "urls.primaryName": "BFF API (/api/line)",
+          "urls.primaryName": "BFF API (/api)",
           dom_id: "#swagger",
           deepLinking: true,
           presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],

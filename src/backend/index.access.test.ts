@@ -55,13 +55,14 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
   const request = async (
     address: string,
     path: string,
-    init: { method?: string; headers?: Record<string, string>; body?: unknown } = {},
+    init: { method?: string; headers?: Record<string, string>; body?: unknown; text?: string } = {},
   ) => {
     const response = await server.fetch(
       new Request(`http://vyline.test${path}`, {
         method: init.method ?? "GET",
         headers: { "content-type": "application/json", ...init.headers },
         ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+        ...(init.text ? { body: init.text } : {}),
       }),
       {
         requestIP: () => ({ address }),
@@ -151,6 +152,35 @@ if (process.env.VYLINE_ACCESS_TEST_CHILD !== "1") {
       await setSubdeviceBlocked(id, true);
       expect((await remote("/api/auth/accounts", { headers })).status).toBe(401);
     });
+  });
+
+  test("a bad body is examined only after access is granted", async () => {
+    const post = (
+      send: typeof remote,
+      path: string,
+      headers: Record<string, string>,
+      text: string,
+    ) => send(path, { method: "POST", headers, text });
+    const { headers } = await pair("account-a");
+    const reader = (await createToken("reader", ["account-a"], ["read"])).token!;
+    const writer = (await createToken("writer", ["account-a"], ["write"])).token!;
+    const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+    const line = "/api/line/account-a/sendMessage";
+    const pairing = "/api/auth/subdevices/pairing";
+    const open = "/v1/accounts/account-a/sendMessage/chat";
+    for (const text of ["{", "null", "{}", ""]) {
+      const statuses = [
+        await post(remote, line, {}, text),
+        await post(remote, pairing, headers, text),
+        await post(remote, open, bearer("vyl_unknown"), text),
+        await post(remote, open, bearer(reader), text),
+        await post(remote, "/v1/tokens", bearer("wrong"), text),
+        await post(remote, line, headers, text),
+        await post(remote, open, bearer(writer), text),
+        await post(local, line, {}, text),
+      ].map((response) => response.status);
+      expect(statuses).toEqual([401, 403, 401, 403, 401, 400, 400, 400]);
+    }
   });
 
   test("the call WebSocket applies the same rules outside the router", async () => {
