@@ -1058,5 +1058,10 @@
   "Vyline {{version}} に更新しました。": "Đã cập nhật lên Vyline {{version}}.",
   "更新を完了できませんでした。前の版をそのまま使えます。": "Không thể hoàn tất cập nhật. Bạn vẫn có thể dùng phiên bản trước.",
   "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？": "Cập nhật lên Vyline {{version}} {{channel}}? Vyline sẽ tự đóng và khởi động lại.",
-  "更新して再起動": "Cập nhật và khởi động lại"
+  "更新して再起動": "Cập nhật và khởi động lại",
+  "画面とサーバーの API の型を共有し、エラーの表示を改善しました": "Đã chia sẻ kiểu API giữa ứng dụng máy tính và máy chủ, đồng thời cải thiện hiển thị lỗi",
+  "アイコンを新しい SVG セットに置き換え、絵文字で描いていた部分もアイコンにしました": "Đã thay biểu tượng bằng bộ SVG mới, và chuyển các phần vẽ bằng biểu tượng cảm xúc thành biểu tượng",
+  "API の説明をサーバーのコードから自動生成するように変更しました。URL は同じです": "Tài liệu API giờ được tạo tự động từ mã máy chủ. URL không thay đổi",
+  "セキュリティの問題 3 件を修正しました": "Đã sửa 3 vấn đề bảo mật",
+  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Đã sửa gói Linux để tiếp tục chạy ngay cả khi không thể mở trình duyệt"
 }
