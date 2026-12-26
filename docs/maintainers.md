@@ -1,11 +1,12 @@
 # メンテナーとプロジェクト支援
 
-最終更新: 2026-11-02
+最終更新: 2026-12-26
 
 ## メンテナー
 
 - [nezumi0627](https://github.com/nezumi0627) — リード開発者
 - [YoseiUshida](https://github.com/youseiushida) — 定期メンテナー
+- [5ym](https://github.com/5ym) — メンテナー
 
 ## 協力プロジェクト
 
