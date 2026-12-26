@@ -11,6 +11,7 @@ import type { Settings, VyTheme } from "./store-types.js";
 export const SERVER_SETTINGS = [
   "uiLanguage",
   "readReceipts",
+  "plainSendAutoFallback",
   "showReaderList",
   "animationMode",
   "chatSort",

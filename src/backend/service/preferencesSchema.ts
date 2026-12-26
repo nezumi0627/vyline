@@ -46,6 +46,9 @@ const items = {
     "th",
   ]),
   readReceipts: z.boolean().openapi({ description: "トークを開いたときに既読を送る" }),
+  plainSendAutoFallback: z
+    .boolean()
+    .openapi({ description: "暗号化できない相手に、確認なしで平文送信に切り替える" }),
   showReaderList: z.boolean(),
   animationMode: z.enum(["vyline", "feather", "none"]),
   chatSort: z.enum(["recent", "unread", "custom"]),
