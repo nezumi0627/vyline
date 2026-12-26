@@ -93,7 +93,7 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
             mediaType: isVideo ? "video" : "image",
             allowPlain,
           });
-        const res = await sendWithPlainFallback(get, accountId, doSend);
+        const res = await sendWithPlainFallback(get, accountId, chatId, doSend);
         if (get().accountId !== accountId) return;
         if (res.ok) {
           notifyPlainSent(res.e2ee);
@@ -172,7 +172,7 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
               mediaType: "audio",
               allowPlain,
             });
-          const res = await sendWithPlainFallback(get, accountId, doSend);
+          const res = await sendWithPlainFallback(get, accountId, chatId, doSend);
           if (get().accountId !== accountId) return;
           if (!res.ok) {
             window.alert(

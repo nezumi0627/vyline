@@ -5,7 +5,7 @@
 import type { State } from "../state.js";
 
 /** サーバーへ渡す平文の許可。unsupported は相手が非対応か、サーバー側で無効なときだけ。 */
-export type AllowPlain = true | "unsupported";
+export type AllowPlain = boolean | "unsupported";
 
 interface SendResponse {
   ok: boolean;
@@ -29,36 +29,57 @@ function plainConfirmReason(res: object): string | undefined {
   return typeof r.reason === "string" ? r.reason : "encrypt-failed";
 }
 
+/**
+ * `accountId:chatId`。非対応か、サーバー側で無効だと確認して送ったチャット。リロードで消える。
+ * ほかの理由での確認は覚えない。
+ */
+const confirmedChats = new Set<string>();
+
+function plainConfirmText(reason: string): string {
+  switch (reason) {
+    case "peer-no-e2ee":
+      return "この相手は暗号化（E2EE）に対応していません。暗号化なし（平文）で送信しますか？";
+    case "server-disabled":
+      return "このチャットはサーバー側で暗号化が無効になっています。暗号化なし（平文）で送信しますか？";
+    case "multi-image":
+      return "複数画像は暗号化なし（平文）で送信されます。このまま送信しますか？";
+    default:
+      return "暗号化に失敗しました。暗号化なし（平文）で送信しますか？";
+  }
+}
+
 const NOT_SENT = "暗号化できなかったため送信しませんでした";
 
 /**
- * 暗号化して送る。相手が非対応か、サーバー側で暗号化が無効なら、サーバーがそのまま平文で送る。
- * それ以外の理由で暗号化できないときは、利用者が確認したときだけ平文で送り直す。
- * 確認はその 1 通だけに効く。
+ * 暗号化して送り、できないときは利用者が確認したときだけ平文で送り直す。
+ * 設定（plainSendAutoFallback）がオンか、このチャットで確認済みなら、相手が非対応か
+ * サーバー側で暗号化が無効なときに限り、サーバーが確認なしでそのまま平文で送る。
  *
  * 途中でアカウントを切り替えても、送信は `doSend` のアカウントのまま終わらせる。
  * 確認が要るときは、別のアカウントの画面では尋ねず、送らなかったことを知らせる。
  */
 export async function sendWithPlainFallback<T extends { ok: boolean }>(
-  get: () => Pick<State, "accountId" | "showNotice">,
+  get: () => Pick<State, "accountId" | "settings" | "showNotice">,
   accountId: string,
+  chatId: string,
   doSend: (allowPlain: AllowPlain) => Promise<T>,
 ): Promise<T> {
-  let res = await doSend("unsupported");
+  const chatKey = `${accountId}:${chatId}`;
+  // 設定はアカウントごとなので、切り替えた後の設定は使わない。
+  const { accountId: current, settings } = get();
+  const auto = current === accountId && settings.plainSendAutoFallback;
+  let res = await doSend(auto || confirmedChats.has(chatKey) ? "unsupported" : false);
   const reason = plainConfirmReason(res);
   if (reason !== undefined) {
     if (get().accountId !== accountId) {
       get().showNotice(`切り替え前のアカウントのメッセージは、${NOT_SENT}`);
       return res;
     }
-    const question =
-      reason === "multi-image"
-        ? "複数画像は暗号化なし（平文）で送信されます。このまま送信しますか？"
-        : "暗号化に失敗しました。暗号化なし（平文）で送信しますか？";
-    if (!window.confirm(question)) {
+    if (!window.confirm(plainConfirmText(reason))) {
       get().showNotice(NOT_SENT);
       return { ...res, error: NOT_SENT };
     }
+    if (reason === "peer-no-e2ee" || reason === "server-disabled") confirmedChats.add(chatKey);
     res = await doSend(true);
   }
   const sent = res as SendResponse;
@@ -68,4 +89,15 @@ export async function sendWithPlainFallback<T extends { ok: boolean }>(
     }
   }
   return res;
+}
+
+/** 一括送信の後の知らせ。`count` は履歴で確認できた件数。 */
+export function mediaBatchNotice(
+  total: number,
+  res: { count: number; e2ee: boolean },
+): string | undefined {
+  if (res.count < total) {
+    return `${total} 件中 ${res.count} 件だけ送信を確認できました。履歴を確認してください`;
+  }
+  return res.e2ee ? undefined : "暗号化なし（平文）で送信しました";
 }

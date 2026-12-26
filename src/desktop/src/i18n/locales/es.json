@@ -1063,5 +1063,7 @@
   "アイコンを新しい SVG セットに置き換え、絵文字で描いていた部分もアイコンにしました": "Se reemplazaron los iconos por un nuevo conjunto SVG, y las partes dibujadas con emojis ahora son iconos",
   "API の説明をサーバーのコードから自動生成するように変更しました。URL は同じです": "La documentación de la API ahora se genera automáticamente a partir del código del servidor. Las URL no cambian",
   "セキュリティの問題 3 件を修正しました": "Se corrigieron 3 problemas de seguridad",
-  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Se corrigió el paquete de Linux para que siga ejecutándose aunque no se pueda abrir el navegador"
+  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Se corrigió el paquete de Linux para que siga ejecutándose aunque no se pueda abrir el navegador",
+  "暗号化なしで自動送信": "Enviar automáticamente sin cifrado",
+  "暗号化（E2EE）に対応していない相手に、確認なしで暗号化なし（平文）で送信します。オフのときは送信前に確認が出ます。": "Envía a destinatarios que no admiten cifrado (E2EE) como texto sin formato sin preguntar. Si está desactivado, se te preguntará antes de enviar."
 }

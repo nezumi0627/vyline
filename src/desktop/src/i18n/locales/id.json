@@ -1063,5 +1063,7 @@
   "アイコンを新しい SVG セットに置き換え、絵文字で描いていた部分もアイコンにしました": "Mengganti ikon dengan set SVG baru, dan mengubah bagian yang digambar dengan emoji menjadi ikon",
   "API の説明をサーバーのコードから自動生成するように変更しました。URL は同じです": "Dokumentasi API kini dibuat otomatis dari kode server. URL tidak berubah",
   "セキュリティの問題 3 件を修正しました": "Memperbaiki 3 masalah keamanan",
-  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Memperbaiki paket Linux agar tetap berjalan meskipun browser tidak dapat dibuka"
+  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Memperbaiki paket Linux agar tetap berjalan meskipun browser tidak dapat dibuka",
+  "暗号化なしで自動送信": "Kirim otomatis tanpa enkripsi",
+  "暗号化（E2EE）に対応していない相手に、確認なしで暗号化なし（平文）で送信します。オフのときは送信前に確認が出ます。": "Mengirim ke penerima yang tidak mendukung enkripsi (E2EE) sebagai teks biasa tanpa konfirmasi. Jika mati, Anda akan diminta konfirmasi sebelum mengirim."
 }

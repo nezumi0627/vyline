@@ -172,6 +172,17 @@ test("画面の設定は、アカウントごとに分け、送った項目だ�
   expect(await preferences(mid)).toMatchObject({ readReceipts: true, chatSort: "unread" });
 });
 
+test("平文への自動切り替えの設定は、アカウントごとに保存し、オン・オフを変えられる", async () => {
+  const fresh = "u00000000000000000000000000000002";
+  expect(await preferences(fresh)).toEqual({});
+  await send("PATCH", `/${fresh}/preferences`, { plainSendAutoFallback: true });
+  expect(await preferences(fresh)).toEqual({ plainSendAutoFallback: true });
+  await send("PATCH", `/${fresh}/preferences`, { plainSendAutoFallback: false });
+  expect(await preferences(fresh)).toEqual({ plainSendAutoFallback: false });
+  // ほかのアカウントには影響しない。
+  expect(await preferences(other)).not.toMatchObject({ plainSendAutoFallback: expect.anything() });
+});
+
 test("形に合わない値は 400 で断り、写すときと保存済みのものは、その項目だけを飛ばす", async () => {
   const before = await preferences(other);
   expect((await send("PATCH", `/${other}/preferences`, { chatSort: "size" })).status).toBe(400);

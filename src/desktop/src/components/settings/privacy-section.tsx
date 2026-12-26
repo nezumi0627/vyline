@@ -11,6 +11,16 @@ export function PrivacySection() {
   const settings = useStore((s) => s.settings);
   const updateSetting = useStore((s) => s.updateSetting);
   const accountId = useStore((s) => s.accountId);
+
+  /** 平文への自動切り替えの変更には確認を入れる。オンにするときは警告する。 */
+  const handlePlainAutoFallbackChange = (v: boolean) => {
+    const ok = window.confirm(
+      v
+        ? "オンにすると、暗号化（E2EE）に対応していない相手へのメッセージが、確認なしで暗号化なし（平文）で送信されることがあります。オンにしますか？"
+        : "オフにすると、暗号化できない相手への送信では、毎回確認が出ます。オフにしますか？",
+    );
+    if (ok) updateSetting("plainSendAutoFallback", v);
+  };
   const chats = useStore((s) => s.chats);
   const demoMode = useStore((s) => s.demoMode);
   const [proxyUrl, setProxyUrl] = useState(settings.proxyUrl);
@@ -202,6 +212,21 @@ export function PrivacySection() {
           </div>
           {proxyMsg && <p className="mt-2 text-xs text-[var(--vy-text-dim)]">{proxyMsg}</p>}
         </div>
+      </Card>
+
+      <Card>
+        <Row
+          title={uiText("暗号化なしで自動送信")}
+          desc={uiText(
+            "暗号化（E2EE）に対応していない相手に、確認なしで暗号化なし（平文）で送信します。オフのときは送信前に確認が出ます。",
+          )}
+        >
+          <Toggle
+            checked={settings.plainSendAutoFallback}
+            onChange={handlePlainAutoFallbackChange}
+            label={uiText("暗号化なしで自動送信")}
+          />
+        </Row>
       </Card>
 
       {!settings.streamerMode && (

@@ -86,7 +86,7 @@ export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji
             allowPlain,
           });
         try {
-          const res = await sendWithPlainFallback(get, accountId!, doSend);
+          const res = await sendWithPlainFallback(get, accountId!, chatId, doSend);
           if (get().accountId !== accountId) return;
           if (res.ok) {
             notifyPlainSent(res.e2ee);

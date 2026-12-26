@@ -218,7 +218,7 @@ export function createManageActions(
               });
           }
         };
-        const res = await sendWithPlainFallback(get, accountId, doSend);
+        const res = await sendWithPlainFallback(get, accountId, chatId, doSend);
         if (get().accountId !== accountId) return;
         if (!res.ok) {
           if (handlePeerKeyChanged(accountId, chatId, id, res)) return;

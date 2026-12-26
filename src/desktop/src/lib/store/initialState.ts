@@ -7,6 +7,7 @@ export function createDefaultSettings(): Settings {
     uiLanguage: "system",
     animationMode: "vyline",
     readReceipts: true,
+    plainSendAutoFallback: false,
     showReaderList: true,
     streamerMode: false,
     streamerMaskNames: true,

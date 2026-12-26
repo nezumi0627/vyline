@@ -94,7 +94,7 @@ export function createStickerActions(
             allowPlain,
           });
         try {
-          const res = await sendWithPlainFallback(get, accountId!, doSend);
+          const res = await sendWithPlainFallback(get, accountId!, chatId, doSend);
           if (get().accountId !== accountId) return;
           if (!res.ok) {
             if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
@@ -241,7 +241,7 @@ export function createStickerActions(
         const doSend = (allowPlain: AllowPlain) =>
           api.line.sendCombinationSticker(accountId!, chatId, items, { allowPlain });
         try {
-          const res = await sendWithPlainFallback(get, accountId!, doSend);
+          const res = await sendWithPlainFallback(get, accountId!, chatId, doSend);
           if (get().accountId !== accountId) return;
           if (!res.ok) {
             if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;

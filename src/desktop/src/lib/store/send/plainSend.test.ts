@@ -6,10 +6,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mapMessage } from "../../mappers.js";
 import { useStore } from "../../store.js";
-import { sendWithPlainFallback } from "./plainSend.js";
+import { type AllowPlain, mediaBatchNotice, sendWithPlainFallback } from "./plainSend.js";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = globalThis.window;
+const originalSettings = useStore.getState().settings;
 const CHAT = `u${"1".repeat(32)}`;
 const A = "account-a";
 const B = "account-b";
@@ -36,6 +37,8 @@ const lineMessage = (id: string, extra: object = {}) => ({
   isMyMessage: true,
   ...extra,
 });
+const setAuto = (plainSendAutoFallback: boolean) =>
+  useStore.setState({ settings: { ...originalSettings, plainSendAutoFallback } });
 const own = () => useStore.getState().messages.filter((m) => m.authorId === "me");
 async function until(done: () => boolean): Promise<void> {
   for (let i = 0; i < 200 && !done(); i++) await Bun.sleep(5);
@@ -72,15 +75,17 @@ beforeEach(() => {
     blockedMids: [],
     notice: null,
   });
+  setAuto(true);
 });
 
 afterEach(() => {
+  useStore.setState({ settings: originalSettings });
   useStore.setState({ accountId: null, activeChatId: null, chats: [], messages: [], notice: null });
   globalThis.fetch = originalFetch;
   globalThis.window = originalWindow;
 });
 
-test("最初の要求から、非対応の相手だけの平文を許可し、送信後に知らせる", async () => {
+test("設定がオンなら、最初の要求から非対応の相手だけの平文を許可し、送信後に知らせる", async () => {
   reply = () => Response.json({ ok: true, e2ee: false, message: lineMessage("p1") });
   await useStore.getState().sendMessage(CHAT, "hello");
   await until(() => own()[0]?.id === "p1");
@@ -176,13 +181,21 @@ test("「暗号化なし」の目印は、履歴を取り直しても残る", as
 test("画像・複数画像の目印も、同じアカウントの履歴にだけ付く", async () => {
   const image = (id: string) => lineMessage(id, { contentType: "IMAGE", text: null }) as never;
   const get = () => useStore.getState();
-  await sendWithPlainFallback(get, A, async () => ({ ok: true, e2ee: false, messageId: "i1" }));
-  await sendWithPlainFallback(get, A, async () => ({
+  await sendWithPlainFallback(get, A, CHAT, async () => ({
+    ok: true,
+    e2ee: false,
+    messageId: "i1",
+  }));
+  await sendWithPlainFallback(get, A, CHAT, async () => ({
     ok: true,
     e2ee: false,
     messageIds: ["i2", "i3"],
   }));
-  await sendWithPlainFallback(get, A, async () => ({ ok: true, e2ee: true, messageId: "i4" }));
+  await sendWithPlainFallback(get, A, CHAT, async () => ({
+    ok: true,
+    e2ee: true,
+    messageId: "i4",
+  }));
   for (const id of ["i1", "i2", "i3"]) {
     expect(mapMessage(image(id), CHAT, A).e2ee).toBe(false);
     expect(mapMessage(image(id), CHAT, B).e2ee).toBeUndefined();
@@ -199,10 +212,91 @@ test("複数画像は、暗号化できないことを確認してから送る",
       ? { ok: true }
       : ({ ok: false, plainSendRequiresConfirmation: true, reason: "multi-image" } as never);
   };
-  expect((await sendWithPlainFallback(get, A, send)).ok).toBe(false);
+  expect((await sendWithPlainFallback(get, A, CHAT, send)).ok).toBe(false);
   expect(modes).toEqual(["unsupported"]);
   answer = true;
-  expect((await sendWithPlainFallback(get, A, send)).ok).toBe(true);
+  expect((await sendWithPlainFallback(get, A, CHAT, send)).ok).toBe(true);
   expect(modes).toEqual(["unsupported", "unsupported", true]);
   expect(confirms[0]).toContain("複数画像");
+});
+
+/** サーバーの代わり。allowPlain が足りなければ、理由を付けて 409 と同じ形で返す。 */
+function fakeSend(reason: string) {
+  const modes: AllowPlain[] = [];
+  const send = async (allowPlain: AllowPlain): Promise<{ ok: boolean }> => {
+    modes.push(allowPlain);
+    const unsupported = reason === "peer-no-e2ee" || reason === "server-disabled";
+    return allowPlain === true || (allowPlain === "unsupported" && unsupported)
+      ? { ok: true }
+      : ({ ok: false, plainSendRequiresConfirmation: true, reason } as never);
+  };
+  return { modes, send };
+}
+
+test("設定がオフなら、非対応の相手でも確認し、確認したアカウントとチャットだけを覚える", async () => {
+  setAuto(false);
+  answer = true;
+  const get = () => useStore.getState();
+  for (const [reason, text] of [
+    ["peer-no-e2ee", "対応していません"],
+    ["server-disabled", "サーバー側で暗号化が無効"],
+  ] as const) {
+    confirms = [];
+    useStore.setState({ accountId: A });
+    const { modes, send } = fakeSend(reason);
+    await sendWithPlainFallback(get, A, reason, send);
+    await sendWithPlainFallback(get, A, reason, send);
+    expect(modes).toEqual([false, true, "unsupported"]);
+    expect(confirms).toHaveLength(1);
+    expect(confirms[0]).toContain(text);
+
+    useStore.setState({ accountId: B });
+    await sendWithPlainFallback(get, B, reason, send);
+    expect(modes.slice(3)).toEqual([false, true]);
+  }
+});
+
+test("設定がオフのとき、断った確認と、暗号化の失敗・複数画像の確認は覚えない", async () => {
+  setAuto(false);
+  const get = () => useStore.getState();
+  const declined = fakeSend("peer-no-e2ee");
+  await sendWithPlainFallback(get, A, "c-declined", declined.send);
+  await sendWithPlainFallback(get, A, "c-declined", declined.send);
+  expect(declined.modes).toEqual([false, false]);
+
+  answer = true;
+  for (const reason of ["encrypt-failed", "multi-image"]) {
+    const { modes, send } = fakeSend(reason);
+    await sendWithPlainFallback(get, A, reason, send);
+    await sendWithPlainFallback(get, A, reason, send);
+    expect(modes).toEqual([false, true, false, true]);
+  }
+});
+
+test("送る前にアカウントが切り替わっていたら、切り替え後の設定を使わない", async () => {
+  useStore.setState({ accountId: B });
+  const { modes, send } = fakeSend("peer-no-e2ee");
+  await sendWithPlainFallback(() => useStore.getState(), A, "c-other", send);
+  expect(modes).toEqual([false]);
+  expect(confirms).toHaveLength(0);
+});
+
+test("keepDraft なら、書きかけの文と返信先を残し、返信にしない", async () => {
+  reply = () => Response.json({ ok: true, e2ee: true, message: lineMessage("p-menu") });
+  useStore.getState().setDraft(CHAT, "書きかけ");
+  useStore.setState({ replyToId: "r1" });
+  const drafts = useStore.getState().drafts;
+  await useStore.getState().sendMessage(CHAT, "メニュー", { keepDraft: true });
+  await until(() => own()[0]?.id === "p-menu");
+  expect(sent[0]!.body.relatedMessageId).toBeUndefined();
+  expect(useStore.getState().drafts).toEqual(drafts);
+  expect(useStore.getState().replyToId).toBe("r1");
+  useStore.setState({ replyToId: null, drafts: {} });
+});
+
+test("一括送信で確認できた件数が足りなければ、件数を知らせる", () => {
+  expect(mediaBatchNotice(3, { count: 0, e2ee: false })).toContain("3 件中 0 件");
+  expect(mediaBatchNotice(3, { count: 2, e2ee: false })).toContain("3 件中 2 件");
+  expect(mediaBatchNotice(3, { count: 3, e2ee: false })).toContain("暗号化なし");
+  expect(mediaBatchNotice(3, { count: 3, e2ee: true })).toBeUndefined();
 });

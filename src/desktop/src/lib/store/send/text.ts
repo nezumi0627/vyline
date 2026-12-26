@@ -51,7 +51,7 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
       // ブロック中の友だちには送信しない（DM の chatId は相手 MID）
       if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
       const trimmed = text; // 文中 sticon の前後空白を落とさない
-      const relatedMessageId = replyToId ?? undefined;
+      const relatedMessageId = opts?.keepDraft ? undefined : (replyToId ?? undefined);
       // 到達確認用: 送信開始時点で既知の履歴 ID（これらは今回の到達分ではない）
       const knownIds = snapshotKnownMessageIds(get().messages, chatId);
       const tempId = createPendingMessageId();
@@ -91,8 +91,12 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
       };
       set((st) => ({
         messages: [...st.messages, optimistic],
-        drafts: { ...st.drafts, [accountDraftKey(st.accountId, chatId)]: "" },
-        replyToId: null,
+        ...(opts?.keepDraft
+          ? {}
+          : {
+              drafts: { ...st.drafts, [accountDraftKey(st.accountId, chatId)]: "" },
+              replyToId: null,
+            }),
       }));
 
       // 結果不明時に履歴で到着を確認するための照合条件。
@@ -118,7 +122,7 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
             allowPlain,
           });
         try {
-          res = await sendWithPlainFallback(get, accountId!, doSend);
+          res = await sendWithPlainFallback(get, accountId!, chatId, doSend);
           if (get().accountId !== accountId) return;
         } catch {
           if (get().accountId !== accountId) return;
