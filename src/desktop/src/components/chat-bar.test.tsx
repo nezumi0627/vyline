@@ -16,17 +16,23 @@ const noopHandlers: ChatBarHandlers = {
 };
 
 function renderBar(barItems: ChatBarItem[]) {
-  return renderToStaticMarkup(
-    createElement(ChatBar, { barItems, ...noopHandlers }),
-  );
+  return renderToStaticMarkup(createElement(ChatBar, { barItems, ...noopHandlers }));
 }
 
 // ─── 表示条件 ───
 
 test("公式アカウントで barItems があるときだけチャットバーを表示する", () => {
-  expect(shouldShowChatBar(true, { barItems: [{ web: { label: "a", url: "https://example.com" } }] })).toBe(true);
-  expect(shouldShowChatBar(false, { barItems: [{ web: { label: "a", url: "https://example.com" } }] })).toBe(false);
-  expect(shouldShowChatBar(undefined, { barItems: [{ web: { label: "a", url: "https://example.com" } }] })).toBe(false);
+  expect(
+    shouldShowChatBar(true, { barItems: [{ web: { label: "a", url: "https://example.com" } }] }),
+  ).toBe(true);
+  expect(
+    shouldShowChatBar(false, { barItems: [{ web: { label: "a", url: "https://example.com" } }] }),
+  ).toBe(false);
+  expect(
+    shouldShowChatBar(undefined, {
+      barItems: [{ web: { label: "a", url: "https://example.com" } }],
+    }),
+  ).toBe(false);
   expect(shouldShowChatBar(true, { barItems: [] })).toBe(false);
   expect(shouldShowChatBar(true, null)).toBe(false);
   expect(shouldShowChatBar(true, undefined)).toBe(false);
@@ -66,7 +72,9 @@ test("body が素の URL ならそれを開く", () => {
 
 test("形式が不明な body は無視し、クラッシュしない", () => {
   expect(extractRichAction("not json at all")).toBeNull();
-  expect(extractRichAction(JSON.stringify({ action: { type: "postback", data: "x=1" } }))).toBeNull();
+  expect(
+    extractRichAction(JSON.stringify({ action: { type: "postback", data: "x=1" } })),
+  ).toBeNull();
   expect(extractRichAction("")).toBeNull();
   expect(extractRichAction("{invalid")).toBeNull();
 });
