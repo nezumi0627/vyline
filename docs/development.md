@@ -58,7 +58,7 @@ bun run focus -- sendMessage
 `vyline.sqlite` の表は `src/backend/storage/schema.ts` に [Drizzle](https://orm.drizzle.team/) で定義し、変更は起動後に初めて DB を開くときに当たる。
 
 1. `schema.ts` を直す
-2. `bun run db:generate --name <名前>` で、差分の SQL を `src/backend/storage/migrations/` に作る
+2. `bun run db:generate --name <名前>` で差分の SQL を `src/backend/storage/migrations/` に作り、`bun fmt src/backend/storage/migrations` で整える
 3. できた SQL を読み、`migrations/index.ts` に import を足す（配布版の実行ファイルに埋め込むため）
 
 - 公開した SQL は書き換えない。直すときは、もう 1 つ作る
