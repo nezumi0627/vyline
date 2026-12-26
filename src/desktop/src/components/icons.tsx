@@ -344,7 +344,11 @@ export const IconStar = (p: IconProps) => (
 
 export const IconStarFilled = (p: IconProps) => (
   <svg {...base(p)}>
-    <polygon points="12 3.5 14 9.2 20.1 9.4 15.2 13.1 17 18.9 12 15.4 7 18.9 8.8 13.1 3.9 9.4 10 9.2" />
+    <polygon
+      points="12 3.5 14 9.2 20.1 9.4 15.2 13.1 17 18.9 12 15.4 7 18.9 8.8 13.1 3.9 9.4 10 9.2"
+      fill="currentColor"
+      stroke="none"
+    />
   </svg>
 );
 
