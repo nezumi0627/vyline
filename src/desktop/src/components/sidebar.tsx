@@ -1351,6 +1351,7 @@ function AccountSwitcher() {
   const setScreen = useStore((s) => s.setScreen);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const currentSession = sessions.find((s) => s.accountId === accountId);
   const currentName = currentSession?.displayName || accountId || uiText("未ログイン");
@@ -1367,8 +1368,15 @@ function AccountSwitcher() {
   const handleLogout = async () => {
     if (!accountId) return;
     setBusy(true);
-    await logout(accountId);
-    setBusy(false);
+    setError(null);
+    try {
+      await logout(accountId);
+    } catch {
+      setError("ログアウトできませんでした");
+      return;
+    } finally {
+      setBusy(false);
+    }
     setOpen(false);
     openLogin("manual", null);
     setScreen("login");
@@ -1457,6 +1465,11 @@ function AccountSwitcher() {
             </span>
             {uiText("ログアウト")}{" "}
           </button>
+          {error && (
+            <p role="alert" className="px-2 pb-1 text-xs text-[var(--vy-danger)]">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </div>

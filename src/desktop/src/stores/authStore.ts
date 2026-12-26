@@ -129,7 +129,7 @@ export const useAuthStore = create<AuthState>()(
         if (!res.ok) return;
         const accountsRes = await api.auth.accounts();
         set({
-          sessions: res.sessions ?? [],
+          sessions: res.sessions,
           accounts: accountsRes.ok ? accountsRes.active : get().accounts,
           saved: accountsRes.ok ? accountsRes.saved : get().saved,
         });
@@ -141,7 +141,7 @@ export const useAuthStore = create<AuthState>()(
 
         const active = res.active;
         const saved = res.saved;
-        const sessions = res.sessions ?? [];
+        const sessions = res.sessions;
 
         set({ accounts: active, saved, sessions });
 
@@ -198,9 +198,8 @@ export const useAuthStore = create<AuthState>()(
         try {
           const res = await api.auth.loginEmail({ accountId, email, password });
           if (!res.ok) {
-            const message = res.error ?? "login failed";
-            set({ error: message });
-            return { ok: false, error: message };
+            set({ error: res.error });
+            return { ok: false, error: res.error };
           }
           return { ok: true };
         } catch (err) {
@@ -217,9 +216,8 @@ export const useAuthStore = create<AuthState>()(
         try {
           const res = await api.auth.loginQrStart(accountId);
           if (!res.ok) {
-            const message = res.error ?? "QR login start failed";
-            set({ error: message });
-            return { ok: false, error: message };
+            set({ error: res.error });
+            return { ok: false, error: res.error };
           }
           return { ok: true };
         } catch (err) {
@@ -247,7 +245,8 @@ export const useAuthStore = create<AuthState>()(
         activateAccount(set, get, accountId, () => api.auth.switch_(accountId), "switch failed"),
 
       deleteSession: async (accountId) => {
-        await api.auth.deleteSession(accountId, { logout: true });
+        const result = await api.auth.deleteSession(accountId, { logout: true });
+        if (!result.ok) throw new Error("delete session failed");
         await get().refreshSessions();
         if (get().activeAccountId === accountId) {
           set({ activeAccountId: get().accounts[0] ?? null });

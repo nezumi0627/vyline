@@ -150,8 +150,12 @@ export function LoginPage() {
 
   const handleDeleteSession = async (id: string) => {
     setSessionError(null);
-    await deleteSession(id);
-    await refreshSessions();
+    try {
+      await deleteSession(id);
+      await refreshSessions();
+    } catch {
+      setSessionError("セッションを削除できませんでした");
+    }
   };
 
   const handleEmailLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -262,7 +266,8 @@ export function LoginPage() {
       try {
         const res = await api.auth.loginQrPoll(qrAccountId);
         if (!res.ok) return;
-        if (res.status === "expired" || res.status === "idle") {
+        if (res.status === "expired" || res.status === "idle" || res.status === "failed") {
+          if (res.status === "failed") useAuthStore.setState({ error: res.error });
           setQrExpired(true);
           setPincode(null);
           if (pollRef.current) clearInterval(pollRef.current);

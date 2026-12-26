@@ -5,15 +5,10 @@ import { api } from "@/api/client";
 import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/vy-ui";
 
-type TokenView = {
-  index: number;
-  kind: "access" | "refresh" | "unknown";
-  status: "usable" | "unusable";
-  fingerprint: string;
-  expiresAt?: number;
-  remainingSeconds: number;
-  pairedIndex?: number;
-};
+type TokenView = Extract<
+  Awaited<ReturnType<typeof api.auth.windowsLineTokens>>,
+  { ok: true }
+>["tokens"][number];
 
 function remainingLabel(seconds: number): string {
   if (seconds <= 0) return "期限切れ / 不明";
@@ -99,8 +94,7 @@ export function WindowsLineTokenBetaPanel({ accountId }: { accountId: string | n
     setMessage(null);
     try {
       const response = await api.auth.windowsLineTokens();
-      if (!response.ok || !response.tokens || !response.scanId)
-        throw new Error(response.error ?? "トークンを取得できませんでした");
+      if (!response.ok) throw new Error(response.error);
       setTokens(response.tokens);
       setScanId(response.scanId);
       setMessage(`${response.tokens.length}件の候補を確認しました`);
@@ -117,7 +111,7 @@ export function WindowsLineTokenBetaPanel({ accountId }: { accountId: string | n
     setMessage(null);
     try {
       const response = await api.auth.importWindowsLineToken({ accountId, scanId, candidateIndex });
-      if (!response.ok) throw new Error(response.error ?? "取り込みに失敗しました");
+      if (!response.ok) throw new Error(response.error);
       await refreshAccounts();
       setMessage(
         response.pairedRefreshSaved

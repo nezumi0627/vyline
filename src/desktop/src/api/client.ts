@@ -11,24 +11,20 @@
  * 挙動は分割前と同一。
  */
 
-import type {
-  AccountsResponse,
-  SessionsResponse,
-  LoginResult,
-  QrPollResponse,
-  EmailPollResponse,
-  AccountSettings,
-} from "@vyline/types";
+import type { AccountSettings } from "@vyline/types";
 
 import type { accountSettingsRouter } from "../../../backend/api/accountSettings.js";
 import type { agentIRouter } from "../../../backend/api/agentI.js";
+import type { authRouter } from "../../../backend/api/auth.js";
 import type { debugRouter } from "../../../backend/api/debug.js";
 import type { diagnosticsRouter } from "../../../backend/api/diagnostics.js";
 import type { handoffRouter } from "../../../backend/api/handoff.js";
+import type { pluginsApi } from "../../../backend/api/plugins.js";
+import type { pushRouter } from "../../../backend/api/push.js";
 import type { subdeviceRouter } from "../../../backend/api/subdevices.js";
 import type { updaterRouter } from "../../../backend/api/updater.js";
 import type { AgentIHistoryItem } from "../../../backend/service/agentIService.js";
-import { request, rpc, rpcJson } from "./http.js";
+import { rpc, rpcJson } from "./http.js";
 
 export { captureBackendFetch, ensureSubdeviceAuthCookies } from "./http.js";
 export type { Announcement } from "./line/announce.js";
@@ -48,12 +44,16 @@ import { lineAlbums } from "./line/albums.js";
 
 const accountSettings = rpc<typeof accountSettingsRouter>("/settings/accounts");
 const agentI = rpc<typeof agentIRouter>("/beta/agent-i");
+const auth = rpc<typeof authRouter>("/auth");
 const debug = rpc<typeof debugRouter>("/debug");
 const diagnostics = rpc<typeof diagnosticsRouter>("/diagnostics");
 const handoff = rpc<typeof handoffRouter>("/handoff");
+const plugins = rpc<typeof pluginsApi>("/plugins");
+const push = rpc<typeof pushRouter>("/push");
 const subdevices = rpc<typeof subdeviceRouter>("/auth/subdevices");
 const updater = rpc<typeof updaterRouter>("/updater");
 // hc は param を URL エンコードしない。
+const idParam = (id: string) => ({ id: encodeURIComponent(id) });
 const midParam = (mid: string) => ({ mid: encodeURIComponent(mid) });
 const accountParam = (accountId: string) => ({ accountId: encodeURIComponent(accountId) });
 
@@ -69,12 +69,9 @@ export const api = {
     createPairing: (accountId: string, origin?: string) =>
       rpcJson(subdevices.pairing.$post({ json: { accountId, origin } })),
     list: () => rpcJson(subdevices.index.$get()),
-    remove: (id: string) =>
-      rpcJson(subdevices[":id"].$delete({ param: { id: encodeURIComponent(id) } })),
-    block: (id: string) =>
-      rpcJson(subdevices[":id"].block.$post({ param: { id: encodeURIComponent(id) } })),
-    unblock: (id: string) =>
-      rpcJson(subdevices[":id"].block.$delete({ param: { id: encodeURIComponent(id) } })),
+    remove: (id: string) => rpcJson(subdevices[":id"].$delete({ param: idParam(id) })),
+    block: (id: string) => rpcJson(subdevices[":id"].block.$post({ param: idParam(id) })),
+    unblock: (id: string) => rpcJson(subdevices[":id"].block.$delete({ param: idParam(id) })),
     pairingInfo: (token: string) =>
       rpcJson(subdevices.pairing[":token"].$get({ param: { token: encodeURIComponent(token) } })),
     complete: (token: string, name: string, platform: "ios" | "android" | "web" | "unknown") =>
@@ -119,90 +116,74 @@ export const api = {
       rpcJson(agentI[":accountId"].session.$delete({ param: accountParam(accountId) })),
   },
   auth: {
-    loginEmail: (params: { accountId: string; email: string; password: string }) =>
-      request<LoginResult>("POST", "/auth/login/email", params),
-
+    loginEmail: (json: { accountId: string; email: string; password: string }) =>
+      rpcJson(auth.login.email.$post({ json })),
     loginEmailPoll: (accountId: string) =>
-      request<EmailPollResponse>("GET", `/auth/login/email/${accountId}`),
-
-    loginQrStart: (accountId: string) =>
-      request<LoginResult>("POST", "/auth/login/qr", { accountId }),
-
+      rpcJson(auth.login.email[":id"].$get({ param: idParam(accountId) })),
+    loginQrStart: (accountId: string) => rpcJson(auth.login.qr.$post({ json: { accountId } })),
     loginQrPoll: (accountId: string) =>
-      request<QrPollResponse>("GET", `/auth/login/qr/${accountId}`),
-
-    contentQrStart: (accountId: string) =>
-      request<LoginResult>("POST", "/auth/content/qr", { accountId }),
-
+      rpcJson(auth.login.qr[":id"].$get({ param: idParam(accountId) })),
+    contentQrStart: (accountId: string) => rpcJson(auth.content.qr.$post({ json: { accountId } })),
     contentQrPoll: (accountId: string) =>
-      request<QrPollResponse>("GET", `/auth/content/qr/${encodeURIComponent(accountId)}`),
-
-    loginToken: (params: {
+      rpcJson(auth.content.qr[":id"].$get({ param: idParam(accountId) })),
+    loginToken: (json: {
       accountId: string;
       authToken: string;
       deviceMode?: "IOS" | "IOSIPAD" | "ANDROIDSECONDARY" | "DESKTOPWIN" | "DESKTOPMAC";
-    }) => request<LoginResult>("POST", "/auth/login/token", params),
-
-    getToken: (accountId: string) =>
-      request<{ ok: boolean; token?: string; error?: string }>(
-        "GET",
-        `/auth/token/${encodeURIComponent(accountId)}`,
-      ),
-
-    restore: (accountId: string) => request<LoginResult>("POST", "/auth/restore", { accountId }),
-
+    }) => rpcJson(auth.login.token.$post({ json })),
+    getToken: (accountId: string) => rpcJson(auth.token[":id"].$get({ param: idParam(accountId) })),
+    restore: (accountId: string) => rpcJson(auth.restore.$post({ json: { accountId } })),
     switch_: (accountId: string) =>
-      request<{ ok: boolean; accountId: string; restored?: boolean; error?: string }>(
-        "POST",
-        `/auth/switch/${encodeURIComponent(accountId)}`,
-      ),
-
-    accounts: () => request<AccountsResponse>("GET", "/auth/accounts"),
-
-    windowsLineTokens: () =>
-      request<{
-        ok: boolean;
-        scanId?: string;
-        scannedAt?: string;
-        tokens?: Array<{
-          index: number;
-          kind: "access" | "refresh" | "unknown";
-          status: "usable" | "unusable";
-          fingerprint: string;
-          expiresAt?: number;
-          remainingSeconds: number;
-          pairedIndex?: number;
-        }>;
-        error?: string;
-      }>("GET", "/auth/windows-line-tokens"),
-
-    importWindowsLineToken: (params: {
-      accountId: string;
-      scanId: string;
-      candidateIndex: number;
-    }) =>
-      request<{ ok: boolean; accountId?: string; pairedRefreshSaved?: boolean; error?: string }>(
-        "POST",
-        "/auth/windows-line-tokens/import",
-        params,
-      ),
-
-    sessions: () => request<SessionsResponse>("GET", "/auth/sessions"),
-
-    logout: (accountId: string) =>
-      request<{ ok: boolean; accountId?: string }>(
-        "POST",
-        `/auth/logout/${encodeURIComponent(accountId)}`,
-      ),
-
+      rpcJson(auth.switch[":id"].$post({ param: idParam(accountId) })),
+    accounts: () => rpcJson(auth.accounts.$get()),
+    windowsLineTokens: () => rpcJson(auth["windows-line-tokens"].$get()),
+    importWindowsLineToken: (json: { accountId: string; scanId: string; candidateIndex: number }) =>
+      rpcJson(auth["windows-line-tokens"].import.$post({ json })),
+    sessions: () => rpcJson(auth.sessions.$get()),
+    logout: (accountId: string) => rpcJson(auth.logout[":id"].$post({ param: idParam(accountId) })),
     deleteSession: (accountId: string, opts?: { logout?: boolean }) =>
-      request<{ ok: boolean }>(
-        "DELETE",
-        `/auth/sessions/${encodeURIComponent(accountId)}${opts?.logout ? "?logout=1" : ""}`,
+      rpcJson(
+        auth.sessions[":id"].$delete({
+          param: idParam(accountId),
+          query: opts?.logout ? { logout: "1" } : {},
+        }),
       ),
-
     deleteAccount: (accountId: string) =>
-      request<{ ok: boolean }>("DELETE", `/auth/accounts/${accountId}`),
+      rpcJson(auth.accounts[":id"].$delete({ param: idParam(accountId) })),
+  },
+  push: {
+    vapidPublicKey: (accountId: string) =>
+      rpcJson(push[":accountId"]["vapid-public-key"].$get({ param: accountParam(accountId) })),
+    subscribe: (
+      accountId: string,
+      json: {
+        endpoint: string;
+        keys: { p256dh: string; auth: string };
+        hideContent?: boolean | undefined;
+        mutedChatIds?: string[] | undefined;
+      },
+    ) => rpcJson(push[":accountId"].subscribe.$post({ param: accountParam(accountId), json })),
+    unsubscribe: (accountId: string, endpoint: string) =>
+      rpcJson(
+        push[":accountId"].unsubscribe.$post({
+          param: accountParam(accountId),
+          json: { endpoint },
+        }),
+      ),
+  },
+  plugins: {
+    // 403 を画面で見分けるので、応答をそのまま返す
+    list: () => plugins.index.$get(),
+    install: (file: Blob) =>
+      rpcJson(
+        plugins.install.$post(undefined, {
+          headers: { "Content-Type": "application/zip" },
+          init: { body: file },
+        }),
+      ),
+    enable: (id: string) => rpcJson(plugins[":id"].enable.$post({ param: idParam(id) })),
+    disable: (id: string) => rpcJson(plugins[":id"].disable.$post({ param: idParam(id) })),
+    remove: (id: string) => rpcJson(plugins[":id"].$delete({ param: idParam(id) })),
   },
   line: {
     ...lineSquare,
