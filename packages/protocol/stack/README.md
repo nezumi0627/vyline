@@ -7,10 +7,4 @@
 - E2EE: `letterSealing`（protocol）+ stack `e2ee/`
 - OBS: stack `obs/`
 
-型定義ビルド (`packages/protocol` で):
-
-```powershell
-bun run stack:types
-```
-
 外部プロトコルライブラリ / JSR 依存なし。Thrift 型は `@vyline-dev/protocol/line-types`、実装は Desktop 解析に基づく自前スタック。

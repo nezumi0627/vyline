@@ -116,6 +116,7 @@ OpenChat公開サイトの `/sf/main/search`、`/sf/main/category/0`、`/sf/main
 - 取消しイベントは `(room_id, message_id)` tombstone に記録し、過去ページの再取得でもメッセージを復活させません。
 - メッセージを SQLite に書いた後で cursor を更新します。書込途中のクラッシュは同じメッセージ ID の UPSERT で再適用できます。
 - Square の event cursor / continuation の意味は LINE 公開仕様ではなく、実アカウントの長期同期試験も未実施です。最大 5 ページを超えた backlog の再開、ページ境界の欠落がないことは引き続き fixtures と任意のテストアカウントで検証してください。
+- 複数アカウントの分離・役職の対応づけ・ノートとスレッドの関係には、専用のテストがまだありません。
 
 ## DB とバックアップ
 
