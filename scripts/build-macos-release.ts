@@ -38,7 +38,6 @@ const iconsetDir = join(resourcesDir, "Vyline.iconset");
 await mkdir(iconsetDir, { recursive: true });
 run("bun", ["run", "build"]);
 await cp(join(root, "src", "desktop", "dist"), webDir, { recursive: true });
-await cp(join(root, "openapi.yaml"), join(resourcesDir, "openapi.yaml"));
 await cp(join(root, "LICENSE"), join(resourcesDir, "LICENSE"));
 await cp(join(root, "logo", "LICENCE"), join(resourcesDir, "BRAND-LICENCE"));
 await cp(join(root, "scripts", "macos", "ja.lproj"), join(resourcesDir, "ja.lproj"), {
