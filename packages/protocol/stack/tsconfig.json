@@ -5,6 +5,7 @@
     "strict": false,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
+    "target": "ESNext",
     "types": ["bun"]
   },
   "include": [".", "../line-types", "../loose-types.ts"],
