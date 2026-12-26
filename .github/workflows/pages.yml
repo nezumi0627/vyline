@@ -6,8 +6,10 @@ on:
       - ".github/workflows/pages.yml"
       - "scripts/build-landing.ts"
       - "scripts/build-api-docs.ts"
-      - "openapi.yaml"
-      - "src/backend/api/openapi**"
+      - "src/backend/api/**"
+      - "src/backend/schema.ts"
+      - "src/backend/service/accountSettingsSchema.ts"
+      - "bun.lock"
       - "website/**"
       - "docs/**"
       - "**/*.md"
@@ -19,8 +21,10 @@ on:
       - ".github/workflows/pages.yml"
       - "scripts/build-landing.ts"
       - "scripts/build-api-docs.ts"
-      - "openapi.yaml"
-      - "src/backend/api/openapi**"
+      - "src/backend/api/**"
+      - "src/backend/schema.ts"
+      - "src/backend/service/accountSettingsSchema.ts"
+      - "bun.lock"
       - "website/**"
       - "docs/**"
       - "**/*.md"
@@ -43,6 +47,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Build landing page
         run: bun scripts/build-landing.ts dist-landing
+      - run: bun install --frozen-lockfile --ignore-scripts
       - name: Build Swagger UI
         run: bun scripts/build-api-docs.ts dist-landing/api
       - name: Test generated documentation and internal links

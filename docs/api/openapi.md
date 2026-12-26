@@ -1,13 +1,13 @@
 # OpenAPI / Swagger
 
-最終更新: 2026-11-03
+最終更新: 2026-12-26
 
 Vyline バックエンドは 2 種類の API を持つ。
 
 | API | prefix | 認証 | 仕様 |
 | --- | --- | --- | --- |
-| 公開 REST API | `/v1` (`/api/v1`) | Bearer トークン | `openapi.yaml` |
-| BFF（フロントエンド内部 API） | `/api/line` `/api/auth` `/api/debug` `/api/cdn` | ローカルセッション | `src/backend/api/openapi.line.ts` |
+| 公開 REST API | `/v1` (`/api/v1`) | Bearer トークン | `src/backend/api/public.ts` |
+| BFF（フロントエンド内部 API） | `/api` | ローカルセッション | `src/backend/api/routes.ts` から読む各ルーター |
 
 設定・引継ぎ・診断ログも BFF API として実装されている。用途と入出力は [setup-account-handoff-debug.md](../setup-account-handoff-debug.md) を参照する。主な prefix は `/api/settings/accounts`、`/api/handoff`、`/api/diagnostics`。
 
@@ -28,18 +28,22 @@ GET /openapi/v1.yaml /openapi.yaml へのリダイレクト
 
 どちらも `pages.yml` が、main で元のファイルが変わったときに公開する。
 
-生成: `bun scripts/build-api-docs.ts <outdir>`（BFF spec を TS から JSON 化 + ルート `openapi.yaml` をコピー）
+生成: `bun scripts/build-api-docs.ts <outdir>`（`bun install` が必要。サーバーは起動しない）
 
-Swagger UI は CDN からスクリプトを読み込むため、オフライン環境では `openapi.json` /
-`openapi.yaml` を直接確認すること。
+Swagger UI は CDN からスクリプトを読み込むため、オフライン環境では `/openapi.json` /
+`/openapi.yaml` を直接確認すること。
 
 ## 変更フロー
 
-BFF のエンドポイントを追加・変更した場合は
-`src/backend/api/openapi.line.ts` を必ず更新する。
-型チェックは `bun run typecheck` に含まれる（spec は TypeScript オブジェクトのため）。
+仕様はルートの定義から作る（`src/backend/api/spec.ts`）。手で書く仕様のファイルは無い。
 
-公開 REST API (/v1) を変更した場合はルート直下の `openapi.yaml` を手動で更新する。
+1. ルートを `createRouter().openapi(createRoute({ … }), handler)` で書く。共通の部品は `src/backend/api/openapi.ts` にある
+2. パス・クエリ・本文は zod で書く。型・入力の検査・仕様は、そこから出る。検査で落ちると `{ ok: false, error }` の 400 を返す
+3. `operationId`・`summary`・`tags` を書く。新しいタグは `spec.ts` に説明を足す
+4. 認証など、本文を読む前に断る処理は、ルーターの `use()` かルートの `middleware` に書く。ハンドラーは検査の後に走る
+
+応答の `zod` は型と仕様のためだけで、実行時には検査しない。
+載せ忘れや `operationId` の重複は `src/backend/api/spec.test.ts` で落ちる。
 
 ## operationId 命名規約
 

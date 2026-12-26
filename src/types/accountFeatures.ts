@@ -1,24 +1,12 @@
-export const ACCOUNT_SCHEMA_VERSION = 1 as const;
 export const HANDOFF_FORMAT = "vyline-handoff" as const;
 export const HANDOFF_VERSION = 1 as const;
 export type Platform = "desktop" | "web";
 export type LogLevel = "error" | "warn" | "info" | "debug";
 
-export interface AccountSettings {
-  schemaVersion: typeof ACCOUNT_SCHEMA_VERSION;
-  setup: { completed: boolean; step: number; completedAt?: string };
-  displayName: string;
-  theme: { preset: string; mode: "system" | "light" | "dark" };
-  notifications: { enabled: boolean; sounds: boolean };
-  storage: { mediaPath?: string; cachePath?: string; autoDownload: boolean };
-  privacy: { showReadReceipts: boolean; includeMessageTextInLogs: false };
-  debug: { enabled: boolean; retentionDays: number; level: LogLevel; allowAutoShare: boolean };
-  handoff: { lastImportedAt?: string; lastExportedAt?: string };
-  performance: { reducedMotion: boolean; maxCachedMessages: number };
-  layout: { initialTab: "home" | "chat" | "settings"; compact: boolean };
-  auth: { tokenRefreshLeadSeconds: number };
-  tosAcceptedAt?: string;
-}
+export type {
+  AccountSettings,
+  AccountSettingsPatch,
+} from "../backend/service/accountSettingsSchema.js";
 
 export interface HandoffManifest {
   format: typeof HANDOFF_FORMAT;

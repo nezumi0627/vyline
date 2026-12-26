@@ -27,7 +27,6 @@ export async function buildStandalone(
   await cp(join(root, "src", "desktop", "dist"), join(workDir, "web"), {
     recursive: true,
   });
-  await cp(join(root, "openapi.yaml"), join(workDir, "data", "openapi.yaml"));
   await cp(
     join(root, "packages", "protocol", "data", "desktop-profile.fallback.json"),
     join(workDir, "data", "desktop-profile.fallback.json"),

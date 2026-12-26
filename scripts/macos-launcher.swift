@@ -99,7 +99,6 @@ final class VylineDelegate: NSObject, NSApplicationDelegate {
             "VYLINE_LAN_ACCESS": "false",
             "VYLINE_CORS_ORIGIN": appURL.absoluteString,
             "VYLINE_STATIC_DIR": resources.appendingPathComponent("web").path,
-            "VYLINE_OPENAPI_PATH": resources.appendingPathComponent("openapi.yaml").path,
             "VYLINE_DESKTOP_PROFILE_FALLBACK": resources.appendingPathComponent("data/desktop-profile.fallback.json").path,
             "VYLINE_DATA_DIR": dataRoot.appendingPathComponent("data").path,
             "VYLINE_STORAGE_DIR": dataRoot.appendingPathComponent("storage").path,

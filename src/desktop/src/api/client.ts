@@ -235,10 +235,10 @@ export const api = {
     status: (mid: string) => rpcJson(diagnostics[":mid"].status.$get({ param: midParam(mid) })),
     configure: (mid: string, json: Partial<AccountSettings["debug"]>) =>
       rpcJson(diagnostics[":mid"].status.$patch({ param: midParam(mid), json })),
-    list: (mid: string) => rpcJson(diagnostics[":mid"].$get({ param: midParam(mid) })),
+    list: (mid: string) => rpcJson(diagnostics[":mid"].$get({ param: midParam(mid), query: {} })),
     clear: (mid: string) => rpcJson(diagnostics[":mid"].$delete({ param: midParam(mid) })),
     export: (mid: string) => rpcJson(diagnostics[":mid"].export.$get({ param: midParam(mid) })),
     issuePreview: (mid: string) =>
-      rpcJson(diagnostics[":mid"]["issue-preview"].$post({ param: midParam(mid) })),
+      rpcJson(diagnostics[":mid"]["issue-preview"].$post({ param: midParam(mid), json: {} })),
   },
 };

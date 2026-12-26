@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { lineOpenApiSpec } from "../openapi.line.js";
+import { bffSpec } from "../spec.js";
 import { liffRouter } from "./liff.js";
 
 for (const action of ["close", "remove"]) {
@@ -9,7 +9,7 @@ for (const action of ["close", "remove"]) {
     expect((await liffRouter.request(path, { method: "POST" })).status).toBe(401);
     expect((await liffRouter.request(path)).status).toBe(404);
 
-    const spec = lineOpenApiSpec.paths as Record<string, object>;
+    const spec = bffSpec().paths as Record<string, object>;
     expect(
       Object.keys(spec[`/api/line/{accountId}/poll/{questionId}/${action}/{chatMid}`] ?? {}),
     ).toEqual(["post"]);

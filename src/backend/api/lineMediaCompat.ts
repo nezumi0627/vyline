@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { createRouter } from "./openapi.js";
 import { lineRouter as baseLineRouter } from "./line.js";
 import { findStoredMessageById } from "../storage/chatStore.js";
 import { removeMediaStorageEntry, statMediaStorage } from "../storage/mediaStorage.js";
@@ -28,7 +28,7 @@ async function evictLegacyVideoPreview(
   await removeMediaStorageEntry(accountId, chatMid, messageId);
 }
 
-export const lineRouter = new Hono();
+export const lineRouter = createRouter();
 
 lineRouter.use("/:accountId/media/:chatMid/:messageId", async (c, next) => {
   if (c.req.query("preview") === "0") {
