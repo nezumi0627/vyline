@@ -93,7 +93,7 @@ We would like to thank the developers of the earlier LINE client libraries, on w
 
 - [linejs](https://github.com/evex-dev/linejs) (TypeScript, MIT) — the reference for the protocol's method names and structure patterns. The PLANET call crypto module (`packages/protocol/stack/client/features/call/planet/crypto.ts`) comes from linejs's file of the same name. linejs itself is a TypeScript port of CHRLINE.
 - [CHRLINE](https://github.com/DeachSword/CHRLINE) (Python) — an earlier LINE client library.
-- [CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2) (Python) — an earlier LINE client library.
+- [CHRLINE patch](https://github.com/WEDeach/CHRLINE-Patch) (Python) — an earlier LINE client library.
 
 ## License
 

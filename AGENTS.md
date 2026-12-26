@@ -61,7 +61,7 @@ README はユーザー向け入口。実装判断の正本にしない。
 
 `@evex/linejs` のメソッド名・構造パターンを参考にしていますが、依存はしていません。通話（PLANET）の暗号モジュール（`packages/protocol/stack/client/features/call/planet/crypto.ts`）は linejs の同名ファイル由来で、冒頭のコメントも同一です。
 
-linejs 自体は [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）の TypeScript への移植で、[CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2)（Python）も同じ系譜の先行ライブラリです。なお、PLANET のコードは CHRLINE / CHRLINE-PatchV2 には存在しません。
+linejs 自体は [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）の TypeScript への移植で、[CHRLINE patch](https://github.com/WEDeach/CHRLINE-Patch)（Python）も同じ系譜の先行ライブラリです。なお、PLANET のコードは CHRLINE / CHRLINE patch には存在しません。
 
 ### Desktop 解析ツール (vyline-search)
 
