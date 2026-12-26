@@ -8,9 +8,12 @@
  * - ログイン画面用に sessions メタを保持
  */
 
-import { create } from "zustand";
-import type { StoreApi } from "zustand";
-import { persist } from "zustand/middleware";
+import {
+  createStore,
+  type StoreGet,
+  type StoreSet,
+  type StoreStorage,
+} from "../lib/createStore.js";
 import { api } from "../api/client.js";
 import type { SavedSession } from "@vyline/types";
 
@@ -78,8 +81,8 @@ type ActionResult = { ok: boolean; error?: string };
 
 /** バックエンドでセッションを有効化し、成功したらアカウント一覧を更新して切り替える。 */
 async function activateAccount(
-  set: StoreApi<AuthState>["setState"],
-  get: StoreApi<AuthState>["getState"],
+  set: StoreSet<AuthState>,
+  get: StoreGet<AuthState>,
   accountId: string,
   request: () => Promise<ActionResult>,
   fallbackError: string,
@@ -104,186 +107,198 @@ async function activateAccount(
   }
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => ({
-      activeAccountId: null,
-      accounts: [],
-      saved: [],
-      sessions: [],
-      loading: false,
-      initialized: false,
-      error: null,
-      pendingLoginAccountId: null,
-      loginMode: "auto",
+/** 選んでいるアカウントは、前の版と同じく localStorage に置く。使えなければ保存しない。 */
+const localStorageJson: StoreStorage = {
+  getItem: (name) => {
+    try {
+      return JSON.parse(localStorage.getItem(name) ?? "null");
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      localStorage.setItem(name, JSON.stringify(value));
+    } catch {
+      /* 画面の状態だけで動かす */
+    }
+  },
+};
 
-      setActiveAccount: (id) => set({ activeAccountId: normalizeAccountId(id) }),
+export const useAuthStore = createStore<AuthState>(
+  (set, get) => ({
+    activeAccountId: null,
+    accounts: [],
+    saved: [],
+    sessions: [],
+    loading: false,
+    initialized: false,
+    error: null,
+    pendingLoginAccountId: null,
+    loginMode: "auto",
 
-      setPendingLogin: (id) => set({ pendingLoginAccountId: id }),
+    setActiveAccount: (id) => set({ activeAccountId: normalizeAccountId(id) }),
 
-      openLogin: (mode, accountId = null) =>
-        set({ loginMode: mode, pendingLoginAccountId: accountId }),
+    setPendingLogin: (id) => set({ pendingLoginAccountId: id }),
 
-      refreshSessions: async () => {
-        const res = await api.auth.sessions();
-        if (!res.ok) return;
-        const accountsRes = await api.auth.accounts();
-        set({
-          sessions: res.sessions,
-          accounts: accountsRes.ok ? accountsRes.active : get().accounts,
-          saved: accountsRes.ok ? accountsRes.saved : get().saved,
-        });
-      },
+    openLogin: (mode, accountId = null) =>
+      set({ loginMode: mode, pendingLoginAccountId: accountId }),
 
-      refreshAccounts: async () => {
-        const res = await api.auth.accounts();
-        if (!res.ok) return;
-
-        const active = res.active;
-        const saved = res.saved;
-        const sessions = res.sessions;
-
-        set({ accounts: active, saved, sessions });
-
-        const current = normalizeAccountId(get().activeAccountId);
-        if (active.length === 0) {
-          set({ activeAccountId: null });
-        } else if (!current || !active.includes(current)) {
-          set({ activeAccountId: active[0] ?? null });
-        } else if (current !== get().activeAccountId) {
-          set({ activeAccountId: current });
-        }
-      },
-
-      bootstrap: async () => {
-        if (get().initialized) return;
-        set({ loading: true, error: null });
-        try {
-          let backoff = BACKEND_STARTUP_BACKOFF_MS;
-          // backend 起動待ちの間はエラー化せず、接続できるまで静かに待つ
-          for (;;) {
-            try {
-              await get().refreshAccounts();
-              break;
-            } catch (err) {
-              if (!isBackendStartupError(err)) {
-                throw err;
-              }
-              await sleep(backoff);
-              backoff = Math.min(backoff * 1.5, BACKEND_STARTUP_BACKOFF_MAX_MS);
-            }
-          }
-        } catch (err) {
-          set({ error: String(err) });
-        } finally {
-          set({ loading: false, initialized: true });
-        }
-      },
-
-      onLoginSuccess: async (accountId) => {
-        set({
-          activeAccountId: normalizeAccountId(accountId),
-          error: null,
-          loginMode: "auto",
-          pendingLoginAccountId: null,
-        });
-        // 少し待ってトークン保存・プロフィール追記を待つ
-        await sleep(400);
-        await get().refreshAccounts();
-        set({ activeAccountId: normalizeAccountId(accountId) });
-      },
-
-      loginEmail: async (accountId, email, password) => {
-        set({ loading: true, error: null });
-        try {
-          const res = await api.auth.loginEmail({ accountId, email, password });
-          if (!res.ok) {
-            set({ error: res.error });
-            return { ok: false, error: res.error };
-          }
-          return { ok: true };
-        } catch (err) {
-          const message = String(err);
-          set({ error: message });
-          return { ok: false, error: message };
-        } finally {
-          set({ loading: false });
-        }
-      },
-
-      loginQrStart: async (accountId) => {
-        set({ loading: true, error: null });
-        try {
-          const res = await api.auth.loginQrStart(accountId);
-          if (!res.ok) {
-            set({ error: res.error });
-            return { ok: false, error: res.error };
-          }
-          return { ok: true };
-        } catch (err) {
-          const message = String(err);
-          set({ error: message });
-          return { ok: false, error: message };
-        } finally {
-          set({ loading: false });
-        }
-      },
-
-      loginToken: (accountId, authToken) =>
-        activateAccount(
-          set,
-          get,
-          accountId,
-          () => api.auth.loginToken({ accountId, authToken }),
-          "token login failed",
-        ),
-
-      restore: (accountId) =>
-        activateAccount(set, get, accountId, () => api.auth.restore(accountId), "restore failed"),
-
-      switchAccount: (accountId) =>
-        activateAccount(set, get, accountId, () => api.auth.switch_(accountId), "switch failed"),
-
-      deleteSession: async (accountId) => {
-        const result = await api.auth.deleteSession(accountId, { logout: true });
-        if (!result.ok) throw new Error("delete session failed");
-        await get().refreshSessions();
-        if (get().activeAccountId === accountId) {
-          set({ activeAccountId: get().accounts[0] ?? null });
-        }
-      },
-
-      logout: async (accountId) => {
-        // サブデバイスのログアウトは、この端末の選択状態だけを解除する。
-        // PC側のLINEセッションと保存済みトークンは共有資産なので削除しない。
-        const subdeviceSession =
-          typeof localStorage !== "undefined"
-            ? localStorage.getItem("vyline:subdevice-session")
-            : null;
-        if (subdeviceSession) {
-          set({ activeAccountId: null, error: null });
-          return;
-        }
-
-        const result = await api.auth.logout(accountId);
-        if (!result.ok) throw new Error("logout failed");
-        await get().refreshAccounts();
-        if (get().activeAccountId === accountId) {
-          set({ activeAccountId: get().accounts[0] ?? null });
-        }
-      },
-    }),
-    {
-      name: "vyline:auth",
-      partialize: (s) => ({ activeAccountId: s.activeAccountId }),
-      merge: (persisted, current) => {
-        const saved = persisted as Partial<AuthState>;
-        return {
-          ...current,
-          ...saved,
-          activeAccountId: normalizeAccountId(saved.activeAccountId ?? null),
-        };
-      },
+    refreshSessions: async () => {
+      const res = await api.auth.sessions();
+      if (!res.ok) return;
+      const accountsRes = await api.auth.accounts();
+      set({
+        sessions: res.sessions,
+        accounts: accountsRes.ok ? accountsRes.active : get().accounts,
+        saved: accountsRes.ok ? accountsRes.saved : get().saved,
+      });
     },
-  ),
+
+    refreshAccounts: async () => {
+      const res = await api.auth.accounts();
+      if (!res.ok) return;
+
+      const active = res.active;
+      const saved = res.saved;
+      const sessions = res.sessions;
+
+      set({ accounts: active, saved, sessions });
+
+      const current = normalizeAccountId(get().activeAccountId);
+      if (active.length === 0) {
+        set({ activeAccountId: null });
+      } else if (!current || !active.includes(current)) {
+        set({ activeAccountId: active[0] ?? null });
+      } else if (current !== get().activeAccountId) {
+        set({ activeAccountId: current });
+      }
+    },
+
+    bootstrap: async () => {
+      if (get().initialized) return;
+      set({ loading: true, error: null });
+      try {
+        let backoff = BACKEND_STARTUP_BACKOFF_MS;
+        // backend 起動待ちの間はエラー化せず、接続できるまで静かに待つ
+        for (;;) {
+          try {
+            await get().refreshAccounts();
+            break;
+          } catch (err) {
+            if (!isBackendStartupError(err)) {
+              throw err;
+            }
+            await sleep(backoff);
+            backoff = Math.min(backoff * 1.5, BACKEND_STARTUP_BACKOFF_MAX_MS);
+          }
+        }
+      } catch (err) {
+        set({ error: String(err) });
+      } finally {
+        set({ loading: false, initialized: true });
+      }
+    },
+
+    onLoginSuccess: async (accountId) => {
+      set({
+        activeAccountId: normalizeAccountId(accountId),
+        error: null,
+        loginMode: "auto",
+        pendingLoginAccountId: null,
+      });
+      // 少し待ってトークン保存・プロフィール追記を待つ
+      await sleep(400);
+      await get().refreshAccounts();
+      set({ activeAccountId: normalizeAccountId(accountId) });
+    },
+
+    loginEmail: async (accountId, email, password) => {
+      set({ loading: true, error: null });
+      try {
+        const res = await api.auth.loginEmail({ accountId, email, password });
+        if (!res.ok) {
+          set({ error: res.error });
+          return { ok: false, error: res.error };
+        }
+        return { ok: true };
+      } catch (err) {
+        const message = String(err);
+        set({ error: message });
+        return { ok: false, error: message };
+      } finally {
+        set({ loading: false });
+      }
+    },
+
+    loginQrStart: async (accountId) => {
+      set({ loading: true, error: null });
+      try {
+        const res = await api.auth.loginQrStart(accountId);
+        if (!res.ok) {
+          set({ error: res.error });
+          return { ok: false, error: res.error };
+        }
+        return { ok: true };
+      } catch (err) {
+        const message = String(err);
+        set({ error: message });
+        return { ok: false, error: message };
+      } finally {
+        set({ loading: false });
+      }
+    },
+
+    loginToken: (accountId, authToken) =>
+      activateAccount(
+        set,
+        get,
+        accountId,
+        () => api.auth.loginToken({ accountId, authToken }),
+        "token login failed",
+      ),
+
+    restore: (accountId) =>
+      activateAccount(set, get, accountId, () => api.auth.restore(accountId), "restore failed"),
+
+    switchAccount: (accountId) =>
+      activateAccount(set, get, accountId, () => api.auth.switch_(accountId), "switch failed"),
+
+    deleteSession: async (accountId) => {
+      const result = await api.auth.deleteSession(accountId, { logout: true });
+      if (!result.ok) throw new Error("delete session failed");
+      await get().refreshSessions();
+      if (get().activeAccountId === accountId) {
+        set({ activeAccountId: get().accounts[0] ?? null });
+      }
+    },
+
+    logout: async (accountId) => {
+      // サブデバイスのログアウトは、この端末の選択状態だけを解除する。
+      // PC側のLINEセッションと保存済みトークンは共有資産なので削除しない。
+      const subdeviceSession =
+        typeof localStorage !== "undefined"
+          ? localStorage.getItem("vyline:subdevice-session")
+          : null;
+      if (subdeviceSession) {
+        set({ activeAccountId: null, error: null });
+        return;
+      }
+
+      const result = await api.auth.logout(accountId);
+      if (!result.ok) throw new Error("logout failed");
+      await get().refreshAccounts();
+      if (get().activeAccountId === accountId) {
+        set({ activeAccountId: get().accounts[0] ?? null });
+      }
+    },
+  }),
+  {
+    name: "vyline:auth",
+    partialize: (s) => ({ activeAccountId: s.activeAccountId }),
+    storage: localStorageJson,
+    onRehydrate: (state) => {
+      state.activeAccountId = normalizeAccountId(state.activeAccountId);
+    },
+  },
 );

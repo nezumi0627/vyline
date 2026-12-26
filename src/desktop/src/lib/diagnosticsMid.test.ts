@@ -7,7 +7,7 @@ import {
   type DiagnosticsStoreSelector,
 } from "./diagnosticsMid";
 
-// renderToStaticMarkup では zustand の selector が初期状態しか見ないため
+// renderToStaticMarkup では ストアの selector が初期状態しか見ないため
 // （getServerSnapshot は getInitialState）、フックの解決ロジックは
 // useResolvedDiagnosticsMid の selector 引数に偽の store 状態を渡して検証する。
 // useEffect（プロフィール取得）は SSR では走らないので、同期解決の範囲をテストする。

@@ -3,8 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 const values = new Map<string, string>();
 const originalIndexedDb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-let storage: typeof import("./indexedDbStorage.js").indexedDbStateStorage;
-let persistStorage: typeof import("./indexedDbStorage.js").indexedDbPersistStorage;
+let storage: typeof import("./indexedDbStorage.js");
 
 beforeAll(async () => {
   Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: undefined });
@@ -20,8 +19,7 @@ beforeAll(async () => {
       },
     },
   });
-  ({ indexedDbStateStorage: storage, indexedDbPersistStorage: persistStorage } =
-    await import("./indexedDbStorage.js"));
+  storage = await import("./indexedDbStorage.js");
 });
 
 afterAll(() => {
@@ -33,20 +31,21 @@ afterAll(() => {
 
 test("reads the legacy browser value but does not keep writing to localStorage", async () => {
   values.set("vyline:test", "legacy-value");
-  expect(await storage.getItem("vyline:test")).toBe("legacy-value");
-  await expect(storage.setItem("vyline:test", "updated-value")).rejects.toThrow();
+  expect(await storage.getPersistedRaw("vyline:test")).toBe("legacy-value");
+  await expect(storage.setPersistedRaw("vyline:test", "updated-value")).rejects.toThrow();
   expect(values.get("vyline:test")).toBe("legacy-value");
-  await storage.removeItem("vyline:test");
-  expect(values.has("vyline:test")).toBe(false);
 });
 
-test("reads old Zustand JSON into the structured persistence shape", async () => {
+test("reads JSON saved by older versions into the structured persistence shape", async () => {
   values.set("vyline:auth", JSON.stringify({ state: { activeAccountId: "offline" }, version: 0 }));
-  expect(await persistStorage.getItem("vyline:auth")).toEqual({
+  expect(await storage.indexedDbStorage.getItem("vyline:auth")).toEqual({
     state: { activeAccountId: "offline" },
     version: 0,
   });
-  await persistStorage.setItem("vyline:auth", { state: { activeAccountId: "next" }, version: 0 });
+  await storage.indexedDbStorage.setItem("vyline:auth", {
+    state: { activeAccountId: "next" },
+    version: 0,
+  });
   expect(JSON.parse(values.get("vyline:auth")!).state.activeAccountId).toBe("offline");
 });
 
@@ -93,7 +92,7 @@ test("removes a legacy localStorage value only after IndexedDB accepts the migra
   });
 
   values.set("vyline:migrated", "legacy");
-  expect(await storage.getItem("vyline:migrated")).toBe("legacy");
+  expect(await storage.getPersistedRaw("vyline:migrated")).toBe("legacy");
   expect(records.get("vyline:migrated")).toBe("legacy");
   expect(values.has("vyline:migrated")).toBe(false);
 });

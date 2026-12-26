@@ -18,7 +18,7 @@ describe("useStore account initialization", () => {
     useStore.getState().openManualWhatsNew();
     expect(useStore.getState().showManualWhatsNew).toBe(true);
     expect(useStore.getState().seenUpdateVersion).toBe("1.0.0");
-    expect(useStore.persist.getOptions().partialize?.(useStore.getState())).toMatchObject({
+    expect(useStore.persist?.partialize?.(useStore.getState())).toMatchObject({
       showManualWhatsNew: true,
       seenUpdateVersion: "1.0.0",
     });
@@ -122,7 +122,7 @@ describe("useStore account initialization", () => {
 
   it("does not persist decrypted message bodies in the IndexedDB snapshot", () => {
     // E2EE レビュー未確認事項 (c): 復号済みメッセージ本文が IndexedDB の
-    // zustand スナップショットに含まれないことの回帰テスト。
+    // 保存する中身に含まれないことの回帰テスト。
     const secret = "decrypted-plaintext-must-not-persist-12345";
     useStore.setState({
       chats: [],
@@ -141,7 +141,7 @@ describe("useStore account initialization", () => {
       ],
     });
 
-    const snapshot = useStore.persist.getOptions().partialize?.(useStore.getState());
+    const snapshot = useStore.persist?.partialize?.(useStore.getState());
 
     expect(snapshot).not.toHaveProperty("messages");
     expect(JSON.stringify(snapshot)).not.toContain(secret);

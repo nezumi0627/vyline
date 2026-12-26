@@ -107,7 +107,7 @@ import.meta.hot.dispose(() => {
   disposed = true;
 });
 void keepLegacyPreferences()
-  .then(() => Promise.all(stores.map((store) => store.persist.rehydrate())))
+  .then(() => Promise.all(stores.map((store) => store.rehydrate())))
   .then(async () => {
     markStartupPhase("vyline:stores-rehydrated");
     await initializeI18n(useStore.getState().settings.uiLanguage);

@@ -119,7 +119,7 @@ test("a fresh startup hydrates the chat list without opening the first chat", ()
 });
 
 test("the persisted store does not include the last opened chat", () => {
-  const partialize = useStore.persist.getOptions().partialize;
+  const partialize = useStore.persist?.partialize;
   expect(partialize).toBeDefined();
   const persisted = partialize!(useStore.getState()) as Record<string, unknown>;
   expect(persisted).not.toHaveProperty("activeChatId");
@@ -132,8 +132,7 @@ test("rehydration discards a stale persisted chat selection", () => {
     screen: "chat",
     messages: [],
   });
-  const afterHydrate = useStore.persist.getOptions().onRehydrateStorage?.(useStore.getState());
-  afterHydrate?.(useStore.getState(), undefined);
+  useStore.persist?.onRehydrate?.(useStore.getState());
   expect(useStore.getState().activeChatId).toBeNull();
   expect(useStore.getState().screen).toBe("hub");
 });

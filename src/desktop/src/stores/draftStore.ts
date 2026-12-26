@@ -2,9 +2,7 @@
  * stores/draftStore.ts — チャットごとの未送信下書き
  */
 
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import { indexedDbPersistStorage } from "../lib/indexedDbStorage.js";
+import { createStore } from "../lib/createStore.js";
 
 type DraftState = {
   drafts: Record<string, string>;
@@ -16,29 +14,27 @@ type DraftState = {
 const keyOf = (accountId: string | null, chatMid: string) =>
   `${accountId ?? "anonymous"}:${chatMid}`;
 
-export const useDraftStore = create<DraftState>()(
-  persist(
-    (set, get) => ({
-      drafts: {},
-      setDraft: (accountId, chatMid, text) =>
-        set((s) => {
-          const next = { ...s.drafts };
-          const key = keyOf(accountId, chatMid);
-          if (!text.trim()) {
-            delete next[key];
-          } else {
-            next[key] = text;
-          }
-          return { drafts: next };
-        }),
-      clearDraft: (accountId, chatMid) =>
-        set((s) => {
-          const next = { ...s.drafts };
-          delete next[keyOf(accountId, chatMid)];
-          return { drafts: next };
-        }),
-      getDraft: (accountId, chatMid) => get().drafts[keyOf(accountId, chatMid)] ?? "",
-    }),
-    { name: "vyline:drafts", storage: indexedDbPersistStorage, skipHydration: true },
-  ),
+export const useDraftStore = createStore<DraftState>(
+  (set, get) => ({
+    drafts: {},
+    setDraft: (accountId, chatMid, text) =>
+      set((s) => {
+        const next = { ...s.drafts };
+        const key = keyOf(accountId, chatMid);
+        if (!text.trim()) {
+          delete next[key];
+        } else {
+          next[key] = text;
+        }
+        return { drafts: next };
+      }),
+    clearDraft: (accountId, chatMid) =>
+      set((s) => {
+        const next = { ...s.drafts };
+        delete next[keyOf(accountId, chatMid)];
+        return { drafts: next };
+      }),
+    getDraft: (accountId, chatMid) => get().drafts[keyOf(accountId, chatMid)] ?? "",
+  }),
+  { name: "vyline:drafts" },
 );

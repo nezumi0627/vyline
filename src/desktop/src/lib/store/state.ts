@@ -316,5 +316,5 @@ export type State = {
   removeAnnouncement: (chatId: string, seq: string) => void;
 };
 
-export type StoreSet = import("zustand").StoreApi<State>["setState"];
-export type StoreGet = import("zustand").StoreApi<State>["getState"];
+export type StoreSet = import("../createStore.js").StoreSet<State>;
+export type StoreGet = import("../createStore.js").StoreGet<State>;
