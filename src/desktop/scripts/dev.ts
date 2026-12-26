@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import index from "../index.html";
 import { proxyApi } from "./api-proxy.ts";
+import { buildServiceWorker } from "./service-worker.ts";
 
 const backend = process.env.VYLINE_BACKEND_URL ?? "http://127.0.0.1:3001";
 const publicDir = join(import.meta.dir, "../public");
@@ -23,6 +24,9 @@ const server = Bun.serve({
   maxRequestBodySize: Number.MAX_SAFE_INTEGER,
   routes: {
     ...publicFiles,
+    "/sw.js": new Response(await buildServiceWorker(), {
+      headers: { "Content-Type": "text/javascript;charset=utf-8" },
+    }),
     "/api/*": (req) => proxyApi(req, backend),
     "/*": index,
   },

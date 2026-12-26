@@ -31,8 +31,13 @@ if ((await readdir(output)).length && !(await Bun.file(join(output, ".vyline-sit
   throw new Error("Refusing to overwrite an unmanaged directory");
 await mkdir(join(output, "assets"), { recursive: true });
 await writeFile(join(output, ".vyline-site"), "Vyline documentation build\n");
-for (const name of ["site.css", "site.js", "search-text.js", "theme.js"])
-  await copyFile(join(source, name), join(output, "assets", name));
+await copyFile(join(source, "site.css"), join(output, "assets/site.css"));
+const transpiler = new Bun.Transpiler({ loader: "ts", target: "browser" });
+for (const name of ["site", "search-text", "theme"])
+  await writeFile(
+    join(output, "assets", `${name}.js`),
+    transpiler.transformSync(await readFile(join(source, `${name}.ts`), "utf8")),
+  );
 await copyFile(join(root, "logo/assets/mono/original.svg"), join(output, "assets/logo.svg"));
 await writeFile(
   join(output, "assets/LOGO-LICENCE.txt"),

@@ -17,7 +17,7 @@
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", theme === "dark" ? "#172126" : "#ffffff");
-    const select = document.querySelector("[data-theme-select]");
+    const select = document.querySelector<HTMLSelectElement>("[data-theme-select]");
     if (select) select.value = choice;
   };
   apply();
@@ -30,7 +30,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     apply();
     document.querySelector("[data-theme-select]")?.addEventListener("change", (event) => {
-      choice = event.target.value;
+      choice = (event.target as HTMLSelectElement).value;
       try {
         if (choice === "system") localStorage.removeItem(key);
         else localStorage.setItem(key, choice);

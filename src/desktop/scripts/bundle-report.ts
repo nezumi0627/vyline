@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // production build の chunk サイズ表 (raw / gzip) を出す。
 // docs/performance.md の「初期 chunk の gzip サイズを前回値と比較する」ための道具。
 // Usage: bun run build && bun run perf:bundle [distDir]
@@ -12,7 +11,7 @@ const names = (await readdir(assetsDir)).filter((n) => [".js", ".css"].includes(
 // index.html が直接参照する ＝ 初期ロード対象。それ以外は遅延 chunk。
 const html = await readFile(join(distDir, "index.html"), "utf8").catch(() => "");
 const initialNames = new Set([...html.matchAll(/assets\/([\w.-]+\.(?:js|css))/g)].map((m) => m[1]));
-const rows = [];
+const rows: { name: string; raw: number; gzip: number; initial: boolean }[] = [];
 let totalRaw = 0;
 let totalGzip = 0;
 let initialRaw = 0;
@@ -30,7 +29,7 @@ for (const name of names) {
   }
 }
 rows.sort((a, b) => b.gzip - a.gzip);
-const kb = (n) => `${(n / 1024).toFixed(2)} kB`;
+const kb = (n: number) => `${(n / 1024).toFixed(2)} kB`;
 for (const row of rows)
   console.log(
     `${row.name}\traw ${kb(row.raw)}\tgzip ${kb(row.gzip)}${row.initial ? "\tinitial" : ""}`,

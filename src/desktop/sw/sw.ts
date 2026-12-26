@@ -1,4 +1,6 @@
 // Vyline service worker: offline app-shell cache + Web Push notifications.
+declare const self: ServiceWorkerGlobalScope;
+
 const STATIC_CACHE = "vyline-static-v1";
 
 self.addEventListener("install", (event) => {
@@ -79,7 +81,7 @@ self.addEventListener("push", (event) => {
       // page may be frozen and its Notification path may never run.
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       if (windows.some((w) => w.focused && w.visibilityState === "visible")) return;
-      let data = {};
+      let data: { title?: unknown; body?: unknown; icon?: unknown; chatMid?: unknown } = {};
       try {
         data = event.data ? event.data.json() : {};
       } catch {

@@ -84,7 +84,7 @@ bun run dev:frontend
 bun run build
 ```
 
-初期 chunk の gzip サイズを前回値と比較する。単に chunk 数を増やすのではなく「起動時に不要な機能」を分離する。
+続けて `bun run perf:bundle` を実行し、初期 chunk の gzip サイズを前回値と比較する。gzip の大きさは道具で変わる（同じファイルが Node.js では 161.38 kB、Bun では 162.13 kB）ので、前回値も同じコマンドで測り直す。単に chunk 数を増やすのではなく「起動時に不要な機能」を分離する。
 
 ### backend CPU / heap
 

@@ -1,5 +1,6 @@
 import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { buildServiceWorker } from "./service-worker.ts";
 import tailwind from "./tailwind.ts";
 
 const root = join(import.meta.dir, "..");
@@ -17,4 +18,5 @@ const { outputs } = await Bun.build({
   plugins: [tailwind],
 });
 await cp(join(root, "public"), outdir, { recursive: true });
+await Bun.write(join(outdir, "sw.js"), await buildServiceWorker());
 console.log(`${outputs.length} files -> ${outdir}`);

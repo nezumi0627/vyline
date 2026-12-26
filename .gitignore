@@ -92,7 +92,3 @@ archive/
 /storage/
 
 dist-api-docs/
-
-# Python
-__pycache__/
-*.pyc
