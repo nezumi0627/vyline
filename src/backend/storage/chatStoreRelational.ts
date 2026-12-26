@@ -70,113 +70,8 @@ type StoredOperationInboxBatch = {
   createdAt: string;
 };
 
+/** 表は migrations/ が作る。ここでは検索用の表と、古い版からのデータの移行だけを行う。 */
 export function ensureRelationalChatSchema(): void {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS chat_message_tombstones_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, message_id)
-    );
-    CREATE TABLE IF NOT EXISTS chat_records_v2 (
-      account_id TEXT NOT NULL, mid TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
-      has_messages INTEGER NOT NULL, last_message_time INTEGER, last_message_id TEXT,
-      last_message_preview TEXT, thumbnail_url TEXT, unread_count INTEGER, is_official INTEGER,
-      updated_at TEXT NOT NULL, PRIMARY KEY(account_id, mid)
-    );
-    CREATE TABLE IF NOT EXISTS chat_messages_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      from_mid TEXT NOT NULL, to_mid TEXT NOT NULL, text TEXT, content_type TEXT NOT NULL,
-      created_time INTEGER NOT NULL, is_my_message INTEGER NOT NULL,
-      metadata_state INTEGER NOT NULL DEFAULT 0, read_count INTEGER,
-      read_by_present INTEGER NOT NULL DEFAULT 0, seen INTEGER, related_message_id TEXT,
-      related_message_present INTEGER NOT NULL DEFAULT 0, sticker_animated INTEGER,
-      sticker_sticky INTEGER, reactions_present INTEGER NOT NULL DEFAULT 0,
-      saved_at TEXT, message_state TEXT, history_present INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY(account_id, chat_mid, message_id)
-    );
-    CREATE INDEX IF NOT EXISTS chat_messages_v2_order_idx
-      ON chat_messages_v2(account_id, chat_mid, created_time DESC,
-        CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 1 ELSE 0 END DESC,
-        CASE WHEN message_id GLOB '*[^0-9]*' OR message_id = '' THEN 0 ELSE length(message_id) END DESC,
-        message_id DESC);
-    CREATE INDEX IF NOT EXISTS chat_messages_v2_id_idx
-      ON chat_messages_v2(account_id, message_id);
-    CREATE TABLE IF NOT EXISTS chat_message_snapshots_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      from_mid TEXT NOT NULL, to_mid TEXT NOT NULL, text TEXT, content_type TEXT NOT NULL,
-      created_time INTEGER NOT NULL, is_my_message INTEGER NOT NULL,
-      metadata_state INTEGER NOT NULL DEFAULT 0, read_count INTEGER,
-      read_by_present INTEGER NOT NULL DEFAULT 0, seen INTEGER, related_message_id TEXT,
-      related_message_present INTEGER NOT NULL DEFAULT 0, sticker_animated INTEGER,
-      sticker_sticky INTEGER, reactions_present INTEGER NOT NULL DEFAULT 0,
-      saved_at TEXT, message_state TEXT,
-      PRIMARY KEY(account_id, chat_mid, message_id)
-    );
-    CREATE TABLE IF NOT EXISTS chat_message_metadata_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      owner TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, message_id, owner, key)
-    );
-    CREATE TABLE IF NOT EXISTS chat_message_readers_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      owner TEXT NOT NULL, position INTEGER NOT NULL, reader_mid TEXT NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, message_id, owner, position)
-    );
-    CREATE TABLE IF NOT EXISTS chat_message_reactions_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      owner TEXT NOT NULL, position INTEGER NOT NULL, from_mid TEXT NOT NULL,
-      at_millis INTEGER NOT NULL, reaction_type INTEGER NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, message_id, owner, position)
-    );
-    CREATE TABLE IF NOT EXISTS chat_message_history_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      position INTEGER NOT NULL, state TEXT NOT NULL, text TEXT, content_type TEXT NOT NULL,
-      updated_time INTEGER NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, message_id, position)
-    );
-    CREATE TABLE IF NOT EXISTS chat_account_state_v2 (
-      account_id TEXT PRIMARY KEY, last_op_revision TEXT, chats_synced_at TEXT
-    );
-    CREATE TABLE IF NOT EXISTS chat_operation_sync_cursor_v1 (
-      account_id TEXT PRIMARY KEY,
-      revision TEXT NOT NULL,
-      global_revision TEXT NOT NULL,
-      individual_revision TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS chat_operation_inbox_v1 (
-      account_id TEXT NOT NULL,
-      batch_id TEXT NOT NULL,
-      payload_json TEXT NOT NULL,
-      revision TEXT NOT NULL,
-      global_revision TEXT NOT NULL,
-      individual_revision TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      PRIMARY KEY(account_id,batch_id)
-    );
-    CREATE INDEX IF NOT EXISTS chat_operation_inbox_v1_order_idx
-      ON chat_operation_inbox_v1(account_id,created_at,batch_id);
-    CREATE TABLE IF NOT EXISTS talk_event_outbox_v1 (
-      account_id TEXT NOT NULL, seq INTEGER NOT NULL, payload_json TEXT NOT NULL,
-      created_at TEXT NOT NULL, PRIMARY KEY(account_id,seq)
-    );
-    CREATE TABLE IF NOT EXISTS talk_event_outbox_state_v1 (
-      account_id TEXT PRIMARY KEY, last_seq INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS talk_event_outbox_v1_created_idx
-      ON talk_event_outbox_v1(account_id,seq);
-    CREATE TABLE IF NOT EXISTS chat_box_order_v2 (
-      account_id TEXT NOT NULL, position INTEGER NOT NULL, chat_mid TEXT NOT NULL,
-      PRIMARY KEY(account_id, position)
-    );
-    CREATE TABLE IF NOT EXISTS chat_messages_synced_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, synced_at TEXT NOT NULL,
-      PRIMARY KEY(account_id, chat_mid)
-    );
-    CREATE TABLE IF NOT EXISTS chat_local_read_v2 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, message_id TEXT NOT NULL,
-      at TEXT NOT NULL, PRIMARY KEY(account_id, chat_mid)
-    );
-  `);
   // 廃止した chat_read_cursors_v1 の self 既読位置を chat_local_read_v2 へ単調に折り畳む。旧テーブルは保持し、追加的でロールバック可能な移行に留める。
   migrateOnce("chat-read-cursors-v1-fold", () => {
     const table = sqlite
@@ -204,17 +99,6 @@ export function ensureRelationalChatSchema(): void {
     }
     // 追加的な移行に留め、旧テーブルは残す（ロールバック可能・読み込み側は参照しない）。
   });
-  // Additive migration: preserve existing rows while making local soft-delete
-  // state available in the normalized message store.
-  const messageColumns = sqlite.query("PRAGMA table_info(chat_messages_v2)").all() as Array<{
-    name: string;
-  }>;
-  if (!messageColumns.some((column) => column.name === "is_deleted")) {
-    sqlite.exec("ALTER TABLE chat_messages_v2 ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0");
-  }
-  if (!messageColumns.some((column) => column.name === "deleted_at")) {
-    sqlite.exec("ALTER TABLE chat_messages_v2 ADD COLUMN deleted_at TEXT");
-  }
   // FTS5 trigram index makes substring search independent of loaded UI pages.
   // Keep it additive and tolerate SQLite builds that omit FTS5.
   // NOTE: the per-row triggers are intentionally NOT created anymore.

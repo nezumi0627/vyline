@@ -144,32 +144,6 @@ export function normalizeReadIntervalsV4(
 }
 
 export function ensureReadEngineV4Schema(): void {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS read_chat_v4 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL,
-      state_version INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL,
-      observed_at TEXT NOT NULL, attempted_at TEXT NOT NULL,
-      fail_streak INTEGER NOT NULL DEFAULT 0, stale INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY(account_id, chat_mid)
-    );
-    CREATE TABLE IF NOT EXISTS read_reader_v4 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, reader_mid TEXT NOT NULL,
-      latest_end_message_id TEXT NOT NULL, latest_end_order_key TEXT NOT NULL,
-      latest_end_time TEXT, interval_count INTEGER NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, reader_mid)
-    );
-    CREATE TABLE IF NOT EXISTS read_interval_v4 (
-      account_id TEXT NOT NULL, chat_mid TEXT NOT NULL, reader_mid TEXT NOT NULL,
-      start_message_id TEXT NOT NULL, end_message_id TEXT NOT NULL,
-      start_order_key TEXT NOT NULL, end_order_key TEXT NOT NULL,
-      start_time TEXT, end_time TEXT, observed_at TEXT NOT NULL,
-      PRIMARY KEY(account_id, chat_mid, reader_mid, start_message_id, end_message_id)
-    );
-    CREATE INDEX IF NOT EXISTS read_interval_v4_message_idx
-      ON read_interval_v4(account_id, chat_mid, start_order_key, end_order_key, reader_mid);
-    CREATE INDEX IF NOT EXISTS read_interval_v4_reader_idx
-      ON read_interval_v4(account_id, chat_mid, reader_mid, start_order_key, end_order_key);
-  `);
   migrateOnce("read-engine-v4-explicit-evidence", () => {
     const insert = sqlite.query(`INSERT OR IGNORE INTO read_interval_v4
       (account_id,chat_mid,reader_mid,start_message_id,end_message_id,start_order_key,end_order_key,

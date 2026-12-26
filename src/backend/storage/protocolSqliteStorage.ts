@@ -18,17 +18,6 @@ function isRefetchable(key: string): boolean {
   return key.startsWith(GROUP_KEY_PREFIX) || key.startsWith(PUBLIC_KEY_PREFIX);
 }
 
-function ensureSchema(): void {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS protocol_kv (
-      account_id TEXT NOT NULL,
-      key TEXT NOT NULL,
-      value TEXT NOT NULL,
-      PRIMARY KEY(account_id, key)
-    );
-  `);
-}
-
 /**
  * Decrypt a stored row value. Rows written before encryption are legacy
  * plaintext JSON and are returned as-is so existing installs keep working;
@@ -46,7 +35,6 @@ async function decryptStoredValue(raw: string): Promise<string> {
 }
 
 async function ensureLegacyImported(accountId: string, legacyPath: string): Promise<void> {
-  ensureSchema();
   const migrationName = `protocol-kv-json-v1:${accountId}`;
   if (sqlite.query("SELECT 1 FROM app_migrations WHERE name=?").get(migrationName)) return;
 
@@ -175,7 +163,6 @@ export class ProtocolSqliteStorage implements BaseStorage {
    * be readable instead of failing the pre-refresh decision.
    */
   async getDirect(key: Storage["Key"]): Promise<ProtocolValue | undefined> {
-    ensureSchema();
     const row = sqlite
       .query("SELECT value FROM protocol_kv WHERE account_id=? AND key=?")
       .get(this.accountId, key) as { value: string } | null;
@@ -198,7 +185,6 @@ export class ProtocolSqliteStorage implements BaseStorage {
    * direct-written row wins over the stale legacy value (INSERT OR IGNORE).
    */
   async setDirect(key: Storage["Key"], value: ProtocolValue): Promise<void> {
-    ensureSchema();
     const serialized = JSON.stringify(value);
     if (serialized === undefined)
       throw new TypeError(`Unsupported protocol storage value for key: ${key}`);
@@ -222,7 +208,6 @@ export class ProtocolSqliteStorage implements BaseStorage {
    * file must not block the wipe.
    */
   async clearDirect(): Promise<void> {
-    ensureSchema();
     sqlite.query("DELETE FROM protocol_kv WHERE account_id=?").run(this.accountId);
   }
 

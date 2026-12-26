@@ -38,6 +38,7 @@ bun run lint
 bun run test
 bun run test:e2e                         # 偽の LINE につないだ画面の通しテスト (先に bun run build)
 bunx playwright install chromium         # test:e2e の初回だけ
+bun run db:generate --name <名前>        # vyline.sqlite の表を変えたとき (下の「データベースの表を変えるとき」)
 
 # Desktop 調査
 bun run vyline:delta
@@ -49,6 +50,20 @@ bun run update                    # Desktop を最新版へ更新
 bun run find -- sendMessage --list-only --skip-setup
 bun run focus -- sendMessage
 ```
+
+---
+
+## データベースの表を変えるとき
+
+`vyline.sqlite` の表は `src/backend/storage/schema.ts` に [Drizzle](https://orm.drizzle.team/) で定義し、変更は起動後に初めて DB を開くときに当たる。
+
+1. `schema.ts` を直す
+2. `bun run db:generate --name <名前>` で、差分の SQL を `src/backend/storage/migrations/` に作る
+3. できた SQL を読み、`migrations/index.ts` に import を足す（配布版の実行ファイルに埋め込むため）
+
+- 公開した SQL は書き換えない。直すときは、もう 1 つ作る
+- 検索用の `chat_messages_fts_v1`（FTS5）と、`migrateOnce()` で行うデータの移行は手書きのまま
+- オープンチャット（`square.sqlite`）と通話録音の DB は別のファイルで、対象外
 
 ---
 

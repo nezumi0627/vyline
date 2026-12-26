@@ -33,6 +33,7 @@
     "check:unused": "bunx knip@5.88.1",
     "check:deps": "bun test src/backend/layers.test.ts",
     "test:tooling": "bun test packages/cli/src/snapshotSecurity.test.ts src/backend/iosBackup",
+    "db:generate": "drizzle-kit generate && bun fmt src/backend/storage/migrations",
     "vyline:delta": "bun packages/protocol/src/tools/reportDesktopDelta.ts",
     "vyline:extract-e2ee": "bun packages/protocol/src/tools/extractDesktopE2EEKeys.ts",
     "vyline:decrypt-edb": "bun packages/protocol/src/tools/decryptDesktopEdb.ts",
@@ -64,6 +65,7 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@vyline-dev/plugin-sdk": "workspace:*",
     "@vyline-dev/protocol": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "hono": "^5.0.0",
     "zod": "^4.2.0"
   },
@@ -73,6 +75,7 @@
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.2",
     "@vyline-dev/themes": "workspace:*",
+    "drizzle-kit": "^0.31.11",
     "qrcode.react": "^4.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
