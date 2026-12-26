@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { AccountSettingsPatchSchema } from "./accountSettingsSchema.js";
+import { AccountSettingsPatchSchema } from "../service/accountSettingsSchema.js";
 import { publicRouter } from "./public.js";
 import { bffRouter, statusRouter } from "./routes.js";
 import { bffSpec, publicSpec, publicSpecYaml } from "./spec.js";

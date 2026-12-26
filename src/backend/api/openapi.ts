@@ -4,13 +4,14 @@
  * パス・クエリ・本文は zod で書く。型・入力の検査・OpenAPI の仕様は、そこから出る。
  * 応答は型と仕様のためだけに書き、実行時には検査しない。
  */
-import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import type { ApiError } from "@vyline/types";
 import type { Context, MiddlewareHandler, TypedResponse } from "hono";
 import type { ClientErrorStatusCode, ServerErrorStatusCode } from "hono/utils/http-status";
 import type { JSONParsed } from "hono/utils/types";
+import { object, optional, z, type Optional } from "../schema.js";
 
-export { createRoute, z };
+export { createRoute, object, optional, z };
 
 // ─── ルーター ───────────────────────────────
 
@@ -62,16 +63,6 @@ export function createRouter(): OpenAPIHono {
 /** 空でない文字列。 */
 export const required = (error = "required") => z.string({ error }).min(1, { error });
 
-/** 省略できる値の型。exactOptionalPropertyTypes のまま渡せるように、値に `undefined` を含めない。 */
-type Optional<T, I = T> = z.ZodExactOptional<z.ZodType<T, I | null | undefined>>;
-
-/** 省略できる値。`null` も省略と同じに扱う。 */
-export const optional = <T extends z.ZodType>(schema: T) =>
-  schema
-    .nullish()
-    .transform((value) => value ?? undefined)
-    .optional() as unknown as Optional<z.output<T>, z.input<T>>;
-
 /** 空でない配列。 */
 export const array = <T extends z.ZodType>(item: T) => z.array(item, "required").min(1, "required");
 
@@ -108,20 +99,6 @@ export const oneOf = <const T extends string>(values: readonly T[]) =>
     .openapi({ type: "string", enum: values as [T, ...T[]] })
     .transform((value) => value || undefined)
     .optional() as unknown as Optional<T, T | "">;
-
-/**
- * 知らないキーを落とさない `z.object()`。型には、書いたキーだけが載る。
- * 省略と同じに扱う `null` などはキーごと落とす (残すと、後で重ねる既定値を消してしまう)。
- */
-export const object = <T extends z.ZodRawShape>(shape: T) =>
-  z
-    .looseObject(shape)
-    .overwrite(
-      (value) =>
-        Object.fromEntries(
-          Object.entries(value).filter(([, item]) => item !== undefined),
-        ) as typeof value,
-    ) as unknown as z.ZodObject<T>;
 
 export const jsonBody = <T extends z.ZodRawShape>(shape: T) => ({
   required: true,

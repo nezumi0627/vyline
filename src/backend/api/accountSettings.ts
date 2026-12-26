@@ -4,7 +4,10 @@ import {
   SETUP_TOTAL_STEPS,
   updateSetup,
 } from "../service/accountSettingsService.js";
-import { AccountSettingsPatchSchema, AccountSettingsSchema } from "./accountSettingsSchema.js";
+import {
+  AccountSettingsPatchSchema,
+  AccountSettingsSchema,
+} from "../service/accountSettingsSchema.js";
 import {
   AccountMid,
   createRoute,

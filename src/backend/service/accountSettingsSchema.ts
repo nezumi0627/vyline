@@ -1,9 +1,9 @@
 /**
- * api/accountSettingsSchema.ts — アカウントごとの設定の形
+ * service/accountSettingsSchema.ts — アカウントごとの設定の形
  *
  * 型 (`AccountSettings`) も仕様もここから出す。画面は型だけを使う。
  */
-import { object, optional, z } from "./openapi.js";
+import { object, optional, z } from "../schema.js";
 
 const sections = {
   setup: { completed: z.boolean(), step: z.number(), completedAt: optional(z.string()) },
@@ -55,28 +55,34 @@ export const AccountSettingsSchema = object({
   auth: object(sections.auth),
 }).openapi("AccountSettings");
 
-/** どの項目も省ける `object()`。 */
-const partial = <T extends z.ZodRawShape>(shape: T) =>
+/** どの項目も省ける形。`item` で、それぞれの項目の受け方を決める。 */
+const partial = <T extends z.ZodRawShape>(shape: T, item: typeof optional) =>
   object(
     Object.fromEntries(
-      Object.entries(shape).map(([key, value]) => [key, optional(value as z.ZodType)]),
+      Object.entries(shape).map(([key, value]) => [key, item(value as z.ZodType)]),
     ) as unknown as { [K in keyof T]: ReturnType<typeof optional<T[K] & z.ZodType>> },
   );
+const patch = (item: typeof optional) =>
+  object({
+    ...partial(top, item).shape,
+    setup: item(partial(sections.setup, item)),
+    theme: item(partial(sections.theme, item)),
+    notifications: item(partial(sections.notifications, item)),
+    storage: item(partial(sections.storage, item)),
+    privacy: item(partial(sections.privacy, item)),
+    debug: item(partial(sections.debug, item)),
+    handoff: item(partial(sections.handoff, item)),
+    performance: item(partial(sections.performance, item)),
+    layout: item(partial(sections.layout, item)),
+    auth: item(partial(sections.auth, item)),
+  });
 
 /** 保存するときの本文。変える項目だけを送れる。 */
-export const AccountSettingsPatchSchema = object({
-  ...partial(top).shape,
-  setup: optional(partial(sections.setup)),
-  theme: optional(partial(sections.theme)),
-  notifications: optional(partial(sections.notifications)),
-  storage: optional(partial(sections.storage)),
-  privacy: optional(partial(sections.privacy)),
-  debug: optional(partial(sections.debug)),
-  handoff: optional(partial(sections.handoff)),
-  performance: optional(partial(sections.performance)),
-  layout: optional(partial(sections.layout)),
-  auth: optional(partial(sections.auth)),
-});
+export const AccountSettingsPatchSchema = patch(optional);
+
+/** 保存済みの設定。形に合わない項目だけを、無かったことにする。 */
+export const StoredAccountSettingsSchema = patch(((schema: z.ZodType) =>
+  optional(schema).catch(undefined as never)) as unknown as typeof optional);
 
 export type AccountSettings = z.output<typeof AccountSettingsSchema>;
 export type AccountSettingsPatch = z.output<typeof AccountSettingsPatchSchema>;

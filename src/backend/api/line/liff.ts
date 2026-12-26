@@ -49,6 +49,9 @@ import {
 
 const log = childLogger("bff:line");
 
+/** 画面が LINE の応答から受けて、そのまま送り返す ID。数値で来ても断らない。 */
+const LineIds = z.array(z.union([z.string(), z.number()])) as unknown as z.ZodArray<z.ZodString>;
+
 export const liffRouter = createRouter()
   // ─── LIFF 機能: あみだくじ ─────────────────────────────────
   .openapi(
@@ -263,7 +266,7 @@ export const liffRouter = createRouter()
         params: Account.extend({ eventId: param("予定 ID") }),
         body: jsonBody({
           chatMid: required(),
-          groupEncIds: z.array(z.string()),
+          groupEncIds: LineIds,
           comment: optional(z.string()),
         }),
       },
@@ -438,7 +441,7 @@ export const liffRouter = createRouter()
       tags: ["polls"],
       request: {
         params: Account.extend({ questionId: param("質問 ID") }),
-        body: jsonBody({ chatMid: required(), choiceIds: z.array(z.string()) }),
+        body: jsonBody({ chatMid: required(), choiceIds: LineIds }),
       },
       responses: { 200: ok("結果", { data: z.unknown() }), ...errors },
     }),

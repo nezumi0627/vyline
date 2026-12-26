@@ -6,7 +6,7 @@ export type LogLevel = "error" | "warn" | "info" | "debug";
 export type {
   AccountSettings,
   AccountSettingsPatch,
-} from "../backend/api/accountSettingsSchema.js";
+} from "../backend/service/accountSettingsSchema.js";
 
 export interface HandoffManifest {
   format: typeof HANDOFF_FORMAT;
