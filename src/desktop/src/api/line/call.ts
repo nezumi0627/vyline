@@ -1,58 +1,37 @@
-/**
- * api/line/call.ts — api.line の 通話。
- *
- * api/client.ts から挙動を変えずに切り出したもの。
- */
+/** api/line/call.ts — api.line の 通話。 */
 
-import { request } from "../http.js";
-import type {
-  CallRouteResponse,
-  CallStartResponse,
-  CallStatusResponse,
-  CallActiveResponse,
-  CallType,
-} from "@vyline/types";
+import type { CallType } from "@vyline/types";
+import type { callRouter } from "../../../../backend/api/line/call.js";
+import { encodeParams, rpc, rpcJson } from "../http.js";
+
+const call = rpc<typeof callRouter>("/line")[":accountId"].call;
 
 export const lineCall = {
-  call: (accountId: string, to: string, callType: "AUDIO" | "VIDEO" = "AUDIO") =>
-    request<CallRouteResponse>("POST", `/line/${accountId}/call`, {
-      to,
-      callType,
-      kind: "direct",
-    }),
-
-  callStart: (accountId: string, to: string, callType: CallType = "AUDIO") =>
-    request<CallStartResponse>("POST", `/line/${accountId}/call/start`, { to, callType }),
-
-  callEnd: (accountId: string, sessionId: string) =>
-    request<{ ok: boolean; error?: string }>("POST", `/line/${accountId}/call/end`, {
-      sessionId,
-    }),
-
-  callStatus: (accountId: string, sessionId: string) =>
-    request<CallStatusResponse>(
-      "GET",
-      `/line/${accountId}/call/status?sessionId=${encodeURIComponent(sessionId)}`,
+  call: (accountId: string, to: string, callType: CallType = "AUDIO") =>
+    rpcJson(
+      call.$post({ param: encodeParams({ accountId }), json: { to, callType, kind: "direct" } }),
     ),
 
-  callActive: (accountId: string) =>
-    request<CallActiveResponse>("GET", `/line/${accountId}/call/active`),
+  callStart: (accountId: string, to: string, callType: CallType = "AUDIO") =>
+    rpcJson(call.start.$post({ param: encodeParams({ accountId }), json: { to, callType } })),
 
-  groupCall: (accountId: string, chatMid: string, callType: "AUDIO" | "VIDEO" = "AUDIO") =>
-    request<CallRouteResponse>("POST", `/line/${accountId}/call`, {
-      chatMid,
-      callType,
-      kind: "group",
-    }),
+  callEnd: (accountId: string, sessionId: string) =>
+    rpcJson(call.end.$post({ param: encodeParams({ accountId }), json: { sessionId } })),
+
+  callStatus: (accountId: string, sessionId: string) =>
+    rpcJson(call.status.$get({ param: encodeParams({ accountId }), query: { sessionId } })),
+
+  callActive: (accountId: string) =>
+    rpcJson(call.active.$get({ param: encodeParams({ accountId }) })),
+
+  groupCall: (accountId: string, chatMid: string, callType: CallType = "AUDIO") =>
+    rpcJson(
+      call.$post({
+        param: encodeParams({ accountId }),
+        json: { chatMid, callType, kind: "group" },
+      }),
+    ),
 
   groupCallStatus: (accountId: string, chatMid: string) =>
-    request<{
-      ok: boolean;
-      online?: boolean;
-      chatMid?: string;
-      hostMid?: string;
-      memberMids?: string[];
-      mediaType?: string;
-      error?: string;
-    }>("GET", `/line/${accountId}/call/group-status?chatMid=${encodeURIComponent(chatMid)}`),
+    rpcJson(call["group-status"].$get({ param: encodeParams({ accountId }), query: { chatMid } })),
 };

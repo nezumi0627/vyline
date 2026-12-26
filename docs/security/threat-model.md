@@ -41,6 +41,10 @@ GitHub Actions
 - LAN モードの `/line` と対象 `/api` は subdevice session と account scope を確認する。
 - `/debug/*` は LAN から利用不可。ただし loopback 上のローカルプロセスは信頼境界内として扱われる。
 - CORS はブラウザの読み取りを制御するが、local HTTP API 自体の認証代替ではない。
+- 入口で、POST などの書き込みは、Origin が同一か `VYLINE_CORS_ORIGIN` にあるものだけを通す。
+- loopback で待ち受けるときは Host も確かめ、loopback と `VYLINE_CORS_ORIGIN` のホストだけを
+  通す。認証プロキシの JWT を必須にしているときは、JWT の検証に任せて Host は確かめない。
+- LAN モードと Docker の既定 (`0.0.0.0`) では、使うホスト名が分からないので Host は確かめない。
 
 ### 公開デプロイ (S-01: fail-closed)
 

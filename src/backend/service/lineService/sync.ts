@@ -30,6 +30,7 @@ import {
 } from "../../storage/chatStore.js";
 import { dispatchInstalledPluginMessage } from "../../line/pluginPlatform.js";
 import { notifyNewMessage } from "../../push/notify.js";
+import { resolvePushDisplay } from "../../push/pushDisplay.js";
 import {
   isOpQuarantined,
   noteOpFailure,
@@ -271,14 +272,15 @@ async function processSingleOperation(
         createdAt: message.createdTime,
       });
       if (String(message.from) !== myMid) {
-        notifyNewMessage(accountId, {
+        const pushDisplay = await resolvePushDisplay(accountId, {
           chatMid,
-          title: "Vyline",
-          body:
+          senderMid: String(message.from),
+          text:
             typeof message.text === "string" && message.text
               ? message.text.slice(0, 80)
               : "新しいメッセージ",
         });
+        notifyNewMessage(accountId, pushDisplay);
       }
     }
     return;

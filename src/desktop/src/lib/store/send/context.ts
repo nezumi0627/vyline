@@ -20,7 +20,7 @@ export interface SendContext {
     accountId: string,
     chatId: string,
     tempId: string,
-    res: { code?: string; peerKeyChange?: PeerKeyChangeInfo },
+    res: { ok?: boolean; code?: string; peerKeyChange?: PeerKeyChangeInfo },
   ) => boolean;
   plainConfirmedChats: Set<string>;
   plainConfirmReasonText: (reason?: string) => string;
@@ -51,7 +51,7 @@ export function createSendContext(set: StoreSet, get: StoreGet): SendContext {
     accountId: string,
     chatId: string,
     tempId: string,
-    res: { code?: string; peerKeyChange?: PeerKeyChangeInfo },
+    res: { ok?: boolean; code?: string; peerKeyChange?: PeerKeyChangeInfo },
   ): boolean => {
     const change = res.code === "E2EE_PEER_KEY_CHANGED" ? res.peerKeyChange : undefined;
     if (!change) return false;

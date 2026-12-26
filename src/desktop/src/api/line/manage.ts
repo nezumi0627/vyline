@@ -4,14 +4,11 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { authHeaders, BASE, request, uploadBinary } from "../http.js";
-import type {
-  ProfileResponse,
-  UnsendResponse,
-  EditResponse,
-  EditNoticeResponse,
-  Message,
-} from "@vyline/types";
+import { authHeaders, BASE, encodeParams, request, rpc, rpcJson, uploadBinary } from "../http.js";
+import type { ProfileResponse } from "@vyline/types";
+import type { manageRouter } from "../../../../backend/api/line/manage.js";
+
+const line = rpc<typeof manageRouter>("/line")[":accountId"];
 
 export const lineManage = {
   commonGroups: (accountId: string, targetMid: string, excludeChatId?: string) =>
@@ -82,34 +79,6 @@ export const lineManage = {
       "PATCH",
       `/line/${encodeURIComponent(accountId)}/chats/${encodeURIComponent(chatMid)}/settings`,
       { preventedJoinByTicket: prevented },
-    ),
-
-  unsendMessage: (accountId: string, messageId: string) =>
-    request<UnsendResponse>("POST", `/line/${accountId}/unsendMessage`, { messageId }),
-
-  restoreRevokedMessage: (accountId: string, chatMid: string, messageId: string) =>
-    request<{ ok: boolean; error?: string; text?: string | null; contentType?: string }>(
-      "POST",
-      `/line/${accountId}/restore?chatMid=${encodeURIComponent(chatMid)}`,
-      { messageId },
-    ),
-
-  deleteRevokedMessage: (accountId: string, chatMid: string, messageId: string) =>
-    request<{ ok: boolean; error?: string }>(
-      "DELETE",
-      `/line/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(chatMid)}/${encodeURIComponent(messageId)}`,
-    ),
-
-  editMessage: (accountId: string, chatMid: string, messageId: string, text: string) =>
-    request<EditResponse>("POST", `/line/${accountId}/edit`, { chatMid, messageId, text }),
-
-  getEditNotice: (accountId: string, chatMid: string) =>
-    request<EditNoticeResponse>("GET", `/line/${accountId}/getEditNotice/${chatMid}`),
-
-  getMessageHistory: (accountId: string, chatMid: string, messageId: string) =>
-    request<{ ok: true; history: Message["history"] }>(
-      "GET",
-      `/line/${accountId}/getMessageHistory/${encodeURIComponent(chatMid)}/${encodeURIComponent(messageId)}`,
     ),
 
   /** 相手ユーザーのプロフィール取得 (アイコン URL 用) */
@@ -378,10 +347,11 @@ export const lineManage = {
     messageId: string,
     reaction: "NICE" | "LOVE" | "FUN" | "AMAZING" | "SAD" | "OMG" | "UNDO",
   ) =>
-    request<{ ok: boolean; error?: string }>(
-      "POST",
-      `/line/${accountId}/messages/${encodeURIComponent(messageId)}/react`,
-      { reaction },
+    rpcJson(
+      line.messages[":messageId"].react.$post({
+        param: encodeParams({ accountId, messageId }),
+        json: { reaction },
+      }),
     ),
 
   react: (

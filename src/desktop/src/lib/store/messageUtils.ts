@@ -56,7 +56,10 @@ export function snapshotFromMessage(m: Message): MessageSnapshot {
   return snapshot;
 }
 
-export function sendFailureStatus(result: { deliveryStatus?: string }): Message["status"] {
+export function sendFailureStatus(result: {
+  ok: boolean;
+  deliveryStatus?: string;
+}): Message["status"] {
   if (result.deliveryStatus === "unknown") return "uncertain";
   if (result.deliveryStatus === "restricted") return "restricted";
   if (result.deliveryStatus === "rejected") return "rejected";

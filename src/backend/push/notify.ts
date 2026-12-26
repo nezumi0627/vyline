@@ -10,10 +10,45 @@ import { sendWebPush } from "./webPush.js";
 
 const VAPID_SUBJECT = "https://github.com/nezumi0627/vyline";
 
-export function notifyNewMessage(
-  accountId: string,
-  input: { chatMid: string; title: string; body: string },
-): void {
+export type PushNotificationInput = {
+  chatMid: string;
+  /** トーク名（1:1 は送信者名、グループはグループ名）。 */
+  title: string;
+  /** メッセージ本文（グループでは「送信者名: 本文」）。 */
+  body: string;
+  senderName?: string;
+  /** 送信者のアバター画像 URL。無ければ既定アイコン。 */
+  iconUrl?: string;
+};
+
+export type PushPayload = {
+  title: string;
+  body: string;
+  chatMid: string;
+  senderName?: string;
+  icon?: string;
+};
+
+/**
+ * 購読ごとのペイロードを組み立てる。「通知の内容を隠す」モードの購読には
+ * 送信者名・アイコンを含めない。ペイロード自体がプッシュサーバー経由で
+ * 端末に届くため、表示時に使わないだけでは情報が漏れる。
+ * アイコンは https の URL だけ通す。
+ */
+export function buildPushPayload(input: PushNotificationInput, hideContent: boolean): PushPayload {
+  if (hideContent) {
+    return { title: "Vyline", body: "メッセージを受信しました", chatMid: input.chatMid };
+  }
+  return {
+    title: input.title,
+    body: input.body,
+    chatMid: input.chatMid,
+    ...(input.senderName ? { senderName: input.senderName } : {}),
+    ...(input.iconUrl?.startsWith("https://") ? { icon: input.iconUrl } : {}),
+  };
+}
+
+export function notifyNewMessage(accountId: string, input: PushNotificationInput): void {
   void (async () => {
     try {
       const subscriptions = await listSubscriptions(accountId);
@@ -30,11 +65,9 @@ export function notifyNewMessage(
               const device = await findSubdeviceByInstallationHash(sub.installationIdHash);
               if (device?.blocked) return;
             }
-            const payload = JSON.stringify({
-              title: input.title,
-              body: sub.hideContent === false ? input.body : "メッセージを受信しました",
-              chatMid: input.chatMid,
-            });
+            // 隠す設定は購読ごとに持つ。未記録の旧購読は UI の既定に
+            // 合わせて隠す扱い（hideContent === false のときだけ表示）。
+            const payload = JSON.stringify(buildPushPayload(input, sub.hideContent !== false));
             const { status } = await sendWebPush(sub, payload, vapid, VAPID_SUBJECT);
             if (status === 404 || status === 410) {
               await removeSubscription(accountId, sub.endpoint);
