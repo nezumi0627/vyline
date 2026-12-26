@@ -63,7 +63,7 @@ export const pollsRoutes: Array<[string, Method, OpSpec]> = [
   ],
   [
     "/api/line/{accountId}/poll/{questionId}/close/{chatMid}",
-    "get",
+    "post",
     {
       op: "closePoll",
       summary: "アンケート締め切り",
@@ -74,7 +74,7 @@ export const pollsRoutes: Array<[string, Method, OpSpec]> = [
   ],
   [
     "/api/line/{accountId}/poll/{questionId}/remove/{chatMid}",
-    "get",
+    "post",
     {
       op: "removePoll",
       summary: "アンケート削除",
