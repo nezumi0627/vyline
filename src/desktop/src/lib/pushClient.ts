@@ -4,7 +4,7 @@
  * Service Worker 登録と Web Push 購読のクライアント側ヘルパー。
  * 通知の許可リクエストはユーザー操作（設定のトグル）からのみ呼ぶこと。
  */
-import { captureBackendFetch } from "@/api/client";
+import { api } from "@/api/client";
 
 type WebPushEnableResult =
   { ok: true } | { ok: false; reason: "unsupported" | "denied" | "server" };
@@ -42,27 +42,20 @@ export async function enableWebPush(
   if (permission !== "granted") return { ok: false, reason: "denied" };
   try {
     const registration = await navigator.serviceWorker.ready;
-    const fetcher = captureBackendFetch();
-    const keyRes = await fetcher(`/push/${encodeURIComponent(accountId)}/vapid-public-key`);
-    const keyJson = (await keyRes.json()) as { ok?: boolean; publicKey?: string };
-    if (!keyRes.ok || !keyJson.ok || !keyJson.publicKey) return { ok: false, reason: "server" };
+    const key = await api.push.vapidPublicKey(accountId);
+    if (!key.ok) return { ok: false, reason: "server" };
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey),
+      applicationServerKey: urlBase64ToUint8Array(key.publicKey),
     });
     const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
       return { ok: false, reason: "server" };
     }
-    const res = await fetcher(`/push/${encodeURIComponent(accountId)}/subscribe`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        endpoint: json.endpoint,
-        keys: json.keys,
-        ...(options?.hideContent !== undefined ? { hideContent: options.hideContent } : {}),
-        ...(options?.mutedChatIds !== undefined ? { mutedChatIds: options.mutedChatIds } : {}),
-      }),
+    const res = await api.push.subscribe(accountId, {
+      endpoint: json.endpoint,
+      keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+      ...options,
     });
     if (!res.ok) return { ok: false, reason: "server" };
     return { ok: true };
@@ -77,12 +70,7 @@ export async function disableWebPush(accountId: string): Promise<void> {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
     if (!subscription) return;
-    const fetcher = captureBackendFetch();
-    await fetcher(`/push/${encodeURIComponent(accountId)}/unsubscribe`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
-    }).catch(() => undefined);
+    await api.push.unsubscribe(accountId, subscription.endpoint).catch(() => undefined);
     await subscription.unsubscribe();
   } catch {
     // 購読解除の失敗は致命的ではない（サーバー側は 410 で掃除される）。

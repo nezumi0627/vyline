@@ -66,6 +66,20 @@ test("rpc は呼び出しごとの認証ヘッダを優先し、本文なしで�
   expect(await sent[0]!.text()).toBe("");
 });
 
+test("rpc はクエリと ZIP の本文を送る", async () => {
+  respond(() => Response.json({ ok: true, accountId: "a/b" }));
+  await api.auth.deleteSession("a/b", { logout: true });
+  await api.auth.deleteSession("a/b");
+  expect(sent.map((request) => request.url)).toEqual([
+    "http://localhost/api/auth/sessions/a%2Fb?logout=1",
+    "http://localhost/api/auth/sessions/a%2Fb",
+  ]);
+  respond(() => Response.json({ error: "invalid zip" }, { status: 400 }));
+  expect(await api.plugins.install(new Blob(["PK"]))).toEqual({ error: "invalid zip" });
+  expect(sent[2]!.headers.get("content-type")).toBe("application/zip");
+  expect(await sent[2]!.text()).toBe("PK");
+});
+
 test("rpc の通信エラーと壊れた応答は request と同じ文にする", async () => {
   respond(() => {
     throw new TypeError("fetch failed");

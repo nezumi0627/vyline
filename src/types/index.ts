@@ -363,14 +363,6 @@ export type SavedSession = {
   };
 };
 
-export type AccountsResponse = ApiResult<{
-  active: string[];
-  saved: string[];
-  sessions?: SavedSession[];
-}>;
-
-export type SessionsResponse = ApiResult<{ sessions: SavedSession[] }>;
-
 // ─── Call ─────────────────────────────────────
 
 export type CallType = "AUDIO" | "VIDEO";
@@ -413,16 +405,3 @@ export type CallStartResponse = ApiResult<{ session: CallSessionInfo }>;
 export type CallStatusResponse = ApiResult<{ session: CallSessionInfo }>;
 export type CallActiveResponse = ApiResult<{ sessions: CallSessionInfo[] }>;
 export type CallResponse = ApiResult<Record<string, never>>;
-export type LoginResult = ApiResult<{ message?: string; accountId?: string }>;
-
-export type QrPollResponse = ApiResult<{
-  status: "idle" | "waiting" | "pending" | "expired" | "completed";
-  qrUrl: string | null;
-  pincode: string | null;
-}>;
-
-export type EmailPollResponse = ApiResult<{
-  status: "idle" | "pending" | "completed" | "failed";
-  pincode: string | null;
-  error: string | null;
-}>;

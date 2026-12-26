@@ -1,23 +1,12 @@
 import { tr as uiText } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { captureBackendFetch } from "@/api/client";
+import { api } from "@/api/client";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
 
-type InstalledPlugin = {
-  id: string;
-  name: string;
-  version: string;
-  description: string | null;
-  author: { name: string; url?: string } | null;
-  createdAt: string | null;
-  license: string | null;
-  permissions: string[];
-  sha256: string;
-  installedAt: number;
-  enabled: boolean;
-  active: boolean;
-};
+type InstalledPlugin = Awaited<
+  ReturnType<Awaited<ReturnType<typeof api.plugins.list>>["json"]>
+>["plugins"][number];
 
 export function PluginsSection() {
   const [plugins, setPlugins] = useState<InstalledPlugin[]>([]);
@@ -29,8 +18,7 @@ export function PluginsSection() {
 
   const load = useCallback(async () => {
     try {
-      const fetcher = captureBackendFetch();
-      const res = await fetcher("/plugins");
+      const res = await api.plugins.list();
       if (res.status === 403) {
         // プラグイン管理はローカル限定。別端末では空の一覧と区別して伝える。
         setForbidden(true);
@@ -38,9 +26,9 @@ export function PluginsSection() {
         return;
       }
       if (!res.ok) throw new Error(uiText("プラグイン一覧を取得できませんでした"));
-      const json = (await res.json()) as { plugins?: InstalledPlugin[] };
+      const json = await res.json();
       setForbidden(false);
-      setPlugins(json.plugins ?? []);
+      setPlugins(json.plugins);
     } catch {
       setMsg(uiText("プラグイン一覧を取得できませんでした"));
     } finally {
@@ -56,16 +44,10 @@ export function PluginsSection() {
     setBusy("install");
     setMsg(null);
     try {
-      const fetcher = captureBackendFetch();
-      const res = await fetcher("/plugins/install", {
-        method: "POST",
-        body: file,
-        headers: { "Content-Type": "application/zip" },
-      });
-      const json = (await res.json()) as { error?: string; activationError?: string | null };
-      if (!res.ok) throw new Error(json.error ?? uiText("失敗"));
+      const res = await api.plugins.install(file);
+      if ("error" in res) throw new Error(res.error);
       setMsg(
-        json.activationError
+        res.activationError
           ? uiText("インストールしましたが有効化に失敗しました")
           : uiText("プラグインをインストールしました"),
       );
@@ -81,15 +63,8 @@ export function PluginsSection() {
     setBusy(plugin.id);
     setMsg(null);
     try {
-      const fetcher = captureBackendFetch();
-      const res = await fetcher(
-        `/plugins/${encodeURIComponent(plugin.id)}/${plugin.enabled ? "disable" : "enable"}`,
-        { method: "POST" },
-      );
-      if (!res.ok) {
-        const json = (await res.json()) as { error?: string };
-        throw new Error(json.error ?? uiText("失敗"));
-      }
+      const res = await api.plugins[plugin.enabled ? "disable" : "enable"](plugin.id);
+      if ("error" in res) throw new Error(res.error);
       await load();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
@@ -102,14 +77,8 @@ export function PluginsSection() {
     setBusy(plugin.id);
     setMsg(null);
     try {
-      const fetcher = captureBackendFetch();
-      const res = await fetcher(`/plugins/${encodeURIComponent(plugin.id)}/enable`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const json = (await res.json()) as { error?: string };
-        throw new Error(json.error ?? uiText("失敗"));
-      }
+      const res = await api.plugins.enable(plugin.id);
+      if ("error" in res) throw new Error(res.error);
       await load();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
@@ -123,12 +92,8 @@ export function PluginsSection() {
     setBusy(plugin.id);
     setMsg(null);
     try {
-      const fetcher = captureBackendFetch();
-      const res = await fetcher(`/plugins/${encodeURIComponent(plugin.id)}`, { method: "DELETE" });
-      if (!res.ok) {
-        const json = (await res.json()) as { error?: string };
-        throw new Error(json.error ?? uiText("失敗"));
-      }
+      const res = await api.plugins.remove(plugin.id);
+      if ("error" in res) throw new Error(res.error);
       await load();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
