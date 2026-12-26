@@ -89,11 +89,11 @@ VylineはLINEの公式アプリではありません。外部サーバー利用�
 
 Vylineのロゴ・アイコンを制作してくださった [@yuz-mc](https://github.com/yuz-mc) さんに感謝します。[PR #294](https://github.com/vyline-dev/vyline/pull/294) のロゴ素材はCC BY 4.0で提供されています。アプリ用の各サイズ画像・Windows ICO・macOS ICNSは元のロゴから生成した派生形式です。著作権・ライセンス表記は [`logo/LICENCE`](logo/LICENCE) をご確認ください。
 
-Vyline は先人の活動の上にできています。LINE クライアントライブラリの先行する取り組みに感謝します。
+We would like to thank the developers of the earlier LINE client libraries, on whose work Vyline is built.
 
-- [linejs](https://github.com/evex-dev/linejs)（TypeScript、MIT）— プロトコルのメソッド名・構造パターンの参考元。通話（PLANET）の暗号モジュール（`packages/protocol/stack/client/features/call/planet/crypto.ts`）は linejs の同名ファイル由来です。linejs 自体は CHRLINE の TypeScript への移植です。
-- [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）— 先行する LINE クライアントライブラリ。
-- [CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2)（Python）— 先行する LINE クライアントライブラリ。
+- [linejs](https://github.com/evex-dev/linejs) (TypeScript, MIT) — the reference for the protocol's method names and structure patterns. The PLANET call crypto module (`packages/protocol/stack/client/features/call/planet/crypto.ts`) comes from linejs's file of the same name. linejs itself is a TypeScript port of CHRLINE.
+- [CHRLINE](https://github.com/DeachSword/CHRLINE) (Python) — an earlier LINE client library.
+- [CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2) (Python) — an earlier LINE client library.
 
 ## ライセンス
 
