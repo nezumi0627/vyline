@@ -13,8 +13,16 @@ import { betaFeatureIdForSetting, recordBetaFeatureDecision } from "@/lib/betaCo
 import { ActionFeedback } from "@/components/action-feedback";
 import { Row, Card, Section, formatRelativeTime, formatBytes } from "@/components/settings/shared";
 
-type RestoreResult = Awaited<ReturnType<typeof api.line.restoreFromDesktop>>;
-type DesktopHistoryOptions = Awaited<ReturnType<typeof api.line.getDesktopHistoryOptions>>;
+type Failed = { ok: false; error: string };
+type RestoreResult =
+  | Failed
+  | Pick<
+      Extract<Awaited<ReturnType<typeof api.line.restoreFromDesktop>>, { ok: true }>,
+      "ok" | "imported" | "skipped" | "keyIds" | "hint"
+    >;
+type DesktopHistoryOptions = Partial<
+  Extract<Awaited<ReturnType<typeof api.line.getDesktopHistoryOptions>>, { ok: true }>
+>;
 type DesktopHistoryResult = Awaited<ReturnType<typeof api.line.restoreDesktopHistory>>;
 
 export function AdvancedSection() {
@@ -47,23 +55,17 @@ export function AdvancedSection() {
     }
     try {
       const result = await api.line.getDesktopHistoryOptions(accountId);
-      setDesktopHistoryLoadError(result.ok ? null : (result.error ?? "状態を取得できません"));
-      setDesktopHistory(result);
+      setDesktopHistoryLoadError(result.ok ? null : result.error);
+      const databases = result.ok ? result.databases : [];
+      setDesktopHistory(result.ok ? result : {});
       setDesktopHistoryId((current) =>
-        result.databases?.some((database) => database.id === current)
-          ? current
-          : (result.databases?.[0]?.id ?? ""),
+        databases.some((database) => database.id === current) ? current : (databases[0]?.id ?? ""),
       );
     } catch (error) {
       setDesktopHistoryLoadError(
         error instanceof Error ? error.message : "Desktop履歴の状態を取得できませんでした",
       );
-      setDesktopHistory({
-        ok: false,
-        supported: false,
-        databases: [],
-        error: error instanceof Error ? error.message : "状態を取得できません",
-      });
+      setDesktopHistory({ supported: false });
     }
   }, [accountId, demoMode]);
 
@@ -108,6 +110,7 @@ export function AdvancedSection() {
         ok: true,
         imported: 128,
         skipped: 0,
+        keyIds: [],
         hint: "撮影用データをローカルで復元しました（デモ）",
       });
       setRestoring(false);
@@ -317,8 +320,8 @@ export function AdvancedSection() {
               {desktopHistoryResult.ok ? (
                 <>
                   <p className="font-medium">
-                    {uiText("取り込み完了")}: {desktopHistoryResult.importedMessages ?? 0}{" "}
-                    {uiText("件のメッセージ")}, {desktopHistoryResult.importedChats ?? 0}{" "}
+                    {uiText("取り込み完了")}: {desktopHistoryResult.importedMessages}{" "}
+                    {uiText("件のメッセージ")}, {desktopHistoryResult.importedChats}{" "}
                     {uiText("件のトーク")}
                   </p>
                   <p className="mt-1 text-[var(--vy-text-dim)]">
@@ -340,7 +343,7 @@ export function AdvancedSection() {
           <ActionFeedback
             error={
               desktopHistoryResult?.ok === false
-                ? `${desktopHistoryResult.error ?? uiText("Desktop履歴を復元できませんでした")}${desktopHistoryResult.code ? ` (${desktopHistoryResult.code}${desktopHistoryResult.stage ? ` · ${desktopHistoryResult.stage}` : ""})` : ""}`
+                ? `${desktopHistoryResult.error}${"code" in desktopHistoryResult && desktopHistoryResult.code ? ` (${desktopHistoryResult.code}${"stage" in desktopHistoryResult ? ` · ${desktopHistoryResult.stage}` : ""})` : ""}`
                 : desktopHistoryLoadError
             }
             status={desktopHistoryBusy ? uiText("履歴を確認・取り込み中…") : null}
@@ -547,9 +550,7 @@ export function AdvancedSection() {
               )}
             </div>
           ) : (
-            <p className="text-[var(--vy-text)]">
-              {restoreResult.error ?? restoreResult.hint ?? uiText("復元に失敗しました")}
-            </p>
+            <p className="text-[var(--vy-text)]">{restoreResult.error}</p>
           )}
         </div>
       )}

@@ -189,17 +189,18 @@ export function SquareDemoPage() {
         });
         return { ok: true };
       },
-      squareStatus: async () => ({ enabled: true }),
+      squareStatus: async () => ({ ok: true, enabled: true }),
       squareEnable: async () => ({ ok: true }),
       squareDisable: async () => ({ ok: true }),
       squareOverview: async () => ({
+        ok: true,
         squares: [{ mid: DEMO_SQUARE.mid, name: DEMO_SQUARE.name }],
         rooms: [DEMO_ROOM],
       }),
-      squareMembers: async () => ({ members: DEMO_MEMBERS, continuationToken: null }),
-      squareAnnouncements: async () => ({ announcements: [] }),
-      squareInvitation: async () => ({ invitationURL: "https://line.me/ti/g2/demo" }),
-      squareThreadContext: async () => ({ membershipState: 1 }),
+      squareMembers: async () => ({ ok: true, members: DEMO_MEMBERS, continuationToken: null }),
+      squareAnnouncements: async () => ({ ok: true, announcements: [] }),
+      squareInvitation: async () => ({ ok: true, invitationURL: "https://line.me/ti/g2/demo" }),
+      squareThreadContext: async () => ({ ok: true, membershipState: 1 }),
       squareCreate: async (_accountId: string, name: string) => ({
         ok: true,
         square: { mid: DEMO_SQUARE.mid, name: DEMO_SQUARE.name },

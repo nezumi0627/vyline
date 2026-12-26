@@ -7,10 +7,17 @@
 import { Hono } from "hono";
 import { getClient } from "../../line/clientManager.js";
 import type { CredentialHandoffBundle } from "../../storage/tokenStore.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");
+
+// 画面から送る値の型
+type AndroidUpload = { sourceName: string; includeMedia: boolean; expectedBytes: number };
+type BackupTarget = { chatMids?: string[]; includeMedia?: boolean };
+type IosRestore = { udid: string; password: string };
+type BackupRestore = BackupTarget & { backupId: string };
 
 export const backupRouter = new Hono()
   // ─── iTunes / Apple Devices: iOS バックアップ復元 ───
@@ -26,7 +33,7 @@ export const backupRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/restore/ios-backup", async (c) => {
+  .post("/:accountId/restore/ios-backup", jsonBody<IosRestore>(), async (c) => {
     const accountId = c.req.param("accountId");
     try {
       const body = await c.req.json<{ udid?: string; password?: string }>();
@@ -68,7 +75,7 @@ export const backupRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/restore/android-backup/chunked", async (c) => {
+  .post("/:accountId/restore/android-backup/chunked", jsonBody<AndroidUpload>(), async (c) => {
     const accountId = c.req.param("accountId");
     try {
       const body = await c.req.json<{
@@ -135,7 +142,7 @@ export const backupRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/backup/create", async (c) => {
+  .post("/:accountId/backup/create", jsonBody<BackupTarget>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ chatMids?: string[]; includeMedia?: boolean }>();
     const { createBackup } = await import("../../service/backupService.js");
@@ -158,7 +165,7 @@ export const backupRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/backup/restore", async (c) => {
+  .post("/:accountId/backup/restore", jsonBody<BackupRestore>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       backupId: string;
@@ -226,7 +233,7 @@ export const backupRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/log", async (c) => {
+  .get("/:accountId/log", queryOf<{ limit?: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const { readRecentMessageLog } = await import("../../storage/messageLog.js");
     const limit = Math.min(Number(c.req.query("limit") ?? 200) || 200, 2000);

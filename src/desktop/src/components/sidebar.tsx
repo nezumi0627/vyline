@@ -318,9 +318,12 @@ function SidebarBase() {
     if (!accountId) return;
     try {
       const result = await api.line.squareOverview(accountId);
+      if (!result.ok) throw new Error();
       setSquareRooms(result.rooms);
       setSquareNames(Object.fromEntries(result.squares.map((square) => [square.mid, square.name])));
-      setSquareNotice(result.stale ? uiText("接続できないため保存済み一覧を表示しています") : "");
+      setSquareNotice(
+        "stale" in result ? uiText("接続できないため保存済み一覧を表示しています") : "",
+      );
     } catch {
       setSquareNotice(uiText("OpenChat一覧を取得できません。接続状態を確認してください"));
     }
@@ -336,6 +339,7 @@ function SidebarBase() {
         squareCreateName,
         squareCreateDescription,
       );
+      if (!result.ok) throw new Error();
       setSquareRooms((rooms) => [
         ...rooms.filter((room) => room.id !== result.room.id),
         result.room,
@@ -441,7 +445,7 @@ function SidebarBase() {
       void api.line
         .squareSearch(accountId, query.trim())
         .then((result) => {
-          if (!cancelled) setSquareSearchResults(result.squares ?? []);
+          if (!cancelled) setSquareSearchResults(result.ok ? result.squares : []);
         })
         .catch(() => {
           if (!cancelled)

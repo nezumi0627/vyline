@@ -27,16 +27,45 @@ import {
   liffWarm,
   pollRemind,
 } from "../../service/liffFeatures.js";
+import { jsonBody } from "../jsonBody.js";
 import { handleError, isLiffError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");
 
+// 画面から送る値の型
+type Warm = { app: "ladder" | "schedule" | "poll"; chatMid: string };
+type LadderGenerate = { chatMid: string; memberIds: string[]; options: string[] };
+type LadderMessage = { chatMid: string; hash: string };
+type ScheduleEvent = {
+  chatMid: string;
+  name: string;
+  description?: string;
+  candidates: number[];
+  pictureId?: number;
+};
+type ScheduleAnswer = {
+  chatMid: string;
+  answers: { candidate: number; status: string }[];
+  comment?: string;
+};
+type ScheduleShare = { chatMid: string; groupEncIds: string[]; comment?: string };
+type PollCreate = {
+  chatMid: string;
+  title: string;
+  multiple?: boolean;
+  anonymous?: boolean;
+  closeDate?: number;
+  choiceList: { text: string }[];
+};
+type PollVote = { chatMid: string; choiceIds: string[] };
+type InChat = { chatMid: string };
+
 export const liffRouter = new Hono()
   // ─── LIFF 機能: あみだくじ ─────────────────────────────────
-  .post("/:accountId/liff/warm", async (c) => {
+  .post("/:accountId/liff/warm", jsonBody<Warm>(), async (c) => {
     const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ app: "ladder" | "schedule" | "poll"; chatMid: string }>();
+    const body = await c.req.json<Warm>();
     try {
       await liffWarm(accountId, body.app, body.chatMid);
       return c.json({ ok: true });
@@ -56,9 +85,9 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/ladder/generate", async (c) => {
+  .post("/:accountId/ladder/generate", jsonBody<LadderGenerate>(), async (c) => {
     const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ chatMid: string; memberIds: string[]; options: string[] }>();
+    const body = await c.req.json<LadderGenerate>();
     try {
       const ladderRes = await ladderGenerate(accountId, body.chatMid, body.memberIds, body.options);
       const liffErr = isLiffError(ladderRes);
@@ -81,9 +110,9 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/ladder/message", async (c) => {
+  .post("/:accountId/ladder/message", jsonBody<LadderMessage>(), async (c) => {
     const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ chatMid: string; hash: string }>();
+    const body = await c.req.json<LadderMessage>();
     try {
       const ladderRes = await ladderMessage(accountId, body.chatMid, body.hash);
       const liffErr = isLiffError(ladderRes);
@@ -94,15 +123,9 @@ export const liffRouter = new Hono()
     }
   })
   // ─── LIFF 機能: スケジュール ────────────────────────────────
-  .post("/:accountId/schedule/events", async (c) => {
+  .post("/:accountId/schedule/events", jsonBody<ScheduleEvent>(), async (c) => {
     const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid: string;
-      name: string;
-      description?: string;
-      candidates: number[];
-      pictureId?: number;
-    }>();
+    const body = await c.req.json<ScheduleEvent>();
     try {
       const schedRes = await scheduleCreate(accountId, body.chatMid, body);
       const liffErr = isLiffError(schedRes);
@@ -112,14 +135,10 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/schedule/events/:eventId/answer", async (c) => {
+  .post("/:accountId/schedule/events/:eventId/answer", jsonBody<ScheduleAnswer>(), async (c) => {
     const accountId = c.req.param("accountId");
     const eventId = c.req.param("eventId");
-    const body = await c.req.json<{
-      chatMid: string;
-      answers: { candidate: number; status: string }[];
-      comment?: string;
-    }>();
+    const body = await c.req.json<ScheduleAnswer>();
     try {
       const ansRes = await scheduleAnswer(
         accountId,
@@ -137,10 +156,10 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/schedule/events/:eventId/share", async (c) => {
+  .post("/:accountId/schedule/events/:eventId/share", jsonBody<ScheduleShare>(), async (c) => {
     const accountId = c.req.param("accountId");
     const eventId = c.req.param("eventId");
-    const body = await c.req.json<{ chatMid: string; groupEncIds: string[]; comment?: string }>();
+    const body = await c.req.json<ScheduleShare>();
     try {
       const schedRes = await scheduleShare(
         accountId,
@@ -207,16 +226,9 @@ export const liffRouter = new Hono()
     }
   })
   // ─── LIFF 機能: アンケート ─────────────────────────────────
-  .post("/:accountId/poll/create", async (c) => {
+  .post("/:accountId/poll/create", jsonBody<PollCreate>(), async (c) => {
     const accountId = c.req.param("accountId");
-    const body = await c.req.json<{
-      chatMid: string;
-      title: string;
-      multiple?: boolean;
-      anonymous?: boolean;
-      closeDate?: number;
-      choiceList: { text: string }[];
-    }>();
+    const body = await c.req.json<PollCreate>();
     try {
       const pollRes = await pollCreate(accountId, body.chatMid, body);
       const liffErr = isLiffError(pollRes);
@@ -229,10 +241,10 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/poll/:questionId/vote", async (c) => {
+  .post("/:accountId/poll/:questionId/vote", jsonBody<PollVote>(), async (c) => {
     const accountId = c.req.param("accountId");
     const questionId = c.req.param("questionId");
-    const body = await c.req.json<{ chatMid: string; choiceIds: string[] }>();
+    const body = await c.req.json<PollVote>();
     try {
       const pollRes = await pollVote(accountId, body.chatMid, questionId, body.choiceIds);
       const liffErr = isLiffError(pollRes);
@@ -304,10 +316,10 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/poll/:questionId/announce", async (c) => {
+  .post("/:accountId/poll/:questionId/announce", jsonBody<InChat>(), async (c) => {
     const accountId = c.req.param("accountId");
     const questionId = c.req.param("questionId");
-    const body = await c.req.json<{ chatMid: string }>();
+    const body = await c.req.json<InChat>();
     try {
       const pollRes = await pollAnnounce(accountId, body.chatMid, questionId);
       const liffErr = isLiffError(pollRes);
@@ -319,10 +331,10 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/poll/:questionId/remind", async (c) => {
+  .post("/:accountId/poll/:questionId/remind", jsonBody<InChat>(), async (c) => {
     const accountId = c.req.param("accountId");
     const questionId = c.req.param("questionId");
-    const body = await c.req.json<{ chatMid: string }>();
+    const body = await c.req.json<InChat>();
     try {
       const pollRes = await pollRemind(accountId, body.chatMid, questionId);
       const liffErr = isLiffError(pollRes);

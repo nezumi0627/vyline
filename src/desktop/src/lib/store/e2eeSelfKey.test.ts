@@ -201,7 +201,14 @@ describe("syncE2EESelfKeyStatus / recheckE2EESelfKey", () => {
     });
     api.line.recheckSelfKey = (async () => ({
       ok: true,
-      identity: { ok: true, keyId: 11, matchedKeyIds: [11], reason: "sender=11" },
+      identity: {
+        ok: true,
+        repaired: false,
+        keyId: 11,
+        matchedKeyIds: [11],
+        serverLatestKeyId: 11,
+        reason: "sender=11",
+      },
       mismatches: [],
       unverified: [],
       serverKeyIds: [11],

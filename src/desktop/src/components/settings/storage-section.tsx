@@ -6,20 +6,15 @@ import { cn } from "@/lib/utils";
 import { IconTrash, IconDownload } from "@/components/icons";
 import { Section, formatBytes, formatPercent } from "@/components/settings/shared";
 
+type StorageInfo = Omit<
+  Extract<Awaited<ReturnType<typeof api.line.getVylineStorageInfo>>, { ok: true }>,
+  "storagePath" | "dataSize" | "storageSize"
+>;
+
 export function StorageSection() {
   const accountId = useStore((s) => s.accountId);
   const demoMode = useStore((s) => s.demoMode);
-  const [storage, setStorage] = useState<{
-    ok: boolean;
-    driveLetter?: string;
-    disk?: { totalBytes: number; freeBytes: number; usedBytes: number };
-    vylineTotal: number;
-    cacheSize: number;
-    savedMediaSize: number;
-    cache: { cdn: number; icons: number };
-    savedMedia: { image: number; video: number; audio: number; file: number };
-    error?: string;
-  } | null>(null);
+  const [storage, setStorage] = useState<StorageInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -55,7 +50,7 @@ export function StorageSection() {
       if (res.ok) {
         setStorage(res);
         setMsg(success ?? null);
-      } else reportError(res.error ?? uiText("取得に失敗しました"));
+      } else reportError(res.error);
     } catch (e) {
       reportError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -127,7 +122,7 @@ export function StorageSection() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="text-xs text-[var(--vy-text-dim)]">
-                  {uiText("ドライブ")} {storage.driveLetter ?? "---"}
+                  {uiText("ドライブ")} {storage.driveLetter}
                 </p>
                 <p className="mt-2 text-3xl font-semibold tracking-tight">
                   {formatBytes(storage.vylineTotal)}
