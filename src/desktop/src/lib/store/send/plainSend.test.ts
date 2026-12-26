@@ -300,3 +300,35 @@ test("一括送信で確認できた件数が足りなければ、件数を知�
   expect(mediaBatchNotice(3, { count: 3, e2ee: false })).toContain("暗号化なし");
   expect(mediaBatchNotice(3, { count: 3, e2ee: true })).toBeUndefined();
 });
+
+test("設定がオフで 2 通続けて送っても、確認は 1 回だけ出す", async () => {
+  setAuto(false);
+  answer = true;
+  const get = () => useStore.getState();
+  for (const [reason, count] of [
+    ["peer-no-e2ee", 1],
+    ["server-disabled", 1],
+    ["encrypt-failed", 2],
+  ] as const) {
+    confirms = [];
+    const { modes, send } = fakeSend(reason);
+    const results = await Promise.all([
+      sendWithPlainFallback(get, A, `c-pair-${reason}`, send),
+      sendWithPlainFallback(get, A, `c-pair-${reason}`, send),
+    ]);
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(modes.filter((m) => m === true)).toHaveLength(2);
+    expect(confirms).toHaveLength(count);
+  }
+});
+
+test("画像を送れなかったら、内部のエラー文を出さずに知らせる", async () => {
+  useStore.setState({ settings: { ...originalSettings, highQualityImages: true } });
+  const file = new File([new Uint8Array(4)], "a.mp4", { type: "video/mp4" });
+  reply = () => Response.json({ ok: false, error: "internal detail" }, { status: 500 });
+  await useStore.getState().sendImageFile(CHAT, file);
+  await until(() => useStore.getState().notice !== null);
+  expect(sent).toHaveLength(1);
+  expect(own()).toEqual([]);
+  expect(useStore.getState().notice).toBe("動画を送信できませんでした");
+});

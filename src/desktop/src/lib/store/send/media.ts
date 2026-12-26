@@ -12,7 +12,7 @@ import {
 } from "../messageUtils.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
-import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
+import { type AllowPlain, NOT_SENT, sendWithPlainFallback } from "./plainSend.js";
 
 export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile" | "sendAudio"> {
   const { set, get, notifyPlainSent } = ctx;
@@ -106,12 +106,16 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
             },
           );
         } else {
+          const uncertain = sendFailureStatus(res) === "uncertain";
           set((st) => ({
-            messages:
-              sendFailureStatus(res) === "uncertain"
-                ? st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m))
-                : st.messages.filter((m) => m.id !== tempId),
+            messages: uncertain
+              ? st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m))
+              : st.messages.filter((m) => m.id !== tempId),
           }));
+          // 確認を断ったときは、もう知らせてある。
+          if (!uncertain && res.error !== NOT_SENT) {
+            get().showNotice(`${isVideo ? "動画" : "画像"}を送信できませんでした`);
+          }
         }
       } catch {
         if (get().accountId !== accountId) return;

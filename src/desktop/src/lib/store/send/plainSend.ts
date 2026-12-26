@@ -48,7 +48,7 @@ function plainConfirmText(reason: string): string {
   }
 }
 
-const NOT_SENT = "暗号化できなかったため送信しませんでした";
+export const NOT_SENT = "暗号化できなかったため送信しませんでした";
 
 /**
  * 暗号化して送り、できないときは利用者が確認したときだけ平文で送り直す。
@@ -71,15 +71,19 @@ export async function sendWithPlainFallback<T extends { ok: boolean }>(
   let res = await doSend(auto || confirmedChats.has(chatKey) ? "unsupported" : false);
   const reason = plainConfirmReason(res);
   if (reason !== undefined) {
-    if (get().accountId !== accountId) {
-      get().showNotice(`切り替え前のアカウントのメッセージは、${NOT_SENT}`);
-      return res;
+    const unsupported = reason === "peer-no-e2ee" || reason === "server-disabled";
+    // 続けて送った別のメッセージで、応答を待つ間に確認が済んでいることがある。
+    if (!unsupported || !confirmedChats.has(chatKey)) {
+      if (get().accountId !== accountId) {
+        get().showNotice(`切り替え前のアカウントのメッセージは、${NOT_SENT}`);
+        return res;
+      }
+      if (!window.confirm(plainConfirmText(reason))) {
+        get().showNotice(NOT_SENT);
+        return { ...res, error: NOT_SENT };
+      }
+      if (unsupported) confirmedChats.add(chatKey);
     }
-    if (!window.confirm(plainConfirmText(reason))) {
-      get().showNotice(NOT_SENT);
-      return { ...res, error: NOT_SENT };
-    }
-    if (reason === "peer-no-e2ee" || reason === "server-disabled") confirmedChats.add(chatKey);
     res = await doSend(true);
   }
   const sent = res as SendResponse;
