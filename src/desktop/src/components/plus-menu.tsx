@@ -14,6 +14,7 @@ import { getIntlLocale } from "@/i18n";
 import { mapMember } from "@/lib/mappers";
 import { useStore } from "@/lib/store";
 import type { Member } from "@/lib/store";
+import type { LikeType } from "@/api/line/notes";
 import { cn } from "@/lib/utils";
 import { lineCdnProxy, lineStickerUrl } from "@/utils/lineMedia";
 import { type SticonResource, segmentTextWithSticon } from "@/utils/lineSticon";
@@ -22,6 +23,8 @@ import { useEffect, useState } from "react";
 /** ストアに members が無いときの安定参照。毎レンダー新しい [] を返すと
  *  useEffect の依存が毎回変わり、取得ループになる。 */
 const NO_MEMBERS: Member[] = [];
+
+const likeTypes: LikeType[] = ["1001", "1002", "1003", "1004", "1005", "1006"];
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T | "timeout"> => {
   return new Promise((resolve) => {
@@ -620,7 +623,7 @@ export function NoteModal({
   const [comment, setComment] = useState("");
   const [comments, setComments] = useState<Array<Record<string, unknown>>>([]);
   const [media, setMedia] = useState<Array<{ id: string; type: "PHOTO" | "VIDEO" }>>([]);
-  const [likeType, setLikeType] = useState("1001");
+  const [likeType, setLikeType] = useState<LikeType>("1001");
   const [likeInfo, setLikeInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -994,9 +997,9 @@ export function NoteModal({
           <select
             className={inputCls}
             value={likeType}
-            onChange={(e) => setLikeType(e.target.value)}
+            onChange={(e) => setLikeType(likeTypes[e.target.selectedIndex] ?? "1001")}
           >
-            {["1001", "1002", "1003", "1004", "1005", "1006"].map((v) => (
+            {likeTypes.map((v) => (
               <option key={v} value={v}>
                 {uiText("リアクション")} {v}
               </option>

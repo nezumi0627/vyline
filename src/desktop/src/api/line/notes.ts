@@ -12,7 +12,7 @@ const notes = rpc<typeof notesRouter>("/line")[":accountId"].notes;
 const note = notes[":postId"];
 const comment = notes.comments[":commentId"];
 
-type LikeType = InferRequestType<typeof note.like.$post>["json"]["likeType"];
+export type LikeType = NonNullable<InferRequestType<typeof note.like.$post>["json"]["likeType"]>;
 type NoteInput = InferRequestType<typeof notes.$post>["json"];
 /** `requestBlob` は失敗を例外にするので、成功の応答だけを返り値の型にする。 */
 type Uploaded<T> = Exclude<InferResponseType<T>, { ok: false }>;
@@ -37,11 +37,11 @@ export const lineNotes = {
     rpcOk(note.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   share: (accountId: string, postId: string, homeId: string) =>
     rpcOk(note.share.$post({ param: encodeParams({ accountId, postId }), json: { homeId } })),
-  like: (accountId: string, postId: string, homeId: string, likeType?: string) =>
+  like: (accountId: string, postId: string, homeId: string, likeType?: LikeType) =>
     rpcOk(
       note.like.$post({
         param: encodeParams({ accountId, postId }),
-        json: { homeId, likeType: likeType as LikeType },
+        json: { homeId, likeType },
       }),
     ),
   unlike: (accountId: string, postId: string, homeId: string) =>
@@ -72,11 +72,11 @@ export const lineNotes = {
         query: { homeId },
       }),
     ),
-  likeComment: (accountId: string, commentId: string, homeId: string, likeType?: string) =>
+  likeComment: (accountId: string, commentId: string, homeId: string, likeType?: LikeType) =>
     rpcOk(
       comment.like.$post({
         param: encodeParams({ accountId, commentId }),
-        json: { homeId, likeType: likeType as LikeType },
+        json: { homeId, likeType },
       }),
     ),
   unlikeComment: (accountId: string, commentId: string, homeId: string) =>

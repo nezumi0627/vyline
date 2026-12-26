@@ -58,6 +58,13 @@ const content = {
   mediaObjectTypes: strings.openapi({ items: { type: "string", enum: ["PHOTO", "VIDEO"] } }),
   contents: optional(z.record(z.string(), z.unknown())),
 };
+/** ノートの内容の項目だけを選ぶ。 */
+const noteContent = (body: z.output<ReturnType<typeof object<typeof content>>>) =>
+  Object.fromEntries(
+    Object.keys(content).flatMap((key) =>
+      key in body ? [[key, body[key as keyof typeof body]]] : [],
+    ),
+  ) as Partial<typeof body>;
 
 export const notesRouter = createRouter()
   // ─── notes（LINE ノート / Timeline） ───
@@ -173,8 +180,7 @@ export const notesRouter = createRouter()
       try {
         const client = await getContentClient(accountId);
         if (!client) return fail(c, 401, "not logged in");
-        const { homeId, ...input } = body;
-        return c.json(await updateNote(client, homeId, postId, input), 200);
+        return c.json(await updateNote(client, body.homeId, postId, noteContent(body)), 200);
       } catch (err) {
         return handleError(err, c);
       }

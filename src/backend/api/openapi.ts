@@ -14,14 +14,21 @@ export { createRoute, z };
 
 // ─── ルーター ───────────────────────────────
 
-/** 値そのもの (トークンなど) は載せず、場所と理由だけを返す。 */
+/**
+ * 値そのもの (トークンなど) は載せず、場所と理由だけを返す。
+ * 日本語の理由は、そのまま画面に出せるように場所を付けない。
+ */
 const rejectInvalid = (
   result: { success: true } | { success: false; error: z.ZodError },
   c: Context,
 ) => {
   if (result.success) return;
   const { path, message } = result.error.issues[0]!;
-  return fail(c, 400, path.length ? `${path.join(".")}: ${message}` : message);
+  return fail(
+    c,
+    400,
+    path.length && !/[ぁ-ん]/.test(message) ? `${path.join(".")}: ${message}` : message,
+  );
 };
 
 /** Content-Type が無くても JSON として読む。空の本文は、省略できるルートでだけ受ける。 */
@@ -102,21 +109,23 @@ export const oneOf = <const T extends string>(values: readonly T[]) =>
     .transform((value) => value || undefined)
     .optional() as unknown as Optional<T, T | "">;
 
-/** 知らないキーを落とさない `z.object()`。型には、書いたキーだけが載る。 */
+/**
+ * 知らないキーを落とさない `z.object()`。型には、書いたキーだけが載る。
+ * 省略と同じに扱う `null` などはキーごと落とす (残すと、後で重ねる既定値を消してしまう)。
+ */
 export const object = <T extends z.ZodRawShape>(shape: T) =>
-  z.looseObject(shape) as unknown as z.ZodObject<T>;
+  z
+    .looseObject(shape)
+    .overwrite(
+      (value) =>
+        Object.fromEntries(
+          Object.entries(value).filter(([, item]) => item !== undefined),
+        ) as typeof value,
+    ) as unknown as z.ZodObject<T>;
 
 export const jsonBody = <T extends z.ZodRawShape>(shape: T) => ({
   required: true,
   content: { "application/json": { schema: object(shape) } },
-});
-
-/** 形を仕様に書かず、オブジェクトであることだけを確かめる `jsonBody`。 */
-export const typedBody = <T extends object>() => ({
-  required: true,
-  content: {
-    "application/json": { schema: z.looseObject({}) as unknown as z.ZodType<T, T> },
-  },
 });
 
 /** 本文ごと省略できる `jsonBody`。 */

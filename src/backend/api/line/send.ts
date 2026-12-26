@@ -60,7 +60,10 @@ const CombinationStickerItem = object({
   size: optional(z.number()),
 });
 const mediaItem = {
-  dataBase64: required().openapi({ maxLength: MAX_MEDIA_BASE64_CHARS, description: "base64" }),
+  dataBase64: required().openapi({
+    maxLength: MAX_MEDIA_BASE64_CHARS,
+    description: "base64（最大 " + MAX_MEDIA_BASE64_CHARS.toLocaleString("en") + " 文字）",
+  }),
   mimeType: optional(z.string().openapi({ example: "image/png" })),
   filename: optional(z.string()),
   mediaType: oneOf(["image", "video", "audio", "file", "gif"]),
