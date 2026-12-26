@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { openBrowser } from "./open-browser.ts";
 
 const installDir = dirname(realpathSync(process.execPath));
 const home = process.env.HOME ?? installDir;
@@ -13,9 +14,6 @@ async function isRunning(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-function openBrowser() {
-  Bun.spawn(["xdg-open", url], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
 }
 await mkdir(dataRoot, { recursive: true });
 if (!(await isRunning())) {
@@ -42,6 +40,6 @@ if (!(await isRunning())) {
     if (attempt === 59) throw new Error("Vyline backend did not start");
     await Bun.sleep(250);
   }
-  openBrowser();
+  void openBrowser(url);
   await child.exited;
-} else openBrowser();
+} else await openBrowser(url);
