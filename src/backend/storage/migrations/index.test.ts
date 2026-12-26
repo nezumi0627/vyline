@@ -5,6 +5,7 @@ import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import * as schema from "../schema.js";
 import journal from "./meta/_journal.json";
 import { migrateSchema } from "./index.js";
+import journal from "./meta/_journal.json";
 
 const count = (db: Database, table: string) =>
   (db.query(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
@@ -102,4 +103,13 @@ test("途中で失敗したら何も残さず、次にやり直せる", () => {
   migrateSchema(db);
   expect(count(db, "__drizzle_migrations")).toBe(journal.entries.length);
   expect(tables(db)).toContain("chat_messages_v2");
+});
+
+test("後の日時の SQL が先に当たっていても、まだの SQL を飛ばさない", () => {
+  const db = new Database(":memory:");
+  migrateSchema(db);
+  db.run("UPDATE __drizzle_migrations SET created_at = created_at + 1e9");
+  db.run("DROP TABLE talk_event_outbox_v1");
+  migrateSchema(db);
+  expect(tables(db)).toContain("talk_event_outbox_v1");
 });
