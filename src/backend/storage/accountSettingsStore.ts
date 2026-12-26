@@ -5,21 +5,24 @@
  */
 import { sqlite } from "./sqlite.js";
 
-/** `file` は前の版の settings.json から写した値。ブラウザから最初に写す値で置き換えてよい。 */
-type Source = "user" | "file";
+/**
+ * 前の版から写した値の順位。保存した時刻の代わりに入れる。写すときは、順位の低い値だけを置き換え、
+ * 本人が保存した値 (時刻が入る) は変えない。
+ */
+export const COPIED = { file: 0, browser: 1, readRefusal: 2 } as const;
 type Row = { key: string; value: string; updated_at: number };
 
-/** 背景画像は大きいので、`readAccountItem` で別に読む。 */
+/** 背景画像は大きいので、`readAccountItem` で別に読む。壊れた値は `null` にする。 */
 export function readAccountItems(mid: string, except: string): Record<string, unknown> {
   const rows = sqlite
     .query("SELECT key, value FROM account_settings WHERE mid = ? AND key <> ?")
     .all(mid, except) as Row[];
   return Object.fromEntries(
-    rows.flatMap(({ key, value }) => {
+    rows.map(({ key, value }) => {
       try {
-        return [[key, JSON.parse(value) as unknown]];
+        return [key, JSON.parse(value) as unknown];
       } catch {
-        return [];
+        return [key, null];
       }
     }),
   );
@@ -46,17 +49,17 @@ export function accountItemUpdatedAt(mid: string, key: string): number | null {
   return row?.updated_at ?? null;
 }
 
-/** 書いた項目だけを変える。`missingOnly` なら、もうある項目はそのままにする。 */
+/** 書いた項目だけを変える。`copied` は、前の版から写すときの順位。 */
 export function writeAccountItems(
   mid: string,
   items: Record<string, unknown>,
-  { missingOnly = false, source = "user" as Source } = {},
+  copied?: number,
 ): void {
   const insert = sqlite.query(`INSERT INTO account_settings (mid, key, value, updated_at)
     VALUES (?, ?, ?, ?) ON CONFLICT (mid, key) DO UPDATE
     SET value = excluded.value, updated_at = excluded.updated_at
-    ${missingOnly ? "WHERE account_settings.updated_at = 0 AND excluded.updated_at > 0" : ""}`);
-  const now = source === "file" ? 0 : Date.now();
+    ${copied === undefined ? "" : "WHERE account_settings.updated_at < excluded.updated_at"}`);
+  const now = copied ?? Date.now();
   sqlite
     .transaction(() => {
       for (const [key, value] of Object.entries(items)) {

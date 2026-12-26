@@ -5,6 +5,7 @@
  */
 import type { Preferences } from "@vyline/types";
 import {
+  COPIED,
   accountItemUpdatedAt,
   readAccountItem,
   readAccountItems,
@@ -33,14 +34,28 @@ export function preferenceItems(preferences: Preferences): Record<string, unknow
   );
 }
 
+/** 既読を送らない設定だけを取り出す。写すときや引き継ぎで消えると、相手に既読が付いて戻せない。 */
+export function readRefusals({ readReceipts, chats = {} }: Preferences): Preferences {
+  return {
+    ...(readReceipts === false ? { readReceipts } : {}),
+    chats: Object.fromEntries(
+      Object.entries(chats)
+        .filter(([, { readDisabled }]) => readDisabled)
+        .map(([id]) => [id, { readDisabled: true }]),
+    ),
+  };
+}
+
 export function loadPreferences(mid: string): Preferences {
   importSettingsFile(mid);
   const items = readAccountItems(mid, CHAT_IMAGE);
+  // 既読の設定が壊れて読めないときは、送らないほうにする。
+  if ("readReceipts" in items && typeof items.readReceipts !== "boolean") items.readReceipts = false;
   const chats = new Map<string, Record<string, unknown>>();
   for (const [key, value] of Object.entries(items)) {
     const [, chatMid, name] = CHAT_ITEM.exec(key) ?? [];
     if (!chatMid || !name) continue;
-    chats.set(chatMid, { ...chats.get(chatMid), [name]: value });
+    chats.set(chatMid, { ...chats.get(chatMid), [name]: name === "readDisabled" ? value !== false : value });
   }
   const stored = StoredPreferencesSchema.parse({ ...items, chats: Object.fromEntries(chats) });
   const known = PREFERENCE_KEYS.map((key) => [key, stored[key]]);
@@ -57,10 +72,11 @@ export function savePreferences(mid: string, preferences: Preferences): Preferen
   return loadPreferences(mid);
 }
 
-/** ブラウザに残っている設定を写す。もうある項目は変えない。 */
+/** ブラウザに残っている設定を写す。もうある項目は変えないが、1 台でも既読を切っていれば切る。 */
 export function importPreferences(mid: string, preferences: Preferences): Preferences {
   importSettingsFile(mid);
-  writeAccountItems(mid, preferenceItems(preferences), { missingOnly: true });
+  writeAccountItems(mid, preferenceItems(preferences), COPIED.browser);
+  writeAccountItems(mid, preferenceItems(readRefusals(preferences)), COPIED.readRefusal);
   return loadPreferences(mid);
 }
 
@@ -77,6 +93,7 @@ export function loadChatImage(mid: string): { image: string; updatedAt: number |
 }
 
 export function saveChatImage(mid: string, image: string, missingOnly = false): number | null {
-  writeAccountItems(mid, { [CHAT_IMAGE]: image }, { missingOnly });
-  return chatImageUpdatedAt(mid);
+  const saved = missingOnly ? chatImageUpdatedAt(mid) : null;
+  if (saved === null) writeAccountItems(mid, { [CHAT_IMAGE]: image });
+  return saved ?? chatImageUpdatedAt(mid);
 }

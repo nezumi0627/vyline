@@ -136,8 +136,6 @@ export function useVylineSync(enabled = true) {
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
         void pollIncoming();
-        // ほかの端末で変えた設定を反映する
-        void useStore.getState().refreshPreferences();
         // アクティブチャットの差分も即時取得
         const { activeChatId: aid } = useStore.getState();
         if (aid) void pollMessagesDelta(aid);

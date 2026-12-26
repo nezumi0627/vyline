@@ -14,6 +14,7 @@ import {
   mergePreferences,
   readLegacyPreferences,
   SERVER_SETTINGS,
+  splitPreferences,
   withoutSaved,
 } from "../preferences.js";
 import { createDefaultSettings } from "./initialState.js";
@@ -30,8 +31,8 @@ type Copy = {
   preferences: Preferences;
   /** まだサーバーに保存できていない変更 */
   pending: Preferences;
-  /** 前の版の設定をサーバーへ写し終えたか */
-  imported: boolean;
+  /** サーバーへ写し終えた、前の版の設定の `savedAt` */
+  imported: number;
 };
 type ImageCopy = { image: string; updatedAt: number | null; pending: boolean };
 
@@ -39,12 +40,18 @@ type Session = Copy & {
   accountId: string;
   mid: string | null;
   chatImage: ImageCopy;
+  /** サーバーの設定を読めたか。`stale` の後に始めた読み込みが終わるまで false。 */
   ready: boolean;
+  /** 読み直しを求めた回数と、今の読み込みを始めたときの回数 */
+  asked: number;
+  serving: number;
+  legacyChecked: boolean;
   /** 写しがあったか、サーバーから読めたか。どちらも無いうちは画面を変えない。 */
   known: boolean;
   opened: Promise<void>;
   /** 読み込みと保存は 1 つずつ行う。重なると、古い応答が新しい変更を消す。 */
   queue: Promise<void>;
+  writing: Promise<void>;
   timer: ReturnType<typeof setTimeout> | null;
   retryMs: number;
 };
@@ -69,9 +76,24 @@ export function createPreferencesSlice(
   // 切り替えた後も、前のアカウントの保存を続ける。開き直したときは同じものを使う。
   const sessions = new Map<string, Session>();
 
-  const keep = (session: Session) => {
-    const { preferences, pending, imported } = session;
-    void setPersistedValue<Copy>(copyKey(session.accountId), { preferences, pending, imported });
+  /** ほかのタブの、まだ送れていない変更を残して書く。`saved` は、送り終えて取り除く変更。 */
+  const keep = (session: Session, saved: Preferences = {}) => {
+    session.writing = session.writing.then(async () => {
+      const key = copyKey(session.accountId);
+      const stored = (await getPersistedValue<Copy>(key))?.pending ?? {};
+      const { preferences, imported } = session;
+      const pending = mergePreferences(withoutSaved(stored, saved), session.pending);
+      await setPersistedValue<Copy>(key, { preferences, pending, imported });
+    });
+  };
+  const settle = (session: Session, saved: Preferences) => {
+    session.pending = withoutSaved(session.pending, saved);
+    keep(session, saved);
+  };
+  /** ほかの端末で変わったかもしれない。サーバーを読み直すまで、既読を止める。 */
+  const stale = (session: Session) => {
+    session.asked++;
+    session.ready = false;
   };
   const keepImage = (session: Session) =>
     void setPersistedValue(imageKey(session.accountId), session.chatImage);
@@ -97,7 +119,7 @@ export function createPreferencesSlice(
           ...(chatImage.image ? { chatImage: chatImage.image } : {}),
         },
         chats: st.chats.map(withChatPreferences),
-        customOrder: preferences.customOrder?.length ? preferences.customOrder : st.customOrder,
+        customOrder: preferences.customOrder ?? st.customOrder,
         readDisabledMids: Object.fromEntries(
           Object.entries(preferences.chats ?? {})
             .filter(([, chat]) => chat.readDisabled)
@@ -124,28 +146,30 @@ export function createPreferencesSlice(
     const next = mergePreferences(preferences, session.pending);
     const changed = !session.ready || JSON.stringify(next) !== JSON.stringify(session.preferences);
     session.preferences = next;
-    session.known = session.ready = true;
+    session.known = true;
+    session.ready = session.serving === session.asked;
     keep(session);
     if (changed) apply(session);
   };
 
-  /** 前の版でブラウザに保存した設定を、1 回だけサーバーへ写す。元の値は残す。 */
+  /** 前の版でブラウザに保存した設定を、サーバーへ写す。元の値は残す。 */
   const importLegacy = async (session: Session, mid: string) => {
     const legacy = await readLegacyPreferences(session.accountId);
-    if (legacy) {
+    if (legacy && legacy.savedAt !== session.imported) {
       const result = await api.settings.importPreferences(mid, legacy.preferences);
       if (!result.ok) throw new Error(result.error);
       if (legacy.chatImage) {
         const response = await api.settings.saveChatImage(mid, legacy.chatImage, true);
         if (!response.ok && !isRejected(response.status)) throw new Error("image not imported");
       }
+      session.imported = legacy.savedAt;
+      keep(session);
     }
-    session.imported = true;
-    keep(session);
+    session.legacyChecked = true;
   };
 
   const pull = async (session: Session, mid: string) => {
-    if (!session.imported) await importLegacy(session, mid);
+    if (!session.legacyChecked) await importLegacy(session, mid);
     const result = await api.settings.preferences(mid);
     if (!result.ok) throw new Error(result.error);
     const { chatImage } = session;
@@ -167,17 +191,16 @@ export function createPreferencesSlice(
       const all = session.pending;
       const response = await api.settings.savePreferences(mid, all);
       if (response.ok) {
-        session.pending = withoutSaved(session.pending, all);
+        settle(session, all);
         receive(session, (await response.json()).preferences);
         continue;
       }
       if (!isRejected(response.status)) throw new Error("not saved");
-      // 断られたら 1 項目ずつ送り、通らない項目だけをサーバーの値に戻す。
-      for (const [key, value] of Object.entries(all)) {
-        const one: Preferences = { [key]: value };
+      // 断られたら 1 つずつ送り、通らない物だけをサーバーの値に戻す。
+      for (const one of splitPreferences(all)) {
         const { ok, status } = await api.settings.savePreferences(mid, one);
         if (!ok && !isRejected(status)) throw new Error("not saved");
-        session.pending = withoutSaved(session.pending, one);
+        settle(session, one);
       }
       await pull(session, mid);
     }
@@ -204,6 +227,7 @@ export function createPreferencesSlice(
     session.queue = session.queue.then(async () => {
       const { mid } = session;
       if (!mid) return;
+      session.serving = session.asked;
       try {
         if (load || !session.ready) await pull(session, mid);
         await push(session, mid);
@@ -222,12 +246,16 @@ export function createPreferencesSlice(
       mid: null,
       preferences: {},
       pending: {},
-      imported: false,
+      imported: 0,
       chatImage: { image: "", updatedAt: null, pending: false },
       ready: false,
+      asked: 0,
+      serving: 0,
+      legacyChecked: false,
       known: false,
       opened: Promise.resolve(),
       queue: Promise.resolve(),
+      writing: Promise.resolve(),
       timer: null,
       retryMs: RETRY_MS,
     };
@@ -239,8 +267,8 @@ export function createPreferencesSlice(
       if (image && !session.chatImage.pending) session.chatImage = image;
       if (!copy) return;
       // 読み込みを待つ間に変えた項目を優先する。
-      session.preferences = mergePreferences(copy.preferences, session.pending);
       session.pending = mergePreferences(copy.pending, session.pending);
+      session.preferences = mergePreferences(copy.preferences, session.pending);
       session.imported = copy.imported;
       session.known = true;
       apply(session);
@@ -257,8 +285,7 @@ export function createPreferencesSlice(
       }
       if (current?.accountId !== accountId) {
         const existing = sessions.get(accountId);
-        // 離れている間にほかの端末で変わったかもしれない。サーバーを読むまで既読を止める。
-        if (existing) existing.ready = false;
+        if (existing) stale(existing);
         current = existing ?? open(accountId);
         sessions.set(accountId, current);
         chatPreferences.current = current.preferences.chats ?? {};
@@ -275,7 +302,10 @@ export function createPreferencesSlice(
     },
 
     refreshPreferences: async () => {
-      if (current?.mid) await sync(current, true);
+      if (!current?.mid) return;
+      stale(current);
+      set({ preferencesReady: false });
+      await sync(current, true);
     },
 
     savePreferences: (changes) => {

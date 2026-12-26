@@ -133,8 +133,28 @@ test("前の版の settings.json の値は、ブラウザから最初に写す�
   });
   expect(second.body.preferences).toEqual({
     ...expected,
+    readReceipts: false, // 1 台でも切っていれば切る
     bubbleTail: false,
     chats: { [chatMid]: { pinned: true, localName: "A", muted: true } },
+  });
+  // 本人がオンに戻した後は、残りの端末から写しても戻さない。
+  await send("PATCH", `/${mid}/preferences`, { readReceipts: true });
+  await send("POST", `/${mid}/preferences/import`, { preferences: { readReceipts: false } });
+  expect((await preferences(mid)).readReceipts).toBe(true);
+});
+
+test("既読を送らないトークも、どの端末から先に写しても残る", async () => {
+  const fresh = "u00000000000000000000000000000001";
+  const load = (readDisabled: boolean) =>
+    send("POST", `/${fresh}/preferences/import`, {
+      preferences: { readReceipts: readDisabled, chats: { [chatMid]: { readDisabled } } },
+    });
+  await load(false);
+  await load(true);
+  await load(false);
+  expect(await preferences(fresh)).toEqual({
+    readReceipts: false,
+    chats: { [chatMid]: { readDisabled: true } },
   });
 });
 
@@ -167,11 +187,17 @@ test("形に合わない値は 400 で断り、写すときと保存済みのも
   const run = sqlite.query("INSERT OR REPLACE INTO account_settings VALUES (?, ?, ?, 1)");
   run.run(other, "readReceipts", "maybe");
   run.run(other, "theme", '{"id":1}');
+  run.run(other, `chat:${chatMid}:readDisabled`, "{");
   run.run(other, `chat:${chatMid}:muted`, "1");
   expect(await preferences(other)).toEqual({
     ...before,
     linkPreviewLimit: 5,
-    chats: { [chatMid]: { pinned: true, localName: "B" }, constructor: { pinned: true } },
+    // 既読の設定が読めないときは、送らないほうにする。
+    readReceipts: false,
+    chats: {
+      [chatMid]: { pinned: true, localName: "B", readDisabled: true },
+      constructor: { pinned: true },
+    },
   });
   // 画面の設定が壊れていても、アカウントの設定は読める。
   expect((await accountSettingsRouter.request(`/${other}`)).status).toBe(200);
@@ -211,15 +237,16 @@ test("引き継ぎ ZIP に画面の設定と背景画像を入れ、前の版の
   await send("PUT", `/${mid}/chat-image`, { image: "" });
 
   expect((await load(archiveBase64, "merge")).status).toBe(200);
-  expect(await preferences(mid)).toMatchObject({ ...saved, showBackground: false });
+  // 既読を送らない設定は、ZIP の値で送るほうに戻さない。
+  const refused = { ...saved, readReceipts: false };
+  expect(await preferences(mid)).toMatchObject({ ...refused, showBackground: false });
   expect((await send("GET", `/${mid}/chat-image`)).body).toMatchObject({
     image: (image.body as unknown as { image: string }).image,
   });
 
   expect((await load(archiveBase64, "overwrite")).status).toBe(200);
-  // ZIP に無くても、既読を送らない設定は消さない。
   expect(await preferences(mid)).toEqual({
-    ...saved,
+    ...refused,
     chats: {
       [chatMid]: { ...(saved.chats as Record<string, object>)[chatMid], readDisabled: true },
     },

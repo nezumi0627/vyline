@@ -16,6 +16,7 @@ import {
   loadChatImage,
   loadPreferences,
   preferenceItems,
+  readRefusals,
   saveChatImage,
   savePreferences,
 } from "./preferencesService.js";
@@ -154,21 +155,19 @@ export async function importHandoff(
       // 前の版の ZIP には画面の設定が無い。今の設定を残す。
       if (preferences === undefined) return;
       const next = StoredPreferencesSchema.parse(preferences);
+      // 既読を送らない設定は、ZIP の値で送るほうに戻さない。
+      const refusals = readRefusals(loadPreferences(mid));
       if (mode === "overwrite") {
         const items = preferenceItems(next);
-        // 既読を送らない設定は、ZIP に無くても消さない。消すと、相手に既読が付く。
         deleteAccountItems(
           mid,
           Object.keys(readAccountItems(mid, "")).filter(
-            (key) =>
-              !key.startsWith("account:") &&
-              !(key in items) &&
-              key !== "readReceipts" &&
-              !key.endsWith(":readDisabled"),
+            (key) => !key.startsWith("account:") && !(key in items),
           ),
         );
       }
       savePreferences(mid, next);
+      savePreferences(mid, refusals);
       if (image.success) saveChatImage(mid, image.data);
     })
     .immediate();

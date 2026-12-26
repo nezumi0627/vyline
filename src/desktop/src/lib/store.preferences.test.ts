@@ -116,6 +116,24 @@ const showChats = () =>
     contactCache: new Map(),
     chats: [{ mid: chat, name: "グループ", kind: "group", hasMessages: true, lastMessageTime: 1 }],
   });
+const showPeerMessage = () => {
+  showChats();
+  useStore.setState({
+    messages: [
+      {
+        id: "10",
+        chatId: chat,
+        authorId: "u-peer",
+        kind: "text",
+        text: "a",
+        createdAt: 1,
+        status: "sent",
+        read: false,
+        messageState: "normal",
+      },
+    ],
+  });
+};
 const shown = () => useStore.getState().chats.find((c) => c.id === chat);
 /** ブラウザを開き直す。IndexedDB の中身だけが残る。 */
 const reopen = () => {
@@ -166,7 +184,10 @@ test("前の版の設定を 1 回だけ写し、2 台目は無い項目だけを
   });
   expect(saved.customOrder).toBeUndefined();
   expect(useStore.getState().theme.chatImage).toBe("https://example.com/a.png");
-  expect(records.get("vyline:preferences-before-server")).toMatchObject(old.state);
+  expect(records.get("vyline:preferences-before-server")).toMatchObject({
+    settings: old.state.settings,
+    chats: old.state.chats,
+  });
 
   // 写した後にサーバーで変わった値を、前の値で戻さない。
   savePreferences(mid, { chatSort: "recent" });
@@ -256,14 +277,108 @@ test("送っている間に変えた項目を、古い応答で戻さない", as
   expect(loadPreferences(mid).linkPreviewLimit).toBe(7);
 });
 
+/** 前の版が書いた vyline:store と、その写しを用意する。 */
+const leaveOldStore = async (settings: object) => {
+  await Bun.sleep(1);
+  records.set("vyline:store", {
+    state: { settings: { ...useStore.getState().settings, ...settings }, chats: [] },
+    version: 0,
+  });
+  local.set("vyline:auth", JSON.stringify({ state: { activeAccountId: account } }));
+  await legacy.keepLegacyPreferences();
+};
+
+test("既読を送る端末から先に更新しても、切っていた端末を開いたら切れる", async () => {
+  await leaveOldStore({ readReceipts: true });
+  await connect();
+  expect(useStore.getState().settings.readReceipts).toBe(true);
+  records.clear();
+  await leaveOldStore({ readReceipts: false });
+  reopen();
+  showPeerMessage();
+  await connect();
+  expect(loadPreferences(mid).readReceipts).toBe(false);
+  expect(await useStore.getState().markChatRead(chat)).toBe(true);
+  expect(calls).toEqual([]);
+});
+
+test("前の版に戻して既読を切り、また更新したら、切ったままにする", async () => {
+  await leaveOldStore({ readReceipts: true, bubbleTail: true });
+  await connect();
+  const partialize = useStore.persist?.partialize;
+  records.set("vyline:store", { state: partialize!(useStore.getState()), version: 0 });
+  const before = records.get("vyline:preferences-before-server");
+  await legacy.keepLegacyPreferences(); // この版が書いた中身は写さない
+  expect(records.get("vyline:preferences-before-server")).toEqual(before);
+
+  await leaveOldStore({ readReceipts: false, bubbleTail: false });
+  reopen();
+  await connect();
+  expect(loadPreferences(mid)).toMatchObject({ readReceipts: false, bubbleTail: true });
+});
+
+test("画面に戻ったら、設定を読み直すまで既読を送らない", async () => {
+  await connect();
+  showPeerMessage();
+  online = false;
+  const failed = useStore.getState().refreshPreferences();
+  expect(await useStore.getState().markChatRead(chat)).toBe(false);
+  await failed;
+  expect(await useStore.getState().markChatRead(chat)).toBe(false);
+  expect(calls).toEqual([]);
+
+  online = true;
+  savePreferences(mid, { readReceipts: false });
+  await useStore.getState().refreshPreferences();
+  await useStore.getState().markChatRead(chat);
+  expect(calls).toEqual([]);
+
+  savePreferences(mid, { readReceipts: true });
+  await useStore.getState().refreshPreferences();
+  await Bun.sleep(1);
+  expect(calls).toHaveLength(1);
+});
+
+test("ほかのタブの、まだ送れていない変更を消さない", async () => {
+  await connect();
+  online = false;
+  useStore.getState().updateSetting("bubbleTail", false);
+  await Bun.sleep(5);
+  const other = slice(useStore.setState, useStore.getState);
+  other.openPreferences(account);
+  await Bun.sleep(5);
+  useStore.getState().updateSetting("linkPreviewLimit", 4);
+  await Bun.sleep(5);
+  other.savePreferences({ showBackground: false });
+  await Bun.sleep(5);
+  expect(records.get(`vyline:preferences:${account}`)).toMatchObject({
+    pending: { bubbleTail: false, linkPreviewLimit: 4, showBackground: false },
+  });
+});
+
+test("並び順を空に戻したことも、ほかの端末に伝わる", async () => {
+  await connect();
+  useStore.getState().setCustomOrder([chat]);
+  await Bun.sleep(400);
+  savePreferences(mid, { customOrder: [] });
+  await useStore.getState().refreshPreferences();
+  expect(useStore.getState().customOrder).toEqual([]);
+});
+
 test("サーバーが断った変更は、サーバーの値に戻し、送り続けない", async () => {
   savePreferences(mid, { linkPreviewLimit: 2 });
   await connect();
   useStore.getState().updateSetting("linkPreviewLimit", 99);
   useStore.getState().updateSetting("bubbleTail", false);
+  useStore.getState().setHidden(chat, true);
+  useStore.getState().setLocalName("c-long", "あ".repeat(1001));
   await Bun.sleep(400);
   expect(useStore.getState().settings.linkPreviewLimit).toBe(2);
-  expect(loadPreferences(mid)).toEqual({ linkPreviewLimit: 2, bubbleTail: false });
+  expect(loadPreferences(mid)).toEqual({
+    linkPreviewLimit: 2,
+    bubbleTail: false,
+    chats: { [chat]: { hidden: true } },
+  });
   expect(records.get(`vyline:preferences:${account}`)).toMatchObject({ pending: {} });
 });
 
@@ -272,22 +387,7 @@ test("設定を読めるまでは既読を自動で送らず、読めた後は�
     savePreferences(mid, preferences);
     online = false;
     useStore.getState().setAccountId(account);
-    showChats();
-    useStore.setState({
-      messages: [
-        {
-          id: "10",
-          chatId: chat,
-          authorId: "u-peer",
-          kind: "text",
-          text: "a",
-          createdAt: 1,
-          status: "sent",
-          read: false,
-          messageState: "normal",
-        },
-      ],
-    });
+    showPeerMessage();
     useStore.getState().openChat(chat);
     await useStore.getState().connectPreferences(account, mid);
     expect(await useStore.getState().markChatRead(chat)).toBe(false);
