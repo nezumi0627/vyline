@@ -1179,7 +1179,7 @@ function ChatAreaBase() {
             onOpenUrl={(url) => window.open(url, "_blank", "noopener,noreferrer")}
             onSendMessage={(text) => {
               if (!accountId || !activeChatId) return;
-              void api.line.sendMessage(accountId, activeChatId, text).catch(() => {});
+              void useStore.getState().sendMessage(activeChatId, text, { keepDraft: true });
             }}
           />
         )}

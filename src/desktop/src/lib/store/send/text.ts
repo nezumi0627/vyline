@@ -17,20 +17,10 @@ import { type DeliveryCriteria, snapshotKnownMessageIds } from "../deliveryMatch
 import { accountDraftKey } from "../runtime.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> {
-  const {
-    set,
-    get,
-    handlePeerKeyChanged,
-    plainConfirmedChats,
-    plainConfirmReason,
-    requestPlainConfirmation,
-    markPlainDeclined,
-    plainAutoFallbackEnabled,
-    notifyPlainSent,
-    confirmDeliveryByHistory,
-  } = ctx;
+  const { set, get, handlePeerKeyChanged, notifyPlainSent, confirmDeliveryByHistory } = ctx;
   return {
     sendMessage: async (chatId, text, opts) => {
       const { accountId, demoMode, replyToId, blockedMids } = get();
@@ -61,7 +51,7 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
       // ブロック中の友だちには送信しない（DM の chatId は相手 MID）
       if (chatId.startsWith("u") && blockedMids.includes(chatId)) return;
       const trimmed = text; // 文中 sticon の前後空白を落とさない
-      const relatedMessageId = replyToId ?? undefined;
+      const relatedMessageId = opts?.keepDraft ? undefined : (replyToId ?? undefined);
       // 到達確認用: 送信開始時点で既知の履歴 ID（これらは今回の到達分ではない）
       const knownIds = snapshotKnownMessageIds(get().messages, chatId);
       const tempId = createPendingMessageId();
@@ -101,8 +91,12 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
       };
       set((st) => ({
         messages: [...st.messages, optimistic],
-        drafts: { ...st.drafts, [accountDraftKey(st.accountId, chatId)]: "" },
-        replyToId: null,
+        ...(opts?.keepDraft
+          ? {}
+          : {
+              drafts: { ...st.drafts, [accountDraftKey(st.accountId, chatId)]: "" },
+              replyToId: null,
+            }),
       }));
 
       // 結果不明時に履歴で到着を確認するための照合条件。
@@ -120,15 +114,15 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
 
       void (async () => {
         let res: Awaited<ReturnType<typeof api.line.sendMessage>>;
-        const doSend = (allowPlain: boolean) =>
+        const doSend = (allowPlain: AllowPlain) =>
           api.line.sendMessage(accountId!, chatId, trimmed, {
             relatedMessageId,
             contentMetadata: opts?.contentMetadata,
             mute: opts?.mute,
-            ...(allowPlain ? { allowPlain: true } : {}),
+            allowPlain,
           });
         try {
-          res = await doSend(plainConfirmedChats.has(chatId));
+          res = await sendWithPlainFallback(get, accountId!, chatId, doSend);
           if (get().accountId !== accountId) return;
         } catch {
           if (get().accountId !== accountId) return;
@@ -152,38 +146,6 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
           return;
         }
         if (get().accountId !== accountId) return;
-        // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
-        const confirmReason = plainConfirmReason(res);
-        if (!res.ok && confirmReason !== undefined) {
-          if (!plainAutoFallbackEnabled() && !requestPlainConfirmation(chatId, confirmReason)) {
-            markPlainDeclined(tempId);
-            return;
-          }
-          try {
-            res = await doSend(true);
-          } catch {
-            if (get().accountId !== accountId) return;
-            set((st) => ({
-              messages: st.messages.map((m) =>
-                m.id === tempId
-                  ? {
-                      ...m,
-                      status: "uncertain",
-                      deliveryError: "送信結果を確認できません。トーク履歴を確認してください。",
-                    }
-                  : m,
-              ),
-            }));
-            void confirmDeliveryByHistory({
-              accountId: accountId!,
-              chatId,
-              tempId,
-              criteria: textCriteria,
-            });
-            return;
-          }
-          if (get().accountId !== accountId) return;
-        }
         if (!res.ok) {
           if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
           const status = sendFailureStatus(res);
@@ -221,7 +183,7 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
             contactCache,
             get().settings.mediaAutoSave ?? true,
           );
-          // e2ee: false のときバブルに「暗号化なし」マーカーを出す（履歴リフレッシュで消える）
+          // e2ee: false のときバブルに「暗号化なし」マーカーを出す
           const finalMsg: Message = { ...mapped, e2ee: res.e2ee };
           set((st) => ({
             messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),

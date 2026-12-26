@@ -130,7 +130,7 @@ export async function ensureGroupE2EEKey(
         details.includes("there is no valid group key");
       if (expectedMissing || isRetryPlainError(err)) {
         log.debug({ chatMid, err: msg }, "ensureGroupE2EEKey: no group key (skip)");
-        if (isRetryPlainError(err)) noE2eePeers.set(cacheKey, true);
+        if (isRetryPlainError(err)) noE2eePeers.set(cacheKey, "server-disabled");
       } else {
         log.warn(
           { chatMid, err: msg },
@@ -712,7 +712,7 @@ export async function ensureGroupKeyReadyForSend(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (isRetryPlainError(err)) {
-      noE2eePeers.set(cacheKey, true);
+      noE2eePeers.set(cacheKey, "server-disabled");
       log.debug({ accountId, chatMid, err: msg }, "ensureGroupKeyReadyForSend: retry plain");
       return;
     }
@@ -742,13 +742,19 @@ export function isE2EESendError(error: unknown): boolean {
   );
 }
 
+/** 送信者鍵を作り直しても invalid sender key が続いたチャット。続けて作り直さないための短い記録。 */
+export const senderKeyRotationFailed = new TtlCache<true>({ ttlMs: 60_000, maxSize: 512 });
+
+/** 平文でしか送れないと確定した理由 */
+type NoE2eeReason = "peer-no-e2ee" | "server-disabled";
+
 /**
- * E2EE 非対応と判明した相手（公式アカウント等）。TTL 付き（既定 30 分）で、
+ * E2EE 非対応と判明した相手（公式アカウント等）と、その理由。TTL 付き（既定 30 分）で、
  * 期限切れで再プローブする。旧 KeyedSet は恒久的な平文扱いだったため廃止。
  * `VYLINE_NO_E2EE_PEER_TTL_MS` で変更可。
  */
 const NO_E2EE_PEER_TTL_MS = Number(process.env.VYLINE_NO_E2EE_PEER_TTL_MS ?? 30 * 60_000);
-export const noE2eePeers = new TtlCache<true>({
+export const noE2eePeers = new TtlCache<NoE2eeReason>({
   ttlMs:
     Number.isFinite(NO_E2EE_PEER_TTL_MS) && NO_E2EE_PEER_TTL_MS > 0
       ? NO_E2EE_PEER_TTL_MS
@@ -756,19 +762,81 @@ export const noE2eePeers = new TtlCache<true>({
   maxSize: 512,
 });
 
-export function markNoE2eePeer(accountId: string, chatMid: string, error: unknown): void {
-  const errMsg = protocolErrorText(error);
-  if (
-    errMsg.includes("Not support E2EE") ||
-    errMsg.includes("NoE2EEKey") ||
-    errMsg.includes("E2EE_RETRY_PLAIN")
-  ) {
-    noE2eePeers.set(e2eeChatCacheKey(accountId, chatMid), true);
+/**
+ * 相手が非対応か、サーバー側で暗号化が無効だと分かるエラーなら、記録して理由を返す。
+ * 自分の鍵が無い（NoE2EEKey）だけでは相手が非対応とは言えない。グループの
+ * "Not support E2EE" はメンバー 1 人の鍵の話なので、どちらも記録しない。
+ */
+export function markNoE2eePeer(
+  accountId: string,
+  chatMid: string,
+  error: unknown,
+): NoE2eeReason | undefined {
+  let reason: NoE2eeReason | undefined;
+  if (isRetryPlainError(error)) reason = "server-disabled";
+  else if (chatMid.startsWith("u") && isNotSupportE2EEError(error)) reason = "peer-no-e2ee";
+  if (reason) noE2eePeers.set(e2eeChatCacheKey(accountId, chatMid), reason);
+  return reason;
+}
+
+/** 鍵の問い合わせに「E2EE 非対応」と返ったエラーか。stack の InternalError は name に種別が入る。 */
+export function isNotSupportE2EEError(error: unknown): boolean {
+  return (
+    (error instanceof Error && error.name === "Not support E2EE") ||
+    protocolErrorText(error).includes("Not support E2EE")
+  );
+}
+
+/** 1:1 の相手が E2EE に非対応かを送信前に確かめる。問い合わせに失敗したら判定しない。 */
+export async function probeNoE2eePeer(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  accountId: string,
+  chatMid: string,
+): Promise<NoE2eeReason | undefined> {
+  if (!chatMid.startsWith("u")) return undefined;
+  try {
+    const { specVersion } = await client.base.talk.negotiateE2EEPublicKey({ mid: chatMid });
+    if (Number(specVersion) !== -1) return undefined;
+  } catch (err) {
+    log.debug({ accountId, chatMid, err }, "probeNoE2eePeer failed");
+    return undefined;
   }
+  noE2eePeers.set(e2eeChatCacheKey(accountId, chatMid), "peer-no-e2ee");
+  return "peer-no-e2ee";
+}
+
+/** 自分の鍵が無いというエラーか。相手が対応しているかは、これだけでは分からない。 */
+export function isNoSelfKeyError(error: unknown): boolean {
+  return (
+    (error instanceof Error && error.name === "NoE2EEKey") ||
+    protocolErrorText(error).includes("NoE2EEKey")
+  );
+}
+
+/**
+ * 平文でしか送れないと分かるエラーなら、記録して理由を返す。自分の鍵が無いときは
+ * 相手の鍵の問い合わせまで進んでいないので、相手側をここで確かめる。
+ */
+export async function resolveNoE2eePeer(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  accountId: string,
+  chatMid: string,
+  error: unknown,
+): Promise<NoE2eeReason | undefined> {
+  const reason = markNoE2eePeer(accountId, chatMid, error);
+  if (reason || !isNoSelfKeyError(error)) return reason;
+  return await probeNoE2eePeer(client, accountId, chatMid);
 }
 
 /** 平文フォールバックの確認要求理由 */
-export type PlainSendReason = "peer-no-e2ee" | "server-disabled" | "encrypt-failed" | "multi-image";
+export type PlainSendReason = NoE2eeReason | "encrypt-failed" | "multi-image";
+
+/**
+ * 平文フォールバックの許可。
+ * - `true`: 理由を問わず許可（利用者が確認した後や、確認を出せない自動化用）
+ * - `"unsupported"`: 相手が非対応か、サーバー側で暗号化が無効なときだけ許可
+ */
+export type AllowPlain = boolean | "unsupported";
 
 /**
  * E2EE 送信ができず平文フォールバックになる場合に投げる。
@@ -783,6 +851,26 @@ export class PlainSendConfirmRequiredError extends Error {
     this.name = "PlainSendConfirmRequiredError";
     this.reason = reason;
   }
+}
+
+/**
+ * fail-closed: この理由での平文送信が許可されていなければ、確認要求エラーを投げる。
+ * 暗号化して送ったことがある相手が非対応と返ったときは、自動では平文にしない。
+ */
+export async function assertPlainAllowed(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  chatMid: string,
+  reason: PlainSendReason,
+  allowPlain: AllowPlain | undefined,
+): Promise<void> {
+  if (allowPlain === true) return;
+  if (reason === "peer-no-e2ee" && (await getPeerKeyPin(client, chatMid))) {
+    throw new PlainSendConfirmRequiredError("encrypt-failed");
+  }
+  if (allowPlain === "unsupported" && (reason === "peer-no-e2ee" || reason === "server-disabled")) {
+    return;
+  }
+  throw new PlainSendConfirmRequiredError(reason);
 }
 
 // ─── E2EE: 相手公開鍵の TOFU ピン (H2) ───────────────

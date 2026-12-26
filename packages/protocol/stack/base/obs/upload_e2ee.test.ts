@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@vyline-dev/protocol/stack/assert";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import { LineObs } from "./mod.ts";
 
@@ -104,4 +104,14 @@ test("uploadMediaByE2EE — file type → no preview upload at all", async () =>
     filename: "report.pdf",
   });
   assertEquals(fake.records.length, 1);
+});
+
+test("uploadMediaByE2EE — 相手が E2EE 非対応なら、アップロードも送信もせずに投げる", async () => {
+  const { obs, fake } = makeObs();
+  fake.mock.e2ee.encryptE2EEMessage = () => Promise.reject(new Error("Not support E2EE"));
+  await expect(
+    obs.uploadMediaByE2EE({ data: new Blob([new Uint8Array(10)]), oType: "image", to: "u-recipient" }),
+  ).rejects.toThrow("Not support E2EE");
+  assertEquals(fake.records.length, 0);
+  assertEquals(fake.sendMessageCalls.length, 0);
 });

@@ -759,6 +759,12 @@ export class LineObs {
     const { keyMaterial, encryptedData } = await this.client.e2ee.encryptByKeyMaterial(
       rawData, undefined, oType === "video" ? "video" : "file",
     );
+    // 相手が E2EE 非対応なら、アップロードの前にここで投げる。平文にするかは呼び出し側が決める。
+    const chunks = await this.client.e2ee.encryptE2EEMessage(
+      to,
+      { keyMaterial, fileName: filename || "line." + ext },
+      contentType,
+    );
     const tempId = "reqid-" + crypto.randomUUID();
     const edata = new Blob([new Uint8Array(encryptedData)]);
     const { objId } = await this.uploadObjectForService({
@@ -795,44 +801,18 @@ export class LineObs {
       }
     }
 
-    // E2EE メディアは E2EE チャンクを作る。peer が E2EE 非対応の場合は plain として送る
-    // （データ自体は keyMaterial で暗号化済み。keyMaterial を metadata に載せるため、
-    //  受信側が metadata の鍵から復号できる）
-    let chunks: string[] | Buffer[];
-    let e2ee = true;
-    try {
-      chunks = await this.client.e2ee.encryptE2EEMessage(
-        to,
-        { keyMaterial, fileName: filename || "line." + ext },
-        contentType,
-      );
-    } catch (e) {
-      if (
-        e instanceof Error &&
-        (e.name === "Not support E2EE" ||
-          e.message?.startsWith("Not support E2EE") ||
-          e.message.includes("E2EE_RETRY_PLAIN") ||
-          e.message.includes("member settings off"))
-      ) {
-        e2ee = false;
-        chunks = [];
-      } else {
-        throw e;
-      }
-    }
-
     return await this.client.talk.sendMessage({
       to,
       chunks,
       contentType: contentType,
-      e2ee,
+      e2ee: true,
       contentMetadata: {
         SID: obsNamespace,
         OID: objId,
         FILE_SIZE: edata.size.toString(),
         keyMaterial,
         fileName: filename || `line.${ext}`,
-        ...(e2ee ? { e2eeVersion: "2" } : {}),
+        e2eeVersion: "2",
         ...(oType === "image" || oType === "gif" || oType === "video"
           ? {
               MEDIA_CONTENT_INFO: JSON.stringify({

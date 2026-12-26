@@ -1,6 +1,7 @@
 import type { Chat as LineChat, Message as LineMessage } from "@vyline/types";
 import { extractStickerId, lineCdnProxy, lineStickerUrl } from "../utils/lineMedia.js";
 import { getCombinationStickerPreview } from "../utils/combinationStickers.js";
+import { wasSentPlain } from "./store/send/plainSend.js";
 import {
   contentTypeLabel,
   isAudioContent,
@@ -542,6 +543,7 @@ export function mapMessage(
     contact,
     location,
     file,
+    ...(wasSentPlain(accountId, m.id) ? { e2ee: false } : {}),
   };
 
   // sticon のみの本文は emoji 扱いにして本家同等の大きさで表示

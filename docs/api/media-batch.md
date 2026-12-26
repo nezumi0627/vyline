@@ -1,6 +1,6 @@
 # Media Batch API（複数メディア一括送信）
 
-最終更新: 2026-11-03
+最終更新: 2026-12-27
 
 ## エンドポイント
 
@@ -30,14 +30,17 @@ OpenAPI 仕様: `GET /openapi.json`（Swagger UI: `GET /docs`）
 | items[].mimeType | string |  | 既定 `image/png` |
 | items[].filename | string |  | 既定 `screenshot.png` 等 |
 | items[].mediaType | string |  | image/video/audio/file/gif（mimeType から推論可） |
+| allowPlain | boolean / `"unsupported"` |  | 平文での送信の許可。`true` は理由を問わず、`"unsupported"` は相手が暗号化に非対応かサーバー側で無効なときだけ |
 
 ## Response
 
 ```json
-{ "ok": true, "count": 2 }
+{ "ok": true, "count": 2, "e2ee": false, "messageIds": ["…", "…"] }
 ```
 
-`count` は送信できたアイテム数。エラー時は `4xx` と `{ ok: false, error }`。
+`count` は送信を確認できたアイテム数で、送った数より少ないことがある。`messageIds` は平文で送ったときだけ付く。エラー時は `4xx` と `{ ok: false, error }`。
+
+平文になるのに `allowPlain` の許可が足りないときは、送らずに 409 と `reason`（`peer-no-e2ee`・`server-disabled`・`encrypt-failed`・`multi-image`）を返す。2 枚以上の画像だけの一括送信は、E2EE が使える相手でも平文になるため、`true` が無ければ `multi-image` を返す。
 
 既定では全アイテム合計 60,000,000 Base64 文字までです。上限は `VYLINE_MAX_MEDIA_BASE64_CHARS`、`VYLINE_MAX_MEDIA_BATCH_BASE64_CHARS`、`VYLINE_MAX_MEDIA_BATCH_ITEMS` で変更できます。
 

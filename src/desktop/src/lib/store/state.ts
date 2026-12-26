@@ -237,7 +237,12 @@ export type State = {
   sendMessage: (
     chatId: string,
     text: string,
-    opts?: { contentMetadata?: Record<string, string>; mute?: boolean },
+    opts?: {
+      contentMetadata?: Record<string, string>;
+      mute?: boolean;
+      /** 入力欄を使わない送信。書きかけの文と返信先を残し、返信にもしない。 */
+      keepDraft?: boolean;
+    },
   ) => Promise<void>;
   sendSticker: (
     chatId: string,

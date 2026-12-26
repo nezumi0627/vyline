@@ -12,20 +12,10 @@ import {
 import { type DeliveryCriteria, snapshotKnownMessageIds } from "../deliveryMatch.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji"> {
-  const {
-    set,
-    get,
-    handlePeerKeyChanged,
-    plainConfirmedChats,
-    plainConfirmReason,
-    requestPlainConfirmation,
-    markPlainDeclined,
-    plainAutoFallbackEnabled,
-    notifyPlainSent,
-    confirmDeliveryByHistory,
-  } = ctx;
+  const { set, get, handlePeerKeyChanged, notifyPlainSent, confirmDeliveryByHistory } = ctx;
   return {
     sendLineEmoji: async (chatId, packageId, sticonId) => {
       const { accountId, demoMode, blockedMids } = get();
@@ -89,25 +79,15 @@ export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji
       };
 
       void (async () => {
-        const doSend = (allowPlain: boolean) =>
+        const doSend = (allowPlain: AllowPlain) =>
           api.line.sendEmoji(accountId!, chatId, {
             packageId,
             sticonId,
-            ...(allowPlain ? { allowPlain: true } : {}),
+            allowPlain,
           });
         try {
-          let res = await doSend(plainConfirmedChats.has(chatId));
+          const res = await sendWithPlainFallback(get, accountId!, chatId, doSend);
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
-          const confirmReason = plainConfirmReason(res);
-          if (!res.ok && confirmReason !== undefined) {
-            if (!plainAutoFallbackEnabled() && !requestPlainConfirmation(chatId, confirmReason)) {
-              markPlainDeclined(tempId);
-              return;
-            }
-            res = await doSend(true);
-            if (get().accountId !== accountId) return;
-          }
           if (res.ok) {
             notifyPlainSent(res.e2ee);
             set((st) => ({

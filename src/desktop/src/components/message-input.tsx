@@ -13,6 +13,7 @@ import {
 } from "@/components/icons";
 import { tr as uiText } from "@/i18n";
 import { accountDraftKey, useStore } from "@/lib/store";
+import { mediaBatchNotice, sendWithPlainFallback } from "@/lib/store/send/plainSend";
 import { cn } from "@/lib/utils";
 import { compressImageFile } from "@/utils/compressImage";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -426,12 +427,22 @@ export function MessageInput({ chatId }: { chatId: string }) {
           };
         }),
       );
-      const res = await api.line.sendMediaBatch(accountId, chatId, items);
+      const res = await sendWithPlainFallback(useStore.getState, accountId, chatId, (allowPlain) =>
+        api.line.sendMediaBatch(accountId, chatId, items, { allowPlain }),
+      );
+      if (useStore.getState().accountId !== accountId) return;
       if (!res.ok) {
         setMediaBatchError(res.error ?? uiText("まとめて送信に失敗しました"));
         return;
       }
-      clearPendingMedia();
+      const notice = mediaBatchNotice(items.length, res);
+      // 1 件も確認できなければ、添付を残す。
+      if (res.count === 0) {
+        setMediaBatchError(notice ?? null);
+      } else {
+        if (notice) useStore.getState().showNotice(notice);
+        clearPendingMedia();
+      }
       await useStore.getState().refreshMessages(chatId, { force: true });
     } catch (err) {
       setMediaBatchError(err instanceof Error ? err.message : uiText("まとめて送信に失敗しました"));

@@ -26,10 +26,12 @@ import {
   isPeerKeyBlockedError,
   isRetryPlainError,
   isSenderKeyError,
-  markNoE2eePeer,
+  resolveNoE2eePeer,
   noE2eePeers,
-  PlainSendConfirmRequiredError,
+  type AllowPlain,
+  assertPlainAllowed,
   type PlainSendReason,
+  senderKeyRotationFailed,
 } from "../e2ee.js";
 import { chatsCache, invalidateBoxCursorCache, invalidateMessageBoxesCache } from "../chatCache.js";
 import { getBlockedContactIdsForSend } from "../groups.js";
@@ -44,10 +46,10 @@ interface SendMessageOptions {
   /** ミュート（サイレント）送信: contentMetadata に NOTIFICATION_DISABLED="true" を付与 */
   mute?: boolean;
   /**
-   * 平文フォールバックの明示許可。なしの場合、E2EE が使えないときは
+   * 平文フォールバックの明示許可。許可の無い理由で E2EE が使えないときは
    * PlainSendConfirmRequiredError を投げて平文では送らない (fail-closed)。
    */
-  allowPlain?: boolean;
+  allowPlain?: AllowPlain;
 }
 
 /** 送信結果。`e2ee: false` は平文で送信されたことを意味する（未送信の場合は true）。 */
@@ -84,13 +86,12 @@ export async function sendMessage(
     const myMid = await resolveMyMid(client, accountId);
     const isGroupLike = chatMid.startsWith("c") || chatMid.startsWith("r");
     const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
-    let skipE2ee = noE2eePeers.has(e2eeKey);
-    // 平文に落とす場合の確認要求理由（既知の非 E2EE 相手が既定）。
-    let plainReason: PlainSendReason | undefined = skipE2ee ? "peer-no-e2ee" : undefined;
+    // 平文でしか送れないと分かっている理由。あれば E2EE を試さない。
+    let plainReason: PlainSendReason | undefined = noE2eePeers.get(e2eeKey);
     // 既知の非 E2EE 相手（公式アカウント等）では identity の ensure を待たない。
     // ensure は失敗しても握りつぶされるが、回線混雑時はプロトコル RPC の
     // タイムアウト（最大 30s）を送信のたびに払うことになるため。
-    if (!skipE2ee) {
+    if (!plainReason) {
       try {
         await ensureE2EEIdentityCached(client, accountId);
       } catch (err) {
@@ -98,7 +99,7 @@ export async function sendMessage(
       }
     }
 
-    if (isGroupLike && !skipE2ee) {
+    if (isGroupLike && !plainReason) {
       try {
         // キャッシュを活かす: 既に warm 済みなら API をスキップ
         await ensureGroupE2EEKey(client, accountId, chatMid);
@@ -118,7 +119,6 @@ export async function sendMessage(
             { accountId, chatMid, err: msg },
             "group E2EE disabled by server — sending plain",
           );
-          skipE2ee = true;
           plainReason = "server-disabled";
         } else {
           throw err;
@@ -128,10 +128,7 @@ export async function sendMessage(
 
     // ensureGroupE2EEKey / ensureGroupKeyReadyForSend は server-disabled を
     // 握り潰して noE2eePeers へ記録するため、ここで再確認する。
-    if (!skipE2ee && noE2eePeers.has(e2eeKey)) {
-      skipE2ee = true;
-      plainReason = "server-disabled";
-    }
+    plainReason ??= noE2eePeers.get(e2eeKey);
 
     const relatedMessageId = opts.relatedMessageId;
     const relatedOpt = relatedMessageId ? { relatedMessageId } : {};
@@ -185,11 +182,8 @@ export async function sendMessage(
       return { message: remembered, e2ee };
     };
 
-    if (skipE2ee) {
-      // fail-closed: 明示の allowPlain なしに平文では送らない。
-      if (!opts.allowPlain) {
-        throw new PlainSendConfirmRequiredError(plainReason ?? "peer-no-e2ee");
-      }
+    if (plainReason) {
+      await assertPlainAllowed(client, chatMid, plainReason, opts.allowPlain);
       const sent = await client.base.talk.sendMessage({
         to: chatMid,
         text,
@@ -211,9 +205,9 @@ export async function sendMessage(
       // ユーザーが新鍵を確認してから再送信する (H2)。
       if (isPeerKeyBlockedError(err)) throw err;
       let errMsg = err instanceof Error ? err.message : String(err);
-      markNoE2eePeer(accountId, chatMid, err);
 
-      if (isSenderKeyError(err)) {
+      // 直前の作り直しでも直らなかったチャットでは、確認後の再送でもう一度作り直さない。
+      if (isSenderKeyError(err) && !senderKeyRotationFailed.has(e2eeKey)) {
         log.warn(
           { accountId, chatMid, errMsg },
           "invalid sender key — rotating E2EE sender key and retrying",
@@ -237,7 +231,7 @@ export async function sendMessage(
           );
           err = retryErr;
           errMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-          markNoE2eePeer(accountId, chatMid, retryErr);
+          if (isSenderKeyError(retryErr)) senderKeyRotationFailed.set(e2eeKey, true);
         }
       }
 
@@ -270,14 +264,14 @@ export async function sendMessage(
       }
 
       const finalMsg = err instanceof Error ? err.message : String(err);
-      markNoE2eePeer(accountId, chatMid, err);
+      const unsupported = await resolveNoE2eePeer(client, accountId, chatMid, err);
       // 送信者鍵ローテート後の再送で鍵変更・不正な鍵を検出した場合も、平文には落とさない。
       if (isPeerKeyBlockedError(err)) throw err;
       // 暗号化段で失敗した場合は未送信が確定しているため、エラー種別を問わず
       // （タイムアウト含む）平文フォールバックへ進む。送信 RPC 段の失敗は
       // 従来どおり E2EE 系エラーだけをフォールバック対象にする（タイムアウトは
       // 結果不明として throw し、呼び出し側が deliveryStatus=unknown で扱う）。
-      if (encryptCompleted && !isE2EESendError(err) && !isSenderKeyError(err)) {
+      if (!unsupported && encryptCompleted && !isE2EESendError(err) && !isSenderKeyError(err)) {
         throw err;
       }
 
@@ -286,10 +280,7 @@ export async function sendMessage(
         throw err;
       }
 
-      // fail-closed: 明示の allowPlain なしに平文では送らない。
-      if (!opts.allowPlain) {
-        throw new PlainSendConfirmRequiredError("encrypt-failed");
-      }
+      await assertPlainAllowed(client, chatMid, unsupported ?? "encrypt-failed", opts.allowPlain);
 
       log.warn({ accountId, chatMid, errMsg: finalMsg }, "e2ee send failed, retrying without e2ee");
       try {
