@@ -190,4 +190,4 @@ backend は `lineService.ts` から `wrapSession` 経由で利用。HTTP は `sr
 
 ## 参考・謝辞
 
-プロトコルのメソッド名・構造パターンは [linejs](https://github.com/evex-dev/linejs)（TypeScript、MIT）を参考にしています（依存はしていません）。通話（PLANET）の暗号モジュール（`stack/client/features/call/planet/crypto.ts`）は linejs の同名ファイル由来です。linejs 自体は [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）の TypeScript への移植で、[CHRLINE patch](https://github.com/k4zum4-sk/CHRLINE-PatchV2)（Python）も同じ系譜の先行ライブラリです。
+プロトコルのメソッド名・構造パターンは [linejs](https://github.com/evex-dev/linejs)（TypeScript、MIT）を参考にしています（依存はしていません）。通話（PLANET）の暗号モジュール（`stack/client/features/call/planet/crypto.ts`）は linejs の同名ファイル由来です。linejs 自体は [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）の TypeScript への移植で、[CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2)（Python）も同じ系譜の先行ライブラリです。
