@@ -2,17 +2,7 @@ import { sqlite } from "./sqlite.js";
 
 type BlockDiff = { added: number; removed: number };
 
-function ensureSchema() {
-  sqlite.exec(`CREATE TABLE IF NOT EXISTS blocked_contacts (
-    account_id TEXT NOT NULL,
-    mid TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (account_id, mid)
-  ); CREATE INDEX IF NOT EXISTS idx_blocked_contacts_account ON blocked_contacts(account_id, mid);`);
-}
-
 export async function listBlockedContactMids(accountId: string): Promise<string[]> {
-  ensureSchema();
   const rows = sqlite
     .query("SELECT mid FROM blocked_contacts WHERE account_id = ? ORDER BY mid")
     .all(accountId) as { mid: string }[];
@@ -24,7 +14,6 @@ export async function syncBlockedContactMids(
   accountId: string,
   mids: string[],
 ): Promise<BlockDiff> {
-  ensureSchema();
   const desired = new Set(mids.filter((mid) => /^u[0-9a-f]{32}$/i.test(mid)));
   const currentRows = sqlite
     .query("SELECT mid FROM blocked_contacts WHERE account_id = ?")
@@ -50,7 +39,6 @@ export async function setBlockedContactMid(
   blocked: boolean,
 ): Promise<void> {
   if (!/^u[0-9a-f]{32}$/i.test(mid)) return;
-  ensureSchema();
   if (blocked) {
     sqlite
       .query("INSERT OR IGNORE INTO blocked_contacts (account_id, mid) VALUES (?, ?)")

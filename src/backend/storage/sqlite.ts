@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getSqliteDurability } from "./sqliteConfig.js";
 import { getDataDir } from "./dataDir.js";
+import { migrateSchema } from "./migrations/index.js";
 
 let connection: Database | undefined;
 let connectionPath: string | undefined;
@@ -64,16 +65,13 @@ function getDatabase(): Database {
   PRAGMA synchronous = ${durability.synchronous};
   PRAGMA foreign_keys = ON;
   PRAGMA busy_timeout = 5000;
-  CREATE TABLE IF NOT EXISTS app_accounts (
-    account_id TEXT PRIMARY KEY,
-    dir_name TEXT NOT NULL,
-    registered_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS app_migrations (
-    name TEXT PRIMARY KEY,
-    applied_at TEXT NOT NULL
-  );
 `);
+  try {
+    migrateSchema(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   tightenSqliteSidecars(path);
   connection = db;
   connectionPath = path;

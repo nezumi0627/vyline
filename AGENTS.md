@@ -152,7 +152,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | Mobile            | **Capacitor** (後で追加)                       | iOS / iPad 対応                            |
 | Plugin            | **ES Modules**                                 | 動的ロード可能                             |
 | Theme             | **CSS Variables**                              | 完全テーマ化                               |
-| Storage           | **SQLite / JSON**                              | 軽量                                       |
+| Storage           | **SQLite (表の定義は Drizzle) / JSON**         | 軽量・型と移行の SQL を定義から作れる      |
 | Logging           | **自前の JSON Lines** (`logger.ts`)            | 依存なし・秘匿を必ず通す                   |
 
 ### 避けるもの
@@ -208,6 +208,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | `src/desktop/src/api/client.ts`             | backend HTTP client                                                          |
 | `packages/protocol/src/dictionary/rpcMap.ts` | RPC_DICTIONARY (検索ツール)                                                  |
 | `packages/protocol/stack/base/e2ee/mod.ts`   | E2EE 復号エンジン                                                            |
+| `src/backend/storage/schema.ts`              | `vyline.sqlite` の表の定義 (Drizzle)。SQL は `migrations/`                   |
 | `src/backend/storage/vylineCache.ts`         | プロフィール/グループキャッシュ                                              |
 | `src/backend/storage/featureLocks.ts`        | 操作ロック管理                                                               |
 | `src/backend/storage/messageLog.ts`          | チャット詳細ログ（JSONL、`data/logs/`）                                      |
