@@ -8,7 +8,7 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 - 開発者: [developers/index.md](./developers/index.md)
 - AI エージェント: [../AGENTS.md](../AGENTS.md)、続けて [developers/for-ai.md](./developers/for-ai.md)
 
-どの文書が何の正本かは [DOCS_OWNERSHIP.md](./DOCS_OWNERSHIP.md)、書き方は [DOCS_FORMAT.md](./DOCS_FORMAT.md) にあります。公開サイトは <https://nezumi0627.github.io/vyline/> で、掲載するページは `website/site-data.ts` で選びます。
+どの文書が何の正本かは [DOCS_OWNERSHIP.md](./DOCS_OWNERSHIP.md)、書き方は [DOCS_FORMAT.md](./DOCS_FORMAT.md) にあります。公開サイトは <https://vyline-dev.github.io/vyline/> で、掲載するページは `website/site-data.ts` で選びます。
 
 ## 使う
 

@@ -1,6 +1,6 @@
 services:
   vyline:
-    image: ${VYLINE_IMAGE:-ghcr.io/nezumi0627/vyline:latest}
+    image: ${VYLINE_IMAGE:-ghcr.io/vyline-dev/vyline:latest}
     build: .
     pull_policy: missing
     ports:

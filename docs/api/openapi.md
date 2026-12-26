@@ -23,8 +23,8 @@ GET /openapi/v1.yaml /openapi.yaml へのリダイレクト
 
 ## GitHub Pages
 
-- **Swagger UI**: **<https://nezumi0627.github.io/vyline/api/>**（`scripts/build-api-docs.ts`）
-- **ランディングページ**: <https://nezumi0627.github.io/vyline/>（`scripts/build-landing.ts`）
+- **Swagger UI**: **<https://vyline-dev.github.io/vyline/api/>**（`scripts/build-api-docs.ts`）
+- **ランディングページ**: <https://vyline-dev.github.io/vyline/>（`scripts/build-landing.ts`）
 
 どちらも `pages.yml` が、main で元のファイルが変わったときに公開する。
 

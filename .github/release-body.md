@@ -37,7 +37,7 @@ The macOS app has an ad-hoc code signature for integrity verification, but it is
 - macOS: `shasum -a 256 -c SHA256SUMS.txt`
 - Windows PowerShell: `Get-FileHash <file> -Algorithm SHA256` の結果を `SHA256SUMS.txt` と照合
 
-Docker image: `ghcr.io/nezumi0627/vyline:latest`（バージョン指定のタグは `ghcr.io/nezumi0627/vyline:vX.Y.Z` の形式です）
+Docker image: `ghcr.io/vyline-dev/vyline:latest`（バージョン指定のタグは `ghcr.io/vyline-dev/vyline:vX.Y.Z` の形式です）
 
 ## 変更内容 / Changes
 
