@@ -5,7 +5,7 @@
 import { tr as uiText } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { IconPlay } from "@/components/icons";
+import { IconEye, IconPlay } from "@/components/icons";
 import { hideBrokenMedia } from "@/utils/lineMedia";
 
 export function SpoilerMedia({ src, alt, video }: { src: string; alt: string; video?: boolean }) {
@@ -28,7 +28,7 @@ export function SpoilerMedia({ src, alt, video }: { src: string; alt: string; vi
       className="flex h-40 w-[240px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--vy-border)] bg-[var(--vy-surface-2)] text-[var(--vy-text-dim)]"
       aria-label={uiText("メディアを表示")}
     >
-      <span className="text-2xl">{uiText("👁")}</span>
+      <IconEye size={24} />
       <span className="text-xs">{uiText("画像を表示（配信者モード）")}</span>
     </button>
   );

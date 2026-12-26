@@ -3,6 +3,7 @@
  */
 
 import { tr as uiText } from "@/i18n";
+import { IconCheck, IconCopy, IconExternalLink } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { type Message, useStore } from "@/lib/store";
 import { api } from "@/api/client";
@@ -74,7 +75,7 @@ export function LinkPreviewCard({
             style={{ background: "color-mix(in oklab, var(--vy-accent) 18%, var(--vy-surface))" }}
             aria-hidden
           >
-            {preview.thumb || "↗"}
+            {preview.thumb || <IconExternalLink size={18} />}
           </span>
         )}
         <span className="min-w-0 flex-1 self-center leading-tight">
@@ -103,7 +104,7 @@ export function LinkPreviewCard({
         title={copied ? "コピーしました" : "URLをコピー"}
         className="m-1 flex shrink-0 items-center gap-1 rounded-md bg-[var(--vy-surface-2)] px-2 text-[11px] font-medium text-[var(--vy-text)] transition-colors hover:text-[var(--vy-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--vy-accent)]"
       >
-        <span aria-hidden>{copied ? "✓" : "⧉"}</span>
+        <span aria-hidden>{copied ? <IconCheck size={12} /> : <IconCopy size={12} />}</span>
         {copied ? "コピー済み" : "コピー"}
       </button>
     </div>
@@ -137,9 +138,15 @@ export function InlineUrl({ value, href }: { value: string; href: string }) {
         }}
         aria-label={copied ? "URLをコピーしました" : "URLをコピー"}
         title={copied ? "コピーしました" : "URLをコピー"}
-        className="mx-0.5 inline-flex align-middle rounded px-1 text-[0.75em] text-current hover:bg-[color-mix(in_oklab,currentColor_12%,transparent)]"
+        className="mx-0.5 inline-flex items-center gap-0.5 align-middle rounded px-1 text-[0.75em] text-current hover:bg-[color-mix(in_oklab,currentColor_12%,transparent)]"
       >
-        {copied ? "✓" : "⧉ コピー"}
+        {copied ? (
+          <IconCheck size={12} />
+        ) : (
+          <>
+            <IconCopy size={12} /> コピー
+          </>
+        )}
       </button>
     </>
   );

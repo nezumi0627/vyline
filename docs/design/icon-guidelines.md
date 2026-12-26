@@ -6,7 +6,7 @@ Vyline のアイコンの方向性と作り方をまとめたものです。`doc
 
 ## このドキュメントについて
 
-対象は `src/desktop/src/components/icons.tsx` のストロークアイコン 43 種です。アイコンを描くとき・直すとき・増やすときは、このドキュメントの仕様に立ち返ってください。原則と実装が衝突した場合は、原則を優先して実装を直します。原則そのものを変えたい場合は、このドキュメントを更新する PR を出してください。
+対象は `src/desktop/src/components/icons.tsx` のストロークアイコンです。基本セット 43 種に、絵文字置き換えで追加した 12 種を加えた 55 種です。アイコンを描くとき・直すとき・増やすときは、このドキュメントの仕様に立ち返ってください。原則と実装が衝突した場合は、原則を優先して実装を直します。原則そのものを変えたい場合は、このドキュメントを更新する PR を出してください。
 
 関連ドキュメント：
 
@@ -38,15 +38,15 @@ Vyline のアイコンの方向性と作り方をまとめたものです。`doc
 
 すべてのアイコンは、次の数字を守ります。
 
-| 項目 | 値 |
-| --- | --- |
-| viewBox | `0 0 24 24` |
-| 線の太さ（stroke-width） | `2.25` |
-| 線の色（stroke） | `currentColor` |
-| 塗り（fill） | `none`（点だけ `currentColor` で塗る） |
-| 線端（stroke-linecap） | `round` |
-| 角（stroke-linejoin） | `round` |
-| 絵の枠 | `3.5 〜 20.5` の箱の中に収める |
+| 項目                     | 値                                     |
+| ------------------------ | -------------------------------------- |
+| viewBox                  | `0 0 24 24`                            |
+| 線の太さ（stroke-width） | `2.25`                                 |
+| 線の色（stroke）         | `currentColor`                         |
+| 塗り（fill）             | `none`（点だけ `currentColor` で塗る） |
+| 線端（stroke-linecap）   | `round`                                |
+| 角（stroke-linejoin）    | `round`                                |
+| 絵の枠                   | `3.5 〜 20.5` の箱の中に収める         |
 
 ### 2.1 線の太さは 2.25
 
@@ -84,16 +84,16 @@ Vyline のアイコンの方向性と作り方をまとめたものです。`doc
 
 意味と形の対応で、迷いやすいものをここに決めておきます。新しいアイコンを描くときも、この対応を崩しません。
 
-| 意味 | 形 | 理由 |
-| --- | --- | --- |
-| 送信 | 上矢印（↑） | 紙飛行機は、送信の意味が伝わりにくく、形も小さく見えたため、上矢印にしました。 |
-| 通話 | 受話器 | スマホの形も試しましたが、受話器のまま形を整えることにしました。 |
-| ダウンロード | 下向き矢印＋受け皿 | ファイルのダウンロードです。 |
-| 更新 | 円矢印（ぐるっと回る矢印） | ダウンロードと見た目が同じだったため、アプリの更新は円矢印に分けました。 |
-| コピー | 2 枚の四角が重なった形 | コピーです。 |
-| コピー・コード | コピーに `<>` を入れた形 | コピーと見た目が完全に同じだったため、コードのコピーだと分かるように `<>` を入れました。 |
-| 設定 | 歯車 | 円に放射線を引いた形では歯車に見えなかったため、8 つの歯がある歯車の形にしました。 |
-| キラキラ | 4 つの角がある星 | AI 機能や新機能の目印として、7 ファイル・8 箇所で一貫して使われています。この対応を維持します。 |
+| 意味           | 形                         | 理由                                                                                            |
+| -------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
+| 送信           | 上矢印（↑）                | 紙飛行機は、送信の意味が伝わりにくく、形も小さく見えたため、上矢印にしました。                  |
+| 通話           | 受話器                     | スマホの形も試しましたが、受話器のまま形を整えることにしました。                                |
+| ダウンロード   | 下向き矢印＋受け皿         | ファイルのダウンロードです。                                                                    |
+| 更新           | 円矢印（ぐるっと回る矢印） | ダウンロードと見た目が同じだったため、アプリの更新は円矢印に分けました。                        |
+| コピー         | 2 枚の四角が重なった形     | コピーです。                                                                                    |
+| コピー・コード | コピーに `<>` を入れた形   | コピーと見た目が完全に同じだったため、コードのコピーだと分かるように `<>` を入れました。        |
+| 設定           | 歯車                       | 円に放射線を引いた形では歯車に見えなかったため、8 つの歯がある歯車の形にしました。              |
+| キラキラ       | 4 つの角がある星           | AI 機能や新機能の目印として、7 ファイル・8 箇所で一貫して使われています。この対応を維持します。 |
 
 ## 5. 避けること
 
@@ -135,64 +135,83 @@ Vyline は lucide-react / react-icons を使っていません。新しいアイ
 
 次のものは、このセットの対象外で、そのまま残します。作り直しません。
 
-| もの | 扱い | 理由 |
-| --- | --- | --- |
-| LINE リアクション画像（PNG 6 種） | そのまま・保留 | LINE 社の素材を元に加工したもので、ライセンスが不明です。置き換える場合は、別途検討します。 |
-| Vyline ロゴ | そのまま・保留 | CC BY 4.0（Copyright © 2026 y2mc）です。ロゴの扱いは `logo/LICENCE` が正本です。 |
-| ブランドロゴ（GitHub / X / Discord） | そのまま | 各社のブランドロゴで、商標権が残ります。リンク先を示すための使用に限ります。 |
-| 公式バッジ・王冠 | そのまま | 自作の単純な図形で、意味も定まっています。 |
+| もの                                 | 扱い           | 理由                                                                                        |
+| ------------------------------------ | -------------- | ------------------------------------------------------------------------------------------- |
+| LINE リアクション画像（PNG 6 種）    | そのまま・保留 | LINE 社の素材を元に加工したもので、ライセンスが不明です。置き換える場合は、別途検討します。 |
+| Vyline ロゴ                          | そのまま・保留 | CC BY 4.0（Copyright © 2026 y2mc）です。ロゴの扱いは `logo/LICENCE` が正本です。            |
+| ブランドロゴ（GitHub / X / Discord） | そのまま       | 各社のブランドロゴで、商標権が残ります。リンク先を示すための使用に限ります。                |
+| 公式バッジ・王冠                     | そのまま       | 自作の単純な図形で、意味も定まっています。                                                  |
 
 ## 7. アイコン一覧
 
 新しいアイコンセットの 43 種です。使用箇所数は、2026-12-26 の集計で数えた、画面での使用回数です。
 
-| アイコン名 | SVG ファイル | 意味 | 使用箇所数 |
-| --- | --- | --- | --- |
-| IconSearch | icon-search.svg | 検索 | 5 |
-| IconSettings | icon-settings.svg | 設定（歯車） | 2 |
-| IconPalette | icon-palette.svg | テーマ・パレット | 2 |
-| IconShield | icon-shield.svg | シールド・E2EE・保護 | 9 |
-| IconChat | icon-chat.svg | チャット | 10 |
-| IconSend | icon-send.svg | 送信（上矢印） | 4 |
-| IconPhone | icon-phone.svg | 通話（受話器） | 6 |
-| IconVideo | icon-video.svg | ビデオ通話 | 5 |
-| IconMore | icon-more.svg | その他（横 3 点） | 3 |
-| IconClose | icon-close.svg | 閉じる | 19 |
-| IconArrowLeft | icon-back.svg | 戻る | 5 |
-| IconChevron | icon-chevron.svg | 進む | 9 |
-| IconReply | icon-reply.svg | 返信 | 1 |
-| IconCopy | icon-copy.svg | コピー | 5 |
-| IconTrash | icon-trash.svg | 削除 | 4 |
-| IconDownload | icon-download.svg | ダウンロード | 13 |
-| IconUpdate | icon-update.svg | 更新（円矢印） | 4 |
-| IconCheck | icon-check.svg | チェック | 13 |
-| IconEye | icon-eye.svg | 表示 | 3 |
-| IconEyeOff | icon-eye-off.svg | 非表示 | 4 |
-| IconSmile | icon-smile.svg | 絵文字（笑顔） | 3 |
-| IconPlus | icon-plus.svg | 追加 | 5 |
-| IconPaperclip | icon-paperclip.svg | 添付 | 1 |
-| IconMic | icon-mic.svg | マイク | 2 |
-| IconMicOff | icon-mic-off.svg | マイクオフ | 1 |
-| IconPin | icon-pin.svg | ピン留め | 7 |
-| IconLogout | icon-logout.svg | ログアウト | 2 |
-| IconPlay | icon-play.svg | 再生 | 1 |
-| IconBell | icon-bell.svg | 通知 | 3 |
-| IconSpark | icon-spark.svg | キラキラ（AI・新機能） | 8 |
-| IconUsers | icon-users.svg | 複数人・グループ | 6 |
-| IconEdit | icon-edit.svg | 編集 | 5 |
-| IconBellOff | icon-bell-off.svg | 通知オフ | 6 |
-| IconSort | icon-sort.svg | 並び替え | 1 |
-| IconPanelLeft | icon-panel-left.svg | サイドバー開閉 | 1 |
-| IconArrowDown | icon-arrow-down.svg | 下へ | 1 |
-| IconDice | icon-dice.svg | サイコロ | 1 |
-| IconCopyCode | icon-copy-code.svg | コピー・コード | 3 |
-| IconBlock | icon-block.svg | ブロック | 2 |
-| IconAtSign | icon-at-sign.svg | メンション | 1 |
-| IconMemo | icon-memo.svg | Keep メモ | 6 |
-| IconHeart | icon-heart.svg | ハート | 2 |
-| IconHardDrive | icon-hard-drive.svg | ストレージ | 4 |
+| アイコン名    | SVG ファイル        | 意味                   | 使用箇所数 |
+| ------------- | ------------------- | ---------------------- | ---------- |
+| IconSearch    | icon-search.svg     | 検索                   | 5          |
+| IconSettings  | icon-settings.svg   | 設定（歯車）           | 2          |
+| IconPalette   | icon-palette.svg    | テーマ・パレット       | 2          |
+| IconShield    | icon-shield.svg     | シールド・E2EE・保護   | 9          |
+| IconChat      | icon-chat.svg       | チャット               | 10         |
+| IconSend      | icon-send.svg       | 送信（上矢印）         | 4          |
+| IconPhone     | icon-phone.svg      | 通話（受話器）         | 6          |
+| IconVideo     | icon-video.svg      | ビデオ通話             | 5          |
+| IconMore      | icon-more.svg       | その他（横 3 点）      | 3          |
+| IconClose     | icon-close.svg      | 閉じる                 | 19         |
+| IconArrowLeft | icon-back.svg       | 戻る                   | 5          |
+| IconChevron   | icon-chevron.svg    | 進む                   | 9          |
+| IconReply     | icon-reply.svg      | 返信                   | 1          |
+| IconCopy      | icon-copy.svg       | コピー                 | 5          |
+| IconTrash     | icon-trash.svg      | 削除                   | 4          |
+| IconDownload  | icon-download.svg   | ダウンロード           | 13         |
+| IconUpdate    | icon-update.svg     | 更新（円矢印）         | 4          |
+| IconCheck     | icon-check.svg      | チェック               | 13         |
+| IconEye       | icon-eye.svg        | 表示                   | 3          |
+| IconEyeOff    | icon-eye-off.svg    | 非表示                 | 4          |
+| IconSmile     | icon-smile.svg      | 絵文字（笑顔）         | 3          |
+| IconPlus      | icon-plus.svg       | 追加                   | 5          |
+| IconPaperclip | icon-paperclip.svg  | 添付                   | 1          |
+| IconMic       | icon-mic.svg        | マイク                 | 2          |
+| IconMicOff    | icon-mic-off.svg    | マイクオフ             | 1          |
+| IconPin       | icon-pin.svg        | ピン留め               | 7          |
+| IconLogout    | icon-logout.svg     | ログアウト             | 2          |
+| IconPlay      | icon-play.svg       | 再生                   | 1          |
+| IconBell      | icon-bell.svg       | 通知                   | 3          |
+| IconSpark     | icon-spark.svg      | キラキラ（AI・新機能） | 8          |
+| IconUsers     | icon-users.svg      | 複数人・グループ       | 6          |
+| IconEdit      | icon-edit.svg       | 編集                   | 5          |
+| IconBellOff   | icon-bell-off.svg   | 通知オフ               | 6          |
+| IconSort      | icon-sort.svg       | 並び替え               | 1          |
+| IconPanelLeft | icon-panel-left.svg | サイドバー開閉         | 1          |
+| IconArrowDown | icon-arrow-down.svg | 下へ                   | 1          |
+| IconDice      | icon-dice.svg       | サイコロ               | 1          |
+| IconCopyCode  | icon-copy-code.svg  | コピー・コード         | 3          |
+| IconBlock     | icon-block.svg      | ブロック               | 2          |
+| IconAtSign    | icon-at-sign.svg    | メンション             | 1          |
+| IconMemo      | icon-memo.svg       | Keep メモ              | 6          |
+| IconHeart     | icon-heart.svg      | ハート                 | 2          |
+| IconHardDrive | icon-hard-drive.svg | ストレージ             | 4          |
 
 使用箇所が 1 回だけのアイコンが 9 種あります（返信、添付、マイクオフ、再生、並び替え、サイドバー開閉、下へ、サイコロ、メンション）。専用の場面でしか使われないアイコンです。新しい場面で使うときは、1 回きりのアイコンを増やす前に、汎用のアイコンでまかなえないか考えます。
+
+### 追加分（2026-12-26 の絵文字置き換え）
+
+UI の部品として使われていた絵文字・テキストグリフを置き換えるために、12 種を追加しました。仕様は 43 種と同じ（24×24、線 2.25、currentColor、3.5〜20.5 の箱）です。星だけは、塗りと枠の 2 状態が要るため、塗りの `IconStarFilled` と枠の `IconStar` の 2 種に分けました。
+
+| アイコン名       | SVG ファイル           | 意味                     | 使用箇所数 |
+| ---------------- | ---------------------- | ------------------------ | ---------- |
+| IconStar         | icon-star.svg          | お気に入り（枠・追加）   | 1          |
+| IconStarFilled   | icon-star-filled.svg   | お気に入り済み（塗り）   | 3          |
+| IconExternalLink | icon-external-link.svg | 外部リンク               | 5          |
+| IconCalendar     | icon-calendar.svg      | カレンダー・イベント作成 | 1          |
+| IconPoll         | icon-poll.svg          | アンケート・投票箱       | 1          |
+| IconImage        | icon-image.svg         | 画像・アルバム           | 1          |
+| IconMap          | icon-map.svg           | 地図                     | 1          |
+| IconFile         | icon-file.svg          | ファイル・書類           | 1          |
+| IconTarget       | icon-target.svg        | 的・あみだくじ           | 1          |
+| IconArrowUp      | icon-arrow-up.svg      | 上へ                     | 1          |
+| IconTriangleUp   | icon-triangle-up.svg   | 上向き三角・トークの先頭 | 1          |
+| IconSticker      | icon-sticker.svg       | スタンプのフォールバック | 2          |
 
 ## 8. 追加・変更の手順
 
@@ -208,5 +227,5 @@ Vyline は lucide-react / react-icons を使っていません。新しいアイ
 - 旧セット（`icons.tsx` の 43 種）は、線幅 1.75 で、Feather Icons 系の形状でした。リポジトリ内に出典・帰属表示がなく、ライセンスが不明だったため、2026-12-26 に 43 種すべてをこのドキュメントの仕様で作り直しました。
 - 作り直した 43 種は、2.25 の線・3.5〜20.5 の箱で統一されています。送信は上矢印、更新は円矢印、コピー・コードは `<>` 付き、設定は歯車に決めました。
 - `icons.tsx` への置き換えは、別途行います。置き換えるときは、このドキュメントの 7 章の一覧と照らし合わせ、43 種すべてが置き換わっていることを確認します。
-- お気に入り（星）と外部リンクの SVG は、まだありません。使う場面が出てきたら、このドキュメントの仕様で新しく描きます。
+- お気に入り（星）と外部リンクの SVG は、2026-12-26 の絵文字置き換えで追加しました（7 章の追加分を参照）。
 - このドキュメントに書かれていない判断が必要な場合は、PR の説明に判断の理由を書き、必要ならこのドキュメントも更新します。

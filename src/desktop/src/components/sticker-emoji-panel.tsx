@@ -1,6 +1,7 @@
 import { tr as uiText } from "@/i18n";
+import { IconClose, IconStar, IconStarFilled } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { DragEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { api } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { copyText } from "@/utils/clipboard";
@@ -486,12 +487,12 @@ export function StickerEmojiPanel({
     );
   }
 
-  const tabs: ReadonlyArray<readonly [Tab, string]> = stickerOnly
+  const tabs: ReadonlyArray<readonly [Tab, ReactNode]> = stickerOnly
     ? [["sticker", "スタンプ"]]
     : [
         ["sticker", "スタンプ"],
         ["emoji", "絵文字"],
-        ["favorite", "★"],
+        ["favorite", <IconStarFilled size={12} />],
       ];
 
   return (
@@ -653,7 +654,7 @@ export function StickerEmojiPanel({
                       }}
                       aria-label={uiText("組み合わせから削除")}
                     >
-                      {uiText("×")}{" "}
+                      <IconClose size={14} />
                     </button>
                   </div>
                 );
@@ -753,7 +754,7 @@ export function StickerEmojiPanel({
                       {renderGridItem(item, activePack)}
                       {isFav && (
                         <span className="pointer-events-none absolute right-0.5 top-0.5 text-[11px] text-[var(--vy-accent)]">
-                          {uiText("★")}{" "}
+                          <IconStarFilled size={11} />
                         </span>
                       )}
                     </div>
@@ -794,9 +795,15 @@ export function StickerEmojiPanel({
                 void copyText(added ? "お気に入りに追加しました" : "お気に入りから外しました");
               }}
             >
-              {favorites.some((f) => f.type === menu.fav.type && f.id === menu.fav.id)
-                ? "★ お気に入りから外す"
-                : "☆ お気に入りに追加"}
+              {favorites.some((f) => f.type === menu.fav.type && f.id === menu.fav.id) ? (
+                <>
+                  <IconStarFilled size={14} /> お気に入りから外す
+                </>
+              ) : (
+                <>
+                  <IconStar size={14} /> お気に入りに追加
+                </>
+              )}
             </button>
             <button
               type="button"

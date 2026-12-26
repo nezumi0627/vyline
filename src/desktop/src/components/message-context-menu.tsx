@@ -1,4 +1,5 @@
 import { tr as uiText } from "@/i18n";
+import { IconArrowLeft } from "@/components/icons";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -96,7 +97,7 @@ export function MessageContextMenu({
             }}
             className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs text-[var(--vy-text-dim)] transition-colors hover:bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)]"
           >
-            <span>{uiText("←")}</span>
+            <IconArrowLeft size={12} />
             {uiText("戻る")}{" "}
           </button>
         )}

@@ -12,6 +12,7 @@ import {
   IconPhone,
   IconVideo,
   IconEdit,
+  IconImage,
   IconLogout,
   IconUsers,
   IconCheck,
@@ -591,7 +592,7 @@ export function ProfileDrawer({
                   onClick={() => setSection("note")}
                 />
                 <Action
-                  icon={<span className="text-lg leading-none">{uiText("🖼️")}</span>}
+                  icon={<IconImage size={20} />}
                   label={uiText("アルバム")}
                   onClick={() => setSection("album")}
                 />

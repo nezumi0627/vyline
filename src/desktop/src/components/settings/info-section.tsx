@@ -1,4 +1,5 @@
 import { tr as uiText } from "@/i18n";
+import { IconExternalLink, IconHeart } from "@/components/icons";
 import { useState, useEffect } from "react";
 import { useStore, UPDATE_NOTES } from "@/lib/store";
 import {
@@ -234,7 +235,9 @@ export function InfoSection() {
                 <p className="font-medium">{uiText("GitHub")}</p>
                 <p className="truncate text-xs text-[var(--vy-text-dim)]">{uiText("nezumi0627")}</p>
               </div>
-              <span className="text-xs text-[var(--vy-text-dim)]">{uiText("↗")}</span>
+              <span className="text-xs text-[var(--vy-text-dim)]">
+                <IconExternalLink size={12} />
+              </span>
             </a>
             <a
               href="https://x.com/nezum1n1um"
@@ -253,7 +256,9 @@ export function InfoSection() {
                   {uiText("@nezum1n1um")}
                 </p>
               </div>
-              <span className="text-xs text-[var(--vy-text-dim)]">{uiText("↗")}</span>
+              <span className="text-xs text-[var(--vy-text-dim)]">
+                <IconExternalLink size={12} />
+              </span>
             </a>
             <a
               href="https://discord.com/users/879525928261255199"
@@ -270,7 +275,9 @@ export function InfoSection() {
                 <p className="font-medium">{uiText("Discord")}</p>
                 <p className="truncate text-xs text-[var(--vy-text-dim)]">{uiText("nezumi0627")}</p>
               </div>
-              <span className="text-xs text-[var(--vy-text-dim)]">{uiText("↗")}</span>
+              <span className="text-xs text-[var(--vy-text-dim)]">
+                <IconExternalLink size={12} />
+              </span>
             </a>
             <a
               href="https://opencode.ai/go?ref=ZE16GS43YJ"
@@ -300,13 +307,16 @@ export function InfoSection() {
                   {uiText("AI coding agent · opencode.ai/go")}{" "}
                 </p>
               </div>
-              <span className="text-xs text-[var(--vy-text-dim)]">{uiText("↗")}</span>
+              <span className="text-xs text-[var(--vy-text-dim)]">
+                <IconExternalLink size={12} />
+              </span>
             </a>
           </div>
         </div>
       </div>
       <p className="mt-6 text-center text-[11px] text-[var(--vy-text-dim)]">
-        {uiText("Made with 💙 · MIT License")}{" "}
+        {uiText("Made with")} <IconHeart size={11} className="inline-block align-[-1px]" />{" "}
+        {uiText("· MIT License")}
       </p>
     </Section>
   );

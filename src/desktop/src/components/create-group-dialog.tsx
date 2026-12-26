@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useStore, displayName, shouldMaskStreamerAvatars } from "@/lib/store";
 import { Avatar } from "@/components/vy-ui";
-import { IconClose, IconUsers } from "@/components/icons";
+import { IconCheck, IconClose, IconUsers } from "@/components/icons";
 
 export function CreateGroupDialog({ onClose }: { onClose: () => void }) {
   const accountId = useStore((s) => s.accountId);
@@ -328,7 +328,7 @@ export function CreateGroupDialog({ onClose }: { onClose: () => void }) {
                             : { borderColor: "var(--vy-border)" }
                         }
                       >
-                        {on ? "✓" : ""}
+                        {on ? <IconCheck size={12} /> : null}
                       </span>
                     </button>
                   );
