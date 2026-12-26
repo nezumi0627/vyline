@@ -1,5 +1,4 @@
-import { Hono } from "hono";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { networkInterfaces } from "node:os";
 import {
   authenticateSubdevice,
@@ -11,12 +10,28 @@ import {
   listSubdevices,
   removeSubdevice,
   setSubdeviceBlocked,
-  type Subdevice,
 } from "../storage/subdeviceStore.js";
 import { removeSubscriptionsByInstallationHash } from "../push/pushStore.js";
 
-import { jsonBody } from "./jsonBody.js";
 import { isLanAccessActive } from "./lanSubdeviceAuth.js";
+import {
+  createRoute,
+  createRouter,
+  errors,
+  fail,
+  jsonBody,
+  ok,
+  okWith,
+  oneOf,
+  optional,
+  optionalBody,
+  param,
+  required,
+  success,
+  typed,
+  z,
+  type Result,
+} from "./openapi.js";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
@@ -79,99 +94,182 @@ function installationId(c: { req: { header(name: string): string | undefined } }
   return c.req.header("x-vyline-installation-id");
 }
 
-export const subdeviceRouter = new Hono()
-  .post("/pairing", jsonBody<{ accountId: string; origin?: string | undefined }>(), async (c) => {
-    if (!canManageSubdevices(c)) {
-      return c.json({ ok: false, error: "local request required" }, 403);
-    }
+/** 端末の管理は、この PC の画面だけに許す。 */
+const requireOwner: MiddlewareHandler = (c, next) =>
+  canManageSubdevices(c) ? next() : Promise.resolve(fail(c, 403, "local request required"));
 
-    const body = await c.req
-      .json<{ accountId?: string; origin?: string }>()
-      .catch((): { accountId?: string; origin?: string } => ({}));
-    if (!body.accountId) return c.json({ ok: false, error: "accountId required" }, 400);
-    const pairing = await createPairing(body.accountId);
-    const pairingUrl = buildPairingUrl(body.origin, pairing.token);
-    return c.json({
-      ok: true,
-      ...pairing,
-      pairingUrl,
-      lanAccessRequired:
-        Boolean(body.origin) &&
-        (() => {
-          try {
-            return LOOPBACK_HOSTS.has(new URL(body.origin!).hostname) && !isLanAccessEnabled();
-          } catch {
-            return false;
-          }
-        })(),
-    });
-  })
-  .get("/pairing/:token", async (c) => {
-    const pairing = await getPairing(c.req.param("token"));
-    return pairing
-      ? c.json({ ok: true, expiresAt: pairing.expiresAt })
-      : c.json({ ok: false, error: "pairing expired" }, 410);
-  })
-  .post(
-    "/pairing/:token/complete",
-    jsonBody<{ name: string; platform: Subdevice["platform"] }>(),
+export const subdeviceRouter = createRouter()
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/pairing",
+      operationId: "createPairing",
+      summary: "端末のペアリングを始める",
+      tags: ["subdevices"],
+      request: { body: jsonBody({ accountId: required(), origin: optional(z.string()) }) },
+      middleware: requireOwner,
+      responses: {
+        200: okWith<
+          Result<typeof createPairing> & { pairingUrl?: string; lanAccessRequired: boolean }
+        >("ペアリング用のトークンと URL"),
+        ...errors,
+      },
+    }),
     async (c) => {
-      const body = await c.req
-        .json<{ name?: string; platform?: Subdevice["platform"] }>()
-        .catch((): { name?: string; platform?: Subdevice["platform"] } => ({}));
-      const platform = ["ios", "android", "web", "unknown"].includes(body.platform ?? "")
-        ? body.platform!
-        : "unknown";
-      const deviceId = installationId(c);
-      if (!isValidInstallationId(deviceId)) {
-        return c.json({ ok: false, error: "valid device installation ID required" }, 400);
-      }
-      const result = await completePairing(
-        c.req.param("token"),
-        body.name ?? "",
-        platform,
-        deviceId,
-      );
-      return result
-        ? c.json({ ok: true, ...result })
-        : c.json({ ok: false, error: "pairing expired or already used" }, 410);
+      const body = c.req.valid("json");
+      const pairing = await createPairing(body.accountId);
+      const pairingUrl = buildPairingUrl(body.origin, pairing.token);
+      return success(c, {
+        ...pairing,
+        pairingUrl,
+        lanAccessRequired:
+          Boolean(body.origin) &&
+          (() => {
+            try {
+              return LOOPBACK_HOSTS.has(new URL(body.origin!).hostname) && !isLanAccessEnabled();
+            } catch {
+              return false;
+            }
+          })(),
+      });
     },
   )
-  .get("/", async (c) => {
-    if (!canManageSubdevices(c)) {
-      return c.json({ ok: false, error: "local request required" }, 403);
-    }
-    return c.json({ ok: true, devices: await listSubdevices() });
-  })
-  .post("/heartbeat", async (c) => {
-    const device = await authenticateSubdevice(bearer(c), installationId(c));
-    return device
-      ? c.json({ ok: true, device })
-      : c.json({ ok: false, error: "unauthorized" }, 401);
-  })
-  .delete("/:id", async (c) => {
-    if (!canManageSubdevices(c)) {
-      return c.json({ ok: false, error: "local request required" }, 403);
-    }
-    const device = await findSubdeviceById(c.req.param("id"));
-    const ok = await removeSubdevice(c.req.param("id"));
-    if (ok && device?.installationIdHash) {
-      // 削除した端末に新着通知が届き続けないよう購読も掃除する。
-      await removeSubscriptionsByInstallationHash(device.installationIdHash);
-    }
-    return c.json({ ok, error: ok ? undefined : "device not found" }, ok ? 200 : 404);
-  })
-  .post("/:id/block", async (c) => {
-    if (!canManageSubdevices(c)) {
-      return c.json({ ok: false, error: "local request required" }, 403);
-    }
-    const ok = await setSubdeviceBlocked(c.req.param("id"), true);
-    return c.json({ ok, error: ok ? undefined : "device not found" }, ok ? 200 : 404);
-  })
-  .delete("/:id/block", async (c) => {
-    if (!canManageSubdevices(c)) {
-      return c.json({ ok: false, error: "local request required" }, 403);
-    }
-    const ok = await setSubdeviceBlocked(c.req.param("id"), false);
-    return c.json({ ok, error: ok ? undefined : "device not found" }, ok ? 200 : 404);
-  });
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/pairing/{token}",
+      operationId: "getPairing",
+      summary: "ペアリングが有効か確かめる",
+      tags: ["subdevices"],
+      request: { params: z.object({ token: param("ペアリング用のトークン") }) },
+      responses: { 200: ok("期限", { expiresAt: z.number() }), ...errors },
+    }),
+    async (c) => {
+      const pairing = await getPairing(c.req.valid("param").token);
+      return pairing
+        ? success(c, { expiresAt: pairing.expiresAt })
+        : fail(c, 410, "pairing expired");
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/pairing/{token}/complete",
+      operationId: "completePairing",
+      summary: "端末のペアリングを終える",
+      description: "`X-Vyline-Installation-Id` ヘッダーが必要。",
+      tags: ["subdevices"],
+      request: {
+        params: z.object({ token: param("ペアリング用のトークン") }),
+        body: optionalBody({
+          name: optional(z.string()),
+          platform: oneOf(["ios", "android", "web", "unknown"]),
+        }),
+      },
+      responses: {
+        200: okWith<NonNullable<Result<typeof completePairing>>>("登録した端末とセッション"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const body = c.req.valid("json");
+      const deviceId = installationId(c);
+      if (!isValidInstallationId(deviceId)) {
+        return fail(c, 400, "valid device installation ID required");
+      }
+      const result = await completePairing(
+        c.req.valid("param").token,
+        body.name ?? "",
+        body.platform ?? "unknown",
+        deviceId,
+      );
+      return result ? success(c, { ...result }) : fail(c, 410, "pairing expired or already used");
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/",
+      operationId: "listSubdevices",
+      summary: "登録済みの端末の一覧",
+      tags: ["subdevices"],
+      middleware: requireOwner,
+      responses: {
+        200: ok("端末の一覧", { devices: z.array(typed<Result<typeof listSubdevices>[number]>()) }),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      return success(c, { devices: await listSubdevices() });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/heartbeat",
+      operationId: "heartbeatSubdevice",
+      summary: "端末のセッションが有効か確かめる",
+      tags: ["subdevices"],
+      responses: {
+        200: ok("端末", { device: typed<NonNullable<Result<typeof authenticateSubdevice>>>() }),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const device = await authenticateSubdevice(bearer(c), installationId(c));
+      return device ? success(c, { device }) : fail(c, 401, "unauthorized");
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{id}",
+      operationId: "removeSubdevice",
+      summary: "端末の登録を消す",
+      tags: ["subdevices"],
+      request: { params: z.object({ id: param("端末の ID") }) },
+      middleware: requireOwner,
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      const device = await findSubdeviceById(c.req.valid("param").id);
+      const ok = await removeSubdevice(c.req.valid("param").id);
+      if (ok && device?.installationIdHash) {
+        // 削除した端末に新着通知が届き続けないよう購読も掃除する。
+        await removeSubscriptionsByInstallationHash(device.installationIdHash);
+      }
+      return ok ? success(c) : fail(c, 404, "device not found");
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{id}/block",
+      operationId: "blockSubdevice",
+      summary: "端末をブロックする",
+      tags: ["subdevices"],
+      request: { params: z.object({ id: param("端末の ID") }) },
+      middleware: requireOwner,
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      const ok = await setSubdeviceBlocked(c.req.valid("param").id, true);
+      return ok ? success(c) : fail(c, 404, "device not found");
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{id}/block",
+      operationId: "unblockSubdevice",
+      summary: "端末のブロックを解除する",
+      tags: ["subdevices"],
+      request: { params: z.object({ id: param("端末の ID") }) },
+      middleware: requireOwner,
+      responses: { 200: ok("結果"), ...errors },
+    }),
+    async (c) => {
+      const ok = await setSubdeviceBlocked(c.req.valid("param").id, false);
+      return ok ? success(c) : fail(c, 404, "device not found");
+    },
+  );
