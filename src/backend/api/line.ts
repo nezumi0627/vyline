@@ -41,7 +41,7 @@
  * POST  /line/:accountId/call        { to?, chatMid?, callType, kind }
  */
 
-import { Hono } from "hono";
+import { createRouter } from "./openapi.js";
 import { recordingRouter } from "./recordings.js";
 import { squareRouter } from "./line/square.js";
 import { notesRouter } from "./line/notes.js";
@@ -60,7 +60,7 @@ import { backupRouter } from "./line/backup.js";
 
 // 画面が使う型は、ファイルごとのルーターから読む。
 // 全部をつないだ型にすると型チェックが遅くなるので、ここでは型に載せない。
-export const lineRouter = new Hono();
+export const lineRouter = createRouter();
 lineRouter
   .route("/", squareRouter)
   .route("/", notesRouter)
