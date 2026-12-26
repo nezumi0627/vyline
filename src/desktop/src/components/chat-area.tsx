@@ -308,6 +308,11 @@ function ChatAreaBase() {
         .searchMessages(accountId, activeChatId, search.q, regexSearch)
         .then((result) => {
           if (cancelled || useStore.getState().activeChatId !== activeChatId) return;
+          if (!result.ok) {
+            setSearchResultIds([]);
+            setSearchNotice("検索に失敗しました");
+            return;
+          }
           setSearchResultIds(result.messages.map((message) => message.id));
           setSearchNotice(
             result.truncated
