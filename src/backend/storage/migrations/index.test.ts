@@ -5,7 +5,6 @@ import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import * as schema from "../schema.js";
 import journal from "./meta/_journal.json";
 import { migrateSchema } from "./index.js";
-import journal from "./meta/_journal.json";
 
 const count = (db: Database, table: string) =>
   (db.query(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
