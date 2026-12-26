@@ -237,10 +237,6 @@ export interface PeerKeyChangeInfo {
   newFingerprint: string;
 }
 
-export type ApiResult<T> = ({ ok: true } & T) | ApiError;
-
-export type ProfileResponse = ApiResult<{ profile: LineProfile }>;
-
 export type SavedSession = {
   accountId: string;
   savedAt: string;

@@ -4,44 +4,22 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
+import type { InferResponseType } from "hono/client";
 import type { bootstrapRouter } from "../../../../backend/api/line/bootstrap.js";
+import type { manageRouter } from "../../../../backend/api/line/manage.js";
 import type { squareRouter } from "../../../../backend/api/line/square.js";
-import { authHeaders, BASE, encodeParams, request, requestBlobGet, rpc, rpcJson } from "../http.js";
+import { authHeaders, BASE, encodeParams, requestBlobGet, rpc, rpcJson } from "../http.js";
 import { downloadBlob } from "../../utils/clipboard.js";
-
-/** 公式アカウントのチャットバー（リッチメニュー）取得の返り値。 */
-export interface ChatBarWebItem {
-  label: string;
-  url: string;
-}
-export interface ChatBarRichItem {
-  label: string;
-  body: string;
-  selected: boolean;
-}
-export interface ChatBarWidgetItem {
-  label: string;
-  widgets: Array<{ label?: string; [key: string]: unknown }>;
-  selected: boolean;
-}
-/** チャットバーの 1 項目。rich・web・widgetList のいずれか 1 つだけ入る。 */
-export interface ChatBarItem {
-  rich?: ChatBarRichItem;
-  web?: ChatBarWebItem;
-  widgetList?: ChatBarWidgetItem;
-}
-export interface ChatBar {
-  barItems: ChatBarItem[];
-}
-export interface ChatBarResponse {
-  ok: boolean;
-  showRichMenu: boolean;
-  richMenuId: string | null;
-  chatBar: ChatBar | null;
-}
 
 const line = rpc<typeof bootstrapRouter>("/line")[":accountId"];
 const linkPreview = rpc<typeof squareRouter>("/line")[":accountId"]["link-preview"];
+const chatbar = rpc<typeof manageRouter>("/line")[":accountId"].chats[":chatMid"].chatbar;
+
+/** 公式アカウントのチャットバー（リッチメニュー）。 */
+export type ChatBar = NonNullable<
+  Extract<InferResponseType<typeof chatbar.$get>, { ok: true }>["chatBar"]
+>;
+export type ChatBarItem = ChatBar["barItems"][number];
 
 export const lineChats = {
   getProfile: (accountId: string) =>
@@ -67,10 +45,7 @@ export const lineChats = {
 
   /** 公式アカウントのチャットバー（リッチメニュー）を取得する。 */
   getChatBar: (accountId: string, chatMid: string) =>
-    request<ChatBarResponse>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/chats/${encodeURIComponent(chatMid)}/chatbar`,
-    ),
+    rpcJson(chatbar.$get({ param: encodeParams({ accountId, chatMid }) })),
 
   getPreviousMessagesV2WithRequest: (
     accountId: string,

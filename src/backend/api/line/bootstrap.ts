@@ -38,7 +38,7 @@ import {
   loadLockedChats,
   setChatLocked,
 } from "../../service/lineService.js";
-import { queryOf } from "../jsonBody.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
@@ -69,7 +69,7 @@ export const bootstrapRouter = new Hono()
   .get("/:accountId/chat-locks", async (c) => {
     return c.json({ ok: true, chatMids: await loadLockedChats(c.req.param("accountId")) });
   })
-  .put("/:accountId/chat-locks/:chatMid", async (c) => {
+  .put("/:accountId/chat-locks/:chatMid", jsonBody<{ locked: boolean }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const chatMid = c.req.param("chatMid");
     const body = await c.req.json<{ locked?: boolean }>();
@@ -390,7 +390,7 @@ export const bootstrapRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/contacts/:mid/add", async (c) => {
+  .post("/:accountId/contacts/:mid/add", jsonBody<{ reference?: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const mid = c.req.param("mid");
     const body = await c.req
