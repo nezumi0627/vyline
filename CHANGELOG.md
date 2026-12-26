@@ -8,6 +8,8 @@
 - 画面のビルドと開発サーバーを、Vite から Bun に変更（#621）
   - 最初に読み込む CSS に Flex メッセージの分も入ります
   - `bun run preview` は削除しました。ビルドした画面は `bun run build` の後に `bun run server` で確かめられます
+- ほかのサイトのページからの書き込みを拒否。`127.0.0.1` で待ち受けるとき（Docker と LAN モード以外）は、知らないホスト名への要求も拒否
+  - Docker を使わず、`tailscale serve` やリバースプロキシを通して開いている人は、開く URL を `VYLINE_CORS_ORIGIN` に設定してください（[説明](docs/selfhosting.md#2-環境変数)）
 
 ### 削除
 

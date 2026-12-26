@@ -20,7 +20,12 @@ import { debugRouter } from "./api/debug.js";
 import { cdnRouter } from "./api/cdn.js";
 import { publicRouter } from "./api/public.js";
 import { mcpRouter } from "./api/mcp.js";
-import { checkCfAccess, assertContainerAccessConfigured, requireCfAccess } from "./api/cfAccess.js";
+import {
+  assertContainerAccessConfigured,
+  checkCfAccess,
+  IS_PROXY_JWT_REQUIRED,
+  requireCfAccess,
+} from "./api/cfAccess.js";
 import { lineOpenApiSpec } from "./api/openapi.line.js";
 import { getClient, restoreAllSessions } from "./line/clientManager.js";
 import { initVylineProfile } from "./vyline/profileBridge.js";
@@ -28,7 +33,11 @@ import type { CallWsData } from "./call/callManager.js";
 import { ensureCdnCacheDir } from "./storage/cdnAssetCache.js";
 import { ensureMediaStorageDir } from "./storage/mediaStorage.js";
 import { subdeviceRouter } from "./api/subdevices.js";
-import { isPublicPairingRequest, authorizeSubdeviceRoute } from "./security/policies.js";
+import {
+  authorizeSubdeviceRoute,
+  isLanAccessEnabled,
+  isPublicPairingRequest,
+} from "./security/policies.js";
 import { isSubdeviceAuthRequest, scopedAccount } from "./security/requestScope.js";
 import { getSubdeviceSession } from "./storage/subdeviceStore.js";
 import { LAN_ACCESS, subdeviceBearer, subdeviceInstallationId } from "./api/lanSubdeviceAuth.js";
@@ -38,7 +47,7 @@ import { diagnosticsRouter } from "./api/diagnostics.js";
 import { pushRouter } from "./api/push.js";
 import { pluginsApi } from "./api/plugins.js";
 import { initPlugins } from "./line/pluginPlatform.js";
-import { updaterRouter } from "./api/updater.js";
+import { isLoopbackHost, updaterRouter } from "./api/updater.js";
 import {
   appendDiagnosticToKnownAccounts,
   initializeDiagnostics,
@@ -54,7 +63,7 @@ import { maintainCallRecordings } from "./service/callRecordingService.js";
 import { CALL_VIDEO_MAX_BYTES } from "@vyline/types";
 import { HAS_UNUSED_DATA } from "./storage/dataDir.js";
 import { requestDiagnostics } from "./service/requestDiagnostics.js";
-import { isAllowedWebSocketOrigin } from "./remoteAccess.js";
+import { isAllowedWebSocketOrigin, rejectForeignRequest } from "./remoteAccess.js";
 
 void maintainCallRecordings().catch(() => undefined);
 setInterval(() => {
@@ -72,6 +81,12 @@ const MAX_REQUEST_BODY_BYTES = Number(
     2 * 1024 * 1024 * 1024,
 );
 const HOST = LAN_ACCESS ? "0.0.0.0" : (process.env.VYLINE_HOST ?? "127.0.0.1");
+// loopback だけで待ち受けるなら、知らない Host は断る。認証プロキシの JWT を必須にしていれば、
+// プロキシを通らない要求は JWT の検証で断るので、公開のホスト名をそのまま通す。
+const CHECK_HOST =
+  !LAN_ACCESS &&
+  !IS_PROXY_JWT_REQUIRED &&
+  (isLoopbackHost(HOST) || !isLanAccessEnabled(false, HOST));
 if (LAN_ACCESS) {
   // S-01: LAN_ACCESS は env だけでなく非 loopback bind からも推論される
   // (lanSubdeviceAuth.ts)。文言は従来のまま。
@@ -477,6 +492,8 @@ export default {
   /** 既読取得など LINE RPC が 10s を超えることがある */
   idleTimeout: 120,
   async fetch(req: Request, server: Bun.Server<CallWsData>) {
+    const rejection = rejectForeignRequest(req, CORS_ORIGINS, CHECK_HOST);
+    if (rejection) return Response.json({ ok: false, error: rejection }, { status: 403 });
     const address = server.requestIP(req)?.address ?? "";
     const local = address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
     const headers = new Headers(req.headers);
