@@ -39,9 +39,6 @@ bun run test
 bun run test:e2e                         # 偽の LINE につないだ画面の通しテスト (先に bun run build)
 bunx playwright install chromium         # test:e2e の初回だけ
 
-# protocol stack 型定義
-cd packages/protocol && bun run stack:types
-
 # Desktop 調査
 bun run vyline:delta
 

@@ -65,7 +65,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install
       - run: bun run build
-      - run: bun run build:packages
 
   e2e:
     name: E2E
