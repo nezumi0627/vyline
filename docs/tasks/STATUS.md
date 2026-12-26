@@ -147,7 +147,7 @@ desktop (React + Vite) ──HTTP──► backend (Hono on Bun)
                             login/ e2ee/ protocol/
                                       │
                                       ▼
-                                 stack/ (_dist 型)
+                                 stack/
                                       │
                                       ▼
                             LINE Legy + OBS (Desktop 準拠)
