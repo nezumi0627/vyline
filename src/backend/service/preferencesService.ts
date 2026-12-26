@@ -50,12 +50,17 @@ export function loadPreferences(mid: string): Preferences {
   importSettingsFile(mid);
   const items = readAccountItems(mid, CHAT_IMAGE);
   // 既読の設定が壊れて読めないときは、送らないほうにする。
-  if ("readReceipts" in items && typeof items.readReceipts !== "boolean") items.readReceipts = false;
+  if ("readReceipts" in items && typeof items.readReceipts !== "boolean") {
+    items.readReceipts = false;
+  }
   const chats = new Map<string, Record<string, unknown>>();
   for (const [key, value] of Object.entries(items)) {
     const [, chatMid, name] = CHAT_ITEM.exec(key) ?? [];
     if (!chatMid || !name) continue;
-    chats.set(chatMid, { ...chats.get(chatMid), [name]: name === "readDisabled" ? value !== false : value });
+    chats.set(chatMid, {
+      ...chats.get(chatMid),
+      [name]: name === "readDisabled" ? value !== false : value,
+    });
   }
   const stored = StoredPreferencesSchema.parse({ ...items, chats: Object.fromEntries(chats) });
   const known = PREFERENCE_KEYS.map((key) => [key, stored[key]]);
