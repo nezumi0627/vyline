@@ -5,6 +5,7 @@
  */
 
 import { Hono } from "hono";
+import type { CallType } from "@vyline/types";
 import {
   acquireCallRoute,
   acquireGroupCallRoute,
@@ -14,10 +15,20 @@ import {
   getDirectCallStatus,
   listDirectCalls,
 } from "../../service/lineService.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 
+// 画面から送る値の型
+type CallStart = { to: string; callType?: CallType };
+type CallRequest = {
+  to?: string;
+  chatMid?: string;
+  callType?: CallType;
+  kind?: "direct" | "group";
+};
+
 export const callRouter = new Hono()
-  .post("/:accountId/call/start", async (c) => {
+  .post("/:accountId/call/start", jsonBody<CallStart>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ to: string; callType?: "AUDIO" | "VIDEO" }>();
     if (!body.to) return c.json({ ok: false, error: "to required" }, 400);
@@ -30,7 +41,7 @@ export const callRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/call/end", async (c) => {
+  .post("/:accountId/call/end", jsonBody<{ sessionId: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ sessionId: string }>();
     if (!body.sessionId) return c.json({ ok: false, error: "sessionId required" }, 400);
@@ -41,7 +52,7 @@ export const callRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/call/status", async (c) => {
+  .get("/:accountId/call/status", queryOf<{ sessionId: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const sessionId = c.req.query("sessionId");
     if (!sessionId) return c.json({ ok: false, error: "sessionId required" }, 400);
@@ -55,7 +66,7 @@ export const callRouter = new Hono()
     return c.json({ ok: true, sessions });
   })
   // グループ通話状態（通話中バッジ表示用）
-  .get("/:accountId/call/group-status", async (c) => {
+  .get("/:accountId/call/group-status", queryOf<{ chatMid: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const chatMid = c.req.query("chatMid");
     if (!chatMid) return c.json({ ok: false, error: "chatMid required" }, 400);
@@ -66,7 +77,7 @@ export const callRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/call", async (c) => {
+  .post("/:accountId/call", jsonBody<CallRequest>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       to?: string;

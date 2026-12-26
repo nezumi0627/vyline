@@ -12,7 +12,11 @@ import {
   getSelfKeyStatusForAccount,
   recheckSelfKeyForAccount,
 } from "../../service/lineService.js";
+import { jsonBody } from "../jsonBody.js";
 import { handleError } from "./shared.js";
+
+// 画面から送る値の型
+type PeerKeyAccept = { mid: string; expectedNewFingerprint?: string | undefined };
 
 export const e2eeRouter = new Hono()
   // ─── GET /line/:accountId/e2ee/peer-key/:mid ───────
@@ -33,7 +37,7 @@ export const e2eeRouter = new Hono()
   // expectedNewFingerprint 付きの場合はサーバから改めて negotiate し、
   // 確認したフィンガープリントと一致する場合のみピンを更新する。
   // 省略した場合は記録済みの変更を確認済みにするだけ。
-  .post("/:accountId/e2ee/peer-key/accept", async (c) => {
+  .post("/:accountId/e2ee/peer-key/accept", jsonBody<PeerKeyAccept>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       mid?: string;

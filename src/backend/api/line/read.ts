@@ -12,6 +12,7 @@ import {
   getReadReceiptsForChat,
   fetchChatMemberMids,
 } from "../../service/lineService.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
@@ -30,9 +31,14 @@ type ReadReceiptPayload = {
 
 const readReceiptInflight = new Map<string, Promise<ReadReceiptPayload>>();
 
+// 画面から送る値の型
+type ReadTarget = { chatMid: string; lastMessageId?: string | undefined };
+type ReadBatch = { targets: Array<{ chatMid: string; lastMessageId: string }> };
+type ReadRangeQuery = { ids: string; force?: "1" | undefined };
+
 export const readRouter = new Hono()
   // ─── POST /line/:accountId/read ───────────────
-  .post("/:accountId/sendChatChecked", async (c) => {
+  .post("/:accountId/sendChatChecked", jsonBody<ReadTarget>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ chatMid?: string; lastMessageId?: string }>();
 
@@ -47,7 +53,7 @@ export const readRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/read-batch", async (c) => {
+  .post("/:accountId/read-batch", jsonBody<ReadBatch>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       targets?: Array<{ chatMid?: string; lastMessageId?: string }>;
@@ -62,7 +68,7 @@ export const readRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/read-all", async (c) => {
+  .post("/:accountId/read-all", jsonBody<{ chatMids?: string[] | undefined }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req
       .json<{ chatMids?: string[] }>()
@@ -73,7 +79,7 @@ export const readRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/getMessageReadRange/:chatMid", async (c) => {
+  .get("/:accountId/getMessageReadRange/:chatMid", queryOf<ReadRangeQuery>(), async (c) => {
     const accountId = c.req.param("accountId");
     const chatMid = c.req.param("chatMid");
     const idsParam = c.req.query("ids") ?? "";

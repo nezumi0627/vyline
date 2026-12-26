@@ -137,6 +137,12 @@ export async function request<T>(
 export const rpc = <T extends Hono<any, any, any>>(path: string) =>
   hc<T>(`${BASE}${path}`, { fetch: send });
 
+/** hc は param を URL エンコードしないので、ここで行う。 */
+export const encodeParams = <T extends Record<string, string>>(param: T): T =>
+  Object.fromEntries(
+    Object.entries(param).map(([key, value]) => [key, encodeURIComponent(value)]),
+  ) as T;
+
 /** `rpc` の応答の本文を読む。エラーの扱いは `request` と同じ。 */
 export async function rpcJson<R extends ClientResponse<unknown>>(
   res: Promise<R>,

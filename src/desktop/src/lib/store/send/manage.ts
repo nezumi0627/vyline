@@ -206,6 +206,7 @@ export function createManageActions(
         let confirmed: LineMessage | null = null;
         let peerKeyChange: PeerKeyChangeInfo | undefined;
         const capturePeerKeyChange = (res: {
+          ok: boolean;
           code?: string;
           peerKeyChange?: PeerKeyChangeInfo;
         }) => {

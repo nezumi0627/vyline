@@ -171,7 +171,7 @@ test("cancelled, failed and stale-account deletion preserve messages", async () 
   } as unknown as Window & typeof globalThis;
   api.line.deleteRevokedMessage = async () => {
     calls++;
-    return { ok: false };
+    return { ok: false, error: "x" };
   };
   useStore.setState({ accountId: "offline-account", messages: [message] });
   await deleteRevokedMessageFromDevice("offline-account", chat.id, message.id);
