@@ -77,13 +77,13 @@ components:
     Chat:
       type: object
       properties:
-        id:
+        mid:
           type: string
         name:
           type: string
         kind:
           type: string
-          enum: [USER, GROUP, ROOM]
+          enum: [direct, group, room, unknown]
         unreadCount:
           type: integer
         thumbnailUrl:
@@ -93,14 +93,14 @@ components:
       properties:
         id:
           type: string
+        from:
+          type: string
+        to:
+          type: string
         text:
-          type: string
-        senderId:
-          type: string
-        chatMid:
-          type: string
-        sentAt:
-          type: number
+          type: [string, "null"]
+        createdTime:
+          type: integer
           description: Unix timestamp (ms)
         contentType:
           type: string
@@ -168,7 +168,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /accounts/{accountId}/chats:
+  /accounts/{accountId}/getMessageBoxes:
     get:
       summary: チャット一覧取得
       operationId: getMessageBoxes
@@ -211,7 +211,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /accounts/{accountId}/chats/{chatMid}/messages:
+  /accounts/{accountId}/getPreviousMessagesV2WithRequest/{chatMid}:
     get:
       summary: メッセージ履歴取得
       operationId: getPreviousMessagesV2WithRequest
@@ -268,6 +268,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /accounts/{accountId}/sendMessage/{chatMid}:
     post:
       summary: テキストメッセージ送信
       operationId: sendMessage
@@ -325,7 +326,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /accounts/{accountId}/events/poll:
+  /accounts/{accountId}/fetchOperations:
     get:
       summary: イベントポーリング（Talk Push バッファから取得）
       operationId: fetchOperations
