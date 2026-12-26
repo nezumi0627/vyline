@@ -29,6 +29,18 @@ export const protocolKv = sqliteTable(
   (t) => [primaryKey({ columns: [t.account_id, t.key] })],
 );
 
+/** アカウントごとの設定。1 項目を 1 行 (`value` は JSON) で持ち、項目ごとに後から保存した値が残る。 */
+export const accountSettings = sqliteTable(
+  "account_settings",
+  {
+    mid: text().notNull(),
+    key: text().notNull(),
+    value: text().notNull(),
+    updated_at: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mid, t.key] })],
+);
+
 export const blockedContacts = sqliteTable(
   "blocked_contacts",
   {

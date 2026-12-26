@@ -1,3 +1,4 @@
+import { useStore } from "@/lib/store";
 import { tr as uiText } from "@/i18n";
 import { IconClose, IconStar, IconStarFilled } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -6,12 +7,7 @@ import { api } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { copyText } from "@/utils/clipboard";
 import { PremiumBadge } from "@/components/premium-badge";
-import {
-  lineStoreUrl,
-  loadStickerFavorites,
-  toggleStickerFavorite,
-  type StickerFavorite,
-} from "@/utils/stickerFavorites";
+import { lineStoreUrl, type StickerFavorite } from "@/utils/stickerFavorites";
 import {
   hydrateStickersCatalog,
   getCachedStickersCatalog,
@@ -116,9 +112,8 @@ export function StickerEmojiPanel({
     typeof window !== "undefined" &&
     window.location.pathname === "/pr-demo";
   const [tab, setTab] = useState<Tab>("sticker");
-  const [favorites, setFavorites] = useState<StickerFavorite[]>(() =>
-    accountId && !demoMode ? loadStickerFavorites(accountId) : [],
-  );
+  const favorites = useStore((s) => s.stickerFavorites);
+  const toggleStickerFavorite = useStore((s) => s.toggleStickerFavorite);
   const [menu, setMenu] = useState<MenuState>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(() =>
     demoMode ? DEMO_STICKER_CATALOG : accountId ? getCachedStickersCatalog(accountId) : null,
@@ -789,8 +784,10 @@ export function StickerEmojiPanel({
               type="button"
               className="flex items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[color-mix(in_oklab,var(--vy-text)_10%,transparent)]"
               onClick={() => {
-                const { favorites: next, added } = toggleStickerFavorite(accountId, menu.fav);
-                setFavorites(next);
+                const added = !favorites.some(
+                  (f) => f.type === menu.fav.type && f.id === menu.fav.id,
+                );
+                toggleStickerFavorite(menu.fav);
                 setMenu(null);
                 void copyText(added ? "お気に入りに追加しました" : "お気に入りから外しました");
               }}

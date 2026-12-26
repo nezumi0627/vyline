@@ -1,6 +1,8 @@
 import { tr as uiText } from "@/i18n";
 import { useState } from "react";
 import { api } from "@/api/client";
+import { useStore } from "@/lib/store";
+import { fileToBase64 } from "@/utils/base64";
 import { useResolvedDiagnosticsMid } from "@/lib/diagnosticsMid";
 import { downloadBlob } from "@/utils/clipboard";
 import { Row, Card, Section } from "@/components/settings/shared";
@@ -32,9 +34,10 @@ export function HandoffSection() {
       if (!file) return;
       if (!window.confirm(uiText("現在の設定をバックアップして、この引継ぎZIPで上書きしますか？")))
         return;
-      const data = btoa(String.fromCharCode(...new Uint8Array(await file.arrayBuffer())));
       try {
+        const data = await fileToBase64(file);
         const result = await api.handoff.import(diagnosticMid, data, "overwrite");
+        if (result.ok) await useStore.getState().refreshPreferences();
         setMessage(
           result.ok ? "引継ぎを適用しました。必要なら再起動してください" : "引継ぎに失敗しました",
         );

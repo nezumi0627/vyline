@@ -7,6 +7,7 @@ export type {
   AccountSettings,
   AccountSettingsPatch,
 } from "../backend/service/accountSettingsSchema.js";
+export type { ChatPreferences, Preferences } from "../backend/service/preferencesSchema.js";
 
 export interface HandoffManifest {
   format: typeof HANDOFF_FORMAT;

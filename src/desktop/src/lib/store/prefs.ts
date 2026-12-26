@@ -4,12 +4,13 @@
 
 import type { State, StoreGet, StoreSet } from "./state.js";
 import { api } from "../../api/client.js";
-import { setHiddenForAccount } from "../../hooks/useHiddenChats.js";
 import { createDefaultSettings } from "./initialState.js";
 import { enableWebPush } from "../pushClient.js";
 import { shouldHidePushContent } from "../pushHide.js";
+import { pickServerSettings, splitTheme } from "../preferences.js";
 import { accountDraftKey, sessionOpenedChats } from "./runtime.js";
 import { THEME_PRESETS } from "@vyline-dev/themes";
+import type { StickerFavorite } from "../../utils/stickerFavorites.js";
 
 export function createPrefsSlice(
   set: StoreSet,
@@ -41,8 +42,22 @@ export function createPrefsSlice(
   | "updateThemeField"
   | "updateSetting"
   | "setLocalName"
+  | "toggleStickerFavorite"
   | "updateSelf"
 > {
+  const saveChat = (id: string, key: "pinned" | "muted") => {
+    const chat = get().chats.find((c) => c.id === id);
+    if (chat) get().savePreferences({ chats: { [id]: { [key]: chat[key] ?? false } } });
+  };
+  const saveTheme = () => {
+    const { theme, chatImage } = splitTheme(get().theme);
+    get().savePreferences({ theme });
+    get().saveChatImage(chatImage);
+  };
+  const setOrder = (order: string[]) => {
+    set({ customOrder: order });
+    get().savePreferences({ customOrder: order });
+  };
   return {
     loadAnnouncements: async (chatId) => {
       const { accountId } = get();
@@ -73,13 +88,16 @@ export function createPrefsSlice(
         },
       })),
 
-    resetSettings: () =>
+    resetSettings: () => {
       set({
         theme: THEME_PRESETS[0]!,
         settings: createDefaultSettings(),
         sidebarWidth: 360,
-        customOrder: [],
-      }),
+      });
+      saveTheme();
+      setOrder([]);
+      get().savePreferences(pickServerSettings(get().settings));
+    },
 
     setDraft: (chatId, text) =>
       set((st) => ({
@@ -109,32 +127,25 @@ export function createPrefsSlice(
       set({ highlightMessageId: messageId });
     },
 
-    togglePin: (id) =>
+    togglePin: (id) => {
       set((st) => ({
         chats: st.chats.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c)),
-      })),
+      }));
+      saveChat(id, "pinned");
+    },
 
-    toggleHide: (id) =>
-      set((st) => {
-        const nextHidden = !st.chats.find((c) => c.id === id)?.hidden;
-        if (st.accountId) setHiddenForAccount(st.accountId, id, nextHidden);
-        return {
-          chats: st.chats.map((c) => (c.id === id ? { ...c, hidden: nextHidden } : c)),
-        };
-      }),
+    toggleHide: (id) => get().setHidden(id, !get().chats.find((c) => c.id === id)?.hidden),
 
-    setHidden: (id, hidden) =>
-      set((st) => {
-        if (st.accountId) setHiddenForAccount(st.accountId, id, hidden);
-        return {
-          chats: st.chats.map((c) => (c.id === id ? { ...c, hidden } : c)),
-        };
-      }),
+    setHidden: (id, hidden) => {
+      set((st) => ({ chats: st.chats.map((c) => (c.id === id ? { ...c, hidden } : c)) }));
+      get().savePreferences({ chats: { [id]: { hidden } } });
+    },
 
     toggleMute: (id) => {
       set((st) => ({
         chats: st.chats.map((c) => (c.id === id ? { ...c, muted: !c.muted } : c)),
       }));
+      saveChat(id, "muted");
       // Push 側のミュート除外リストも追随させる。
       const st = get();
       if (
@@ -150,29 +161,29 @@ export function createPrefsSlice(
       }
     },
 
-    setCustomOrder: (ids) => set({ customOrder: ids }),
+    setCustomOrder: setOrder,
 
-    reorderChat: (dragId, targetId) =>
-      set((st) => {
-        if (st.settings.chatSort !== "custom" || dragId === targetId) return {};
-        const order = st.customOrder.length ? [...st.customOrder] : st.chats.map((c) => c.id);
-        const from = order.indexOf(dragId);
-        const to = order.indexOf(targetId);
-        if (from < 0 || to < 0) return {};
-        order.splice(from, 1);
-        order.splice(to, 0, dragId);
-        return { customOrder: order };
-      }),
+    reorderChat: (dragId, targetId) => {
+      const st = get();
+      if (st.settings.chatSort !== "custom" || dragId === targetId) return;
+      const order = st.customOrder.length ? [...st.customOrder] : st.chats.map((c) => c.id);
+      const from = order.indexOf(dragId);
+      const to = order.indexOf(targetId);
+      if (from < 0 || to < 0) return;
+      order.splice(from, 1);
+      order.splice(to, 0, dragId);
+      setOrder(order);
+    },
 
-    moveChat: (id, dir) =>
-      set((st) => {
-        const order = st.customOrder.length ? [...st.customOrder] : st.chats.map((c) => c.id);
-        const i = order.indexOf(id);
-        const j = i + dir;
-        if (i < 0 || j < 0 || j >= order.length) return {};
-        [order[i], order[j]] = [order[j]!, order[i]!];
-        return { customOrder: order };
-      }),
+    moveChat: (id, dir) => {
+      const st = get();
+      const order = st.customOrder.length ? [...st.customOrder] : st.chats.map((c) => c.id);
+      const i = order.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j]!, order[i]!];
+      setOrder(order);
+    },
 
     setSidebarWidth: (w) => set({ sidebarWidth: Math.max(260, Math.min(520, w)) }),
 
@@ -184,15 +195,22 @@ export function createPrefsSlice(
 
     closeMemberProfile: () => set({ memberProfile: null }),
 
-    setTheme: (t) => set({ theme: { ...t } }),
+    setTheme: (t) => {
+      set({ theme: { ...t } });
+      saveTheme();
+    },
 
-    updateThemeField: (field, value) =>
+    updateThemeField: (field, value) => {
       set((st) => ({
         theme: { ...st.theme, [field]: value, id: "custom", name: "カスタム" },
-      })),
+      }));
+      saveTheme();
+    },
 
     updateSetting: (k, v) => {
       set((st) => ({ settings: { ...st.settings, [k]: v } }));
+      const saved = pickServerSettings({ [k]: v });
+      if (Object.keys(saved).length) get().savePreferences(saved);
       if (k === "aiEnabled") {
         try {
           localStorage.setItem("vyline:ai-enabled-v1", v ? "1" : "0");
@@ -208,10 +226,20 @@ export function createPrefsSlice(
       }
     },
 
-    setLocalName: (chatId, name) =>
+    setLocalName: (chatId, name) => {
       set((st) => ({
         chats: st.chats.map((c) => (c.id === chatId ? { ...c, localName: name || undefined } : c)),
-      })),
+      }));
+      get().savePreferences({ chats: { [chatId]: { localName: name } } });
+    },
+
+    toggleStickerFavorite: (favorite) => {
+      const same = (f: StickerFavorite) => f.type === favorite.type && f.id === favorite.id;
+      set(({ stickerFavorites: list }) => ({
+        stickerFavorites: list.some(same) ? list.filter((f) => !same(f)) : [...list, favorite],
+      }));
+      get().savePreferences({ stickerFavorites: get().stickerFavorites });
+    },
 
     updateSelf: (patch) => set((st) => ({ self: { ...st.self, ...patch } })),
   };

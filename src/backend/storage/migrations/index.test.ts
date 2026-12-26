@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { is } from "drizzle-orm";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import * as schema from "../schema.js";
+import journal from "./meta/_journal.json";
 import { migrateSchema } from "./index.js";
 
 const count = (db: Database, table: string) =>
@@ -81,7 +82,7 @@ test("前の版の DB は行を減らさずに引き継ぎ、2 度は当てな�
   expect(count(db, "chat_messages_v2")).toBe(100);
   expect(count(db, "app_migrations")).toBe(1);
   expect(count(db, "chat_read_cursors_v1")).toBe(1);
-  expect(count(db, "__drizzle_migrations")).toBe(1);
+  expect(count(db, "__drizzle_migrations")).toBe(journal.entries.length);
   expect(
     db
       .query("SELECT text, is_deleted, deleted_at FROM chat_messages_v2 WHERE message_id='7'")
@@ -99,6 +100,6 @@ test("途中で失敗したら何も残さず、次にやり直せる", () => {
 
   db.run("DROP TABLE talk_event_outbox_v1");
   migrateSchema(db);
-  expect(count(db, "__drizzle_migrations")).toBe(1);
+  expect(count(db, "__drizzle_migrations")).toBe(journal.entries.length);
   expect(tables(db)).toContain("chat_messages_v2");
 });

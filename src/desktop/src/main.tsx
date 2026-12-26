@@ -8,7 +8,7 @@ import { useAuthStore } from "./stores/authStore.js";
 import { useDraftStore } from "./stores/draftStore.js";
 import { useThemeStore } from "./stores/themeStore.js";
 import { hydrateDismissedChatState } from "./utils/dismissedChats.js";
-import { hydrateHiddenChats } from "./hooks/useHiddenChats.js";
+import { keepLegacyPreferences } from "./lib/preferences.js";
 import { hydrateTosConsent } from "./lib/tosConsent.js";
 import { hydrateBetaConsent } from "./lib/betaConsent.js";
 import { initializeI18n } from "./i18n/index.js";
@@ -106,13 +106,14 @@ let startupInitializationFailed = false;
 import.meta.hot.dispose(() => {
   disposed = true;
 });
-void Promise.all(stores.map((store) => Promise.resolve(store.persist.rehydrate())))
+void keepLegacyPreferences()
+  .then(() => Promise.all(stores.map((store) => store.persist.rehydrate())))
   .then(async () => {
     markStartupPhase("vyline:stores-rehydrated");
     await initializeI18n(useStore.getState().settings.uiLanguage);
     markStartupPhase("vyline:i18n-ready");
     await Promise.all([hydrateTosConsent(), hydrateBetaConsent()]);
-    await Promise.all([hydrateDismissedChatState(), hydrateHiddenChats()]);
+    await hydrateDismissedChatState();
     markStartupPhase("vyline:hydrated");
   })
   .catch(() => {

@@ -77,6 +77,8 @@ export function createInitialState(): Pick<
   | "loadingMessages"
   | "indexing"
   | "readDisabledMids"
+  | "stickerFavorites"
+  | "preferencesReady"
   | "blockedMids"
   | "lockedChatMids"
   | "notice"
@@ -153,6 +155,10 @@ export function createInitialState(): Pick<
     indexing: null,
 
     readDisabledMids: {},
+
+    stickerFavorites: [],
+
+    preferencesReady: false,
 
     blockedMids: [],
 

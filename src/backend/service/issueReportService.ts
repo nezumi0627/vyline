@@ -1,5 +1,6 @@
 import { loadAccountSettings } from "./accountSettingsService.js";
 import { exportDiagnostics } from "./diagnosticsService.js";
+import { loadPreferences } from "./preferencesService.js";
 import { sanitizeStringValue } from "./redaction.js";
 
 const ISSUE_URL_LIMIT = 7_000;
@@ -20,8 +21,7 @@ export async function buildIssuePreview(
     diagnosticsEnabled: settings.debug.enabled,
     diagnosticsLevel: settings.debug.level,
     retentionDays: settings.debug.retentionDays,
-    reducedMotion: settings.performance.reducedMotion,
-    compactLayout: settings.layout.compact,
+    animationMode: loadPreferences(mid).animationMode,
   };
   const report = [
     "## 問題の概要",

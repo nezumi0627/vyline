@@ -1,3 +1,4 @@
+import type { Preferences } from "@vyline/types";
 import {
   loadAccountSettings,
   saveAccountSettings,
@@ -9,6 +10,19 @@ import {
   AccountSettingsSchema,
 } from "../service/accountSettingsSchema.js";
 import {
+  ChatImage,
+  PreferencesSchema,
+  StoredPreferencesSchema,
+} from "../service/preferencesSchema.js";
+import {
+  chatImageUpdatedAt,
+  importPreferences,
+  loadChatImage,
+  loadPreferences,
+  savePreferences,
+  saveChatImage,
+} from "../service/preferencesService.js";
+import {
   AccountMid,
   createRoute,
   createRouter,
@@ -17,8 +31,17 @@ import {
   ok,
   optional,
   success,
+  typed,
   z,
 } from "./openapi.js";
+
+const preferencesResponse = {
+  200: ok("画面の設定。保存していない項目は無い", {
+    preferences: PreferencesSchema,
+    chatImageUpdatedAt: z.number().nullable().openapi({ description: "背景画像を保存した時刻" }),
+  }),
+  ...errors,
+};
 
 export const accountSettingsRouter = createRouter()
   .openapi(
@@ -72,5 +95,105 @@ export const accountSettingsRouter = createRouter()
       const { mid } = c.req.valid("param");
       const body = c.req.valid("json");
       return success(c, { settings: await updateSetup(mid, body.step, body.settings ?? {}) });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{mid}/preferences",
+      operationId: "getPreferences",
+      summary: "画面の設定を取得",
+      tags: ["settings"],
+      request: { params: AccountMid },
+      responses: preferencesResponse,
+    }),
+    (c) => {
+      const { mid } = c.req.valid("param");
+      return success(c, {
+        preferences: loadPreferences(mid),
+        chatImageUpdatedAt: chatImageUpdatedAt(mid),
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "patch",
+      path: "/{mid}/preferences",
+      operationId: "savePreferences",
+      summary: "画面の設定を保存",
+      description: "送った項目だけを変える。`chats` の中も、トークと項目ごとに変える。",
+      tags: ["settings"],
+      request: { params: AccountMid, body: jsonBody(PreferencesSchema.shape) },
+      responses: preferencesResponse,
+    }),
+    (c) => {
+      const { mid } = c.req.valid("param");
+      return success(c, {
+        preferences: savePreferences(mid, c.req.valid("json")),
+        chatImageUpdatedAt: chatImageUpdatedAt(mid),
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{mid}/preferences/import",
+      operationId: "importPreferences",
+      summary: "ブラウザに保存していた設定を写す",
+      description:
+        "`preferences` は `PATCH` の本文と同じ形。もう保存してある項目は変えず、形に合わない項目は飛ばす。",
+      tags: ["settings"],
+      request: { params: AccountMid, body: jsonBody({ preferences: typed<Preferences>() }) },
+      responses: preferencesResponse,
+    }),
+    (c) => {
+      const { mid } = c.req.valid("param");
+      return success(c, {
+        preferences: importPreferences(
+          mid,
+          StoredPreferencesSchema.parse(c.req.valid("json").preferences),
+        ),
+        chatImageUpdatedAt: chatImageUpdatedAt(mid),
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{mid}/chat-image",
+      operationId: "getChatImage",
+      summary: "トークの背景画像を取得",
+      tags: ["settings"],
+      request: { params: AccountMid },
+      responses: {
+        200: ok("背景画像", { image: ChatImage, updatedAt: z.number().nullable() }),
+        ...errors,
+      },
+    }),
+    (c) => success(c, loadChatImage(c.req.valid("param").mid)),
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/{mid}/chat-image",
+      operationId: "saveChatImage",
+      summary: "トークの背景画像を保存",
+      tags: ["settings"],
+      request: {
+        params: AccountMid,
+        body: jsonBody({
+          image: ChatImage,
+          onlyMissing: optional(z.boolean()).openapi({
+            description: "`true` なら、もう保存してあるときは変えない",
+          }),
+        }),
+      },
+      responses: { 200: ok("保存した時刻", { updatedAt: z.number().nullable() }), ...errors },
+    }),
+    (c) => {
+      const { image, onlyMissing } = c.req.valid("json");
+      return success(c, {
+        updatedAt: saveChatImage(c.req.valid("param").mid, image, onlyMissing),
+      });
     },
   );

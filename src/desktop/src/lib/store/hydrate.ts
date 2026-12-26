@@ -17,11 +17,8 @@ import {
   resolveInitialUnreadScrollTarget,
 } from "../readReceiptSelection.js";
 import type { Message } from "../store-types.js";
-import {
-  applyReadWatermarkLocal,
-  resolveDeferredPeerMessages,
-  withRestoredPrefs,
-} from "./readWatermarks.js";
+import { withChatPreferences } from "./preferences.js";
+import { applyReadWatermarkLocal, resolveDeferredPeerMessages } from "./readWatermarks.js";
 import {
   accountChatKey,
   deferredPeerMessagesByChat,
@@ -32,7 +29,7 @@ import type { Message as LineMessage } from "@vyline/types";
 
 export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "hydrateLineData"> {
   return {
-    hydrateLineData: ({ profile, chats, messages, readyChatId, hiddenMids, contactCache }) => {
+    hydrateLineData: ({ profile, chats, messages, readyChatId, contactCache }) => {
       // 空 chats で既存 UI を潰さない（bootstrap 前 race）
       if (!chats.length && get().chats.length > 0) {
         if (profile) {
@@ -63,7 +60,7 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
       const mappedChats = chats
         .filter((c) => (!dismissed.has(c.mid) || restored.has(c.mid)) && !c.left)
         .map((c) => {
-          const base = mapChat(c, hiddenMids.has(c.mid), contactCache);
+          const base = mapChat(c, false, contactCache);
           const previous = previousChats.get(c.mid);
           const cached = contactCache.get(c.mid);
           const resolvedName = resolveDisplayName(base.name, cached?.name);
@@ -95,14 +92,6 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
       for (const chatId of deferredPeerMessagesByChat.keys()) {
         if (!liveChatIds.has(chatId)) deferredPeerMessagesByChat.delete(chatId);
       }
-
-      // hide flag: always preserve prev.hidden when chat already exists,
-      // taking precedence over the newly mapped hidden from hiddenMids
-      const hiddenByPrev = new Map<string, boolean>();
-      mappedChats.forEach((c) => {
-        const prev = previousChats.get(c.id);
-        if (prev) hiddenByPrev.set(c.id, prev.hidden ?? false);
-      });
 
       const chatId =
         activeChatId && mappedChats.some((c) => c.id === activeChatId) ? activeChatId : null;
@@ -191,7 +180,6 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
           .map((c) => {
             const prev = previousChats.get(c.id);
             const mergedName = resolveDisplayName(c.name, prev?.name);
-            const hiddenFromPrev = hiddenByPrev.get(c.id);
             return prev
               ? {
                   ...c,
@@ -200,11 +188,11 @@ export function createHydrateSlice(set: StoreSet, get: StoreGet): Pick<State, "h
                   avatarUrl: c.avatarUrl || prev.avatarUrl,
                   pinned: prev.pinned,
                   muted: prev.muted,
-                  hidden: hiddenFromPrev ?? prev.hidden,
+                  hidden: prev.hidden ?? false,
                   localName: prev.localName,
                   members: c.members ?? prev.members,
                 }
-              : withRestoredPrefs(c);
+              : withChatPreferences(c);
           }),
         messages: (() => {
           if (!chatId) return st.messages;

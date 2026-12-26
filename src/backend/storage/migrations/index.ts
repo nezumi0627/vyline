@@ -4,13 +4,17 @@ import type { MigrationMeta } from "drizzle-orm/migrator";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import journal from "./meta/_journal.json";
 import init from "./0000_init.sql" with { type: "text" };
+import accountSettings from "./0001_account_settings.sql" with { type: "text" };
 
 /**
  * 当てる SQL。フォルダから読む Drizzle の migrate() は、1 つの実行ファイルにした配布版では
  * 使えないので、import で埋め込む。`bun run db:generate` で増えたファイルはここに足す。
  * 公開した SQL は書き換えない (もう当てた DB には 2 度と当たらない)。
  */
-const files: Record<string, string> = { "0000_init": init };
+const files: Record<string, string> = {
+  "0000_init": init,
+  "0001_account_settings": accountSettings,
+};
 
 const migrations: MigrationMeta[] = journal.entries.map(({ tag, when, breakpoints }) => {
   const query = files[tag];

@@ -98,9 +98,8 @@ describe("diagnostics service", () => {
   });
 
   test("keeps account logs isolated", async () => {
+    await Promise.all([diagnostics.clearDiagnostics(mid), diagnostics.clearDiagnostics(otherMid)]);
     await Promise.all([
-      diagnostics.clearDiagnostics(mid),
-      diagnostics.clearDiagnostics(otherMid),
       diagnostics.configureDiagnostics(mid, { enabled: true }),
       diagnostics.configureDiagnostics(otherMid, { enabled: true }),
     ]);
