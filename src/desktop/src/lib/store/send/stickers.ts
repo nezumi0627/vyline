@@ -25,10 +25,7 @@ export function createStickerActions(
     set,
     get,
     handlePeerKeyChanged,
-    plainConfirmedChats,
     plainConfirmReason,
-    requestPlainConfirmation,
-    markPlainDeclined,
     notifyPlainSent,
     confirmDeliveryByHistory,
   } = ctx;
@@ -103,15 +100,11 @@ export function createStickerActions(
             ...(allowPlain ? { allowPlain: true } : {}),
           });
         try {
-          let res = await doSend(plainConfirmedChats.has(chatId));
+          let res = await doSend(false);
           if (get().accountId !== accountId) return;
-          // fail-closed: 平文フォールバックには確認が必要（409）。
+          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
           const confirmReason = plainConfirmReason(res);
           if (!res.ok && confirmReason !== undefined) {
-            if (!requestPlainConfirmation(chatId, confirmReason)) {
-              markPlainDeclined(tempId);
-              return;
-            }
             res = await doSend(true);
             if (get().accountId !== accountId) return;
           }
@@ -265,15 +258,11 @@ export function createStickerActions(
             allowPlain ? { allowPlain: true } : undefined,
           );
         try {
-          let res = await doSend(plainConfirmedChats.has(chatId));
+          let res = await doSend(false);
           if (get().accountId !== accountId) return;
-          // fail-closed: 平文フォールバックには確認が必要（409）。
+          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
           const confirmReason = plainConfirmReason(res);
           if (!res.ok && confirmReason !== undefined) {
-            if (!requestPlainConfirmation(chatId, confirmReason)) {
-              markPlainDeclined(tempId);
-              return;
-            }
             res = await doSend(true);
             if (get().accountId !== accountId) return;
           }

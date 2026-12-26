@@ -22,11 +22,7 @@ export interface SendContext {
     tempId: string,
     res: { ok?: boolean; code?: string; peerKeyChange?: PeerKeyChangeInfo },
   ) => boolean;
-  plainConfirmedChats: Set<string>;
-  plainConfirmReasonText: (reason?: string) => string;
   plainConfirmReason: (res: unknown) => string | undefined;
-  requestPlainConfirmation: (chatId: string, reason?: string) => boolean;
-  markPlainDeclined: (tempId: string) => void;
   notifyPlainSent: (e2ee: boolean | undefined) => void;
   applyConfirmedMessage: (tempId: string, mapped: Message) => void;
   confirmDeliveryByHistory: (args: {
@@ -80,56 +76,16 @@ export function createSendContext(set: StoreSet, get: StoreGet): SendContext {
   };
 
   /**
-   * 平文送信の確認済みチャット（セッション内のみ。リロードで消える）。
-   * backend は E2EE が使えないとき fail-closed で 409 を返すため、確認済みの
-   * チャットでは allowPlain: true で再送する。
+   * 409 平文フォールバック要求なら reason を返す（それ以外は undefined）。
+   * backend は E2EE が使えないとき fail-closed で 409 を返す。
+   * 呼び出し側は reason が返ってきたら、確認なしで allowPlain: true で
+   * 自動的に再送する（平文フォールバック）。
    */
-  const plainConfirmedChats = new Set<string>();
-
-  /** 409 確認要求の reason 別確認文言 */
-  const plainConfirmReasonText = (reason?: string): string => {
-    switch (reason) {
-      case "peer-no-e2ee":
-        return "この相手は暗号化（E2EE）に対応していません。暗号化なし（平文）で送信しますか？";
-      case "server-disabled":
-        return "このチャットはサーバー側で暗号化が無効になっています。暗号化なし（平文）で送信しますか？";
-      case "multi-image":
-        return "複数画像は暗号化なし（平文）で送信されます。このまま送信しますか？";
-      default:
-        return "暗号化に失敗しました。暗号化なし（平文）で送信しますか？";
-    }
-  };
-
-  /** 409 確認要求なら reason を返す（それ以外は undefined） */
   const plainConfirmReason = (res: unknown): string | undefined => {
     if (!res || typeof res !== "object") return undefined;
     const r = res as { plainSendRequiresConfirmation?: unknown; reason?: unknown };
     if (r.plainSendRequiresConfirmation !== true) return undefined;
     return typeof r.reason === "string" ? r.reason : "encrypt-failed";
-  };
-
-  /** 平文送信の確認。確認済みチャットならダイアログなしで true。 */
-  const requestPlainConfirmation = (chatId: string, reason?: string): boolean => {
-    if (plainConfirmedChats.has(chatId)) return true;
-    const ok = window.confirm(plainConfirmReasonText(reason));
-    if (ok) plainConfirmedChats.add(chatId);
-    return ok;
-  };
-
-  /** 確認キャンセル時: 楽観バブルを失敗にし、送信しなかった旨を知らせる */
-  const markPlainDeclined = (tempId: string) => {
-    set((st) => ({
-      messages: st.messages.map((m) =>
-        m.id === tempId
-          ? {
-              ...m,
-              status: "failed",
-              deliveryError: "暗号化できなかったため送信しませんでした",
-            }
-          : m,
-      ),
-    }));
-    get().showNotice("暗号化できなかったため送信しませんでした");
   };
 
   /** 平文で送信された場合の通知（e2ee: false の応答時） */
@@ -242,11 +198,7 @@ export function createSendContext(set: StoreSet, get: StoreGet): SendContext {
     get,
     sleep,
     handlePeerKeyChanged,
-    plainConfirmedChats,
-    plainConfirmReasonText,
     plainConfirmReason,
-    requestPlainConfirmation,
-    markPlainDeclined,
     notifyPlainSent,
     applyConfirmedMessage,
     confirmDeliveryByHistory,
