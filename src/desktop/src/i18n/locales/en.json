@@ -1065,5 +1065,7 @@
   "アイコンを新しい SVG セットに置き換え、絵文字で描いていた部分もアイコンにしました": "Replaced the icons with a new SVG set, and turned parts drawn with emoji into icons",
   "API の説明をサーバーのコードから自動生成するように変更しました。URL は同じです": "API documentation is now generated automatically from the server code. URLs are unchanged",
   "セキュリティの問題 3 件を修正しました": "Fixed 3 security issues",
-  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Fixed the Linux package so it keeps running even when the browser cannot be opened"
+  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Fixed the Linux package so it keeps running even when the browser cannot be opened",
+  "暗号化なしで自動送信": "Auto-send without encryption",
+  "暗号化（E2EE）に対応していない相手に、確認なしで暗号化なし（平文）で送信します。オフのときは送信前に確認が出ます。": "Sends to recipients who don't support encryption (E2EE) as plain text without asking. When off, you'll be asked before sending."
 }

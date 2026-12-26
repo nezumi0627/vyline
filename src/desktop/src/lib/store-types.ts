@@ -226,6 +226,8 @@ export type Settings = {
   /** UIモーションの強さ（通信・同期設定とは独立） */
   animationMode: AnimationMode;
   readReceipts: boolean;
+  /** 暗号化できない相手に、確認なしで平文送信に切り替える（既定 OFF） */
+  plainSendAutoFallback: boolean;
   showReaderList: boolean;
   streamerMode: boolean;
   streamerMaskNames: boolean;

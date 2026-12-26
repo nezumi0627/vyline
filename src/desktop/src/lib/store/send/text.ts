@@ -23,7 +23,11 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
     set,
     get,
     handlePeerKeyChanged,
+    plainConfirmedChats,
     plainConfirmReason,
+    requestPlainConfirmation,
+    markPlainDeclined,
+    plainAutoFallbackEnabled,
     notifyPlainSent,
     confirmDeliveryByHistory,
   } = ctx;
@@ -124,7 +128,7 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
             ...(allowPlain ? { allowPlain: true } : {}),
           });
         try {
-          res = await doSend(false);
+          res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
         } catch {
           if (get().accountId !== accountId) return;
@@ -148,9 +152,13 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
           return;
         }
         if (get().accountId !== accountId) return;
-        // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
+        // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
         const confirmReason = plainConfirmReason(res);
         if (!res.ok && confirmReason !== undefined) {
+          if (!plainAutoFallbackEnabled() && !requestPlainConfirmation(chatId, confirmReason)) {
+            markPlainDeclined(tempId);
+            return;
+          }
           try {
             res = await doSend(true);
           } catch {

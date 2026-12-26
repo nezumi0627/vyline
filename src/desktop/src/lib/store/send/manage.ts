@@ -24,7 +24,16 @@ import type { SendContext } from "./context.js";
 export function createManageActions(
   ctx: SendContext,
 ): Pick<State, "revokeMessage" | "editMessage" | "toggleShowOriginal" | "retryMessage"> {
-  const { set, get, handlePeerKeyChanged, plainConfirmReason, notifyPlainSent } = ctx;
+  const {
+    set,
+    get,
+    handlePeerKeyChanged,
+    plainConfirmedChats,
+    plainConfirmReason,
+    requestPlainConfirmation,
+    plainAutoFallbackEnabled,
+    notifyPlainSent,
+  } = ctx;
   return {
     revokeMessage: async (id) => {
       const { accountId, activeChatId, demoMode } = get();
@@ -266,10 +275,18 @@ export function createManageActions(
           }
           return { ok, failureStatus, confirmed, peerKeyChange, plainE2ee, confirmReason };
         };
-        // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-        let result = await doSend(false);
+        // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
+        let result = await doSend(plainConfirmedChats.has(chatId));
         if (get().accountId !== accountId) return;
         if (!result.ok && result.confirmReason !== undefined) {
+          if (
+            !plainAutoFallbackEnabled() &&
+            !requestPlainConfirmation(chatId, result.confirmReason)
+          ) {
+            markFailed(result.failureStatus);
+            get().showNotice("暗号化できなかったため送信しませんでした");
+            return;
+          }
           result = await doSend(true);
           if (get().accountId !== accountId) return;
         }

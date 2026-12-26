@@ -18,7 +18,11 @@ export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji
     set,
     get,
     handlePeerKeyChanged,
+    plainConfirmedChats,
     plainConfirmReason,
+    requestPlainConfirmation,
+    markPlainDeclined,
+    plainAutoFallbackEnabled,
     notifyPlainSent,
     confirmDeliveryByHistory,
   } = ctx;
@@ -92,11 +96,15 @@ export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji
             ...(allowPlain ? { allowPlain: true } : {}),
           });
         try {
-          let res = await doSend(false);
+          let res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
+          // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
           const confirmReason = plainConfirmReason(res);
           if (!res.ok && confirmReason !== undefined) {
+            if (!plainAutoFallbackEnabled() && !requestPlainConfirmation(chatId, confirmReason)) {
+              markPlainDeclined(tempId);
+              return;
+            }
             res = await doSend(true);
             if (get().accountId !== accountId) return;
           }

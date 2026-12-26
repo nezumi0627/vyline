@@ -14,7 +14,15 @@ import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
 
 export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile" | "sendAudio"> {
-  const { set, get, plainConfirmReason, notifyPlainSent } = ctx;
+  const {
+    set,
+    get,
+    plainConfirmedChats,
+    plainConfirmReason,
+    requestPlainConfirmation,
+    plainAutoFallbackEnabled,
+    notifyPlainSent,
+  } = ctx;
   return {
     sendImageFile: async (chatId, file) => {
       const { accountId, demoMode, blockedMids } = get();
@@ -92,11 +100,16 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
             mediaType: isVideo ? "video" : "image",
             ...(allowPlain ? { allowPlain: true } : {}),
           });
-        let res = await doSend(false);
+        let res = await doSend(plainConfirmedChats.has(chatId));
         if (get().accountId !== accountId) return;
-        // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
+        // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
         const confirmReason = plainConfirmReason(res);
         if (!res.ok && confirmReason !== undefined) {
+          if (!plainAutoFallbackEnabled() && !requestPlainConfirmation(chatId, confirmReason)) {
+            set((st) => ({ messages: st.messages.filter((m) => m.id !== tempId) }));
+            get().showNotice("暗号化できなかったため送信しませんでした");
+            return;
+          }
           res = await doSend(true);
           if (get().accountId !== accountId) return;
         }
@@ -177,11 +190,15 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
               mediaType: "audio",
               ...(allowPlain ? { allowPlain: true } : {}),
             });
-          let res = await doSend(false);
+          let res = await doSend(plainConfirmedChats.has(chatId));
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
+          // fail-closed 409: 平文フォールバックには確認が必要。設定がオンなら確認なしで自動フォールバックする。
           const confirmReason = plainConfirmReason(res);
           if (!res.ok && confirmReason !== undefined) {
+            if (!plainAutoFallbackEnabled() && !requestPlainConfirmation(chatId, confirmReason)) {
+              window.alert("暗号化できなかったため送信しませんでした");
+              return;
+            }
             res = await doSend(true);
             if (get().accountId !== accountId) return;
           }
