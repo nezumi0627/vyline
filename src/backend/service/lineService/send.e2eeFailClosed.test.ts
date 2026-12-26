@@ -25,6 +25,8 @@ let groupKeyError: Error | null = null;
 let sendError: Error | null = null;
 let mediaError: Error | null = null;
 let peerSpecVersion = 2;
+/** 鍵を記録済みの相手 */
+let pinnedMid = "";
 let comboCreates = 0;
 let plainUploads = 0;
 const sentPlain: Array<Record<string, unknown>> = [];
@@ -35,7 +37,10 @@ const client = {
     profile: { mid: MY_MID },
     log: () => {},
     storage: {
-      get: (_k: string) => Promise.resolve(null),
+      get: async (key: string) =>
+        pinnedMid && key === `e2eePeerPins:${pinnedMid}`
+          ? JSON.stringify({ mid: pinnedMid, keyId: 1, pubKeyB64: "AA==", fingerprint: "f" })
+          : null,
       set: (_k: string, _v: string) => Promise.resolve(),
       delete: (_k: string) => Promise.resolve(),
     },
@@ -173,6 +178,7 @@ function resetScenario(): void {
   sendError = null;
   mediaError = null;
   peerSpecVersion = 2;
+  pinnedMid = "";
   comboCreates = 0;
   plainUploads = 0;
   sentPlain.length = 0;
@@ -393,6 +399,35 @@ for (const [index, [name, send]] of Object.entries(senders).entries()) {
       });
     });
 
+    test("自分の鍵が無くても、相手が非対応だと分かれば平文で送る", async () => {
+      resetScenario();
+      encryptError = new Error("NoE2EEKey: local self key not found for me");
+      peerSpecVersion = -1;
+      expect((await send(acct, peer(6), UNSUPPORTED)).e2ee).toBe(false);
+      expect(sentPlain).toHaveLength(1);
+    });
+
+    test("鍵を記録済みの相手が非対応と返ったら、確認を求める", async () => {
+      resetScenario();
+      pinnedMid = peer(7 + index).replace(/^u./, "ue");
+      encryptError = new Error("Not support E2EE: peer");
+      // 2 回目は、非対応の相手として覚えた後の経路を通る
+      for (let i = 0; i < 2; i++) {
+        await expect(send(acct, pinnedMid, UNSUPPORTED)).rejects.toMatchObject({
+          reason: "encrypt-failed",
+        });
+      }
+      expect(sentPlain).toHaveLength(0);
+      expect((await send(acct, pinnedMid, { allowPlain: true })).e2ee).toBe(false);
+    });
+
+    test("鍵を記録済みでも、サーバー側で無効なら平文で送る", async () => {
+      resetScenario();
+      pinnedMid = peer(7 + index).replace(/^u./, "uf");
+      sendError = new Error("E2EE_RETRY_PLAIN: member settings off");
+      expect((await send(acct, pinnedMid, UNSUPPORTED)).e2ee).toBe(false);
+    });
+
     for (const [label, error] of [
       ["接続エラー", new Error("read ECONNRESET")],
       ["タイムアウト", new DOMException("The operation timed out.", "TimeoutError")],
@@ -509,4 +544,38 @@ describe("メディアの平文フォールバック", () => {
     });
     expect(plainUploads).toBe(1);
   });
+});
+
+describe("メディアで自分の鍵が無いとき", () => {
+  const image = { dataBase64: "AA==", mediaType: "image" as const };
+  const noSelfKey = () => Object.assign(new Error("key has not been saved"), { name: "NoE2EEKey" });
+  const mediaSenders = {
+    画像: (mid: string, opts: SendOpts) => sendMedia("acct-self", mid, "AA==", opts),
+    動画: (mid: string, opts: SendOpts) =>
+      sendMedia("acct-self", mid, "AA==", { mediaType: "video", ...opts }),
+    音声: (mid: string, opts: SendOpts) =>
+      sendMedia("acct-self", mid, "AA==", { mediaType: "audio", ...opts }),
+    一括送信の画像1枚: (mid: string, opts: SendOpts) =>
+      sendMediaBatch("acct-self", mid, [image], opts),
+  };
+  for (const [index, [name, send]] of Object.entries(mediaSenders).entries()) {
+    const mid = (n: number) => `u${n}${String(index).repeat(31)}`;
+
+    test(`${name}: 相手が対応していれば確認を求め、確認後に平文で送る`, async () => {
+      resetScenario();
+      mediaError = noSelfKey();
+      await expect(send(mid(1), UNSUPPORTED)).rejects.toMatchObject({ reason: "encrypt-failed" });
+      expect(plainUploads).toBe(0);
+      expect((await send(mid(1), { allowPlain: true })).e2ee).toBe(false);
+      expect(plainUploads).toBe(1);
+    });
+
+    test(`${name}: 相手が非対応なら確認なしで平文で送る`, async () => {
+      resetScenario();
+      mediaError = noSelfKey();
+      peerSpecVersion = -1;
+      expect((await send(mid(2), UNSUPPORTED)).e2ee).toBe(false);
+      expect(plainUploads).toBe(1);
+    });
+  }
 });

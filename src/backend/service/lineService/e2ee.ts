@@ -805,6 +805,29 @@ export async function probeNoE2eePeer(
   return "peer-no-e2ee";
 }
 
+/** 自分の鍵が無いというエラーか。相手が対応しているかは、これだけでは分からない。 */
+export function isNoSelfKeyError(error: unknown): boolean {
+  return (
+    (error instanceof Error && error.name === "NoE2EEKey") ||
+    protocolErrorText(error).includes("NoE2EEKey")
+  );
+}
+
+/**
+ * 平文でしか送れないと分かるエラーなら、記録して理由を返す。自分の鍵が無いときは
+ * 相手の鍵の問い合わせまで進んでいないので、相手側をここで確かめる。
+ */
+export async function resolveNoE2eePeer(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  accountId: string,
+  chatMid: string,
+  error: unknown,
+): Promise<NoE2eeReason | undefined> {
+  const reason = markNoE2eePeer(accountId, chatMid, error);
+  if (reason || !isNoSelfKeyError(error)) return reason;
+  return await probeNoE2eePeer(client, accountId, chatMid);
+}
+
 /** 平文フォールバックの確認要求理由 */
 export type PlainSendReason = NoE2eeReason | "encrypt-failed" | "multi-image";
 
@@ -830,12 +853,20 @@ export class PlainSendConfirmRequiredError extends Error {
   }
 }
 
-/** fail-closed: この理由での平文送信が許可されていなければ、確認要求エラーを投げる。 */
-export function assertPlainAllowed(
+/**
+ * fail-closed: この理由での平文送信が許可されていなければ、確認要求エラーを投げる。
+ * 暗号化して送ったことがある相手が非対応と返ったときは、自動では平文にしない。
+ */
+export async function assertPlainAllowed(
+  client: NonNullable<ReturnType<typeof getClient>>,
+  chatMid: string,
   reason: PlainSendReason,
   allowPlain: AllowPlain | undefined,
-): void {
+): Promise<void> {
   if (allowPlain === true) return;
+  if (reason === "peer-no-e2ee" && (await getPeerKeyPin(client, chatMid))) {
+    throw new PlainSendConfirmRequiredError("encrypt-failed");
+  }
   if (allowPlain === "unsupported" && (reason === "peer-no-e2ee" || reason === "server-disabled")) {
     return;
   }

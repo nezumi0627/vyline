@@ -16,9 +16,9 @@ import {
   isE2EESendError,
   isPeerKeyBlockedError,
   isSenderKeyError,
-  markNoE2eePeer,
   noE2eePeers,
   type PlainSendReason,
+  resolveNoE2eePeer,
 } from "../e2ee.js";
 
 export type SendResult = { message: Message | null; e2ee: boolean };
@@ -71,14 +71,14 @@ export async function sendSealedOrPlain<Envelope, Sent>(args: {
     } catch (err) {
       // TOFU ピンと違うか不正な相手公開鍵では送信を止める。平文フォールバックへは落とさない。
       if (isPeerKeyBlockedError(err)) throw err;
-      reason = markNoE2eePeer(accountId, chatMid, err);
+      reason = await resolveNoE2eePeer(client, accountId, chatMid, err);
       if (!reason && encryptCompleted && !isE2EESendError(err) && !isSenderKeyError(err)) throw err;
       reason ??= "encrypt-failed";
       const errMsg = err instanceof Error ? err.message : String(err);
       log.warn({ accountId, chatMid, reason, errMsg }, "e2ee send failed");
     }
   }
-  assertPlainAllowed(reason, allowPlain);
+  await assertPlainAllowed(client, chatMid, reason, allowPlain);
   return { sent: await send(null), e2ee: false };
 }
 

@@ -26,7 +26,7 @@ import {
   isPeerKeyBlockedError,
   isRetryPlainError,
   isSenderKeyError,
-  markNoE2eePeer,
+  resolveNoE2eePeer,
   noE2eePeers,
   type AllowPlain,
   assertPlainAllowed,
@@ -183,7 +183,7 @@ export async function sendMessage(
     };
 
     if (plainReason) {
-      assertPlainAllowed(plainReason, opts.allowPlain);
+      await assertPlainAllowed(client, chatMid, plainReason, opts.allowPlain);
       const sent = await client.base.talk.sendMessage({
         to: chatMid,
         text,
@@ -264,7 +264,7 @@ export async function sendMessage(
       }
 
       const finalMsg = err instanceof Error ? err.message : String(err);
-      const unsupported = markNoE2eePeer(accountId, chatMid, err);
+      const unsupported = await resolveNoE2eePeer(client, accountId, chatMid, err);
       // 送信者鍵ローテート後の再送で鍵変更・不正な鍵を検出した場合も、平文には落とさない。
       if (isPeerKeyBlockedError(err)) throw err;
       // 暗号化段で失敗した場合は未送信が確定しているため、エラー種別を問わず
@@ -280,7 +280,12 @@ export async function sendMessage(
         throw err;
       }
 
-      assertPlainAllowed(unsupported ?? "encrypt-failed", opts.allowPlain);
+      await assertPlainAllowed(
+        client,
+        chatMid,
+        unsupported ?? "encrypt-failed",
+        opts.allowPlain,
+      );
 
       log.warn({ accountId, chatMid, errMsg: finalMsg }, "e2ee send failed, retrying without e2ee");
       try {

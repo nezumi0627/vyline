@@ -38,7 +38,7 @@ OpenAPI 仕様: `GET /openapi.json`（Swagger UI: `GET /docs`）
 { "ok": true, "count": 2, "e2ee": false, "messageIds": ["…", "…"] }
 ```
 
-`count` は送信できたアイテム数。`messageIds` は平文で送ったときだけ付く。エラー時は `4xx` と `{ ok: false, error }`。
+`count` は送信を確認できたアイテム数で、送った数より少ないことがある。`messageIds` は平文で送ったときだけ付く。エラー時は `4xx` と `{ ok: false, error }`。
 
 平文になるのに `allowPlain` の許可が足りないときは、送らずに 409 と `reason`（`peer-no-e2ee`・`server-disabled`・`encrypt-failed`・`multi-image`）を返す。2 枚以上の画像だけの一括送信は、E2EE が使える相手でも平文になるため、`true` が無ければ `multi-image` を返す。
 

@@ -23,8 +23,9 @@ import {
   isMissingGroupKeyError,
   isPeerKeyBlockedError,
   isSenderKeyError,
+  isNoSelfKeyError,
   isNotSupportE2EEError,
-  markNoE2eePeer,
+  resolveNoE2eePeer,
   noE2eePeers,
   type AllowPlain,
   assertPlainAllowed,
@@ -125,7 +126,7 @@ export async function sendMedia(
       }
 
       const sendPlain = async (reason: PlainSendReason) => {
-        assertPlainAllowed(reason, opts?.allowPlain);
+        await assertPlainAllowed(client, chatMid, reason, opts?.allowPlain);
         // 平文チャットは E2EE メディアメッセージではなく raw OBS upload で送る。
         // uploadObjTalk が talk 側のメッセージ作成まで面倒を見るため、sendMessage は呼ばない。
         const { objId, objHash } = await client.base.obs.uploadObjTalk(
@@ -169,9 +170,9 @@ export async function sendMedia(
         log.info({ accountId, chatMid, mediaType, size: binary.byteLength }, "media sent");
         return { e2ee: true };
       } catch (err) {
-        // 暗号化の前後で「平文でしか送れない」と分かった。メッセージはまだ作られていない。
-        const unsupported = markNoE2eePeer(accountId, chatMid, err);
-        if (unsupported || isNotSupportE2EEError(err)) {
+        // 暗号化できないと分かった。メッセージはまだ作られていない。
+        const unsupported = await resolveNoE2eePeer(client, accountId, chatMid, err);
+        if (unsupported || isNotSupportE2EEError(err) || isNoSelfKeyError(err)) {
           return await sendPlain(unsupported ?? "encrypt-failed");
         }
         let errMsg = err instanceof Error ? err.message : String(err);

@@ -23,12 +23,15 @@ import {
   isMissingGroupKeyError,
   isPeerKeyBlockedError,
   isSenderKeyError,
+  isNoSelfKeyError,
+  isNotSupportE2EEError,
   markNoE2eePeer,
   noE2eePeers,
   type AllowPlain,
   assertPlainAllowed,
   type PlainSendReason,
   probeNoE2eePeer,
+  resolveNoE2eePeer,
 } from "../e2ee.js";
 import { fetchMessagesInner } from "../messages.js";
 import { getBlockedContactIdsForSend } from "../groups.js";
@@ -117,8 +120,8 @@ export async function sendMediaBatch(
       // 複数画像は E2EE が使えても OBS reqseq の平文経路になる。
       if (groupedImageBatch) plainReason ??= "multi-image";
 
-      if (plainReason) {
-        assertPlainAllowed(plainReason, opts?.allowPlain);
+      const sendPlain = async (reason: PlainSendReason) => {
+        await assertPlainAllowed(client, chatMid, reason, opts?.allowPlain);
         // Desktop/iOS 準拠: 複数画像は OBS /r/talk/m/reqseq へ順次アップロードし、
         // 1 枚目の応答で発行された GID を X-Talk-Meta で 2 枚目以降へ引き継ぐ。
         // 画像以外の plain media batch は従来どおり連番 reqseq のみで送る。
@@ -224,14 +227,15 @@ export async function sendMediaBatch(
             count,
             total: items.length,
             batch: true,
-            plainReason,
+            plainReason: reason,
             reqseq: true,
             grouped: groupedImageBatch,
           },
           "media batch sent via OBS reqseq",
         );
-        return { count, e2ee: false, messageIds: [...confirmedIds] };
-      }
+        return { count, e2ee: false, messageIds: uploadedIds };
+      };
+      if (plainReason) return await sendPlain(plainReason);
 
       let count = 0;
       let previousMessageId: string | undefined;
@@ -290,6 +294,11 @@ export async function sendMediaBatch(
           );
           count++;
         } catch (err) {
+          // まだ 1 件も送っておらず、暗号化できないと分かった。
+          const unsupported = await resolveNoE2eePeer(client, accountId, chatMid, err);
+          if (count === 0 && (unsupported || isNotSupportE2EEError(err) || isNoSelfKeyError(err))) {
+            return await sendPlain(unsupported ?? "encrypt-failed");
+          }
           let errMsg = err instanceof Error ? err.message : String(err);
 
           if (isSenderKeyError(err)) {
