@@ -5,6 +5,7 @@
 import type { State, StoreGet, StoreSet } from "./state.js";
 import { api } from "../../api/client.js";
 import { enableWebPush } from "../pushClient.js";
+import { shouldHidePushContent } from "../pushHide.js";
 import { shouldThrottleDeltaPoll } from "../deltaPollPolicy.js";
 import {
   findLatestReceivedMessage,
@@ -156,7 +157,7 @@ export function createPollingSlice(
             const initialMuted = current.chats.filter((chat) => chat.muted).map((chat) => chat.id);
             pushMutedSyncKey = [...initialMuted].sort().join("\n");
             void enableWebPush(accountId, {
-              hideContent: current.settings.hideNotificationContent ?? true,
+              hideContent: shouldHidePushContent(current.settings),
               mutedChatIds: initialMuted,
             });
           }
@@ -175,7 +176,7 @@ export function createPollingSlice(
             if (key !== pushMutedSyncKey) {
               pushMutedSyncKey = key;
               void enableWebPush(accountId, {
-                hideContent: current.settings.hideNotificationContent ?? true,
+                hideContent: shouldHidePushContent(current.settings),
                 mutedChatIds,
               }).catch(() => {
                 pushMutedSyncKey = null;
@@ -282,12 +283,13 @@ export function createPollingSlice(
                       (!chat || isAfterChatMessageWatermark(message.id, message.createdTime, chat)),
                   );
                   if (fresh && !chat?.muted) {
+                    // 画面内通知もプッシュと同じ実効フラグで隠す（配信者モード
+                    // ON でも内容を出さない）。
+                    const hidePageNotification = shouldHidePushContent(state.settings);
                     void showPageNotification(
-                      state.settings.hideNotificationContent
-                        ? "新しいメッセージ"
-                        : chat?.name || "Vyline",
+                      hidePageNotification ? "新しいメッセージ" : chat?.name || "Vyline",
                       {
-                        body: state.settings.hideNotificationContent
+                        body: hidePageNotification
                           ? "メッセージを受信しました"
                           : (fresh.text || "メディアを受信しました").slice(0, 160),
                         tag: `vyline:${accountId}:${chatId}`,

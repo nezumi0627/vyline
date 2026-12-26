@@ -1,42 +1,29 @@
-/**
- * api/line/read.ts — api.line の 既読・同期。
- *
- * api/client.ts から挙動を変えずに切り出したもの。
- */
+/** api/line/read.ts — api.line の 既読・同期。 */
 
-import { request } from "../http.js";
-import type {
-  MessagesDeltaResponse,
-  EventsPollResponse,
-  ReadReceiptsResponse,
-} from "@vyline/types";
+import type { bootstrapRouter } from "../../../../backend/api/line/bootstrap.js";
+import type { readRouter } from "../../../../backend/api/line/read.js";
+import { encodeParams, rpc, rpcJson } from "../http.js";
+
+const read = rpc<typeof readRouter>("/line")[":accountId"];
+const messages = rpc<typeof bootstrapRouter>("/line")[":accountId"];
 
 export const lineRead = {
   /** 既読にする */
   markAsRead: (accountId: string, chatMid: string, lastMessageId?: string) =>
-    request<{ ok: boolean; error?: string; lastMessageId?: string }>(
-      "POST",
-      `/line/${accountId}/sendChatChecked`,
-      {
-        chatMid,
-        lastMessageId,
-      },
-    ),
+    lineRead.sendChatChecked(accountId, chatMid, lastMessageId),
   sendChatChecked: (accountId: string, chatMid: string, lastMessageId?: string) =>
-    request<{ ok: boolean; lastMessageId?: string }>("POST", `/line/${accountId}/sendChatChecked`, {
-      chatMid,
-      lastMessageId,
-    }),
+    rpcJson(
+      read.sendChatChecked.$post({
+        param: encodeParams({ accountId }),
+        json: { chatMid, lastMessageId },
+      }),
+    ),
 
   markAllAsRead: (accountId: string, chatMids?: string[]) =>
-    request<{ ok: boolean; count?: number }>("POST", `/line/${accountId}/read-all`, {
-      chatMids,
-    }),
+    rpcJson(read["read-all"].$post({ param: encodeParams({ accountId }), json: { chatMids } })),
 
   markReadBatch: (accountId: string, targets: Array<{ chatMid: string; lastMessageId: string }>) =>
-    request<{ ok: boolean; count?: number }>("POST", `/line/${accountId}/read-batch`, {
-      targets,
-    }),
+    rpcJson(read["read-batch"].$post({ param: encodeParams({ accountId }), json: { targets } })),
 
   /** 自分の送信メッセージの既読状態（軽量） */
   getMessageReadRange: (
@@ -45,22 +32,28 @@ export const lineRead = {
     messageIds: string[],
     opts?: { force?: boolean },
   ) =>
-    request<ReadReceiptsResponse>(
-      "GET",
-      `/line/${accountId}/getMessageReadRange/${encodeURIComponent(chatMid)}?ids=${messageIds.map(encodeURIComponent).join(",")}${opts?.force ? "&force=1" : ""}`,
+    rpcJson(
+      read.getMessageReadRange[":chatMid"].$get({
+        param: encodeParams({ accountId, chatMid }),
+        query: { ids: messageIds.join(","), force: opts?.force ? "1" : undefined },
+      }),
     ),
 
   /** Talk Push バッファから新着取得 */
   fetchOperations: (accountId: string, cursor = 0) =>
-    request<EventsPollResponse>(
-      "GET",
-      `/line/${accountId}/fetchOperations?cursor=${encodeURIComponent(String(cursor))}`,
+    rpcJson(
+      messages.fetchOperations.$get({
+        param: encodeParams({ accountId }),
+        query: { cursor: String(cursor) },
+      }),
     ),
 
   /** after より新しいメッセージ（fallback） */
   getMessageDelta: (accountId: string, chatMid: string, afterMessageId: string, limit = 25) =>
-    request<MessagesDeltaResponse>(
-      "GET",
-      `/line/${accountId}/getMessageDelta/${encodeURIComponent(chatMid)}?after=${encodeURIComponent(afterMessageId)}&limit=${limit}`,
+    rpcJson(
+      messages.getMessageDelta[":chatMid"].$get({
+        param: encodeParams({ accountId, chatMid }),
+        query: { after: afterMessageId, limit: String(limit) },
+      }),
     ),
 };

@@ -3,6 +3,7 @@ import { lazy, memo, Suspense, useMemo, useState, useCallback, useRef, useEffect
 import {
   useStore,
   displayName,
+  memberDisplayName,
   shouldMaskStreamerAvatars,
   sortChats,
   CHAT_SORT_LABELS,
@@ -10,6 +11,7 @@ import {
   type ChatSort,
 } from "@/lib/store";
 import { callPreviewLabel } from "../lib/callPreview.js";
+import { chatListPreviewText } from "../lib/streamerDisplay.js";
 import { formatChatListTime } from "../lib/chatDayLabels.js";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/vy-ui";
@@ -602,7 +604,7 @@ function SidebarBase() {
                 onClick: () => {
                   if (!accountId || blockBusy) return;
                   const mid = menu.chat.id;
-                  const name = displayName(menu.chat, false);
+                  const name = displayName(menu.chat, streamerMode);
                   if (
                     !isBlocked &&
                     !window.confirm(uiText("「{{name}}」をブロックしますか？", { name }))
@@ -805,19 +807,25 @@ function SidebarBase() {
               type="button"
               onClick={() => setMidProfileOpen(true)}
               aria-label={uiText("{{name}}のプロフィールを表示", {
-                name: midProfile.displayName || uiText("名前未設定"),
+                name: memberDisplayName(midProfile.displayName, streamerMode),
               })}
               className="flex w-full items-center gap-3 rounded-lg text-left outline-none transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
             >
               <Avatar
-                glyph={midProfile.displayName?.slice(0, 1) || "?"}
-                imageUrl={midProfile.thumbnailUrl}
+                glyph={
+                  shouldMaskStreamerAvatars(streamerMode)
+                    ? "•"
+                    : midProfile.displayName?.slice(0, 1) || "?"
+                }
+                imageUrl={
+                  shouldMaskStreamerAvatars(streamerMode) ? undefined : midProfile.thumbnailUrl
+                }
                 color="var(--vy-accent)"
                 size={42}
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">
-                  {midProfile.displayName || uiText("名前未設定")}
+                  {memberDisplayName(midProfile.displayName, streamerMode)}
                 </span>
                 <span className="block truncate font-mono text-[11px] text-[var(--vy-text-dim)]">
                   {midProfile.mid}
@@ -1166,7 +1174,9 @@ const ChatRow = memo(function ChatRow({
   preview: { text: string; time: number } | null;
 }) {
   const name = displayName(chat, streamerMode);
-  const previewText = preview?.text || chat.status;
+  // 配信者モードでは最新メッセージの本文も出さない（プッシュ通知・画面内
+  // 通知と同じ扱い）。時刻と未読数は数字だけなのでそのまま出す。
+  const previewText = chatListPreviewText(preview, chat.status, streamerMode);
   const hasUrlPreview = /https?:\/\/\S+/i.test(previewText);
   const longPressRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({
     timer: null,

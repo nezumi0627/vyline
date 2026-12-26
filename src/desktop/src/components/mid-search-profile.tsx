@@ -2,6 +2,7 @@ import { tr as uiText } from "@/i18n";
 import { useEffect } from "react";
 import { Avatar } from "@/components/vy-ui";
 import { IconChat, IconClose, IconPlus } from "@/components/icons";
+import { memberDisplayName, shouldMaskStreamerAvatars, useStore } from "@/lib/store";
 
 export type MidSearchProfile = {
   mid: string;
@@ -30,6 +31,7 @@ export function MidSearchProfileDrawer({
   onTalk,
   onAddFriend,
 }: MidSearchProfileProps) {
+  const streamerMode = useStore((s) => s.settings.streamerMode);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) onClose();
@@ -37,6 +39,11 @@ export function MidSearchProfileDrawer({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [busy, onClose]);
+
+  // 配信者モードでは名前・アイコン・背景画像・ステータスメッセージを出さ
+  // ない。MID は検索に入力した本人の入力の写しなのでそのまま出す。
+  const displayProfileName = memberDisplayName(profile.displayName, streamerMode);
+  const showBackground = Boolean(!streamerMode && profile.backgroundUrl);
 
   return (
     <>
@@ -63,7 +70,7 @@ export function MidSearchProfileDrawer({
           <div
             className="relative isolate flex min-h-52 flex-col items-center justify-end overflow-hidden rounded-2xl bg-[var(--vy-surface-2)] px-4 pb-5 pt-8 text-center"
             style={
-              profile.backgroundUrl
+              showBackground
                 ? {
                     backgroundImage: `linear-gradient(180deg, rgba(8, 11, 16, 0.28), rgba(8, 11, 16, 0.76)), url(${profile.backgroundUrl})`,
                     backgroundPosition: "center",
@@ -73,8 +80,12 @@ export function MidSearchProfileDrawer({
             }
           >
             <Avatar
-              glyph={profile.displayName?.trim().slice(0, 1) || "?"}
-              imageUrl={profile.thumbnailUrl}
+              glyph={
+                shouldMaskStreamerAvatars(streamerMode)
+                  ? "•"
+                  : profile.displayName?.trim().slice(0, 1) || "?"
+              }
+              imageUrl={shouldMaskStreamerAvatars(streamerMode) ? undefined : profile.thumbnailUrl}
               color="var(--vy-accent)"
               size={88}
             />
@@ -82,14 +93,14 @@ export function MidSearchProfileDrawer({
               id="mid-search-profile-title"
               className="mt-3 max-w-full break-words text-lg font-semibold"
             >
-              {profile.displayName || "名前未設定"}
+              {displayProfileName}
             </h2>
             <p className="mt-1 max-w-full break-all font-mono text-[11px] text-white/70">
               {profile.mid}
             </p>
           </div>
 
-          {profile.statusMessage && (
+          {profile.statusMessage && !streamerMode && (
             <p className="mt-4 whitespace-pre-wrap break-words rounded-xl border border-[var(--vy-border)] bg-[var(--vy-surface-2)] px-3.5 py-3 text-sm leading-relaxed text-[var(--vy-text-dim)]">
               {profile.statusMessage}
             </p>

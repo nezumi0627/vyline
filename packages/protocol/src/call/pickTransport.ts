@@ -21,7 +21,7 @@ export function describeCallRoute(
 }
 
 export function pickCallTransport(
-  route: LINETypes.CallRoute | LINETypes.GroupCallRoute,
+  _route: LINETypes.CallRoute | LINETypes.GroupCallRoute,
   ctx: CallWireContext,
   transportOpts?: { callId?: string; debug?: (event: Record<string, unknown>) => void },
 ): CallTransport {

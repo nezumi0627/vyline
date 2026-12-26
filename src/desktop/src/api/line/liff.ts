@@ -114,7 +114,7 @@ export const linePoll = {
     ),
   close: (accountId: string, chatMid: string, questionId: string) =>
     request<{ ok: boolean; data: unknown }>(
-      "GET",
+      "POST",
       `/line/${accountId}/poll/${questionId}/close/${encodeURIComponent(chatMid)}`,
     ),
   announce: (accountId: string, chatMid: string, questionId: string) =>

@@ -30,7 +30,7 @@ interface IosBackupDevice {
   modifiedAt: string;
 }
 
-interface IosBackupProgress {
+export interface IosBackupProgress {
   stage: string;
   current: number;
   total: number;
