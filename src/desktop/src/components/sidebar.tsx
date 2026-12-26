@@ -449,7 +449,8 @@ function SidebarBase() {
       void api.line
         .squareSearch(accountId, query.trim())
         .then((result) => {
-          if (!cancelled) setSquareSearchResults(result.ok ? result.squares : []);
+          if (!result.ok) throw new Error();
+          if (!cancelled) setSquareSearchResults(result.squares);
         })
         .catch(() => {
           if (!cancelled) setSquareNotice(searchFailed);

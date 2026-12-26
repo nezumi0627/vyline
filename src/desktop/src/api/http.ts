@@ -150,6 +150,16 @@ export async function rpcJson<R extends ClientResponse<unknown>>(
   return (await readJson(await res)) as Awaited<ReturnType<R["json"]>>;
 }
 
+/** `rpcJson` と同じ。ただし、サーバーがエラーを返したら例外にする。 */
+export async function rpcOk<R extends ClientResponse<unknown>>(
+  res: Promise<R>,
+): Promise<Exclude<Awaited<ReturnType<R["json"]>>, { ok: false }>> {
+  const response = await res;
+  const body = (await readJson(response)) as { error?: string } | null;
+  if (!response.ok) throw new Error(body?.error ?? `HTTP ${response.status}`);
+  return body as Exclude<Awaited<ReturnType<R["json"]>>, { ok: false }>;
+}
+
 export async function requestBlobGet(path: string): Promise<Blob> {
   let response: Response;
   try {

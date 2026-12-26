@@ -5,7 +5,7 @@
  */
 
 import type { InferRequestType, InferResponseType } from "hono/client";
-import { encodeParams, requestBlob, rpc, rpcJson } from "../http.js";
+import { encodeParams, requestBlob, rpc, rpcOk } from "../http.js";
 import type { notesRouter } from "../../../../backend/api/line/notes.js";
 
 const notes = rpc<typeof notesRouter>("/line")[":accountId"].notes;
@@ -18,34 +18,34 @@ type Uploaded<T> = Exclude<InferResponseType<T>, { ok: false }>;
 
 export const lineNotes = {
   list: (accountId: string, homeId: string) =>
-    rpcJson(notes.$get({ param: encodeParams({ accountId }), query: { homeId } })),
+    rpcOk(notes.$get({ param: encodeParams({ accountId }), query: { homeId } })),
   updates: (accountId: string, revision: number) =>
-    rpcJson(
+    rpcOk(
       notes.updates.$post({
         param: encodeParams({ accountId }),
         query: { revision: String(revision) },
       }),
     ),
   get: (accountId: string, homeId: string, postId: string) =>
-    rpcJson(note.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+    rpcOk(note.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   create: (accountId: string, json: NoteInput) =>
-    rpcJson(notes.$post({ param: encodeParams({ accountId }), json })),
+    rpcOk(notes.$post({ param: encodeParams({ accountId }), json })),
   update: (accountId: string, postId: string, json: NoteInput) =>
-    rpcJson(note.$patch({ param: encodeParams({ accountId, postId }), json })),
+    rpcOk(note.$patch({ param: encodeParams({ accountId, postId }), json })),
   remove: (accountId: string, homeId: string, postId: string) =>
-    rpcJson(note.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+    rpcOk(note.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   share: (accountId: string, postId: string, homeId: string) =>
-    rpcJson(note.share.$post({ param: encodeParams({ accountId, postId }), json: { homeId } })),
+    rpcOk(note.share.$post({ param: encodeParams({ accountId, postId }), json: { homeId } })),
   like: (accountId: string, postId: string, homeId: string, likeType?: string) =>
-    rpcJson(
+    rpcOk(
       note.like.$post({ param: encodeParams({ accountId, postId }), json: { homeId, likeType } }),
     ),
   unlike: (accountId: string, postId: string, homeId: string) =>
-    rpcJson(note.like.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+    rpcOk(note.like.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   getLike: (accountId: string, postId: string, homeId: string) =>
-    rpcJson(note.like.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+    rpcOk(note.like.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   listLikes: (accountId: string, postId: string, homeId: string) =>
-    rpcJson(note.likes.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+    rpcOk(note.likes.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   comment: (
     accountId: string,
     postId: string,
@@ -53,30 +53,30 @@ export const lineNotes = {
     text?: string,
     imageObjectId?: string,
   ) =>
-    rpcJson(
+    rpcOk(
       note.comments.$post({
         param: encodeParams({ accountId, postId }),
         json: { homeId, text, imageObjectId },
       }),
     ),
   comments: (accountId: string, postId: string, homeId: string) =>
-    rpcJson(note.comments.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+    rpcOk(note.comments.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   deleteComment: (accountId: string, postId: string, commentId: string, homeId: string) =>
-    rpcJson(
+    rpcOk(
       note.comments[":commentId"].$delete({
         param: encodeParams({ accountId, postId, commentId }),
         query: { homeId },
       }),
     ),
   likeComment: (accountId: string, commentId: string, homeId: string, likeType?: string) =>
-    rpcJson(
+    rpcOk(
       comment.like.$post({
         param: encodeParams({ accountId, commentId }),
         json: { homeId, likeType },
       }),
     ),
   unlikeComment: (accountId: string, commentId: string, homeId: string) =>
-    rpcJson(
+    rpcOk(
       comment.like.$delete({ param: encodeParams({ accountId, commentId }), query: { homeId } }),
     ),
   uploadMedia: (accountId: string, type: "image" | "video", blob: Blob) =>
