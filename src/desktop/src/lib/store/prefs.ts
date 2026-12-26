@@ -7,6 +7,7 @@ import { api, type Announcement } from "../../api/client.js";
 import { setHiddenForAccount } from "../../hooks/useHiddenChats.js";
 import { createDefaultSettings } from "./initialState.js";
 import { enableWebPush } from "../pushClient.js";
+import { shouldHidePushContent } from "../pushHide.js";
 import { accountDraftKey, sessionOpenedChats } from "./runtime.js";
 import { THEME_PRESETS } from "@vyline-dev/themes";
 
@@ -143,7 +144,7 @@ export function createPrefsSlice(
         Notification.permission === "granted"
       ) {
         void enableWebPush(st.accountId, {
-          hideContent: st.settings.hideNotificationContent ?? true,
+          hideContent: shouldHidePushContent(st.settings),
           mutedChatIds: st.chats.filter((c) => c.muted).map((c) => c.id),
         });
       }

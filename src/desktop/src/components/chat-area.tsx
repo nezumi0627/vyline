@@ -28,6 +28,8 @@ import { advanceUnreadBacklogPages } from "@/lib/unreadBacklogPages";
 import { canDirectCall, directCallHint } from "@/utils/callAllowlist";
 import { MessageBubble } from "@/components/message-bubble";
 import { MessageInput } from "@/components/message-input";
+import { ChatBar, shouldShowChatBar } from "@/components/chat-bar";
+import type { ChatBar as ChatBarData } from "@/api/line/chats";
 import { ProfileDrawer } from "@/components/profile-drawer";
 import { MemberProfilePopover } from "@/components/member-profile";
 const CallOverlay = lazy(async () => ({
@@ -159,6 +161,8 @@ function ChatAreaBase() {
   const [groupCallOnline, setGroupCallOnline] = useState(false);
   const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
   const [olderState, setOlderState] = useState({ hasMore: true, loading: false });
+  // 公式アカウントのチャットバー（リッチメニュー）。公式アカウント以外では null のまま。
+  const [chatBar, setChatBar] = useState<ChatBarData | null>(null);
 
   const chat = chats.find((c) => c.id === activeChatId) ?? null;
   const membersById = useMemo(
@@ -195,6 +199,31 @@ function ChatAreaBase() {
   useEffect(() => {
     setCallHint(null);
   }, [activeChatId]);
+
+  // 公式アカウントのチャットバー（リッチメニュー）。トークを開いたときに取得する。
+  // richMenuRevision の変化での再取得は、chatbar の返り値に revision が含まれないため
+  // ここでは行わない（トークを開き直したときに再取得する）。revision を返り値に
+  // 含めるのはバックエンド側の追加対応になる。
+  useEffect(() => {
+    if (!accountId || !activeChatId || !chat?.isOfficial) {
+      setChatBar(null);
+      return;
+    }
+    let cancelled = false;
+    void api.line
+      .getChatBar(accountId, activeChatId)
+      .then((res) => {
+        if (cancelled || useStore.getState().activeChatId !== activeChatId) return;
+        if (!res.ok) return;
+        setChatBar(res.chatBar);
+      })
+      .catch(() => {
+        if (!cancelled) setChatBar(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, activeChatId, chat?.isOfficial]);
 
   // 受信側で検出した相手公開鍵の変更 (H2)。1:1 トークを開いたときに
   // ピン状態を取得し、未確認の変更があればバナーを出す。
@@ -279,6 +308,11 @@ function ChatAreaBase() {
         .searchMessages(accountId, activeChatId, search.q, regexSearch)
         .then((result) => {
           if (cancelled || useStore.getState().activeChatId !== activeChatId) return;
+          if (!result.ok) {
+            setSearchResultIds([]);
+            setSearchNotice("検索に失敗しました");
+            return;
+          }
           setSearchResultIds(result.messages.map((message) => message.id));
           setSearchNotice(
             result.truncated
@@ -1123,6 +1157,16 @@ function ChatAreaBase() {
           <p className="border-t border-[var(--vy-border)] bg-[var(--vy-surface)] px-4 py-2 text-xs text-[var(--vy-text-dim)]">
             {callHint}
           </p>
+        )}
+        {chat && shouldShowChatBar(chat.isOfficial, chatBar) && chatBar && (
+          <ChatBar
+            barItems={chatBar.barItems}
+            onOpenUrl={(url) => window.open(url, "_blank", "noopener,noreferrer")}
+            onSendMessage={(text) => {
+              if (!accountId || !activeChatId) return;
+              void api.line.sendMessage(accountId, activeChatId, text).catch(() => {});
+            }}
+          />
         )}
         <MessageInput chatId={chat.id} />
       </div>

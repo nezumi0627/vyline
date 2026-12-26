@@ -4,34 +4,73 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { authHeaders, BASE, request, requestBlobGet } from "../http.js";
-import type {
-  ProfileResponse,
-  ChatsResponse,
-  BootstrapResponse,
-  MessagesResponse,
-  Message,
-} from "@vyline/types";
+import type { bootstrapRouter } from "../../../../backend/api/line/bootstrap.js";
+import type { squareRouter } from "../../../../backend/api/line/square.js";
+import { authHeaders, BASE, encodeParams, request, requestBlobGet, rpc, rpcJson } from "../http.js";
 import { downloadBlob } from "../../utils/clipboard.js";
+
+/** 公式アカウントのチャットバー（リッチメニュー）取得の返り値。 */
+export interface ChatBarWebItem {
+  label: string;
+  url: string;
+}
+export interface ChatBarRichItem {
+  label: string;
+  body: string;
+  selected: boolean;
+}
+export interface ChatBarWidgetItem {
+  label: string;
+  widgets: Array<{ label?: string; [key: string]: unknown }>;
+  selected: boolean;
+}
+/** チャットバーの 1 項目。rich・web・widgetList のいずれか 1 つだけ入る。 */
+export interface ChatBarItem {
+  rich?: ChatBarRichItem;
+  web?: ChatBarWebItem;
+  widgetList?: ChatBarWidgetItem;
+}
+export interface ChatBar {
+  barItems: ChatBarItem[];
+}
+export interface ChatBarResponse {
+  ok: boolean;
+  showRichMenu: boolean;
+  richMenuId: string | null;
+  chatBar: ChatBar | null;
+}
+
+const line = rpc<typeof bootstrapRouter>("/line")[":accountId"];
+const linkPreview = rpc<typeof squareRouter>("/line")[":accountId"]["link-preview"];
 
 export const lineChats = {
   getProfile: (accountId: string) =>
-    request<ProfileResponse>("GET", `/line/${accountId}/getProfile`),
+    rpcJson(line.getProfile.$get({ param: encodeParams({ accountId }) })),
 
   bootstrap: (accountId: string) =>
-    request<BootstrapResponse>("GET", `/line/${accountId}/bootstrap`),
+    rpcJson(line.bootstrap.$get({ param: encodeParams({ accountId }) })),
 
   getMessageBoxes: (
     accountId: string,
     opts?: { light?: boolean; refresh?: boolean; force?: boolean },
-  ) => {
-    const q = new URLSearchParams();
-    if (opts?.light) q.set("light", "1");
-    if (opts?.refresh) q.set("refresh", "1");
-    if (opts?.force) q.set("force", "1");
-    const qs = q.toString();
-    return request<ChatsResponse>("GET", `/line/${accountId}/getMessageBoxes${qs ? `?${qs}` : ""}`);
-  },
+  ) =>
+    rpcJson(
+      line.getMessageBoxes.$get({
+        param: encodeParams({ accountId }),
+        query: {
+          light: opts?.light ? "1" : undefined,
+          refresh: opts?.refresh ? "1" : undefined,
+          force: opts?.force ? "1" : undefined,
+        },
+      }),
+    ),
+
+  /** 公式アカウントのチャットバー（リッチメニュー）を取得する。 */
+  getChatBar: (accountId: string, chatMid: string) =>
+    request<ChatBarResponse>(
+      "GET",
+      `/line/${encodeURIComponent(accountId)}/chats/${encodeURIComponent(chatMid)}/chatbar`,
+    ),
 
   getPreviousMessagesV2WithRequest: (
     accountId: string,
@@ -43,40 +82,30 @@ export const lineChats = {
       force?: boolean;
       local?: boolean;
     },
-  ) => {
-    const q = new URLSearchParams({ limit: String(limit) });
-    if (opts?.beforeMessageId) q.set("beforeMessageId", opts.beforeMessageId);
-    if (opts?.beforeDeliveredTime != null) {
-      q.set("beforeDeliveredTime", String(opts.beforeDeliveredTime));
-    }
-    if (opts?.force) q.set("force", "1");
-    if (opts?.local) q.set("local", "1");
-    return request<MessagesResponse>(
-      "GET",
-      `/line/${accountId}/getPreviousMessagesV2WithRequest/${encodeURIComponent(chatMid)}?${q}`,
-    );
-  },
+  ) =>
+    rpcJson(
+      line.getPreviousMessagesV2WithRequest[":chatMid"].$get({
+        param: encodeParams({ accountId, chatMid }),
+        query: {
+          limit: String(limit),
+          beforeMessageId: opts?.beforeMessageId || undefined,
+          beforeDeliveredTime: opts?.beforeDeliveredTime?.toString(),
+          force: opts?.force ? "1" : undefined,
+          local: opts?.local ? "1" : undefined,
+        },
+      }),
+    ),
 
-  searchMessages: (accountId: string, chatMid: string, query: string, regex = false) => {
-    const params = new URLSearchParams({ q: query });
-    if (regex) params.set("regex", "1");
-    return request<{ ok: boolean; messages: Message[]; truncated: boolean }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(chatMid)}/search?${params}`,
-    );
-  },
+  searchMessages: (accountId: string, chatMid: string, query: string, regex = false) =>
+    rpcJson(
+      line.messages[":chatMid"].search.$get({
+        param: encodeParams({ accountId, chatMid }),
+        query: { q: query, regex: regex ? "1" : undefined },
+      }),
+    ),
 
   linkPreview: (accountId: string, url: string) =>
-    request<{
-      ok: boolean;
-      preview: {
-        url: string;
-        title: string;
-        description: string;
-        site: string;
-        imageId?: string;
-      } | null;
-    }>("POST", `/line/${encodeURIComponent(accountId)}/link-preview`, { url }),
+    rpcJson(linkPreview.$post({ param: encodeParams({ accountId }), json: { url } })),
 
   linkPreviewImage: (accountId: string, imageId: string) =>
     requestBlobGet(

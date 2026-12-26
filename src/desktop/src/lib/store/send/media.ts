@@ -5,7 +5,11 @@
 import { api } from "../../../api/client.js";
 import { compressImageFile } from "../../../utils/compressImage.js";
 import type { Message } from "../../store-types.js";
-import { createPendingMessageId, scheduleMessageRefresh } from "../messageUtils.js";
+import {
+  createPendingMessageId,
+  scheduleMessageRefresh,
+  sendFailureStatus,
+} from "../messageUtils.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
 
@@ -121,7 +125,7 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
         } else {
           set((st) => ({
             messages:
-              res.deliveryStatus === "unknown"
+              sendFailureStatus(res) === "uncertain"
                 ? st.messages.map((m) => (m.id === tempId ? { ...m, status: "uncertain" } : m))
                 : st.messages.filter((m) => m.id !== tempId),
           }));
@@ -199,7 +203,7 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
           }
           if (!res.ok) {
             window.alert(
-              res.deliveryStatus === "unknown"
+              sendFailureStatus(res) === "uncertain"
                 ? "音声メッセージの送信結果を確認できません。トーク履歴を更新して確認してください。"
                 : (res.error ?? "音声メッセージの送信に失敗しました"),
             );

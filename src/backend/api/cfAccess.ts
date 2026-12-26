@@ -102,6 +102,9 @@ const verifyProxyJwt =
  */
 export const IS_CF_ACCESS_ENABLED = state.kind === "enabled";
 
+/** Access か VYLINE_JWT_* の検証を、全リクエスト (/healthz を除く) に求めているか。 */
+export const IS_PROXY_JWT_REQUIRED = IS_CF_ACCESS_ENABLED || proxyJwt.kind === "enabled";
+
 /**
  * S-01: コンテナデプロイで Access も VYLINE_JWT_* も未設定のまま起動しない。
  * 設定の不備は、ローカル実行 (マーカーなし) でも起動しない。

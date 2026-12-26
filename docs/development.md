@@ -80,7 +80,7 @@ bun run focus -- sendMessage
 | `VYLINE_HOST`            | バックエンドの bind アドレス                                          | `127.0.0.1`（Docker は `0.0.0.0`） |
 | `VYLINE_LAN_ACCESS`      | 同一LANのサブデバイス接続を有効化／未設定時は非 loopback bind で有効化・`false` はlocalhostのみ | `false`                            |
 | `PORT`                   | バックエンドの listen ポート                                          | `3001`                             |
-| `VYLINE_CORS_ORIGIN`     | CORS 許可オリジン（dev は 5173）                                      | `http://localhost:5173`            |
+| `VYLINE_CORS_ORIGIN`     | CORS 許可オリジン（dev は 5173）。loopback で待ち受けるときは、ここに書いたホスト名も通す | `http://localhost:5173`            |
 | `VYLINE_STATIC_DIR`      | 本番で配信するフロントビルドの場所                                    | `src/desktop/dist/`                |
 | `VYLINE_LINE_ROOT`       | LINE Desktop インストールルート（`%LOCALAPPDATA%\LINE`）の上書き      | `%LOCALAPPDATA%\LINE`              |
 | `VYLINE_DISABLE_WATCH`   | `1` で Desktop 更新監視（VylineUpdater watcher）を無効化              | 未設定（有効）                     |
