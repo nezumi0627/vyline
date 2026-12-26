@@ -423,6 +423,9 @@ export function StickerEmojiPanel({
       name: item.alt || pack.name,
     };
     const draggable = canDragSticker(pack.type, pack.packageId);
+    // ドラッグ可否の表示はコンボモード中だけにする。通常時は全スタンプを
+    // フル輝度・通常カーソルにし、クリックできることが見た目で分かるようにする。
+    const dimmed = comboMode && !draggable;
     return (
       <button
         key={item.id}
@@ -467,7 +470,7 @@ export function StickerEmojiPanel({
         }}
         className={cn(
           "flex aspect-square items-center justify-center rounded-xl p-1 transition-colors active:scale-95",
-          draggable ? "hover:bg-[var(--vy-surface-2)]" : "cursor-not-allowed opacity-55",
+          dimmed ? "cursor-not-allowed opacity-55" : "hover:bg-[var(--vy-surface-2)]",
         )}
       >
         <img
@@ -684,6 +687,9 @@ export function StickerEmojiPanel({
                 name: f.name || f.id,
               };
               const draggable = canDragSticker(f.type, f.packageId);
+              // ドラッグ可否の表示はコンボモード中だけにする。通常時は全スタンプを
+              // フル輝度・通常カーソルにし、クリックできることが見た目で分かるようにする。
+              const dimmed = comboMode && !draggable;
               return (
                 <button
                   key={`${f.type}-${f.id}`}
@@ -721,7 +727,7 @@ export function StickerEmojiPanel({
                   }}
                   className={cn(
                     "flex aspect-square items-center justify-center rounded-xl p-0.5 transition-colors active:scale-95",
-                    draggable ? "hover:bg-[var(--vy-surface-2)]" : "cursor-not-allowed opacity-55",
+                    dimmed ? "cursor-not-allowed opacity-55" : "hover:bg-[var(--vy-surface-2)]",
                   )}
                 >
                   <img
