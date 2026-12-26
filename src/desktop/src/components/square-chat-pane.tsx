@@ -203,15 +203,21 @@ export function SquareChatPane({
           100,
           threadMid ?? undefined,
         );
+        if (!result.ok) {
+          setNotice(
+            "code" in result && result.code === "SQUARE_DISABLED"
+              ? uiText("OpenChatが無効になりました")
+              : uiText("メッセージを取得できませんでした。Beta設定と接続状態を確認してください"),
+          );
+          return;
+        }
         setMessages(result.messages as SquareMessage[]);
         setMyMid(result.mySquareMemberMid ?? null);
-        setNotice(result.stale ? uiText("接続できないため保存済みメッセージを表示しています") : "");
-      } catch (error) {
         setNotice(
-          error instanceof Error && error.message.includes("SQUARE_DISABLED")
-            ? uiText("OpenChatが無効になりました")
-            : uiText("メッセージを取得できませんでした。Beta設定と接続状態を確認してください"),
+          "stale" in result ? uiText("接続できないため保存済みメッセージを表示しています") : "",
         );
+      } catch {
+        setNotice(uiText("メッセージを取得できませんでした。Beta設定と接続状態を確認してください"));
       } finally {
         if (initial) setLoading(false);
       }
@@ -233,6 +239,7 @@ export function SquareChatPane({
     void api.line
       .squareThreadContext(accountId, room.id, threadMid)
       .then((result) => {
+        if (!result.ok) throw new Error();
         if (!cancelled) setThreadMembershipState(result.membershipState);
       })
       .catch(() => {
@@ -251,8 +258,10 @@ export function SquareChatPane({
     if (!accountId || !threadMid || joiningThread) return;
     setJoiningThread(true);
     try {
-      await api.line.squareThreadJoin(accountId, room.id, threadMid);
+      const joined = await api.line.squareThreadJoin(accountId, room.id, threadMid);
+      if (!joined.ok) throw new Error();
       const context = await api.line.squareThreadContext(accountId, room.id, threadMid);
+      if (!context.ok) throw new Error();
       setThreadMembershipState(context.membershipState);
       setNotice("");
       void refresh();
@@ -269,6 +278,7 @@ export function SquareChatPane({
       setMembersLoading(true);
       try {
         const result = await api.line.squareMembers(accountId, room.id, cursor);
+        if (!result.ok) throw new Error();
         setMembers((current) => {
           if (!cursor) return result.members;
           const seen = new Set(current.map((member) => member.squareMemberMid));
@@ -299,7 +309,7 @@ export function SquareChatPane({
       for (let page = 0; page < 5 && !cancelled; page += 1) {
         try {
           const result = await api.line.squareMembers(accountId, room.id, cursor);
-          if (cancelled) return;
+          if (cancelled || !result.ok) return;
           setMembers((current) => {
             const seen = new Set(current.map((member) => member.squareMemberMid));
             return [...current, ...result.members.filter((m) => !seen.has(m.squareMemberMid))];
@@ -580,7 +590,13 @@ export function SquareChatPane({
     if (!accountId || messageActionId) return;
     setMessageActionId(messageId);
     try {
-      await api.line.squareMarkRead(accountId, room.id, messageId, threadMid ?? undefined);
+      const result = await api.line.squareMarkRead(
+        accountId,
+        room.id,
+        messageId,
+        threadMid ?? undefined,
+      );
+      if (!result.ok) throw new Error();
       setNotice(uiText("既読を送信しました"));
     } catch {
       setNotice(uiText("既読を送信できませんでした"));
@@ -596,7 +612,14 @@ export function SquareChatPane({
     if (!accountId || messageActionId) return;
     setMessageActionId(messageId);
     try {
-      await api.line.squareReact(accountId, room.id, messageId, type, threadMid ?? undefined);
+      const result = await api.line.squareReact(
+        accountId,
+        room.id,
+        messageId,
+        type,
+        threadMid ?? undefined,
+      );
+      if (!result.ok) throw new Error();
       setNotice(uiText("リアクションを送信しました"));
       void refresh();
     } catch {
@@ -611,6 +634,7 @@ export function SquareChatPane({
     setAnnouncementLoading(true);
     try {
       const result = await api.line.squareAnnouncements(accountId, room.id);
+      if (!result.ok) throw new Error();
       setAnnouncements(result.announcements);
     } catch {
       setNotice(uiText("アナウンスを取得できませんでした"));
@@ -622,8 +646,9 @@ export function SquareChatPane({
   const copyInvitation = async () => {
     if (!accountId) return;
     try {
-      const { invitationURL } = await api.line.squareInvitation(accountId, room.id);
-      await navigator.clipboard.writeText(invitationURL);
+      const result = await api.line.squareInvitation(accountId, room.id);
+      if (!result.ok) throw new Error();
+      await navigator.clipboard.writeText(result.invitationURL);
       setNotice(uiText("招待リンクをコピーしました"));
     } catch {
       setNotice(uiText("招待リンクを取得できませんでした"));
@@ -634,7 +659,8 @@ export function SquareChatPane({
     if (!accountId || messageActionId) return;
     setMessageActionId(messageId);
     try {
-      await api.line.squareCreateAnnouncement(accountId, room.id, messageId);
+      const result = await api.line.squareCreateAnnouncement(accountId, room.id, messageId);
+      if (!result.ok) throw new Error();
       await loadAnnouncements();
       setNotice(uiText("アナウンスに設定しました"));
     } catch {
@@ -650,7 +676,8 @@ export function SquareChatPane({
     const key = String(sequence);
     setMessageActionId(key);
     try {
-      await api.line.squareDeleteAnnouncement(accountId, room.id, sequence);
+      const result = await api.line.squareDeleteAnnouncement(accountId, room.id, sequence);
+      if (!result.ok) throw new Error();
       setAnnouncements((current) => current.filter((item) => String(item.announcementSeq) !== key));
       setNotice(uiText("アナウンスを削除しました"));
     } catch {

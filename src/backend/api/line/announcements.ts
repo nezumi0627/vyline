@@ -10,7 +10,11 @@ import {
   createChatRoomAnnouncement,
   removeChatRoomAnnouncement,
 } from "../../service/lineService.js";
+import { jsonBody } from "../jsonBody.js";
 import { handleError } from "./shared.js";
+
+// 画面から送る値の型
+type NewAnnouncement = { chatMid: string; text: string; messageId?: string };
 
 export const announcementsRouter = new Hono()
   // ─── チャットルーム アナウンス（ピン留め） ─────────────────
@@ -23,7 +27,7 @@ export const announcementsRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/createChatRoomAnnouncement", async (c) => {
+  .post("/:accountId/createChatRoomAnnouncement", jsonBody<NewAnnouncement>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ chatMid: string; text: string; messageId?: string }>();
     if (!body.chatMid || !body.text?.trim()) {

@@ -7,7 +7,10 @@ import { Button, SettingsRow, Toggle } from "./vy-ui.js";
 
 const TOTAL_STEPS = 5;
 const MAX_HANDOFF_FILE_BYTES = 5 * 1024 * 1024;
-type Backup = NonNullable<Awaited<ReturnType<typeof api.line.backupList>>["data"]>[number];
+type Backup = Extract<
+  Awaited<ReturnType<typeof api.line.backupList>>,
+  { ok: true }
+>["data"][number];
 
 export function VylineSetup({
   mid,
@@ -39,7 +42,7 @@ export function VylineSetup({
       setStep(Math.min(result.settings.setup.step, TOTAL_STEPS - 1));
       if (accountId) {
         const listed = await api.line.backupList(accountId);
-        if (listed.ok) setBackups(listed.data ?? []);
+        if (listed.ok) setBackups(listed.data);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "セットアップ設定を読み込めませんでした");
@@ -76,8 +79,8 @@ export function VylineSetup({
         backupId: backup.id,
         includeMedia: backup.includeMedia,
       });
-      if (!result.ok) throw new Error(result.error ?? "バックアップを復元できませんでした");
-      setMessage(`VylineBackupを復元しました（${result.restoredMessages ?? 0}件のメッセージ）`);
+      if (!result.ok) throw new Error(result.error);
+      setMessage(`VylineBackupを復元しました（${result.restoredMessages}件のメッセージ）`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "バックアップを復元できませんでした");
     } finally {

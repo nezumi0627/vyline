@@ -4,79 +4,48 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { request, requestBlob } from "../http.js";
+import type { InferRequestType, InferResponseType } from "hono/client";
+import { encodeParams, requestBlob, rpc, rpcJson } from "../http.js";
+import type { notesRouter } from "../../../../backend/api/line/notes.js";
+
+const notes = rpc<typeof notesRouter>("/line")[":accountId"].notes;
+const note = notes[":postId"];
+const comment = notes.comments[":commentId"];
+
+type NoteInput = InferRequestType<typeof notes.$post>["json"];
+/** `requestBlob` は失敗を例外にするので、成功の応答だけを返り値の型にする。 */
+type Uploaded<T> = Exclude<InferResponseType<T>, { ok: false }>;
 
 export const lineNotes = {
   list: (accountId: string, homeId: string) =>
-    request<unknown>("GET", `/line/${accountId}/notes?homeId=${encodeURIComponent(homeId)}`),
+    rpcJson(notes.$get({ param: encodeParams({ accountId }), query: { homeId } })),
   updates: (accountId: string, revision: number) =>
-    request<unknown>(
-      "POST",
-      `/line/${accountId}/notes/updates?revision=${encodeURIComponent(String(revision))}`,
+    rpcJson(
+      notes.updates.$post({
+        param: encodeParams({ accountId }),
+        query: { revision: String(revision) },
+      }),
     ),
   get: (accountId: string, homeId: string, postId: string) =>
-    request<unknown>(
-      "GET",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}?homeId=${encodeURIComponent(homeId)}`,
-    ),
-  create: (
-    accountId: string,
-    input: {
-      homeId: string;
-      text?: string;
-      sharedPostId?: string;
-      stickerIds?: string[];
-      stickerPackageIds?: string[];
-      mediaObjectIds?: string[];
-      mediaObjectTypes?: string[];
-      contents?: Record<string, unknown>;
-      postInfo?: Record<string, unknown>;
-    },
-  ) => request<unknown>("POST", `/line/${accountId}/notes`, input),
-  update: (
-    accountId: string,
-    postId: string,
-    input: {
-      homeId: string;
-      text?: string;
-      sharedPostId?: string;
-      stickerIds?: string[];
-      stickerPackageIds?: string[];
-      mediaObjectIds?: string[];
-      mediaObjectTypes?: string[];
-      contents?: Record<string, unknown>;
-      postInfo?: Record<string, unknown>;
-    },
-  ) => request<unknown>("PATCH", `/line/${accountId}/notes/${encodeURIComponent(postId)}`, input),
+    rpcJson(note.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
+  create: (accountId: string, json: NoteInput) =>
+    rpcJson(notes.$post({ param: encodeParams({ accountId }), json })),
+  update: (accountId: string, postId: string, json: NoteInput) =>
+    rpcJson(note.$patch({ param: encodeParams({ accountId, postId }), json })),
   remove: (accountId: string, homeId: string, postId: string) =>
-    request<unknown>(
-      "DELETE",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}?homeId=${encodeURIComponent(homeId)}`,
-    ),
+    rpcJson(note.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   share: (accountId: string, postId: string, homeId: string) =>
-    request<unknown>("POST", `/line/${accountId}/notes/${encodeURIComponent(postId)}/share`, {
-      homeId,
-    }),
+    rpcJson(note.share.$post({ param: encodeParams({ accountId, postId }), json: { homeId } })),
   like: (accountId: string, postId: string, homeId: string, likeType?: string) =>
-    request<unknown>("POST", `/line/${accountId}/notes/${encodeURIComponent(postId)}/like`, {
-      homeId,
-      likeType,
-    }),
+    rpcJson(
+      note.like.$post({ param: encodeParams({ accountId, postId }), json: { homeId, likeType } }),
+    ),
   unlike: (accountId: string, postId: string, homeId: string) =>
-    request<unknown>(
-      "DELETE",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}/like?homeId=${encodeURIComponent(homeId)}`,
-    ),
+    rpcJson(note.like.$delete({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   getLike: (accountId: string, postId: string, homeId: string) =>
-    request<unknown>(
-      "GET",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}/like?homeId=${encodeURIComponent(homeId)}`,
-    ),
+    rpcJson(note.like.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   listLikes: (accountId: string, postId: string, homeId: string) =>
-    request<unknown>(
-      "GET",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}/likes?homeId=${encodeURIComponent(homeId)}`,
-    ),
+    rpcJson(note.likes.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   comment: (
     accountId: string,
     postId: string,
@@ -84,40 +53,40 @@ export const lineNotes = {
     text?: string,
     imageObjectId?: string,
   ) =>
-    request<unknown>("POST", `/line/${accountId}/notes/${encodeURIComponent(postId)}/comments`, {
-      homeId,
-      text,
-      imageObjectId,
-    }),
-  comments: (accountId: string, postId: string, homeId: string) =>
-    request<unknown>(
-      "GET",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}/comments?homeId=${encodeURIComponent(homeId)}`,
+    rpcJson(
+      note.comments.$post({
+        param: encodeParams({ accountId, postId }),
+        json: { homeId, text, imageObjectId },
+      }),
     ),
+  comments: (accountId: string, postId: string, homeId: string) =>
+    rpcJson(note.comments.$get({ param: encodeParams({ accountId, postId }), query: { homeId } })),
   deleteComment: (accountId: string, postId: string, commentId: string, homeId: string) =>
-    request<unknown>(
-      "DELETE",
-      `/line/${accountId}/notes/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}?homeId=${encodeURIComponent(homeId)}`,
+    rpcJson(
+      note.comments[":commentId"].$delete({
+        param: encodeParams({ accountId, postId, commentId }),
+        query: { homeId },
+      }),
     ),
   likeComment: (accountId: string, commentId: string, homeId: string, likeType?: string) =>
-    request<unknown>(
-      "POST",
-      `/line/${accountId}/notes/comments/${encodeURIComponent(commentId)}/like`,
-      { homeId, likeType },
+    rpcJson(
+      comment.like.$post({
+        param: encodeParams({ accountId, commentId }),
+        json: { homeId, likeType },
+      }),
     ),
   unlikeComment: (accountId: string, commentId: string, homeId: string) =>
-    request<unknown>(
-      "DELETE",
-      `/line/${accountId}/notes/comments/${encodeURIComponent(commentId)}/like?homeId=${encodeURIComponent(homeId)}`,
+    rpcJson(
+      comment.like.$delete({ param: encodeParams({ accountId, commentId }), query: { homeId } }),
     ),
   uploadMedia: (accountId: string, type: "image" | "video", blob: Blob) =>
-    requestBlob<{ objId: string; objHash: string }>(
+    requestBlob<Uploaded<(typeof notes.media)[":type"]["$post"]>>(
       "POST",
       `/line/${accountId}/notes/media/${type}`,
       blob,
     ),
   uploadCommentImage: (accountId: string, blob: Blob) =>
-    requestBlob<{ objId: string; objHash: string }>(
+    requestBlob<Uploaded<(typeof notes)["comment-image"]["$post"]>>(
       "POST",
       `/line/${accountId}/notes/comment-image`,
       blob,

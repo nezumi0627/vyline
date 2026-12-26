@@ -6,7 +6,10 @@ import { IconCheck, IconHardDrive, IconShield } from "@/components/icons";
 import { ActionFeedback } from "@/components/action-feedback";
 import { markRestoredChatMids } from "@/utils/dismissedChats";
 
-type Session = NonNullable<Awaited<ReturnType<typeof api.line.getAndroidBackupSession>>["session"]>;
+type Session = Extract<
+  Awaited<ReturnType<typeof api.line.getAndroidBackupSession>>,
+  { ok: true }
+>["session"];
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -50,7 +53,7 @@ export function AndroidBackupPanel({ accountId }: { accountId: string | null }) 
       if (generation !== pollGeneration.current) return;
       try {
         const response = await api.line.getAndroidBackupSession(accountId, session.id);
-        if (generation === pollGeneration.current && response.session) setSession(response.session);
+        if (generation === pollGeneration.current && response.ok) setSession(response.session);
       } catch (error) {
         if (generation === pollGeneration.current) {
           setMessage(error instanceof Error ? error.message : "復元状態の取得に失敗しました");
@@ -92,9 +95,7 @@ export function AndroidBackupPanel({ accountId }: { accountId: string | null }) 
         includeMedia,
         (current, total) => setUploadProgress({ current, total }),
       );
-      if (!response.ok || !response.sessionId) {
-        throw new Error(response.error ?? "Android DBの復元を開始できませんでした");
-      }
+      if (!response.ok) throw new Error(response.error);
       setUploadProgress(null);
       setSession({
         id: response.sessionId,

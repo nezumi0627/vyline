@@ -40,6 +40,17 @@ describe("SquareStore", () => {
     store.close();
   });
 
+  test("LINE の応答のまま保存した行からも、ルームの id と親の Square を返す", () => {
+    const store = new SquareStore(":memory:");
+    store.upsertEntity("room", "m1", { squareChatMid: "m1", squareMid: "s1", name: "作成" }, "s1");
+    store.upsertEntity("room", "m2", { squareChatMid: "m2", squareMid: "s2", name: "1.2.4" });
+    expect(store.listRooms()).toEqual([
+      expect.objectContaining({ id: "m1", name: "作成", parentSquareId: "s1" }),
+      expect.objectContaining({ id: "m2", name: "1.2.4", parentSquareId: "s2" }),
+    ]);
+    store.close();
+  });
+
   test("keeps room cursors separate and clears cached content without changing opt-in", () => {
     const store = new SquareStore(":memory:");
     store.setEnabled(true);

@@ -6,6 +6,7 @@
 
 import type { InferResponseType } from "hono/client";
 import { authHeaders, BASE, encodeParams, request, rpc, rpcJson, uploadBinary } from "../http.js";
+import type { backupRouter } from "../../../../backend/api/line/backup.js";
 import type { bootstrapRouter } from "../../../../backend/api/line/bootstrap.js";
 import type { manageRouter } from "../../../../backend/api/line/manage.js";
 import type { profileRouter } from "../../../../backend/api/line/profile.js";
@@ -13,6 +14,8 @@ import type { profileRouter } from "../../../../backend/api/line/profile.js";
 const line = rpc<typeof manageRouter>("/line")[":accountId"];
 const contacts = rpc<typeof bootstrapRouter>("/line")[":accountId"];
 const profile = rpc<typeof profileRouter>("/line")[":accountId"];
+const storage = rpc<typeof backupRouter>("/line");
+const savedMedia = storage[":accountId"].vyline["saved-media"];
 
 /** 画像をそのまま送る。応答の型だけルーターから受け取る。 */
 const postProfileImage = async <T>(
@@ -111,50 +114,20 @@ export const lineManage = {
   getVylineCache: (accountId: string) =>
     rpcJson(profile.vyline.cache.$get({ param: encodeParams({ accountId }) })),
 
-  getVylineStorageInfo: () =>
-    request<{
-      ok: boolean;
-      driveLetter?: string;
-      disk?: { totalBytes: number; freeBytes: number; usedBytes: number };
-      vylineTotal: number;
-      cacheSize: number;
-      savedMediaSize: number;
-      cache: {
-        cdn: number;
-        icons: number;
-      };
-      savedMedia: {
-        image: number;
-        video: number;
-        audio: number;
-        file: number;
-      };
-      error?: string;
-    }>("GET", "/line/vyline/storage"),
+  getVylineStorageInfo: () => rpcJson(storage.vyline.storage.$get()),
 
   clearCache: (accountId: string) =>
     rpcJson(profile.vyline.cache.$delete({ param: encodeParams({ accountId }) })),
 
-  clearCdnCache: () =>
-    request<{ ok: boolean; removed?: number; error?: string }>("DELETE", "/line/vyline/cache/cdn"),
+  clearCdnCache: () => rpcJson(storage.vyline.cache.cdn.$delete()),
 
-  clearIconCache: () =>
-    request<{ ok: boolean; removed?: number; error?: string }>(
-      "DELETE",
-      "/line/vyline/cache/icons",
-    ),
+  clearIconCache: () => rpcJson(storage.vyline.cache.icons.$delete()),
 
   clearSavedMedia: (accountId: string) =>
-    request<{ ok: boolean; removed?: number; error?: string }>(
-      "DELETE",
-      `/line/${accountId}/vyline/saved-media`,
-    ),
+    rpcJson(savedMedia.$delete({ param: encodeParams({ accountId }) })),
 
-  clearSavedMediaByType: (accountId: string, type: string) =>
-    request<{ ok: boolean; removed?: number; type?: string; error?: string }>(
-      "DELETE",
-      `/line/${accountId}/vyline/saved-media/${type}`,
-    ),
+  clearSavedMediaByType: (accountId: string, type: "image" | "video" | "audio" | "file") =>
+    rpcJson(savedMedia[":type"].$delete({ param: encodeParams({ accountId, type }) })),
 
   warmCache: (accountId: string, mids: string[]) =>
     rpcJson(profile.vyline.warm.$post({ param: encodeParams({ accountId }), json: { mids } })),

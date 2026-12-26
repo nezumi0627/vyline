@@ -25,12 +25,28 @@ import {
   uploadNoteMedia,
 } from "../../service/noteService.js";
 import { getContentClient } from "../../line/clientManager.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { Hono } from "hono";
 
+// 画面から送る値の型
+type Home = { homeId: string };
+type Note = Home & {
+  text?: string;
+  sharedPostId?: string;
+  stickerIds?: string[];
+  stickerPackageIds?: string[];
+  mediaObjectIds?: string[];
+  mediaObjectTypes?: string[];
+  contents?: Record<string, unknown>;
+  postInfo?: Record<string, unknown>;
+};
+type Like = Home & { likeType?: string };
+type Comment = Home & { text?: string; imageObjectId?: string };
+
 export const notesRouter = new Hono()
   // ─── notes（LINE ノート / Timeline） ───
-  .get("/:accountId/notes", async (c) => {
+  .get("/:accountId/notes", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const homeId = c.req.query("homeId");
     if (!homeId) return c.json({ ok: false, error: "homeId required" }, 400);
@@ -42,7 +58,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/notes/updates", async (c) => {
+  .post("/:accountId/notes/updates", queryOf<{ revision: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const revisionRaw = c.req.query("revision");
     const revision = Number(revisionRaw);
@@ -57,7 +73,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/notes", async (c) => {
+  .post("/:accountId/notes", jsonBody<Note>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       homeId?: string;
@@ -89,7 +105,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .patch("/:accountId/notes/:postId", async (c) => {
+  .patch("/:accountId/notes/:postId", jsonBody<Note>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const body = await c.req.json<Record<string, unknown> & { homeId?: string }>();
@@ -120,7 +136,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/notes/:postId/like", async (c) => {
+  .post("/:accountId/notes/:postId/like", jsonBody<Like>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const body = await c.req.json<{ homeId?: string; likeType?: string }>();
@@ -144,7 +160,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .delete("/:accountId/notes/:postId/like", async (c) => {
+  .delete("/:accountId/notes/:postId/like", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const homeId = c.req.query("homeId");
@@ -156,7 +172,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/notes/:postId/like", async (c) => {
+  .get("/:accountId/notes/:postId/like", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const homeId = c.req.query("homeId");
@@ -168,7 +184,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/notes/:postId/likes", async (c) => {
+  .get("/:accountId/notes/:postId/likes", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const homeId = c.req.query("homeId");
@@ -180,7 +196,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/notes/:postId/comments", async (c) => {
+  .post("/:accountId/notes/:postId/comments", jsonBody<Comment>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const body = await c.req.json<{ homeId?: string; text?: string; imageObjectId?: string }>();
@@ -208,7 +224,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/notes/:postId/comments", async (c) => {
+  .get("/:accountId/notes/:postId/comments", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const homeId = c.req.query("homeId");
@@ -221,7 +237,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .delete("/:accountId/notes/:postId/comments/:commentId", async (c) => {
+  .delete("/:accountId/notes/:postId/comments/:commentId", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const commentId = c.req.param("commentId");
@@ -235,7 +251,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/notes/comments/:commentId/like", async (c) => {
+  .post("/:accountId/notes/comments/:commentId/like", jsonBody<Like>(), async (c) => {
     const accountId = c.req.param("accountId");
     const commentId = c.req.param("commentId");
     const body = await c.req.json<{ homeId?: string; likeType?: string }>();
@@ -259,7 +275,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .delete("/:accountId/notes/comments/:commentId/like", async (c) => {
+  .delete("/:accountId/notes/comments/:commentId/like", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const commentId = c.req.param("commentId");
     const homeId = c.req.query("homeId");
@@ -307,7 +323,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/notes/:postId", async (c) => {
+  .get("/:accountId/notes/:postId", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const homeId = c.req.query("homeId");
@@ -320,7 +336,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .delete("/:accountId/notes/:postId", async (c) => {
+  .delete("/:accountId/notes/:postId", queryOf<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const homeId = c.req.query("homeId");
@@ -333,7 +349,7 @@ export const notesRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/notes/:postId/share", async (c) => {
+  .post("/:accountId/notes/:postId/share", jsonBody<Home>(), async (c) => {
     const accountId = c.req.param("accountId");
     const postId = c.req.param("postId");
     const body = await c.req.json<{ homeId?: string }>();

@@ -6,10 +6,18 @@
 
 import { Hono } from "hono";
 import { getClient } from "../../line/clientManager.js";
+import { jsonBody } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");
+
+// 画面から送る値の型
+type DesktopHistory = {
+  databaseId: string;
+  acceptedMemoryScan: boolean;
+  confirmedSameAccount: boolean;
+};
 
 export const restoreRouter = new Hono()
   // ─── POST /line/:accountId/restore/desktop ────
@@ -49,7 +57,7 @@ export const restoreRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .post("/:accountId/restore/desktop/history", async (c) => {
+  .post("/:accountId/restore/desktop/history", jsonBody<DesktopHistory>(), async (c) => {
     const accountId = c.req.param("accountId");
     if (!getClient(accountId)) return c.json({ ok: false, error: "not logged in" }, 401);
     const body = await c.req.json<{

@@ -212,7 +212,7 @@ function ScheduleAnswer({
         }))
         .filter((a) => Number.isFinite(a.candidate) && a.candidate > 0);
       const res = await api.line.schedule.answer(accountId, chatId, eventKey, answers, comment);
-      if (!res.ok) throw new Error((res as { error?: string }).error || "回答に失敗しました");
+      if (!res.ok) throw new Error(res.error);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "回答に失敗しました");

@@ -4,115 +4,62 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { captureBackendFetch, request } from "../http.js";
+import type { InferRequestType } from "hono/client";
+import { captureBackendFetch, encodeParams, rpc, rpcJson } from "../http.js";
+import type { squareRouter } from "../../../../backend/api/line/square.js";
+
+const square = rpc<typeof squareRouter>("/line")[":accountId"].square;
+const room = square.rooms[":roomId"];
+const thread = room.threads[":threadMid"];
+const message = room.messages[":messageId"];
+
+type Reaction = InferRequestType<typeof message.reactions.$post>["json"]["reaction"];
 
 export const lineSquare = {
   squareStatus: (accountId: string) =>
-    request<{ ok: boolean; enabled: boolean }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/status`,
-    ),
+    rpcJson(square.status.$get({ param: encodeParams({ accountId }) })),
 
   squareEnable: (accountId: string) =>
-    request<{ ok: boolean; enabled: boolean }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/enable`,
-      { enabled: true },
-    ),
+    rpcJson(square.enable.$post({ param: encodeParams({ accountId }), json: { enabled: true } })),
 
   squareDisable: (accountId: string) =>
-    request<{ ok: boolean; enabled: boolean }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/disable`,
-    ),
+    rpcJson(square.disable.$post({ param: encodeParams({ accountId }) })),
 
   squareOverview: (accountId: string) =>
-    request<{
-      ok: boolean;
-      stale?: boolean;
-      squares: Array<{ mid: string; name: string; profileImageObsHash?: string; desc?: string }>;
-      rooms: Array<{ id: string; name?: string; parentSquareId?: string | null }>;
-    }>("GET", `/line/${encodeURIComponent(accountId)}/square/overview`),
+    rpcJson(square.overview.$get({ param: encodeParams({ accountId }) })),
 
   squareCreate: (accountId: string, name: string, description: string) =>
-    request<{
-      ok: boolean;
-      square: { mid: string; name: string };
-      room: { id: string; name: string; parentSquareId: string };
-    }>("POST", `/line/${encodeURIComponent(accountId)}/square/create`, { name, description }),
-
-  squareAnnouncements: (accountId: string, roomId: string) =>
-    request<{
-      ok: boolean;
-      announcements: Array<{
-        announcementSeq: string | number;
-        type: number;
-        contents: unknown;
-        createdAt: string | number;
-        creator: string;
-      }>;
-    }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/announcements`,
+    rpcJson(
+      square.create.$post({ param: encodeParams({ accountId }), json: { name, description } }),
     ),
 
+  squareAnnouncements: (accountId: string, roomId: string) =>
+    rpcJson(room.announcements.$get({ param: encodeParams({ accountId, roomId }) })),
+
   squareCreateAnnouncement: (accountId: string, roomId: string, messageId: string) =>
-    request<{ ok: boolean }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/announcements`,
-      { messageId },
+    rpcJson(
+      room.announcements.$post({ param: encodeParams({ accountId, roomId }), json: { messageId } }),
     ),
 
   squareDeleteAnnouncement: (accountId: string, roomId: string, sequence: string | number) =>
-    request<{ ok: boolean }>(
-      "DELETE",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/announcements/${encodeURIComponent(String(sequence))}`,
+    rpcJson(
+      room.announcements[":announcementSeq"].$delete({
+        param: encodeParams({ accountId, roomId, announcementSeq: String(sequence) }),
+      }),
     ),
 
   squareInvitation: (accountId: string, roomId: string) =>
-    request<{ ok: boolean; invitationURL: string }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/invitation`,
-    ),
+    rpcJson(room.invitation.$get({ param: encodeParams({ accountId, roomId }) })),
 
-  squareSearch: (accountId: string, query: string) =>
-    request<{
-      ok: boolean;
-      error?: string;
-      retryAfterMs?: number;
-      squares?: Array<{
-        mid: string;
-        name: string;
-        desc?: string;
-        invitationURL?: string;
-        profileImageObsHash?: string;
-      }>;
-    }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/search?q=${encodeURIComponent(query)}`,
-    ),
+  squareSearch: (accountId: string, q: string) =>
+    rpcJson(square.search.$get({ param: encodeParams({ accountId }), query: { q } })),
 
   squareMessages: (accountId: string, roomId: string, limit = 50, threadMid?: string) =>
-    request<{
-      ok: boolean;
-      stale?: boolean;
-      roomId: string;
-      mySquareMemberMid?: string | null;
-      messages: Array<{
-        message?: {
-          id: string;
-          text?: string;
-          createdTime?: number | string;
-          from?: string;
-          contentType?: number | string;
-        };
-        threadInfo?: { chatThreadMid?: string; threadRoot?: boolean };
-      }>;
-      continuationToken: string | null;
-      threadMid: string | null;
-    }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/messages?limit=${limit}${threadMid ? `&threadMid=${encodeURIComponent(threadMid)}` : ""}`,
+    rpcJson(
+      room.messages.$get({
+        param: encodeParams({ accountId, roomId }),
+        query: { limit: String(limit), threadMid: threadMid || undefined },
+      }),
     ),
 
   squareThreadSendMessage: (
@@ -122,42 +69,25 @@ export const lineSquare = {
     operationId: string,
     text: string,
   ) =>
-    request<{ ok: boolean; error?: string; retryAfterMs?: number }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/threads/${encodeURIComponent(threadMid)}/messages`,
-      { operationId, text },
+    rpcJson(
+      thread.messages.$post({
+        param: encodeParams({ accountId, roomId, threadMid }),
+        json: { operationId, text },
+      }),
     ),
 
   squareThreadContext: (accountId: string, roomId: string, threadMid: string) =>
-    request<{
-      ok: boolean;
-      state: number | string;
-      membershipState: number | string | null;
-      rootMessage?: unknown;
-    }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/threads/${encodeURIComponent(threadMid)}`,
-    ),
+    rpcJson(thread.$get({ param: encodeParams({ accountId, roomId, threadMid }) })),
 
   squareThreadJoin: (accountId: string, roomId: string, threadMid: string) =>
-    request<{ ok: boolean }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/threads/${encodeURIComponent(threadMid)}/join`,
-    ),
+    rpcJson(thread.join.$post({ param: encodeParams({ accountId, roomId, threadMid }) })),
 
   squareMembers: (accountId: string, roomId: string, cursor?: string, limit = 100) =>
-    request<{
-      ok: boolean;
-      members: Array<{
-        squareMemberMid: string;
-        displayName: string;
-        profileImageObsHash?: string;
-        role: string | number;
-      }>;
-      continuationToken: string | null;
-    }>(
-      "GET",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/members?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    rpcJson(
+      room.members.$get({
+        param: encodeParams({ accountId, roomId }),
+        query: { limit: String(limit), cursor: cursor || undefined },
+      }),
     ),
 
   squareMediaPreview: async (accountId: string, roomId: string, messageId: string) => {
@@ -170,10 +100,11 @@ export const lineSquare = {
   },
 
   squareSendMessage: (accountId: string, roomId: string, operationId: string, text: string) =>
-    request<{ ok: boolean; error?: string; retryAfterMs?: number }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/messages`,
-      { operationId, text },
+    rpcJson(
+      room.messages.$post({
+        param: encodeParams({ accountId, roomId }),
+        json: { operationId, text },
+      }),
     ),
 
   squareSendSticker: (
@@ -184,29 +115,32 @@ export const lineSquare = {
     stickerId: string,
     isPremium = false,
   ) =>
-    request<{ ok: boolean; error?: string; retryAfterMs?: number }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/stickers`,
-      { operationId, packageId, stickerId, isPremium },
+    rpcJson(
+      room.stickers.$post({
+        param: encodeParams({ accountId, roomId }),
+        json: { operationId, packageId, stickerId, isPremium },
+      }),
     ),
 
   squareMarkRead: (accountId: string, roomId: string, messageId: string, threadMid?: string) =>
-    request<{ ok: boolean }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}/read`,
-      threadMid ? { threadMid } : {},
+    rpcJson(
+      message.read.$post({
+        param: encodeParams({ accountId, roomId, messageId }),
+        json: threadMid ? { threadMid } : {},
+      }),
     ),
 
   squareReact: (
     accountId: string,
     roomId: string,
     messageId: string,
-    reaction: "NICE" | "LOVE" | "FUN" | "AMAZING" | "SAD" | "OMG",
+    reaction: Reaction,
     threadMid?: string,
   ) =>
-    request<{ ok: boolean }>(
-      "POST",
-      `/line/${encodeURIComponent(accountId)}/square/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}/reactions`,
-      { reaction, ...(threadMid ? { threadMid } : {}) },
+    rpcJson(
+      message.reactions.$post({
+        param: encodeParams({ accountId, roomId, messageId }),
+        json: { reaction, ...(threadMid ? { threadMid } : {}) },
+      }),
     ),
 };
