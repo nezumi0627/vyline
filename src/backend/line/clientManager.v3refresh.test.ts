@@ -314,5 +314,24 @@ if (process.env.VYLINE_V3_REFRESH_TEST_CHILD !== "1") {
 
       await expect(clientManager.loginWithToken(accountId)).rejects.toBe(originalError);
     });
+
+    test("QR login failure shows only the message LINE wrote for users", async () => {
+      const accountId = "test-qr-login-failure";
+      activeAccountIds.add(accountId);
+      const { authRouter } = await import("../api/auth.js");
+      spyOn(profileBridge, "getVylineProfile").mockReturnValue(await loadTestProfile());
+
+      for (const [data, shown] of [
+        [{ code: "INVALID_CONTEXT", alertMessage: "LINE からの理由" }, "LINE からの理由"],
+        [{ code: "INVALID_CONTEXT" }, "QRログインに失敗しました。もう一度お試しください。"],
+      ] as const) {
+        const error = new InternalError("RequestError", "internal detail", data);
+        spyOn(protocol, "loginWithQR").mockRejectedValueOnce(error);
+        await expect(clientManager.loginWithQRCode(accountId, () => undefined)).rejects.toBe(error);
+
+        const state = await authRouter.request(`/login/qr/${accountId}`);
+        expect(await state.json()).toMatchObject({ status: "failed", error: shown });
+      }
+    });
   });
 }

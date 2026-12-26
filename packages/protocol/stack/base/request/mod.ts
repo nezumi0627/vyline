@@ -15,7 +15,9 @@ export function formatException(e: unknown): string {
   // them under `be` / `ce` / `te` / `ere` (RejectedException, ...).
   const ex = findException(e);
   if (!ex) return "";
-  const { code, reason, parameterMap } = ex;
+  const { code, parameterMap } = ex;
+  // SecondaryQrCodeException は reason ではなく alertMessage に理由が入る。
+  const reason = ex.reason ?? ex.alertMessage;
   const head = [code, reason]
     .filter((v) => (typeof v === "string" && v.length > 0) || typeof v === "number")
     .join(" ");
@@ -30,7 +32,7 @@ export function formatException(e: unknown): string {
 function findException(
   v: unknown,
   depth = 0,
-): { code?: unknown; reason?: unknown; parameterMap?: unknown } | null {
+): { code?: unknown; reason?: unknown; alertMessage?: unknown; parameterMap?: unknown } | null {
   if (!v || typeof v !== "object" || depth > 2) return null;
   const o = v as Record<string, unknown>;
   if (
@@ -87,6 +89,9 @@ export class RequestClient {
     // E2EE 鍵バックアップ系 (E2EEKeyBackupException: code/reason/parameterMap)
     "/EKBS4": "E2EEKeyBackupException",
     "/LKBS4": "E2EEKeyBackupException",
+    // QR ログイン (SecondaryQrCodeException: code/alertMessage)
+    "/acct/lgn/sq/v1": "SecondaryQrCodeException",
+    "/acct/lp/lgn/sq/v1": "SecondaryQrCodeException",
   };
 
   constructor(client: BaseClient) {

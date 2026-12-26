@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { InternalError } from "@vyline-dev/protocol/stack/base";
 import {
   classifyLineSessionError,
+  extractLineAlertMessage,
   extractLineErrorDetails,
   isLineSessionInvalidError,
 } from "./sessionErrors.js";
@@ -90,5 +91,26 @@ describe("sessionErrors", () => {
     expect(isLineSessionInvalidError(timeout)).toBe(false);
     expect(classifyLineSessionError(notFound)).toBeNull();
     expect(isLineSessionInvalidError(notFound)).toBe(false);
+  });
+
+  test("does not treat QR login exceptions as a lost session", () => {
+    for (const code of ["ILLEGAL_ARGUMENT", "NOT_ALLOWED_QR_CODE_LOGIN", "INVALID_CONTEXT"]) {
+      const qrError = new InternalError(
+        "RequestError",
+        `Request internal failed, qrCodeLogin(/acct/lgn/sq/v1): ${code} 理由`,
+        { code, alertMessage: "理由" },
+      );
+      expect(classifyLineSessionError(qrError)).toBeNull();
+    }
+  });
+
+  test("extracts only the message LINE wrote for users", () => {
+    const withData = (data: Record<string, unknown>) =>
+      new InternalError("RequestError", "Request internal failed, qrCodeLogin", data);
+
+    expect(extractLineAlertMessage(withData({ code: 100, alertMessage: "理由" }))).toBe("理由");
+    expect(extractLineAlertMessage(withData({ code: 100, alertMessage: " " }))).toBeNull();
+    expect(extractLineAlertMessage(withData({ code: 100, reason: "internal" }))).toBeNull();
+    expect(extractLineAlertMessage(new Error("internal"))).toBeNull();
   });
 });

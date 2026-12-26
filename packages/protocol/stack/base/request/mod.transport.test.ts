@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BaseClient } from "../core/mod.ts";
-import { Protocols, Thrift } from "../thrift/mod.ts";
+import { type NestedArray, Protocols, Thrift } from "../thrift/mod.ts";
 
 describe("account RPC transport", () => {
   test("fetches profiles for three legacy-token accounts without sharing their connections", async () => {
@@ -41,6 +41,48 @@ describe("account RPC transport", () => {
     } finally {
       server.stop(true);
     }
+  });
+
+  test("reads QR login exceptions as SecondaryQrCodeException", async () => {
+    const wire = new Thrift();
+    const client = new BaseClient({
+      device: "IOSIPAD",
+      fetch: (async (request: Request) => {
+        const { fname } = wire.readThrift(
+          new Uint8Array(await request.arrayBuffer()),
+          Protocols[4],
+        )._info;
+        const exception: NestedArray = [
+          [
+            12,
+            1,
+            [
+              [8, 1, 100],
+              [11, 2, "LINE からの理由"],
+            ],
+          ],
+        ];
+        return new Response(new Uint8Array(wire.writeThrift(exception, fname, Protocols[4])));
+      }) as unknown as typeof fetch,
+    });
+
+    // 通常の要求と、長いポーリングの要求
+    for (const rpc of [
+      () => client.loginProcess.qrCodeLogin("synthetic-session"),
+      () => client.loginProcess.checkQrCodeVerified("synthetic-session"),
+    ]) {
+      const error = await rpc().catch((err: unknown) => err as Error);
+      expect(error).toMatchObject({
+        data: { code: "INVALID_CONTEXT", alertMessage: "LINE からの理由" },
+      });
+      expect((error as Error).message).toEndWith(": INVALID_CONTEXT LINE からの理由");
+    }
+
+    // ほかの要求は TalkException のまま読む
+    const talkError = await client.talk.getProfile().catch((err: unknown) => err);
+    expect(talkError).toMatchObject({
+      data: { code: "E2EE_GROUP_TOO_MANY_MEMBERS", reason: "LINE からの理由" },
+    });
   });
 
   test("does not add HTTP/1 connection headers to shared headers used by HTTP/2 push", () => {

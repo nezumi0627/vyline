@@ -29,7 +29,7 @@ afterEach(() => {
   mock.restore();
 });
 
-describe("VylineClient V3 direct LEGY transport and IOSIPAD secure QR login", () => {
+describe("VylineClient V3 direct LEGY transport and IOSIPAD QR login", () => {
   test("keeps IOSIPAD as the default device mode", () => {
     expect(DEFAULT_DEVICE_MODE).toBe("IOSIPAD");
   });
@@ -121,7 +121,7 @@ describe("VylineClient V3 direct LEGY transport and IOSIPAD secure QR login", ()
     expect(client.base.legy.encrypted).toBe(false);
   });
 
-  test("IOSIPAD QR login uses official createQrCodeForSecure and qrCodeLoginForSecure", async () => {
+  test("IOSIPAD QR login uses createQrCode and qrCodeLogin", async () => {
     const wire = new Thrift();
     const calledMethods: string[] = [];
     let qrLoginRequestFields: Record<number, unknown> | undefined;
@@ -140,7 +140,7 @@ describe("VylineClient V3 direct LEGY transport and IOSIPAD secure QR login", ()
           const payload: NestedArray = [[12, 0, [[11, 1, "synthetic-sqr-session"]]]];
           return new Response(new Uint8Array(wire.writeThrift(payload, fname, Protocols[4])));
         }
-        if (fname === "createQrCodeForSecure") {
+        if (fname === "createQrCode") {
           const payload: NestedArray = [
             [
               12,
@@ -149,13 +149,12 @@ describe("VylineClient V3 direct LEGY transport and IOSIPAD secure QR login", ()
                 [11, 1, "line://au/q/synthetic"],
                 [8, 2, 2],
                 [8, 3, 150],
-                [11, 4, "synthetic-nonce-32chars"],
               ],
             ],
           ];
           return new Response(new Uint8Array(wire.writeThrift(payload, fname, Protocols[4])));
         }
-        if (fname === "qrCodeLoginForSecure") {
+        if (fname === "qrCodeLogin") {
           qrLoginRequestFields = body.data[1] as Record<number, unknown>;
           const payload: NestedArray = [
             [
@@ -195,16 +194,15 @@ describe("VylineClient V3 direct LEGY transport and IOSIPAD secure QR login", ()
 
     expect(calledMethods).toEqual([
       "createSession",
-      "createQrCodeForSecure",
+      "createQrCode",
       "checkQrCodeVerified",
       "verifyCertificate",
-      "qrCodeLoginForSecure",
+      "qrCodeLogin",
     ]);
     expect(qrLoginRequestFields).toEqual({
       1: "synthetic-sqr-session",
-      2: "iPad",
+      2: "IOSIPAD",
       3: true,
-      4: "synthetic-nonce-32chars",
     });
     expect(decodeSpy).toHaveBeenCalledTimes(1);
     expect(authTokenAtDecode).toBe("synthetic-v1-opaque-token");
