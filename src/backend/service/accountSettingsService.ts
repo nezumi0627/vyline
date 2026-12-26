@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AccountSettings, LogLevel } from "@vyline/types";
+import type { AccountSettings, AccountSettingsPatch, LogLevel } from "@vyline/types";
 import { safePathComponent, writeJsonAtomic } from "../storage/safeFile.js";
 import { getDataDir } from "../storage/dataDir.js";
 
@@ -42,7 +42,7 @@ function pathFor(mid: string): string {
   return join(getDataDir(), "accounts", safePathComponent(mid), "settings.json");
 }
 
-function migrate(value: Partial<AccountSettings>): AccountSettings {
+function migrate(value: AccountSettingsPatch): AccountSettings {
   const base = defaultAccountSettings();
   return {
     ...base,
@@ -65,7 +65,7 @@ export async function loadAccountSettings(mid: string): Promise<AccountSettings>
   const path = pathFor(mid);
   if (!existsSync(path)) return defaultAccountSettings();
   try {
-    return migrate(JSON.parse(await readFile(path, "utf8")) as Partial<AccountSettings>);
+    return migrate(JSON.parse(await readFile(path, "utf8")) as AccountSettingsPatch);
   } catch {
     return defaultAccountSettings();
   }
@@ -73,7 +73,7 @@ export async function loadAccountSettings(mid: string): Promise<AccountSettings>
 
 async function saveAccountSettingsUnlocked(
   mid: string,
-  patch: Partial<AccountSettings>,
+  patch: AccountSettingsPatch,
 ): Promise<AccountSettings> {
   const next = migrate({ ...(await loadAccountSettings(mid)), ...patch });
   await writeJsonAtomic(pathFor(mid), next);
@@ -82,7 +82,7 @@ async function saveAccountSettingsUnlocked(
 
 export function saveAccountSettings(
   mid: string,
-  patch: Partial<AccountSettings>,
+  patch: AccountSettingsPatch,
 ): Promise<AccountSettings> {
   return serialize(mid, () => saveAccountSettingsUnlocked(mid, patch));
 }
@@ -90,7 +90,7 @@ export function saveAccountSettings(
 export async function updateSetup(
   mid: string,
   step: number,
-  patch: Partial<AccountSettings>,
+  patch: AccountSettingsPatch,
 ): Promise<AccountSettings> {
   return serialize(mid, async () => {
     const current = await loadAccountSettings(mid);

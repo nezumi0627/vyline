@@ -1,10 +1,10 @@
-import type { AccountSettings } from "@vyline/types";
 import {
   loadAccountSettings,
   saveAccountSettings,
   SETUP_TOTAL_STEPS,
   updateSetup,
 } from "../service/accountSettingsService.js";
+import { AccountSettingsPatchSchema, AccountSettingsSchema } from "./accountSettingsSchema.js";
 import {
   AccountMid,
   createRoute,
@@ -14,8 +14,6 @@ import {
   ok,
   optional,
   success,
-  typed,
-  typedBody,
   z,
 } from "./openapi.js";
 
@@ -28,7 +26,7 @@ export const accountSettingsRouter = createRouter()
       summary: "アカウントの設定を取得",
       tags: ["settings"],
       request: { params: AccountMid },
-      responses: { 200: ok("設定", { settings: typed<AccountSettings>() }), ...errors },
+      responses: { 200: ok("設定", { settings: AccountSettingsSchema }), ...errors },
     }),
     async (c) => {
       const { mid } = c.req.valid("param");
@@ -41,17 +39,14 @@ export const accountSettingsRouter = createRouter()
       path: "/{mid}",
       operationId: "saveAccountSettings",
       summary: "アカウントの設定を保存",
-      description: "送った項目だけを変える。",
+      description: "送った項目だけを変える。`theme` などの中で省いた項目は、既定値に戻る。",
       tags: ["settings"],
-      request: { params: AccountMid, body: typedBody<Partial<AccountSettings>>() },
-      responses: { 200: ok("保存後の設定", { settings: typed<AccountSettings>() }), ...errors },
+      request: { params: AccountMid, body: jsonBody(AccountSettingsPatchSchema.shape) },
+      responses: { 200: ok("保存後の設定", { settings: AccountSettingsSchema }), ...errors },
     }),
     async (c) => {
       const { mid } = c.req.valid("param");
-      const body = c.req.valid("json");
-      if (body.privacy && typeof body.privacy === "object")
-        body.privacy.includeMessageTextInLogs = false;
-      return success(c, { settings: await saveAccountSettings(mid, body) });
+      return success(c, { settings: await saveAccountSettings(mid, c.req.valid("json")) });
     },
   )
   .openapi(
@@ -65,10 +60,10 @@ export const accountSettingsRouter = createRouter()
         params: AccountMid,
         body: jsonBody({
           step: z.int().min(0).max(SETUP_TOTAL_STEPS),
-          settings: optional(typed<Partial<AccountSettings>>()),
+          settings: optional(AccountSettingsPatchSchema),
         }),
       },
-      responses: { 200: ok("保存後の設定", { settings: typed<AccountSettings>() }), ...errors },
+      responses: { 200: ok("保存後の設定", { settings: AccountSettingsSchema }), ...errors },
     }),
     async (c) => {
       const { mid } = c.req.valid("param");

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { AccountSettingsPatchSchema } from "./accountSettingsSchema.js";
 import { publicRouter } from "./public.js";
 import { bffRouter, statusRouter } from "./routes.js";
 import { bffSpec, publicSpec, publicSpecYaml } from "./spec.js";
@@ -48,6 +49,24 @@ test("公開 API の仕様は、登録したルートと過不足が無い", () 
   const documented = operations(publicSpec()).map(({ key }) => key);
   expect(documented.sort()).toEqual([...registered(publicRouter)].sort());
   expect(Bun.YAML.parse(publicSpecYaml())).toEqual(JSON.parse(JSON.stringify(publicSpec())));
+});
+
+test("アカウントの設定は、一部だけ・知らない項目・null を受け、項目を仕様に載せる", () => {
+  const input: Record<string, unknown> = {
+    theme: { mode: "dark", old: 1 },
+    layout: null,
+    unknown: { a: [1] },
+  };
+  expect<unknown>(AccountSettingsPatchSchema.parse(input)).toStrictEqual({
+    theme: input.theme,
+    unknown: input.unknown,
+  });
+  expect(AccountSettingsPatchSchema.safeParse({ theme: { mode: 1 } }).success).toBe(false);
+  const { privacy } = AccountSettingsPatchSchema.parse({
+    privacy: { includeMessageTextInLogs: true },
+  });
+  expect(privacy?.includeMessageTextInLogs).toBe(false);
+  expect(JSON.stringify(bffSpec())).toContain('"tokenRefreshLeadSeconds"');
 });
 
 test.each([
@@ -112,7 +131,8 @@ test("Content-Type が無い本文・null・空文字・知らないキーを受
   received.length = 0;
   const body = { password: "p", name: null, kind: "", extra: 1 };
   expect((await post(JSON.stringify(body), { query: "?on=1&limit=5&extra=1" })).status).toBe(200);
-  expect(received).toEqual([
+  // `null` はキーごと落とす。`undefined` が残ると、後で重ねる既定値を消してしまう。
+  expect(received).toStrictEqual([
     { query: { on: true, limit: 5, extra: "1" }, body: { password: "p", extra: 1 } },
   ]);
 });
