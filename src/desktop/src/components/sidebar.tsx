@@ -436,7 +436,11 @@ function SidebarBase() {
 
   useEffect(() => {
     let cancelled = false;
+    const searchFailed = uiText(
+      "OpenChat検索を実行できませんでした。少し待ってから再試行してください",
+    );
     setSquareSearchResults([]);
+    setSquareNotice((notice) => (notice === searchFailed ? "" : notice));
     if (!accountId || !squareEnabled || tab !== "openchat" || query.trim().length < 2)
       return () => {
         cancelled = true;
@@ -448,10 +452,7 @@ function SidebarBase() {
           if (!cancelled) setSquareSearchResults(result.ok ? result.squares : []);
         })
         .catch(() => {
-          if (!cancelled)
-            setSquareNotice(
-              uiText("OpenChat検索を実行できませんでした。少し待ってから再試行してください"),
-            );
+          if (!cancelled) setSquareNotice(searchFailed);
         });
     }, 1_100);
     return () => {
