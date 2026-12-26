@@ -203,7 +203,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | ファイル                                     | 役割                                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------------------- |
 | `src/backend/service/lineService.ts`         | ビジネスロジックの公開窓口 (facade)。実装は `service/lineService/` のドメイン別モジュール (chats, messages, send, contacts, e2ee, media, stickers, groups, calls, sync, readReceipts, chatCache, runtime) |
-| `src/desktop/src/lib/store.ts`              | ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`       |
+| `src/desktop/src/lib/store.ts`              | ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`               |
 | `src/desktop/src/lib/mappers.ts`            | `mapChat`, `mapMessage`, `mapMember`, `looksLikeMid`                         |
 | `src/desktop/src/api/client.ts`             | backend HTTP client                                                          |
 | `packages/protocol/src/dictionary/rpcMap.ts` | RPC_DICTIONARY (検索ツール)                                                  |

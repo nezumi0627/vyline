@@ -5,7 +5,6 @@ import "./index.css";
 import { App } from "./App.js";
 import { useStore } from "./lib/store.js";
 import { useAuthStore } from "./stores/authStore.js";
-import { useDraftStore } from "./stores/draftStore.js";
 import { useThemeStore } from "./stores/themeStore.js";
 import { hydrateDismissedChatState } from "./utils/dismissedChats.js";
 import { keepLegacyPreferences } from "./lib/preferences.js";
@@ -101,7 +100,7 @@ appRoot.render(
   </div>,
 );
 
-const stores = [useAuthStore, useDraftStore, useThemeStore, useStore];
+const stores = [useAuthStore, useThemeStore, useStore];
 let startupInitializationFailed = false;
 import.meta.hot.dispose(() => {
   disposed = true;

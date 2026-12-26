@@ -3,7 +3,7 @@ import { IconClose } from "@/components/icons";
 import { getIntlLocale } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
-import { useStore } from "@/lib/store";
+import { type Member, useStore } from "@/lib/store";
 import { hideBrokenMedia } from "@/utils/lineMedia";
 
 type Detected =
@@ -40,6 +40,7 @@ function detectFlexType(json: unknown): Detected {
   return null;
 }
 
+const NO_MEMBERS: Member[] = [];
 const statusLabel: Record<string, string> = { YES: "参加", MAYBE: "未定", NO: "不参加" };
 
 export function FlexActions({ flexJson, chatId }: { flexJson: unknown; chatId: string }) {
@@ -396,7 +397,7 @@ function LadderResult({
   const [result, setResult] = useState<LadderResultData | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const members = useStore((s) => s.chats.find((c) => c.id === chatId)?.members ?? []);
+  const members = useStore((s) => s.chats.find((c) => c.id === chatId)?.members) ?? NO_MEMBERS;
 
   useEffect(() => {
     void api.line.ladder.result(accountId, chatId, hash).then((res) => {

@@ -70,7 +70,11 @@ export function createStore<S extends object>(
     rehydrate: async () => {
       const saved = persist && (await storage.getItem(persist.name));
       state = { ...state, ...(saved?.state as Partial<S> | undefined) };
-      persist?.onRehydrate?.(state);
+      try {
+        persist?.onRehydrate?.(state);
+      } catch {
+        /* 保存した中身がおかしくても、起動は止めない */
+      }
       notify();
     },
   });

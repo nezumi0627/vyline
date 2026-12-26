@@ -121,7 +121,7 @@ describe("useStore account initialization", () => {
   });
 
   it("does not persist decrypted message bodies in the IndexedDB snapshot", () => {
-    // E2EE レビュー未確認事項 (c): 復号済みメッセージ本文が IndexedDB の
+    // E2EE レビュー未確認事項 (c): 復号済みメッセージ本文が IndexedDB に
     // 保存する中身に含まれないことの回帰テスト。
     const secret = "decrypted-plaintext-must-not-persist-12345";
     useStore.setState({

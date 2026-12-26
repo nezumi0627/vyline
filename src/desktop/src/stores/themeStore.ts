@@ -141,6 +141,7 @@ export const useThemeStore = createStore<ThemeState>(
   }),
   {
     name: "vyline:theme",
+    partialize: ({ themeId, custom }) => ({ themeId, custom }),
     onRehydrate: (state) => state.applyActive(),
   },
 );

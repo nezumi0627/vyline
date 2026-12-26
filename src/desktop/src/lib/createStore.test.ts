@@ -41,3 +41,16 @@ test("前の版 (zustand) と同じ形で読み書きし、無い項目は初め
   store.getState().act();
   expect(values.get("s")).toEqual({ state: { a: 6, b: 9 }, version: 0 });
 });
+
+test("保存した中身を直す処理が失敗しても、読み込みは終わる", async () => {
+  const { storage } = memory({ s: { state: { a: 5 }, version: 0 } });
+  const store = createStore<{ a: number }>(() => ({ a: 1 }), {
+    name: "s",
+    storage,
+    onRehydrate: () => {
+      throw new Error("unknown theme");
+    },
+  });
+  await store.rehydrate();
+  expect(store.getState()).toEqual({ a: 5 });
+});
