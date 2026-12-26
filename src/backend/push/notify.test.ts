@@ -44,6 +44,33 @@ describe("buildPushPayload", () => {
   });
 });
 
+describe("配信者モードとの統合", () => {
+  const input = {
+    chatMid: "u111",
+    title: "るか",
+    body: "こんにちは",
+    senderName: "るか",
+    iconUrl: "https://profile.line-scdn.net/abc",
+  };
+
+  // クライアントは実効フラグ（隠す設定 OR 配信者モード）を購読の
+  // hideContent として送る。実効フラグの計算自体は
+  // src/desktop/src/lib/pushHide.test.ts で検証している。
+  test("配信者モード ON 時に送られる実効フラグ (hideContent=true): 汎用表示", () => {
+    expect(buildPushPayload(input, true)).toEqual({
+      title: "Vyline",
+      body: "メッセージを受信しました",
+      chatMid: "u111",
+    });
+  });
+
+  test("配信者モード OFF・隠すモード OFF の実効フラグ (hideContent=false): 名前・アイコンを出す", () => {
+    const payload = buildPushPayload(input, false);
+    expect(payload.senderName).toBe("るか");
+    expect(payload.icon).toBe("https://profile.line-scdn.net/abc");
+  });
+});
+
 describe("resolvePushDisplay", () => {
   test("1:1: タイトルは送信者名、アイコンはアバター", async () => {
     const out = await resolvePushDisplay(
