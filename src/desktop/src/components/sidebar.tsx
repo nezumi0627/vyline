@@ -3,6 +3,7 @@ import { lazy, memo, Suspense, useMemo, useState, useCallback, useRef, useEffect
 import {
   useStore,
   displayName,
+  memberDisplayName,
   shouldMaskStreamerAvatars,
   sortChats,
   CHAT_SORT_LABELS,
@@ -10,6 +11,7 @@ import {
   type ChatSort,
 } from "@/lib/store";
 import { callPreviewLabel } from "../lib/callPreview.js";
+import { chatListPreviewText } from "../lib/streamerDisplay.js";
 import { formatChatListTime } from "../lib/chatDayLabels.js";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/vy-ui";
@@ -316,9 +318,12 @@ function SidebarBase() {
     if (!accountId) return;
     try {
       const result = await api.line.squareOverview(accountId);
+      if (!result.ok) throw new Error();
       setSquareRooms(result.rooms);
       setSquareNames(Object.fromEntries(result.squares.map((square) => [square.mid, square.name])));
-      setSquareNotice(result.stale ? uiText("接続できないため保存済み一覧を表示しています") : "");
+      setSquareNotice(
+        "stale" in result ? uiText("接続できないため保存済み一覧を表示しています") : "",
+      );
     } catch {
       setSquareNotice(uiText("OpenChat一覧を取得できません。接続状態を確認してください"));
     }
@@ -334,6 +339,7 @@ function SidebarBase() {
         squareCreateName,
         squareCreateDescription,
       );
+      if (!result.ok) throw new Error();
       setSquareRooms((rooms) => [
         ...rooms.filter((room) => room.id !== result.room.id),
         result.room,
@@ -430,7 +436,11 @@ function SidebarBase() {
 
   useEffect(() => {
     let cancelled = false;
+    const searchFailed = uiText(
+      "OpenChat検索を実行できませんでした。少し待ってから再試行してください",
+    );
     setSquareSearchResults([]);
+    setSquareNotice((notice) => (notice === searchFailed ? "" : notice));
     if (!accountId || !squareEnabled || tab !== "openchat" || query.trim().length < 2)
       return () => {
         cancelled = true;
@@ -439,13 +449,10 @@ function SidebarBase() {
       void api.line
         .squareSearch(accountId, query.trim())
         .then((result) => {
-          if (!cancelled) setSquareSearchResults(result.squares ?? []);
+          if (!cancelled) setSquareSearchResults(result.ok ? result.squares : []);
         })
         .catch(() => {
-          if (!cancelled)
-            setSquareNotice(
-              uiText("OpenChat検索を実行できませんでした。少し待ってから再試行してください"),
-            );
+          if (!cancelled) setSquareNotice(searchFailed);
         });
     }, 1_100);
     return () => {
@@ -602,7 +609,7 @@ function SidebarBase() {
                 onClick: () => {
                   if (!accountId || blockBusy) return;
                   const mid = menu.chat.id;
-                  const name = displayName(menu.chat, false);
+                  const name = displayName(menu.chat, streamerMode);
                   if (
                     !isBlocked &&
                     !window.confirm(uiText("「{{name}}」をブロックしますか？", { name }))
@@ -805,19 +812,25 @@ function SidebarBase() {
               type="button"
               onClick={() => setMidProfileOpen(true)}
               aria-label={uiText("{{name}}のプロフィールを表示", {
-                name: midProfile.displayName || uiText("名前未設定"),
+                name: memberDisplayName(midProfile.displayName, streamerMode),
               })}
               className="flex w-full items-center gap-3 rounded-lg text-left outline-none transition-colors hover:bg-[var(--vy-surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--vy-accent)]"
             >
               <Avatar
-                glyph={midProfile.displayName?.slice(0, 1) || "?"}
-                imageUrl={midProfile.thumbnailUrl}
+                glyph={
+                  shouldMaskStreamerAvatars(streamerMode)
+                    ? "•"
+                    : midProfile.displayName?.slice(0, 1) || "?"
+                }
+                imageUrl={
+                  shouldMaskStreamerAvatars(streamerMode) ? undefined : midProfile.thumbnailUrl
+                }
                 color="var(--vy-accent)"
                 size={42}
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">
-                  {midProfile.displayName || uiText("名前未設定")}
+                  {memberDisplayName(midProfile.displayName, streamerMode)}
                 </span>
                 <span className="block truncate font-mono text-[11px] text-[var(--vy-text-dim)]">
                   {midProfile.mid}
@@ -975,6 +988,11 @@ function SidebarBase() {
                   </div>
                 ))}
               </section>
+            )}
+            {squareNotice && visibleSquareRooms.length > 0 && (
+              <p role="status" className="mb-3 px-2 text-xs text-[var(--vy-text-dim)]">
+                {squareNotice}
+              </p>
             )}
             {visibleSquareRooms.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -1166,7 +1184,9 @@ const ChatRow = memo(function ChatRow({
   preview: { text: string; time: number } | null;
 }) {
   const name = displayName(chat, streamerMode);
-  const previewText = preview?.text || chat.status;
+  // 配信者モードでは最新メッセージの本文も出さない（プッシュ通知・画面内
+  // 通知と同じ扱い）。時刻と未読数は数字だけなのでそのまま出す。
+  const previewText = chatListPreviewText(preview, chat.status, streamerMode);
   const hasUrlPreview = /https?:\/\/\S+/i.test(previewText);
   const longPressRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({
     timer: null,

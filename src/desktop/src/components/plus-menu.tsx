@@ -1484,7 +1484,7 @@ function PollModal({
           closeDate: toEpochMs(closeDate),
           choiceList,
         });
-        if (!res.ok) throw new Error((res as { error?: string }).error || "作成に失敗しました");
+        if (!res.ok) throw new Error(res.error);
         const data = (res.data ?? {}) as Record<string, unknown>;
         const questionId =
           String(

@@ -241,6 +241,11 @@ export function readSquareCacheForGeneration(
   return result;
 }
 
+/** 画面と保存で使うルームの形。LINE の応答は id を squareChatMid という名前で持つ。 */
+function toRoomRecord(chat: LINE.SquareChat) {
+  return { id: chat.squareChatMid, name: chat.name, parentSquareId: chat.squareMid };
+}
+
 export async function loadSquareOverview(accountId: string, client: VylineClient) {
   const store = getSquareStore(accountId);
   return withSquareEnabled(store, async () => {
@@ -270,26 +275,21 @@ export async function loadSquareOverview(accountId: string, client: VylineClient
       });
       if (!store.isCurrentGeneration(generation)) throw new SquareDisabledError();
       rooms.push(...(response.chats ?? []));
-      for (const room of response.chats ?? [])
-        store.upsertRoom({
-          id: room.squareChatMid,
-          name: room.name,
-          parentSquareId: room.squareMid,
-        });
+      for (const room of response.chats ?? []) store.upsertRoom(toRoomRecord(room));
       for (const [id, member] of Object.entries(response.chatMembers ?? {})) {
         store.upsertEntity("member", id, member, member.squareChatMid);
       }
       for (const [id, status] of Object.entries(response.statuses ?? {})) {
-        store.upsertEntity("room", id, {
-          ...(response.chats ?? []).find((room) => room.squareChatMid === id),
-          status,
-        });
+        const chat = (response.chats ?? []).find((room) => room.squareChatMid === id);
+        if (chat) {
+          store.upsertEntity("room", id, { ...chat, status }, chat.squareMid);
+        }
       }
       roomCursor = response.continuationToken || undefined;
       if (!roomCursor || !response.chats?.length) break;
     }
 
-    return { ok: true as const, squares, rooms };
+    return { ok: true as const, squares, rooms: rooms.map(toRoomRecord) };
   });
 }
 

@@ -329,7 +329,7 @@ export function useLineData({ accountId }: UseLineDataOptions) {
             return;
           if (local.ok && local.messages?.length) {
             const asc = [...local.messages].reverse();
-            commitHistoryWindow(chatMid, asc, local.hasMore ?? local.messages.length >= localLimit);
+            commitHistoryWindow(chatMid, asc, local.hasMore);
             return;
           }
         }
@@ -352,7 +352,7 @@ export function useLineData({ accountId }: UseLineDataOptions) {
             messagesRef.current.some((m) => m.to === chatMid || m.from === chatMid)
           )
             return;
-          commitHistoryWindow(chatMid, asc, res.hasMore ?? res.messages.length >= limit);
+          commitHistoryWindow(chatMid, asc, res.hasMore);
         }
       } catch {
         // Preserve the local page on a failed background refresh.
@@ -391,7 +391,7 @@ export function useLineData({ accountId }: UseLineDataOptions) {
         );
         if (!isCurrentAccount(accountId) || gen !== messagesGen.current) return;
         if (selectedChatMidRef.current !== chatMid) return;
-        if (!res.ok || !res.messages || res.timedOut) {
+        if (!res.ok || !res.messages || "timedOut" in res) {
           window.dispatchEvent(
             new CustomEvent("vyline:older-messages-failed", { detail: { chatMid } }),
           );
@@ -412,7 +412,7 @@ export function useLineData({ accountId }: UseLineDataOptions) {
           commitHistoryWindow(chatMid, current, false);
           return;
         }
-        shouldContinue = res.hasMore ?? res.messages.length >= HISTORY_PAGE_SIZE;
+        shouldContinue = res.hasMore;
         commitHistoryWindow(chatMid, merged, shouldContinue);
       } catch {
         window.dispatchEvent(

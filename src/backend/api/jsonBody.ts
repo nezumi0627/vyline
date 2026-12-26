@@ -8,3 +8,9 @@ export const jsonBody =
   <T>(): MiddlewareHandler<Env, string, { in: { json: T } }> =>
   (_c, next) =>
     next();
+
+/** `jsonBody` のクエリ版。値の検査はしない。 */
+export const queryOf =
+  <T>(): MiddlewareHandler<Env, string, { in: { query: T } }> =>
+  (_c, next) =>
+    next();

@@ -1,4 +1,6 @@
-import type { Context } from "hono";
+import type { Context, TypedResponse } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { ApiError } from "@vyline/types";
 import { isPeerKeyChangedError, type PeerKeyChangedError } from "@vyline-dev/protocol";
 import {
   SquareDisabledError,
@@ -36,7 +38,13 @@ export function isLiffError(res: unknown): LiffError | null {
   return null;
 }
 
-export function handleError(err: unknown, c: Context<any, any, any>) {
+/** 応答の本文の型は、どの失敗でも `ApiError` にそろえる。 */
+type ErrorResponse = Response & TypedResponse<ApiError, ContentfulStatusCode, "json">;
+
+export function handleError(
+  err: unknown,
+  c: Context<any, any, any>,
+): ErrorResponse | Promise<ErrorResponse> {
   if (err instanceof PlainSendConfirmRequiredError) {
     // fail-closed: 平文フォールバックには呼び出し側の明示確認が必要。
     // フロントは reason 別の文言で確認し、OK なら allowPlain: true で再送する。

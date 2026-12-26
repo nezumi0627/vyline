@@ -276,9 +276,10 @@ export const MessageBubble = memo(
       void api.line.announce
         .create(accountId, chatId, text, message.id)
         .then((res) => {
-          if (res.ok && res.data) {
+          if (res.ok) {
             useStore.getState().addAnnouncement(chatId, {
               announcementSeq: res.data.announcementSeq,
+              type: "MESSAGE",
               text,
               link: `line://nv/chatMsg?chatId=${chatId}&messageId=${message.id}`,
               creatorMid: useStore.getState().self?.mid ?? "",

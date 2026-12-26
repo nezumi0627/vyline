@@ -4,73 +4,59 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { request, requestBlob } from "../http.js";
+import type { InferRequestType, InferResponseType } from "hono/client";
+import { encodeParams, requestBlob, rpc, rpcJson } from "../http.js";
+import type { albumsRouter } from "../../../../backend/api/line/albums.js";
+
+const albums = rpc<typeof albumsRouter>("/line")[":accountId"].albums;
+const album = albums[":albumId"];
+
+type AlbumsQuery = InferRequestType<typeof albums.$get>["query"];
+type PhotosQuery = InferRequestType<typeof album.photos.$get>["query"];
+type NewPhotos = InferRequestType<typeof album.photos.$post>["json"]["photos"];
 
 export const lineAlbums = {
-  list: (accountId: string, query: Record<string, string> = {}) => {
-    const qs = new URLSearchParams(query).toString();
-    return request<unknown>("GET", `/line/${accountId}/albums${qs ? `?${qs}` : ""}`);
-  },
+  list: (accountId: string, query: AlbumsQuery) =>
+    rpcJson(albums.$get({ param: encodeParams({ accountId }), query })),
   preview: (accountId: string, chatId: string) =>
-    request<unknown>(
-      "GET",
-      `/line/${accountId}/albums/preview?chatId=${encodeURIComponent(chatId)}`,
-    ),
+    rpcJson(albums.preview.$get({ param: encodeParams({ accountId }), query: { chatId } })),
   create: (accountId: string, chatId: string, title: string) =>
-    request<unknown>("POST", `/line/${accountId}/albums`, { chatId, title }),
+    rpcJson(albums.$post({ param: encodeParams({ accountId }), json: { chatId, title } })),
   rename: (accountId: string, albumId: string, chatId: string, title: string) =>
-    request<unknown>("PATCH", `/line/${accountId}/albums/${encodeURIComponent(albumId)}`, {
-      chatId,
-      title,
-    }),
+    rpcJson(album.$patch({ param: encodeParams({ accountId, albumId }), json: { chatId, title } })),
   remove: (accountId: string, albumId: string, chatId: string) =>
-    request<unknown>(
-      "DELETE",
-      `/line/${accountId}/albums/${encodeURIComponent(albumId)}?chatId=${encodeURIComponent(chatId)}`,
-    ),
+    rpcJson(album.$delete({ param: encodeParams({ accountId, albumId }), query: { chatId } })),
   share: (accountId: string, albumId: string, chatId: string) =>
-    request<unknown>("POST", `/line/${accountId}/albums/${encodeURIComponent(albumId)}/share`, {
-      chatId,
-    }),
+    rpcJson(album.share.$post({ param: encodeParams({ accountId, albumId }), json: { chatId } })),
   uploadMedia: (accountId: string, albumId: string, chatId: string, blob: Blob) =>
-    requestBlob<{ oid: string }>(
+    requestBlob<Exclude<InferResponseType<typeof album.media.$post>, { ok: false }>>(
       "POST",
       `/line/${accountId}/albums/${encodeURIComponent(albumId)}/media?chatId=${encodeURIComponent(chatId)}`,
       blob,
     ),
-  addPhotos: (
-    accountId: string,
-    albumId: string,
-    chatId: string,
-    photos: Array<{
-      obsResourceId: { oid: string; sid?: string; svc?: string };
-      width: number;
-      height: number;
-      shotTime?: number;
-      resourceType?: string;
-    }>,
-  ) =>
-    request<unknown>("POST", `/line/${accountId}/albums/${encodeURIComponent(albumId)}/photos`, {
-      chatId,
-      photos,
-    }),
+  addPhotos: (accountId: string, albumId: string, chatId: string, photos: NewPhotos) =>
+    rpcJson(
+      album.photos.$post({ param: encodeParams({ accountId, albumId }), json: { chatId, photos } }),
+    ),
   deletePhotos: (accountId: string, albumId: string, chatId: string, photoIds: string[]) =>
-    request<unknown>("DELETE", `/line/${accountId}/albums/${encodeURIComponent(albumId)}/photos`, {
-      chatId,
-      photoIds,
-    }),
+    rpcJson(
+      album.photos.$delete({
+        param: encodeParams({ accountId, albumId }),
+        json: { chatId, photoIds },
+      }),
+    ),
   photos: (
     accountId: string,
     albumId: string,
     chatId: string,
-    query: Record<string, string> = {},
-  ) => {
-    const qs = new URLSearchParams({ chatId, ...query }).toString();
-    return request<unknown>(
-      "GET",
-      `/line/${accountId}/albums/${encodeURIComponent(albumId)}/photos?${qs}`,
-    );
-  },
+    query: Omit<PhotosQuery, "chatId"> = {},
+  ) =>
+    rpcJson(
+      album.photos.$get({
+        param: encodeParams({ accountId, albumId }),
+        query: { chatId, ...query },
+      }),
+    ),
   mediaUrl: (
     accountId: string,
     albumId: string,

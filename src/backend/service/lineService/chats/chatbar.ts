@@ -18,8 +18,8 @@ export interface BuddyChatBarResult {
   showRichMenu: boolean;
   /** getBuddyDetailWithPersonal から取れた richMenuId（無ければ null） */
   richMenuId: string | null;
-  /** BuddyChatBar（取得できなければ null） */
-  chatBar: LINETypes.BuddyChatBar | null;
+  /** BuddyChatBar（取得できなければ null）。1 件に入るのは rich・web・widgetList のどれか 1 つ */
+  chatBar: { barItems: Partial<LINETypes.BuddyChatBar["barItems"][number]>[] } | null;
 }
 
 /**

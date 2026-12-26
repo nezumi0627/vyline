@@ -3,10 +3,11 @@
  */
 
 import type { State, StoreGet, StoreSet } from "./state.js";
-import { api, type Announcement } from "../../api/client.js";
+import { api } from "../../api/client.js";
 import { setHiddenForAccount } from "../../hooks/useHiddenChats.js";
 import { createDefaultSettings } from "./initialState.js";
 import { enableWebPush } from "../pushClient.js";
+import { shouldHidePushContent } from "../pushHide.js";
 import { accountDraftKey, sessionOpenedChats } from "./runtime.js";
 import { THEME_PRESETS } from "@vyline-dev/themes";
 
@@ -49,7 +50,7 @@ export function createPrefsSlice(
       try {
         const res = await api.line.announce.getChatRoomAnnouncements(accountId, chatId);
         if (get().accountId !== accountId) return;
-        const list = (res as { ok: boolean; data: Announcement[] }).data ?? [];
+        const list = res.ok ? res.data : [];
         set((st) => ({ announcements: { ...st.announcements, [chatId]: list } }));
       } catch {
         // backend 未起動時等は静かに失敗
@@ -143,7 +144,7 @@ export function createPrefsSlice(
         Notification.permission === "granted"
       ) {
         void enableWebPush(st.accountId, {
-          hideContent: st.settings.hideNotificationContent ?? true,
+          hideContent: shouldHidePushContent(st.settings),
           mutedChatIds: st.chats.filter((c) => c.muted).map((c) => c.id),
         });
       }

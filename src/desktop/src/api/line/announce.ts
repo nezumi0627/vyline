@@ -4,37 +4,38 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { request } from "../http.js";
+import type { InferResponseType } from "hono/client";
+import { encodeParams, rpc, rpcJson } from "../http.js";
+import type { announcementsRouter } from "../../../../backend/api/line/announcements.js";
 
-export interface Announcement {
-  announcementSeq: string;
-  text: string;
-  link: string;
-  creatorMid: string;
-  createdTime: number;
-}
+const line = rpc<typeof announcementsRouter>("/line")[":accountId"];
+const list = line.getChatRoomAnnouncements[":chatMid"];
+
+export type Announcement = Extract<
+  InferResponseType<typeof list.$get>,
+  { ok: true }
+>["data"][number];
 
 export const lineAnnounce = {
   getChatRoomAnnouncements: (accountId: string, chatMid: string) =>
-    request<{ ok: boolean; data: Announcement[] }>(
-      "GET",
-      `/line/${accountId}/getChatRoomAnnouncements/${encodeURIComponent(chatMid)}`,
-    ),
+    rpcJson(list.$get({ param: encodeParams({ accountId, chatMid }) })),
   createChatRoomAnnouncement: (
     accountId: string,
     chatMid: string,
     text: string,
     messageId?: string,
   ) =>
-    request<{ ok: boolean; data: { announcementSeq: string } }>(
-      "POST",
-      `/line/${accountId}/createChatRoomAnnouncement`,
-      { chatMid, text, messageId },
+    rpcJson(
+      line.createChatRoomAnnouncement.$post({
+        param: encodeParams({ accountId }),
+        json: { chatMid, text, messageId },
+      }),
     ),
   removeChatRoomAnnouncement: (accountId: string, chatMid: string, seq: string) =>
-    request<{ ok: boolean; data: unknown }>(
-      "DELETE",
-      `/line/${accountId}/removeChatRoomAnnouncement/${encodeURIComponent(chatMid)}/${seq}`,
+    rpcJson(
+      line.removeChatRoomAnnouncement[":chatMid"][":seq"].$delete({
+        param: encodeParams({ accountId, chatMid, seq }),
+      }),
     ),
   create: (accountId: string, chatMid: string, text: string, messageId?: string) =>
     lineAnnounce.createChatRoomAnnouncement(accountId, chatMid, text, messageId),

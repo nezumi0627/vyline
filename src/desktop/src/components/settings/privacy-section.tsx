@@ -2,6 +2,8 @@ import { tr as uiText } from "@/i18n";
 import { useState, useEffect } from "react";
 import { api } from "@/api/client";
 import { useStore } from "@/lib/store";
+import { enableWebPush } from "@/lib/pushClient";
+import { shouldHidePushContent } from "@/lib/pushHide";
 import { Toggle, Avatar, Button, TextField } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
 
@@ -9,6 +11,7 @@ export function PrivacySection() {
   const settings = useStore((s) => s.settings);
   const updateSetting = useStore((s) => s.updateSetting);
   const accountId = useStore((s) => s.accountId);
+  const chats = useStore((s) => s.chats);
   const demoMode = useStore((s) => s.demoMode);
   const [proxyUrl, setProxyUrl] = useState(settings.proxyUrl);
   const [proxyMsg, setProxyMsg] = useState<string | null>(null);
@@ -118,11 +121,31 @@ export function PrivacySection() {
       <Card>
         <Row
           title={uiText("配信者モード")}
-          desc={uiText("一覧・ヘッダーの名前を「友だち／グループ」に伏せます")}
+          desc={uiText("一覧・ヘッダーの名前を「友だち／グループ」に伏せ、通知の内容も隠します")}
         >
           <Toggle
             checked={settings.streamerMode}
-            onChange={(v) => updateSetting("streamerMode", v)}
+            onChange={(v) => {
+              updateSetting("streamerMode", v);
+              // 配信者モードの切替をプッシュ購読へ反映する。実効フラグは
+              // 「通知の内容を隠す」OR 配信者モードなので、ON にすれば
+              // プッシュ通知は汎用表示（名前・アイコンなし）になる。
+              if (
+                settings.webNotificationsEnabled &&
+                accountId &&
+                !demoMode &&
+                typeof Notification !== "undefined" &&
+                Notification.permission === "granted"
+              ) {
+                void enableWebPush(accountId, {
+                  hideContent: shouldHidePushContent({
+                    hideNotificationContent: settings.hideNotificationContent,
+                    streamerMode: v,
+                  }),
+                  mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
+                });
+              }
+            }}
             label={uiText("配信者モード")}
           />
         </Row>

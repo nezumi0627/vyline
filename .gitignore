@@ -28,6 +28,8 @@ data/
 /Vyline/
 data.before-restore-*/
 data.restore-*/
+# vyl snapshot の保存先 (データフォルダが丸ごと入る)
+/snapshots/
 .env
 .env.*
 !.env.example

@@ -102,8 +102,8 @@ export function CreateGroupDialog({ onClose }: { onClose: () => void }) {
     setMsg(null);
     try {
       const res = await api.line.createGroup(accountId, name.trim() || "グループ", mids, mode);
-      if (!res.ok || !res.chat) {
-        if (res.createGroupBanned || res.code === "CREATE_GROUP_BANNED") {
+      if (!res.ok) {
+        if ("code" in res && res.code === "CREATE_GROUP_BANNED") {
           setBanned(true);
           setMsg("グループ作成は永久に無効化されています（ABUSE_BLOCK / BAN 防止）");
         } else {

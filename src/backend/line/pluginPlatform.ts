@@ -43,12 +43,15 @@ let ledgerCache: Ledger | null = null;
 
 async function loadLedger(): Promise<Ledger> {
   if (ledgerCache) return ledgerCache;
+  // ID で引くので、継承したプロパティを返さないようプロトタイプを持たせない。
+  const plugins: Ledger["plugins"] = Object.create(null);
   try {
     const parsed = JSON.parse(await readFile(LEDGER_PATH, "utf8")) as Ledger;
-    ledgerCache = { plugins: parsed.plugins ?? {} };
+    Object.assign(plugins, parsed.plugins);
   } catch {
-    ledgerCache = { plugins: {} };
+    // 台帳が無いか壊れているときは空で始める
   }
+  ledgerCache = { plugins };
   return ledgerCache;
 }
 

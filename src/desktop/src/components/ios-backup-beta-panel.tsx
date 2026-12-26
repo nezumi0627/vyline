@@ -6,8 +6,14 @@ import { IconCheck, IconHardDrive, IconShield, IconSpark } from "@/components/ic
 import { ActionFeedback } from "@/components/action-feedback";
 import { markRestoredChatMids } from "@/utils/dismissedChats";
 
-type Device = NonNullable<Awaited<ReturnType<typeof api.line.listIosBackups>>["devices"]>[number];
-type Session = NonNullable<Awaited<ReturnType<typeof api.line.getIosBackupSession>>["session"]>;
+type Device = Extract<
+  Awaited<ReturnType<typeof api.line.listIosBackups>>,
+  { ok: true }
+>["devices"][number];
+type Session = Extract<
+  Awaited<ReturnType<typeof api.line.getIosBackupSession>>,
+  { ok: true }
+>["session"];
 
 export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -25,8 +31,8 @@ export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) 
     setMessage(null);
     try {
       const response = await api.line.listIosBackups(accountId);
-      if (!response.ok) throw new Error(response.error ?? "バックアップを検索できませんでした");
-      const found = response.devices ?? [];
+      if (!response.ok) throw new Error(response.error);
+      const found = response.devices;
       setDevices(found);
       setSelected((current) =>
         current && found.some((item) => item.udid === current.udid) ? current : (found[0] ?? null),
@@ -58,7 +64,7 @@ export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) 
       try {
         const response = await api.line.getIosBackupSession(accountId, session.id);
         if (generation !== pollGeneration.current) return;
-        if (response.session) setSession(response.session);
+        if (response.ok) setSession(response.session);
       } catch {
         // 次回ポーリングで再試行
       } finally {
@@ -91,6 +97,7 @@ export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) 
     setMessage(null);
     setSession({
       id: "",
+      accountId,
       status: "pending",
       progress: {
         stage: "starting",
@@ -105,10 +112,10 @@ export function IosBackupBetaPanel({ accountId }: { accountId: string | null }) 
     });
     try {
       const response = await api.line.startIosBackupRestore(accountId, selected.udid, password);
-      if (!response.ok || !response.sessionId)
-        throw new Error(response.error ?? "復元を開始できませんでした");
+      if (!response.ok) throw new Error(response.error);
       setSession({
         id: response.sessionId,
+        accountId,
         status: "pending",
         progress: {
           stage: "starting",

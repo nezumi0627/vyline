@@ -4,199 +4,120 @@
  * api/client.ts から挙動を変えずに切り出したもの。
  */
 
-import { request, uploadAndroidBackupChunked } from "../http.js";
+import type { InferRequestType, InferResponseType } from "hono/client";
+import { encodeParams, rpc, rpcJson, uploadBinary } from "../http.js";
+import type { backupRouter } from "../../../../backend/api/line/backup.js";
+
+const line = rpc<typeof backupRouter>("/line")[":accountId"];
+const { backup, restore } = line;
+const chunked = restore["android-backup"].chunked;
+const upload = chunked[":uploadId"];
+
+async function uploadAndroidBackup(
+  accountId: string,
+  file: File,
+  includeMedia = false,
+  onProgress?: (uploadedBytes: number, totalBytes: number) => void,
+) {
+  const init = await rpcJson(
+    chunked.$post({
+      param: encodeParams({ accountId }),
+      json: { sourceName: file.name || "naver_line", includeMedia, expectedBytes: file.size },
+    }),
+  );
+  if (!init.ok) {
+    throw new Error(init.error);
+  }
+
+  const chunkSize = Math.min(768 * 1024, Math.max(64 * 1024, Number(init.chunkSize)));
+  let index = 0;
+  for (let offset = 0; offset < file.size; offset += chunkSize, index += 1) {
+    const end = Math.min(file.size, offset + chunkSize);
+    const chunk = file.slice(offset, end);
+    let lastError: unknown = null;
+    let uploaded = false;
+    for (let attempt = 1; attempt <= 3 && !uploaded; attempt += 1) {
+      try {
+        const response = await uploadBinary<
+          InferResponseType<(typeof upload.chunks)[":index"]["$post"]>
+        >(
+          `/line/${encodeURIComponent(accountId)}/restore/android-backup/chunked/${encodeURIComponent(init.uploadId)}/chunks/${index}`,
+          chunk,
+        );
+        if (!response.ok) {
+          throw new Error(response.error ?? `chunk ${index} の送信に失敗しました`);
+        }
+        onProgress?.(response.receivedBytes ?? end, file.size);
+        uploaded = true;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 3) {
+          await new Promise((resolve) => window.setTimeout(resolve, attempt * 250));
+        }
+      }
+    }
+    if (!uploaded) {
+      throw lastError instanceof Error
+        ? lastError
+        : new Error(`chunk ${index} の送信に失敗しました`);
+    }
+  }
+
+  return rpcJson(
+    upload.complete.$post({ param: encodeParams({ accountId, uploadId: init.uploadId }) }),
+  );
+}
 
 export const lineBackup = {
   /** iOS 暗号化バックアップのデバイス一覧を取得 */
   listIosBackups: (accountId: string) =>
-    request<{
-      ok: boolean;
-      devices?: Array<{
-        udid: string;
-        name: string;
-        iOSVersion: string;
-        deviceType: string;
-        encrypted: boolean;
-        passcodeSet: boolean;
-      }>;
-      error?: string;
-    }>("GET", `/line/${accountId}/ios-backups`),
+    rpcJson(line["ios-backups"].$get({ param: encodeParams({ accountId }) })),
 
   /** iOS 暗号化バックアップからの履歴復元を開始 */
   startIosBackupRestore: (accountId: string, udid: string, password: string) =>
-    request<{
-      ok: boolean;
-      sessionId?: string;
-      error?: string;
-    }>("POST", `/line/${accountId}/restore/ios-backup`, { udid, password }),
+    rpcJson(
+      restore["ios-backup"].$post({ param: encodeParams({ accountId }), json: { udid, password } }),
+    ),
 
   /** iOS バックアップ復元セッションのステータス取得 */
   getIosBackupSession: (accountId: string, sessionId: string) =>
-    request<{
-      ok: boolean;
-      session?: {
-        id: string;
-        status: "pending" | "running" | "completed" | "failed";
-        progress: {
-          stage: string;
-          current: number;
-          total: number;
-          message: string;
-          file?: string;
-        } | null;
-        result: {
-          deviceId: string;
-          backupDate: string;
-          restoredAt: string;
-          extracted: { lineFiles: number; databases: number };
-          parsed: { chats: number; totalMessages: number };
-          restoredChatMids: string[];
-          media: { restored: number; skipped: number };
-        } | null;
-        error: string | null;
-        startedAt: number;
-        completedAt: number | null;
-      } | null;
-      error?: string;
-    }>("GET", `/line/${accountId}/restore/ios-backup/${encodeURIComponent(sessionId)}`),
+    rpcJson(
+      restore["ios-backup"][":sessionId"].$get({ param: encodeParams({ accountId, sessionId }) }),
+    ),
 
   /** Android naver_line DB / LEINs ZIP から履歴復元を開始 */
-  startAndroidBackupRestore: (
-    accountId: string,
-    file: File,
-    includeMedia = false,
-    onProgress?: (uploadedBytes: number, totalBytes: number) => void,
-  ) => uploadAndroidBackupChunked(accountId, file, includeMedia, onProgress),
+  startAndroidBackupRestore: uploadAndroidBackup,
 
   /** Android DB 復元セッションのステータス取得 */
   getAndroidBackupSession: (accountId: string, sessionId: string) =>
-    request<{
-      ok: boolean;
-      session?: {
-        id: string;
-        accountId: string;
-        sourceName: string;
-        includeMedia: boolean;
-        status: "pending" | "running" | "completed" | "failed";
-        progress: {
-          stage: string;
-          current: number;
-          total: number;
-          message: string;
-          file?: string;
-        } | null;
-        result: {
-          sourceName: string;
-          sourceKind: "sqlite" | "zip";
-          databaseVersion: number;
-          restoredAt: string;
-          parsed: {
-            chats: number;
-            totalMessages: number;
-            reactions: number;
-            unsupportedReactions: number;
-          };
-          restoredChatMids: string[];
-          merged: {
-            importedChats: number;
-            skippedChats: number;
-            importedMessages: number;
-            skippedMessages: number;
-          };
-          media: { restored: number; skipped: number };
-        } | null;
-        error: string | null;
-        startedAt: number;
-        completedAt: number | null;
-      } | null;
-      error?: string;
-    }>("GET", `/line/${accountId}/restore/android-backup/${encodeURIComponent(sessionId)}`),
+    rpcJson(
+      restore["android-backup"][":sessionId"].$get({
+        param: encodeParams({ accountId, sessionId }),
+      }),
+    ),
 
   /** VylineBackup: チャット一覧 + メッセージ件数（選択 UI 用） */
   backupChats: (accountId: string) =>
-    request<{
-      ok: boolean;
-      data?: Array<{ mid: string; name: string; messageCount: number }>;
-      error?: string;
-    }>("GET", `/line/${accountId}/backup/chats`),
+    rpcJson(backup.chats.$get({ param: encodeParams({ accountId }) })),
 
-  backupCreate: (accountId: string, opts: { chatMids?: string[]; includeMedia?: boolean }) =>
-    request<{
-      ok: boolean;
-      summary?: {
-        id: string;
-        createdAt: string;
-        accountId: string;
-        chatCount: number;
-        messageCount: number;
-        mediaCount: number;
-        includeMedia: boolean;
-        sizeBytes: number;
-      };
-      error?: string;
-    }>("POST", `/line/${accountId}/backup/create`, opts),
+  backupCreate: (accountId: string, json: InferRequestType<typeof backup.create.$post>["json"]) =>
+    rpcJson(backup.create.$post({ param: encodeParams({ accountId }), json })),
 
   backupList: (accountId: string) =>
-    request<{
-      ok: boolean;
-      data?: Array<{
-        id: string;
-        createdAt: string;
-        accountId: string;
-        chatCount: number;
-        messageCount: number;
-        mediaCount: number;
-        includeMedia: boolean;
-        sizeBytes: number;
-      }>;
-      error?: string;
-    }>("GET", `/line/${accountId}/backup/list`),
+    rpcJson(backup.list.$get({ param: encodeParams({ accountId }) })),
 
-  backupRestore: (
-    accountId: string,
-    opts: { backupId: string; chatMids?: string[]; includeMedia?: boolean },
-  ) =>
-    request<{
-      ok: boolean;
-      restoredChats?: number;
-      restoredMessages?: number;
-      restoredMedia?: number;
-      error?: string;
-    }>("POST", `/line/${accountId}/backup/restore`, opts),
+  backupRestore: (accountId: string, json: InferRequestType<typeof backup.restore.$post>["json"]) =>
+    rpcJson(backup.restore.$post({ param: encodeParams({ accountId }), json })),
 
   backupDelete: (accountId: string, backupId: string) =>
-    request<{ ok: boolean; error?: string }>(
-      "DELETE",
-      `/line/${accountId}/backup/${encodeURIComponent(backupId)}`,
-    ),
+    rpcJson(backup[":backupId"].$delete({ param: encodeParams({ accountId, backupId }) })),
 
   /** チャット内容・アナウンスのタイミング付き詳細ログ（メディア対応） */
   messageLog: (accountId: string, limit?: number) =>
-    request<{
-      ok: boolean;
-      data?: Array<{
-        ts: string;
-        tsMillis: number;
-        accountId: string;
-        kind: "message" | "announcement";
-        direction: "in" | "out";
-        chatMid: string;
-        chatName?: string;
-        senderMid: string;
-        senderName?: string;
-        contentType: string;
-        text?: string | null;
-        media?: {
-          contentType: string;
-          mediaId?: string;
-          attachmentName?: string;
-          durationMillis?: number;
-          fileSize?: number;
-          stickerId?: string;
-          packageId?: string;
-        };
-        locKey?: string;
-      }>;
-      error?: string;
-    }>("GET", `/line/${accountId}/log${limit ? `?limit=${limit}` : ""}`),
+    rpcJson(
+      line.log.$get({
+        param: encodeParams({ accountId }),
+        query: { limit: limit ? String(limit) : undefined },
+      }),
+    ),
 };

@@ -237,110 +237,6 @@ export interface PeerKeyChangeInfo {
   newFingerprint: string;
 }
 
-export interface PeerKeyPinInfo {
-  mid: string;
-  keyId: number;
-  fingerprint: string;
-  firstSeenAt: number;
-  updatedAt: number;
-}
-
-export interface PeerKeyChangeRecord extends PeerKeyChangeInfo {
-  detectedAt: number;
-  acknowledged: boolean;
-}
-
-export type PeerKeyStatusResponse = ApiResult<{
-  pin: PeerKeyPinInfo | null;
-  lastChange: PeerKeyChangeRecord | null;
-}>;
-
-export type ApiResult<T> = ({ ok: true } & T) | ApiError;
-
-export type ProfileResponse = ApiResult<{ profile: LineProfile }>;
-export type ChatsResponse = ApiResult<{
-  chats: Chat[];
-  fromCache?: boolean;
-}>;
-export type BootstrapResponse = ApiResult<{
-  chats: Chat[];
-  messagesByChat: Record<string, Message[]>;
-  syncedAt: string | null;
-  chatsSyncedAt: string | null;
-  fromCache?: boolean;
-}>;
-export type MessagesResponse = ApiResult<{
-  messages: Message[];
-  hasMore?: boolean;
-  fromCache?: boolean;
-  timedOut?: boolean;
-}>;
-export type MessagesDeltaResponse = ApiResult<{ messages: Message[] }>;
-export type TalkPollEvent =
-  | { kind: "message"; seq: number; chatMid: string; message: Message }
-  | { kind: "revoke"; seq: number; chatMid: string; messageId: string }
-  | { kind: "read"; seq: number; chatMid: string }
-  | { kind: "reaction"; seq: number; chatMid: string; messageId: string }
-  | {
-      kind: "call:incoming";
-      seq: number;
-      chatMid: string;
-      callerMid: string;
-      callType: "audio" | "video";
-      callMid?: string;
-      receivedAt?: number;
-    }
-  | { kind: "call:end"; seq: number; chatMid: string; durationSec?: number; callMid?: string }
-  | { kind: "call:cancel"; seq: number; chatMid: string; callerMid: string; callMid?: string }
-  | {
-      kind: "membership";
-      seq: number;
-      chatMid: string;
-      event: "invited" | "joined" | "left" | "kicked";
-      targetMid?: string;
-    }
-  | { kind: "chat:update"; seq: number; chatMid: string }
-  | { kind: "announce"; seq: number; chatMid: string; text: string }
-  /**
-   * E2EE 自己鍵のサーバ照合イベント (#541)。自分の keychain 鍵が対象のため
-   * peer の mid は無い。アカウント単位の通知。送信は止めない。
-   */
-  | { kind: "e2ee:keyMismatch"; seq: number; keyId: number | string; reason?: string }
-  | { kind: "e2ee:keyUnverified"; seq: number; keyId: number | string; reason?: string };
-export type EventsPollResponse = ApiResult<{
-  cursor: number;
-  events: TalkPollEvent[];
-  reset?: boolean;
-  seq?: number;
-}>;
-export type ReadReceiptsResponse = ApiResult<{
-  receipts?: Record<string, { seen?: boolean; readCount?: number; readBy?: string[] }>;
-  peerReadUpTo?: string;
-  memberReadWatermarks?: Array<{ mid: string; upTo: string }>;
-  readSnapshotV4?: {
-    version: number;
-    observedAt: string;
-    stale: boolean;
-    intervals: Array<{
-      readerMid: string;
-      startMessageId: string;
-      endMessageId: string;
-      startTime?: string;
-      endTime?: string;
-    }>;
-  };
-  memberMids?: string[];
-}>;
-export type SendResponse = ApiResult<{
-  code?: string;
-  message?: Message;
-  peerKeyChange?: PeerKeyChangeInfo;
-  e2ee?: boolean;
-}>;
-export type UnsendResponse = ApiResult<Record<string, never>>;
-export type EditResponse = ApiResult<{ message?: Message }>;
-export type EditNoticeResponse = ApiResult<{ count?: number; updatedTime?: string }>;
-
 export type SavedSession = {
   accountId: string;
   savedAt: string;
@@ -373,21 +269,6 @@ export interface CallParticipant {
   hasVideoStream: boolean;
 }
 
-export type CallSessionState =
-  "idle" | "acquiring" | "connecting" | "ringing" | "in-call" | "ending" | "ended" | "failed";
-
-export interface CallSessionInfo {
-  sessionId: string;
-  accountId: string;
-  to: string;
-  kind: CallType;
-  state: CallSessionState;
-  transport: "planet" | "andromeda" | "unknown";
-  startedAt: number;
-  participants?: CallParticipant[];
-  error?: string;
-}
-
 export interface CallRoute {
   /** サーバーが割り当てた通話識別子 */
   callId?: string;
@@ -399,9 +280,3 @@ export interface CallRoute {
   fromToken?: string;
   [key: string]: unknown;
 }
-
-export type CallRouteResponse = ApiResult<{ route: CallRoute }>;
-export type CallStartResponse = ApiResult<{ session: CallSessionInfo }>;
-export type CallStatusResponse = ApiResult<{ session: CallSessionInfo }>;
-export type CallActiveResponse = ApiResult<{ sessions: CallSessionInfo[] }>;
-export type CallResponse = ApiResult<Record<string, never>>;

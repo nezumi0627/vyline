@@ -203,14 +203,14 @@ export function createIncomingSlice(
             }
             contactFetched.add(contactKey);
             void api.line.getContact(accountId, m.authorId).then((res) => {
-              if (!res.ok || !res.profile) return;
+              if (!res.ok) return;
               set((st) => ({
                 chats: st.chats.map((c) => {
                   if (c.id !== chatId) return c;
                   const members = [...(c.members ?? [])];
                   const i = members.findIndex((x) => x.id === m.authorId);
-                  const name = res.profile!.displayName;
-                  const thumbnailUrl = res.profile!.thumbnailUrl;
+                  const name = res.profile.displayName;
+                  const thumbnailUrl = res.profile.thumbnailUrl;
                   if (i >= 0) {
                     members[i] = {
                       ...members[i]!,

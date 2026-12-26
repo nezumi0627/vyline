@@ -158,41 +158,26 @@ export function ProfileDrawer({
       // プロフィール詳細（statusMessage など）— 短めのタイムアウト
       try {
         const res = await withTimeout(api.line.getContact(accountId, chat.id), 6_000);
-        if (cancelled || res === "timeout" || !(res as { ok?: boolean }).ok) return;
-        const r = res as {
-          ok: boolean;
-          profile?: {
-            statusMessage?: string;
-            phoneticName?: string;
-            musicProfile?: string;
-            birthday?: { display?: string };
-            backgroundUrl?: string;
-            displayName?: string;
-            thumbnailUrl?: string;
-            pictureStatus?: string;
-            profileId?: string;
-            userType?: number;
-          };
-        };
-        if (!r.profile) return;
+        if (cancelled || res === "timeout" || !res.ok) return;
+        const { profile } = res;
         setRich({
-          displayName: r.profile.displayName,
-          statusMessage: r.profile.statusMessage,
-          phoneticName: r.profile.phoneticName,
-          musicProfile: r.profile.musicProfile,
-          birthday: r.profile.birthday?.display,
-          backgroundUrl: r.profile.backgroundUrl,
-          pictureStatus: r.profile.pictureStatus,
-          profileId: r.profile.profileId,
-          userType: r.profile.userType,
+          displayName: profile.displayName,
+          statusMessage: profile.statusMessage,
+          phoneticName: profile.phoneticName,
+          musicProfile: profile.musicProfile,
+          birthday: profile.birthday?.display,
+          backgroundUrl: profile.backgroundUrl,
+          pictureStatus: profile.pictureStatus,
+          profileId: profile.profileId,
+          userType: profile.userType,
         });
         const nextName =
-          r.profile.displayName && !looksLikeMid(r.profile.displayName)
-            ? r.profile.displayName
+          profile.displayName && !looksLikeMid(profile.displayName)
+            ? profile.displayName
             : undefined;
-        const nextAvatar = r.profile.thumbnailUrl;
-        const nextStatus = r.profile.statusMessage;
-        const nextBackground = r.profile.backgroundUrl;
+        const nextAvatar = profile.thumbnailUrl;
+        const nextStatus = profile.statusMessage;
+        const nextBackground = profile.backgroundUrl;
         useStore.setState((st) => ({
           chats: st.chats.map((c) =>
             c.id === chat.id
@@ -215,19 +200,11 @@ export function ProfileDrawer({
         setMembersLoading(true);
         try {
           const mem = await withTimeout(api.line.getChatMembers(accountId, chat.id), 10_000);
-          if (cancelled || mem === "timeout") {
+          if (cancelled || mem === "timeout" || !mem.ok || !mem.members.length) {
             setMembersLoading(false);
             return;
           }
-          const rm = mem as {
-            ok: boolean;
-            members?: Array<{ mid: string; displayName: string; thumbnailUrl?: string }>;
-          };
-          if (!rm.ok || !rm.members?.length) {
-            setMembersLoading(false);
-            return;
-          }
-          const members = rm.members.map((m) => mapMember(m.mid, m.displayName, m.thumbnailUrl));
+          const members = mem.members.map((m) => mapMember(m.mid, m.displayName, m.thumbnailUrl));
           useStore.setState((st) => ({
             chats: st.chats.map((c) => (c.id === chat.id ? { ...c, members } : c)),
           }));
@@ -647,7 +624,7 @@ export function ProfileDrawer({
                       void api.line
                         .verifyFriendBlockStatus(accountId, chat.id)
                         .then((res) => {
-                          const result = res.results?.[0];
+                          const result = res.ok ? res.results[0] : undefined;
                           setVerifyMsg(
                             result?.status === "blocked"
                               ? uiText("ブロック中です")

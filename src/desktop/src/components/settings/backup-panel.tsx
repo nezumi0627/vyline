@@ -5,7 +5,7 @@ import { Row, Card, Section, formatBytes } from "@/components/settings/shared";
 
 export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
   const [backups, setBackups] = useState<
-    NonNullable<Awaited<ReturnType<typeof api.line.backupList>>["data"]>
+    Extract<Awaited<ReturnType<typeof api.line.backupList>>, { ok: true }>["data"]
   >([]);
   const [includeMedia, setIncludeMedia] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -13,7 +13,7 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
   const load = async () => {
     if (!accountId) return;
     const result = await api.line.backupList(accountId);
-    if (result.ok) setBackups(result.data ?? []);
+    if (result.ok) setBackups(result.data);
   };
   useEffect(() => {
     void load();
@@ -24,8 +24,8 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
     setMessage(null);
     try {
       const result = await api.line.backupCreate(accountId, { includeMedia });
-      if (!result.ok) throw new Error(result.error ?? "バックアップを作成できませんでした");
-      setMessage(`${result.summary?.messageCount ?? 0}件のメッセージを保存しました`);
+      if (!result.ok) throw new Error(result.error);
+      setMessage(`${result.summary.messageCount}件のメッセージを保存しました`);
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "バックアップを作成できませんでした");
@@ -43,8 +43,8 @@ export function VylineBackupPanel({ accountId }: { accountId: string | null }) {
     setMessage(null);
     try {
       const result = await api.line.backupRestore(accountId, { backupId: id, includeMedia: media });
-      if (!result.ok) throw new Error(result.error ?? "復元できませんでした");
-      setMessage(`復元完了: ${result.restoredMessages ?? 0}件のメッセージ`);
+      if (!result.ok) throw new Error(result.error);
+      setMessage(`復元完了: ${result.restoredMessages}件のメッセージ`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "復元できませんでした");
     } finally {

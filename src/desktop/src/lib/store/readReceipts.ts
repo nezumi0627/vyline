@@ -352,8 +352,7 @@ export function createReadReceiptsSlice(
             if (
               get().accountId !== accountId ||
               getReadReceiptGeneration() !== generation ||
-              !warmRes.ok ||
-              !warmRes.profiles
+              !warmRes.ok
             )
               return;
             const profiles = warmRes.profiles;
@@ -367,8 +366,8 @@ export function createReadReceiptsSlice(
                   for (const mid of readersNeedFetch) {
                     const profile = profiles[mid];
                     if (!profile) continue;
-                    const name = (profile as { displayName?: string }).displayName ?? mid;
-                    const avatarUrl = (profile as { thumbnailUrl?: string }).thumbnailUrl;
+                    const name = profile.displayName;
+                    const avatarUrl = profile.thumbnailUrl;
                     const i = members.findIndex((x) => x.id === mid);
                     if (i >= 0) {
                       members[i] = {

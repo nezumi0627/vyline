@@ -5,6 +5,7 @@ import { useStore } from "@/lib/store";
 import { Toggle } from "@/components/vy-ui";
 import { Row, Card, Section } from "@/components/settings/shared";
 import { disableWebPush, enableWebPush } from "@/lib/pushClient";
+import { shouldHidePushContent } from "@/lib/pushHide";
 
 export function NotificationsSection() {
   const settings = useStore((s) => s.settings);
@@ -74,7 +75,7 @@ export function NotificationsSection() {
               if (!accountId || demoMode) return;
               if (v) {
                 void enableWebPush(accountId, {
-                  hideContent: settings.hideNotificationContent ?? true,
+                  hideContent: shouldHidePushContent(settings),
                   mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
                 }).then((result) => {
                   if (!result.ok) setMsg(uiText("Web通知を有効にできませんでした"));
@@ -101,7 +102,10 @@ export function NotificationsSection() {
                 Notification.permission === "granted"
               ) {
                 void enableWebPush(accountId, {
-                  hideContent: v,
+                  hideContent: shouldHidePushContent({
+                    hideNotificationContent: v,
+                    streamerMode: settings.streamerMode,
+                  }),
                   mutedChatIds: chats.filter((chat) => chat.muted).map((chat) => chat.id),
                 }).then((result) => {
                   setMsg(result.ok ? null : uiText("設定の保存に失敗しました"));

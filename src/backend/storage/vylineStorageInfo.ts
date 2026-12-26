@@ -177,7 +177,7 @@ export async function getVylineStorageInfo() {
   const driveLetter = extractDriveLetter(diskTarget) || diskTarget;
 
   return {
-    ok: true,
+    ok: true as const,
     driveLetter,
     storagePath: diskTarget,
     disk,
