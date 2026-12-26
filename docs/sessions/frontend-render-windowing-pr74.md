@@ -6,7 +6,7 @@
 
 - **ブランチ**: `perf/frontend-render-windowing`
 - **Worktree**: `E:\projects\vyline-perf-wt` (メインツリーとは分離)
-- **PR**: <https://github.com/nezumi0627/vyline/pull/74> （CI 全緑 ✅）
+- **PR**: <https://github.com/vyline-dev/vyline/pull/74> （CI 全緑 ✅）
 
 ---
 

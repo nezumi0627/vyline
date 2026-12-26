@@ -8,7 +8,7 @@
 import { commitSha } from "../../scripts/commit-sha" with { type: "macro" };
 import { UPDATE_NOTES } from "./store";
 
-const REPO_OWNER = "nezumi0627";
+const REPO_OWNER = "vyline-dev";
 const REPO_NAME = "Vyline";
 const RELEASES_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases`;
 const UPDATE_CHECK_TIMEOUT_MS = 8_000;

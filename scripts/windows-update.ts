@@ -10,7 +10,7 @@ import vi from "../src/desktop/src/i18n/locales/vi.json";
 import zhCN from "../src/desktop/src/i18n/locales/zh-CN.json";
 import zhTW from "../src/desktop/src/i18n/locales/zh-TW.json";
 
-const RELEASES_API = "https://api.github.com/repos/nezumi0627/Vyline/releases";
+const RELEASES_API = "https://api.github.com/repos/vyline-dev/vyline/releases";
 const catalogs: Record<string, Record<string, string>> = {
   de,
   en,

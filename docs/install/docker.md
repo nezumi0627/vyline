@@ -9,7 +9,7 @@ Docker EngineまたはDocker Desktopと、Docker Composeを使います。
 ## 起動する
 
 ```bash
-git clone --recurse-submodules --branch v1.2.4 https://github.com/nezumi0627/vyline.git
+git clone --recurse-submodules --branch v1.2.4 https://github.com/vyline-dev/vyline.git
 cd vyline
 export VYLINE_IMAGE=ghcr.io/nezumi0627/vyline:v1.2.4
 docker compose pull

@@ -46,7 +46,7 @@ export function SupportSection() {
     [category, title, details, steps, expected],
   );
   const githubIssueUrl = useMemo(() => {
-    const url = new URL("https://github.com/nezumi0627/Vyline/issues/new");
+    const url = new URL("https://github.com/vyline-dev/vyline/issues/new");
     if (title.trim()) url.searchParams.set("title", title.trim());
     url.searchParams.set("body", issueBody);
     return url.toString();

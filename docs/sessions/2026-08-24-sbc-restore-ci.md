@@ -47,7 +47,7 @@
 - テスト: `importDesktopE2EE.test.ts` 8 tests pass
 - 鍵カバレッジ: desktop dump 23 本 ⊇ SBC 16 本。BFF messages API で `ok:true count:50` の復号確認済み
 - **PR #4**: <https://github.com/nezumi0627/vyline-api/pull/4>
-- **PR #75**: <https://github.com/nezumi0627/vyline/pull/75>（submodule pointer 更新含む → **必ず #4 を先にマージ**）
+- **PR #75**: <https://github.com/vyline-dev/vyline/pull/75>（submodule pointer 更新含む → **必ず #4 を先にマージ**）
 
 ### 4. PR #4 の CI 修复（直近の作業）
 
