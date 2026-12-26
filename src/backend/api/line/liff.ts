@@ -259,7 +259,7 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/poll/:questionId/close/:chatMid", async (c) => {
+  .post("/:accountId/poll/:questionId/close/:chatMid", async (c) => {
     const accountId = c.req.param("accountId");
     const questionId = c.req.param("questionId");
     const chatMid = c.req.param("chatMid");
@@ -274,7 +274,7 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
-  .get("/:accountId/poll/:questionId/remove/:chatMid", async (c) => {
+  .post("/:accountId/poll/:questionId/remove/:chatMid", async (c) => {
     const accountId = c.req.param("accountId");
     const questionId = c.req.param("questionId");
     const chatMid = c.req.param("chatMid");

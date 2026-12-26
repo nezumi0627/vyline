@@ -8,6 +8,7 @@
 - 画面のビルドと開発サーバーを、Vite から Bun に変更（#621）
   - 最初に読み込む CSS に Flex メッセージの分も入ります
   - `bun run preview` は削除しました。ビルドした画面は `bun run build` の後に `bun run server` で確かめられます
+- アンケートの締め切りと削除の API（`/api/line/:accountId/poll/:questionId/close/:chatMid`・`remove/:chatMid`）を GET から POST に変更。スクリプトから直接呼んでいる場合は、POST に変えてください
 
 ### 削除
 
