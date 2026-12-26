@@ -13,5 +13,6 @@
       "@vyline/types": ["../types/index.ts"]
     }
   },
-  "include": [".", "../types"]
+  "include": [".", "../types"],
+  "references": [{ "path": "../../packages/protocol/stack" }]
 }

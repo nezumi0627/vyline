@@ -96,7 +96,6 @@ Vyline のドキュメントはすべてこの `docs/` にあります。入口�
 | --- | --- |
 | [analysis/](./analysis/README.md) | 機能別の解析メモ |
 | [design/](./design/) | 設計メモと監査 |
-| [superpowers/](./superpowers/) | 実装計画（plans）と設計（specs） |
 | [tasks/STATUS.md](./tasks/STATUS.md) / [PHASES.md](./tasks/PHASES.md) | 進捗ボードとフェーズの受け入れ条件 |
 | [tasks/](./tasks/) | 個別の計画と残作業 |
 | [sessions/](./sessions/) | 作業セッションの記録 |

@@ -152,7 +152,7 @@ Host: legy-jp.line-apps.com
 
 ## ローカル開発
 
-リポジトリのルートで `bun install` してから、`bun run typecheck`・`bun run lint`・`bun run test` で確かめる。`stack/` を変えたら、このフォルダで `bun run build` を実行し、型定義 (`stack/_dist`) も一緒にコミットする。
+リポジトリのルートで `bun install` してから、`bun run typecheck`・`bun run lint`・`bun run test` で確かめる。`stack/` は strict ではないので、専用の `stack/tsconfig.json` で検査する。`stack/` を使う側は、`tsconfig.json` の `references` で参照する。
 
 依存: 内部 `stack/`（Thrift RPC）、同じパッケージの `line-types/`・`loose-types.ts`（型）。backend は workspace 経由で `@vyline-dev/protocol` を利用する。
 

@@ -1058,5 +1058,10 @@
   "Vyline {{version}} に更新しました。": "Atualizado para o Vyline {{version}}.",
   "更新を完了できませんでした。前の版をそのまま使えます。": "Não foi possível concluir a atualização. Você pode continuar usando a versão anterior.",
   "Vyline {{version}} {{channel}} に更新します。Vyline は自動で終了し、終わると起動し直します。続行しますか？": "Atualizar para o Vyline {{version}} {{channel}}? O Vyline será fechado e reiniciado automaticamente.",
-  "更新して再起動": "Atualizar e reiniciar"
+  "更新して再起動": "Atualizar e reiniciar",
+  "画面とサーバーの API の型を共有し、エラーの表示を改善しました": "Tipos de API compartilhados entre o aplicativo de desktop e o servidor, e exibição de erros aprimorada",
+  "アイコンを新しい SVG セットに置き換え、絵文字で描いていた部分もアイコンにしました": "Ícones substituídos por um novo conjunto SVG, e as partes desenhadas com emojis passaram a ser ícones",
+  "API の説明をサーバーのコードから自動生成するように変更しました。URL は同じです": "A documentação da API agora é gerada automaticamente a partir do código do servidor. As URLs não mudam",
+  "セキュリティの問題 3 件を修正しました": "3 problemas de segurança corrigidos",
+  "Linux の配布版で、ブラウザを開けなくても起動を続けるように修正しました": "Corrigido o pacote Linux para continuar em execução mesmo quando o navegador não pode ser aberto"
 }
