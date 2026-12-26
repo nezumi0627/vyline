@@ -4,7 +4,6 @@ import { appendFile, mkdtemp, open, readFile, rm, stat, writeFile } from "node:f
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Database } from "bun:sqlite";
-import { Unzip, UnzipInflate } from "fflate";
 import type { MessageContentMeta, MessageReaction, MessageSnapshot } from "@vyline/types";
 import { childLogger } from "../logger.js";
 import { getClient } from "../line/clientManager.js";
@@ -17,6 +16,7 @@ import type { StoredChat, StoredMessage } from "../storage/chatStoreTypes.js";
 import { normalizeContentType } from "@vyline/types";
 import { writeMediaStorage } from "../storage/mediaStorage.js";
 import { getToken } from "../storage/tokenStore.js";
+import { zipEntries, zipEntryReader } from "../storage/zip.js";
 import { pruneSessions } from "./backupSessions.js";
 import { compareStringIds } from "./compareStringIds.js";
 import {
@@ -554,102 +554,51 @@ async function extractAndroidZip(
   onProgress?: (current: number, total: number, file?: string) => void,
 ): Promise<ExtractedAndroidZip> {
   mkdirSync(outputDir, { recursive: true });
-  const total = (await stat(sourcePath)).size;
+  const zip = Bun.file(sourcePath);
+  const readEntry = zipEntryReader(zip);
+  const total = zip.size;
   const maxArchiveEntries = Number(process.env.VYLINE_ANDROID_BACKUP_MAX_ENTRIES ?? 100_000);
-  let current = 0;
   let extractedBytes = 0;
   let archiveEntries = 0;
-  let extractionError: Error | null = null;
   const databaseCandidates: Array<{ path: string; rank: number }> = [];
-  const endTasks: Promise<unknown>[] = [];
-  let dbIndex = 0;
   let extractedMedia = false;
 
-  const unzipper = new Unzip((file) => {
-    if (extractionError) return;
+  for await (const entry of zipEntries(zip)) {
     archiveEntries += 1;
     if (archiveEntries > maxArchiveEntries) {
-      extractionError = new Error(
-        `AndroidバックアップのZIPエントリ数が上限 ${maxArchiveEntries} を超えます`,
-      );
-      return;
+      throw new Error(`AndroidバックアップのZIPエントリ数が上限 ${maxArchiveEntries} を超えます`);
     }
-    const name = file.name.replace(/\\/g, "/").replace(/^\/+/, "");
+    const name = entry.name.replace(/\\/g, "/").replace(/^\/+/, "");
     const dbRank = androidDatabaseCandidateRank(name);
     const media = includeMedia ? parseAndroidMediaEntry(name) : null;
-    if (dbRank === null && !media) return;
-
-    const declaredSize = Number(file.originalSize ?? 0);
-    if (
-      Number.isFinite(declaredSize) &&
-      declaredSize > 0 &&
-      extractedBytes + declaredSize > MAX_EXTRACT_BYTES
-    ) {
-      extractionError = new Error(
+    if (dbRank === null && !media) continue;
+    if (extractedBytes + entry.size > MAX_EXTRACT_BYTES) {
+      throw new Error(
         `Androidバックアップの展開サイズが上限 ${formatBytes(MAX_EXTRACT_BYTES)} を超えます`,
       );
-      return;
     }
 
     const target = media
       ? join(outputDir, "media", media.chatMid, media.fileName)
-      : join(outputDir, `database-${dbIndex++}.sqlite`);
+      : join(outputDir, `database-${databaseCandidates.length}.sqlite`);
     mkdirSync(dirname(target), { recursive: true });
     const writer = Bun.file(target).writer({ highWaterMark: 1024 * 1024 });
-    let writtenForFile = 0;
-    file.ondata = (error, chunk, final) => {
-      if (error) {
-        extractionError = error instanceof Error ? error : new Error(String(error));
-        try {
-          file.terminate();
-        } catch {
-          // ignore
-        }
-        return;
+    let written = 0;
+    try {
+      for await (const chunk of readEntry(entry)) {
+        writer.write(chunk);
+        await writer.flush();
+        written += chunk.byteLength;
+        const read = entry.offset + entry.compressedSize * (written / (entry.size || 1));
+        onProgress?.(Math.min(Math.round(read), total), total, basename(name));
       }
-      try {
-        writtenForFile += chunk.byteLength;
-        extractedBytes += chunk.byteLength;
-        if (extractedBytes > MAX_EXTRACT_BYTES) {
-          extractionError = new Error(
-            `Androidバックアップの展開サイズが上限 ${formatBytes(MAX_EXTRACT_BYTES)} を超えます`,
-          );
-          file.terminate();
-          return;
-        }
-        if (chunk.byteLength > 0) writer.write(chunk);
-        if (final) {
-          endTasks.push(Promise.resolve(writer.end()));
-          if (media) {
-            extractedMedia = extractedMedia || writtenForFile > 0;
-          } else {
-            databaseCandidates.push({ path: target, rank: dbRank ?? 99 });
-          }
-        }
-      } catch (writeError) {
-        extractionError = writeError instanceof Error ? writeError : new Error(String(writeError));
-        try {
-          file.terminate();
-        } catch {
-          // ignore
-        }
-      }
-    };
-    onProgress?.(current, total, basename(name));
-    file.start();
-  });
-  unzipper.register(UnzipInflate);
-
-  for await (const chunk of Bun.file(sourcePath).stream()) {
-    const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
-    current += bytes.byteLength;
-    unzipper.push(bytes, false);
-    if (extractionError) throw extractionError;
-    onProgress?.(Math.min(current, total), total);
+    } finally {
+      await writer.end();
+    }
+    extractedBytes += written;
+    if (media) extractedMedia ||= written > 0;
+    else databaseCandidates.push({ path: target, rank: dbRank ?? 99 });
   }
-  unzipper.push(new Uint8Array(), true);
-  if (extractionError) throw extractionError;
-  await Promise.all(endTasks);
 
   const database = databaseCandidates.sort((a, b) => a.rank - b.rank)[0];
   if (!database || !existsSync(database.path)) {

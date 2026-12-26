@@ -84,7 +84,10 @@ export function tooLargeContentLength(c: Context, limit: number): boolean {
 }
 
 /** Read a request body without ever retaining more than limit + 1 bytes. */
-export async function readLimitedBytes(c: Context, limit: number): Promise<Uint8Array | null> {
+export async function readLimitedBytes(
+  c: Context,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
   if (tooLargeContentLength(c, limit)) return null;
   const stream = c.req.raw.body;
   if (!stream) return new Uint8Array();

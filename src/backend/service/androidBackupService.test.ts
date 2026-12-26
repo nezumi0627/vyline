@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
-import { zipSync } from "fflate";
 import {
   androidContentType,
   appendAndroidBackupChunk,
@@ -46,12 +45,10 @@ describe("Android LINE backup import", () => {
     const previous = process.env.VYLINE_ANDROID_BACKUP_MAX_ENTRIES;
     process.env.VYLINE_ANDROID_BACKUP_MAX_ENTRIES = "3";
     try {
-      const archive = zipSync({
-        "a.txt": new Uint8Array(),
-        "b.txt": new Uint8Array(),
-        "c.txt": new Uint8Array(),
-        "d.txt": new Uint8Array(),
-      });
+      const archive = await new Bun.Archive(
+        { "a.txt": "", "b.txt": "", "c.txt": "", "d.txt": "" },
+        { format: "zip" },
+      ).bytes();
       const session = await startAndroidBackupRestore(
         "account-security-test",
         "backup.zip",
@@ -82,7 +79,7 @@ describe("Android LINE backup import", () => {
     expect(first.uploadId.replace(/^android-upload-/, "")).toMatch(uuid);
     expect(second.uploadId).not.toBe(first.uploadId);
 
-    const archive = zipSync({ "a.txt": new Uint8Array() });
+    const archive = await new Bun.Archive({ "a.txt": "" }, { format: "zip" }).bytes();
     const session = await startAndroidBackupRestore(
       "account-id-test",
       "backup.zip",

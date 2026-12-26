@@ -64,7 +64,6 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@vyline-dev/plugin-sdk": "workspace:*",
     "@vyline-dev/protocol": "workspace:*",
-    "fflate": "^0.8.3",
     "hono": "^5.0.0",
     "zod": "^4.2.0"
   },

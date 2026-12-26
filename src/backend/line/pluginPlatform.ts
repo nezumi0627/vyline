@@ -10,7 +10,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { unzipSync } from "fflate";
 import {
   validateManifest,
   type NormalizedPluginManifest,
@@ -18,6 +17,7 @@ import {
   type VylinePlugin,
 } from "@vyline-dev/plugin-sdk";
 import { childLogger } from "../logger.js";
+import { zipEntries } from "../storage/zip.js";
 
 const log = childLogger("pluginPlatform");
 
@@ -103,78 +103,44 @@ export async function getInstalledPlugin(id: string): Promise<InstalledPluginRec
   return ledger.plugins[id] ?? null;
 }
 
-/** ZIP のセントラルディレクトリから申告上のファイル数と展開後サイズを先に読む。 */
-function declaredZipContents(zipBytes: Uint8Array): { files: number; totalBytes: number } {
-  const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
-  let eocd = -1;
-  const floor = Math.max(0, zipBytes.length - 22 - 0xffff);
-  for (let i = zipBytes.length - 22; i >= floor; i--) {
-    if (view.getUint32(i, true) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) throw new Error("invalid zip archive");
-  const count = view.getUint16(eocd + 10, true);
-  let offset = view.getUint32(eocd + 16, true);
-  let files = 0;
-  let totalBytes = 0;
-  for (let n = 0; n < count; n++) {
-    if (offset + 46 > zipBytes.length || view.getUint32(offset, true) !== 0x02014b50) {
-      throw new Error("invalid zip archive");
-    }
-    const size = view.getUint32(offset + 24, true);
-    const nameLength = view.getUint16(offset + 28, true);
-    const extraLength = view.getUint16(offset + 30, true);
-    const commentLength = view.getUint16(offset + 32, true);
-    const name = new TextDecoder().decode(zipBytes.subarray(offset + 46, offset + 46 + nameLength));
-    if (!name.endsWith("/")) {
-      files += 1;
-      // ZIP64 の番兵値は予算超過として扱い、巨大な展開を未然に断つ。
-      totalBytes += size === 0xffffffff ? MAX_EXTRACTED_BYTES + 1 : size;
-    }
-    offset += 46 + nameLength + extraLength + commentLength;
-  }
-  return { files, totalBytes };
-}
-
-export async function installPluginFromZip(zipBytes: Uint8Array): Promise<InstalledPluginRecord> {
+export async function installPluginFromZip(
+  zipBytes: Uint8Array<ArrayBuffer>,
+): Promise<InstalledPluginRecord> {
   if (zipBytes.length === 0) throw new Error("empty zip");
   if (zipBytes.length > MAX_ZIP_BYTES) throw new Error("plugin zip is too large (max 20MB)");
-  // 展開前に申告サイズで予算を判定し、ZIP 爆弾でメモリを枯渇させない。
-  const declared = declaredZipContents(zipBytes);
-  if (declared.files > MAX_FILES) throw new Error("too many files in zip");
-  if (declared.totalBytes > MAX_EXTRACTED_BYTES) {
-    throw new Error("extracted plugin is too large (max 50MB)");
+  // 展開前に目次を調べ、ZIP 爆弾でメモリを枯渇させない。目次と違う大きさの中身は Bun.Archive が断る。
+  let fileCount = 0;
+  let totalBytes = 0;
+  for await (const { name, size } of zipEntries(new Blob([zipBytes]))) {
+    if (name.endsWith("/")) continue;
+    if (++fileCount > MAX_FILES) throw new Error("too many files in zip");
+    totalBytes += size;
+    if (totalBytes > MAX_EXTRACTED_BYTES) {
+      throw new Error("extracted plugin is too large (max 50MB)");
+    }
+    // Bun.Archive は `../` などを黙って取り除くので、書かれたままの名前で断る。
+    if (name.includes("\\") || name.startsWith("/") || name.split("/").includes("..")) {
+      throw new Error(`unsafe path in zip: ${name}`);
+    }
   }
-  let files: Record<string, Uint8Array>;
+  let files: Map<string, File>;
   try {
-    files = unzipSync(zipBytes);
+    files = await new Bun.Archive(zipBytes, { format: "zip" }).files();
   } catch {
     throw new Error("invalid zip archive");
   }
-  const manifestBytes = files["manifest.json"];
-  if (!manifestBytes) throw new Error("manifest.json not found at the zip root");
+  const manifestFile = files.get("manifest.json");
+  if (!manifestFile) throw new Error("manifest.json not found at the zip root");
   let manifestJson: unknown;
   try {
-    manifestJson = JSON.parse(new TextDecoder().decode(manifestBytes));
+    manifestJson = await manifestFile.json();
   } catch {
     throw new Error("manifest.json is not valid JSON");
   }
   const validation = validateManifest(manifestJson);
   if (!validation.ok) throw new Error(`invalid manifest: ${validation.errors.join("; ")}`);
   const manifest = validation.manifest;
-  if (!files[manifest.main]) throw new Error(`entry file not found in zip: ${manifest.main}`);
-
-  const names = Object.keys(files).filter((name) => !name.endsWith("/"));
-  if (names.length > MAX_FILES) throw new Error("too many files in zip");
-  let totalBytes = 0;
-  for (const name of names) {
-    if (name.includes("\\") || name.startsWith("/")) throw new Error(`unsafe path in zip: ${name}`);
-    totalBytes += files[name]!.length;
-    if (totalBytes > MAX_EXTRACTED_BYTES)
-      throw new Error("extracted plugin is too large (max 50MB)");
-  }
+  if (!files.has(manifest.main)) throw new Error(`entry file not found in zip: ${manifest.main}`);
 
   const sha256 = createHash("sha256").update(zipBytes).digest("hex");
   // ここから先 (停止・差し替え・台帳保存) はプラグイン単位で直列化する。
@@ -189,11 +155,11 @@ export async function installPluginFromZip(zipBytes: Uint8Array): Promise<Instal
     await mkdir(stagingFiles, { recursive: true });
     try {
       await writeFile(join(staging, "plugin.zip"), zipBytes);
-      for (const name of names) {
+      for (const [name, file] of files) {
         const target = safeJoin(stagingFiles, name);
         if (!target) throw new Error(`unsafe path in zip: ${name}`);
         await mkdir(join(target, ".."), { recursive: true });
-        await writeFile(target, files[name]!);
+        await writeFile(target, await file.bytes());
       }
     } catch (error) {
       await rm(staging, { recursive: true, force: true }).catch(() => undefined);
@@ -259,10 +225,9 @@ async function verifyPluginIntegrity(record: InstalledPluginRecord): Promise<boo
     const zip = await readFile(join(pluginDir(record.id), "plugin.zip"));
     if (createHash("sha256").update(zip).digest("hex") !== record.sha256) return false;
     const filesDir = pluginFilesDir(record.id, record.sha256);
-    for (const [name, expected] of Object.entries(unzipSync(zip))) {
-      if (name.endsWith("/")) continue;
+    for (const [name, expected] of await new Bun.Archive(zip, { format: "zip" }).files()) {
       const target = safeJoin(filesDir, name);
-      if (!target || !(await readFile(target)).equals(expected)) return false;
+      if (!target || !(await readFile(target)).equals(await expected.bytes())) return false;
     }
     return true;
   } catch {

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "bun:test";
 import type { PluginMessage } from "@vyline-dev/plugin-sdk";
-import { strToU8, zipSync } from "fflate";
 
 // 保存先は読み込み時の作業フォルダーで決まるので、その間だけ一時フォルダーへ移る。
 const root = mkdtempSync(join(tmpdir(), "vyline-plugins-"));
@@ -31,24 +30,29 @@ const RECORD_MESSAGES = (name: string) =>
     ctx.onMessage((m) => { globalThis.pluginTestReceived.push("${name}:" + m.text); });
   } };`;
 
+/** Bun.Archive は `../` を取り除いて書くので、同じ長さの名前で作ってから書き換える。 */
+function withParentPaths(zip: Uint8Array): Uint8Array<ArrayBuffer> {
+  const bytes = Buffer.from(zip).toString("latin1").replaceAll("__/", "../");
+  return new Uint8Array(Buffer.from(bytes, "latin1"));
+}
+
 function pluginZip(
   id: string,
   source: string,
-  options: { permissions?: string[]; files?: Record<string, Uint8Array> } = {},
-): Uint8Array {
-  return zipSync({
-    "manifest.json": strToU8(
-      JSON.stringify({
-        id,
-        name: id,
-        version: "1.0.0",
-        main: "index.js",
-        permissions: options.permissions ?? ["messages:read"],
-      }),
-    ),
-    "index.js": strToU8(source),
+  options: { permissions?: string[]; files?: Record<string, string> } = {},
+): Promise<Uint8Array<ArrayBuffer>> {
+  const files = {
+    "manifest.json": JSON.stringify({
+      id,
+      name: id,
+      version: "1.0.0",
+      main: "index.js",
+      permissions: options.permissions ?? ["messages:read"],
+    }),
+    "index.js": source,
     ...options.files,
-  });
+  };
+  return new Bun.Archive(files, { format: "zip" }).bytes();
 }
 
 function deliver(text: string): string[] {
@@ -66,7 +70,9 @@ function deliver(text: string): string[] {
 }
 
 async function start(id: string, source: string, permissions?: string[]) {
-  await platform.installPluginFromZip(pluginZip(id, source, permissions ? { permissions } : {}));
+  await platform.installPluginFromZip(
+    await pluginZip(id, source, permissions ? { permissions } : {}),
+  );
   await platform.activatePlugin(id);
 }
 
@@ -83,10 +89,10 @@ test("a plugin receives messages until it is disabled", async () => {
 });
 
 test("a plugin whose stored zip was replaced is not activated", async () => {
-  await platform.installPluginFromZip(pluginZip("swapped", RECORD_MESSAGES("original")));
+  await platform.installPluginFromZip(await pluginZip("swapped", RECORD_MESSAGES("original")));
   await writeFile(
     join(root, "data/plugins/swapped/plugin.zip"),
-    pluginZip("swapped", RECORD_MESSAGES("replaced")),
+    await pluginZip("swapped", RECORD_MESSAGES("replaced")),
   );
   await expect(platform.activatePlugin("swapped")).rejects.toThrow("integrity check failed");
   expect(platform.isPluginActive("swapped")).toBe(false);
@@ -102,16 +108,16 @@ test("a plugin can use only the permissions it declares", async () => {
 });
 
 test("a package cannot write outside its own folder", async () => {
-  const zip = pluginZip("escape", RECORD_MESSAGES("escape"), {
-    files: { "../../outside.js": strToU8("") },
+  const zip = await pluginZip("escape", RECORD_MESSAGES("escape"), {
+    files: { "__/__/outside.js": "" },
   });
-  await expect(platform.installPluginFromZip(zip)).rejects.toThrow("unsafe path");
+  await expect(platform.installPluginFromZip(withParentPaths(zip))).rejects.toThrow("unsafe path");
   expect(await platform.getInstalledPlugin("escape")).toBeNull();
   await expect(access(join(root, "data/outside.js"))).rejects.toThrow();
 });
 
 test("a package that declares a huge extracted size is refused before extraction", async () => {
-  const zip = pluginZip("bomb", RECORD_MESSAGES("bomb"));
+  const zip = await pluginZip("bomb", RECORD_MESSAGES("bomb"));
   const view = new DataView(zip.buffer, zip.byteOffset);
   const directory = view.getUint32(zip.length - 22 + 16, true);
   view.setUint32(directory + 24, 60 * 1024 * 1024, true);
@@ -120,8 +126,10 @@ test("a package that declares a huge extracted size is refused before extraction
 
 test("a failed update leaves the running version in place", async () => {
   await start("stable", RECORD_MESSAGES("v1"));
-  const broken = pluginZip("stable", "", { files: { "../x.js": strToU8("") } });
-  await expect(platform.installPluginFromZip(broken)).rejects.toThrow("unsafe path");
+  const broken = await pluginZip("stable", "", { files: { "__/x.js": "" } });
+  await expect(platform.installPluginFromZip(withParentPaths(broken))).rejects.toThrow(
+    "unsafe path",
+  );
   expect(deliver("hi")).toEqual(["v1:hi"]);
 
   await start("stable", RECORD_MESSAGES("v2"));

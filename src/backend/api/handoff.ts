@@ -23,7 +23,7 @@ export const handoffRouter = new Hono()
     const body = await c.req.json<{ archiveBase64?: string }>();
     if (!body.archiveBase64) return c.json({ ok: false, error: "archiveBase64 is required" }, 422);
     try {
-      return c.json({ ok: true, ...inspectHandoff(mid, body.archiveBase64) });
+      return c.json({ ok: true, ...(await inspectHandoff(mid, body.archiveBase64)) });
     } catch (error) {
       log.warn({ err: error, mid }, "handoff archive inspection failed");
       return c.json({ ok: false, error: "invalid handoff archive" }, 400);
