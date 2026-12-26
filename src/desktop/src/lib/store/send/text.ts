@@ -17,13 +17,13 @@ import { type DeliveryCriteria, snapshotKnownMessageIds } from "../deliveryMatch
 import { accountDraftKey } from "../runtime.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> {
   const {
     set,
     get,
     handlePeerKeyChanged,
-    plainConfirmReason,
     notifyPlainSent,
     confirmDeliveryByHistory,
   } = ctx;
@@ -116,15 +116,15 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
 
       void (async () => {
         let res: Awaited<ReturnType<typeof api.line.sendMessage>>;
-        const doSend = (allowPlain: boolean) =>
+        const doSend = (allowPlain: AllowPlain) =>
           api.line.sendMessage(accountId!, chatId, trimmed, {
             relatedMessageId,
             contentMetadata: opts?.contentMetadata,
             mute: opts?.mute,
-            ...(allowPlain ? { allowPlain: true } : {}),
+            allowPlain,
           });
         try {
-          res = await doSend(false);
+          res = await sendWithPlainFallback(get, accountId!, doSend);
           if (get().accountId !== accountId) return;
         } catch {
           if (get().accountId !== accountId) return;
@@ -148,34 +148,6 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
           return;
         }
         if (get().accountId !== accountId) return;
-        // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-        const confirmReason = plainConfirmReason(res);
-        if (!res.ok && confirmReason !== undefined) {
-          try {
-            res = await doSend(true);
-          } catch {
-            if (get().accountId !== accountId) return;
-            set((st) => ({
-              messages: st.messages.map((m) =>
-                m.id === tempId
-                  ? {
-                      ...m,
-                      status: "uncertain",
-                      deliveryError: "送信結果を確認できません。トーク履歴を確認してください。",
-                    }
-                  : m,
-              ),
-            }));
-            void confirmDeliveryByHistory({
-              accountId: accountId!,
-              chatId,
-              tempId,
-              criteria: textCriteria,
-            });
-            return;
-          }
-          if (get().accountId !== accountId) return;
-        }
         if (!res.ok) {
           if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
           const status = sendFailureStatus(res);
@@ -213,7 +185,7 @@ export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> 
             contactCache,
             get().settings.mediaAutoSave ?? true,
           );
-          // e2ee: false のときバブルに「暗号化なし」マーカーを出す（履歴リフレッシュで消える）
+          // e2ee: false のときバブルに「暗号化なし」マーカーを出す
           const finalMsg: Message = { ...mapped, e2ee: res.e2ee };
           set((st) => ({
             messages: st.messages.map((m) => (m.id === tempId ? finalMsg : m)),

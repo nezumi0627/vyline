@@ -7,17 +7,10 @@
 import { runSendRpc } from "../../../line/clientManager.js";
 import { encryptLetterSealingMessage } from "@vyline-dev/protocol";
 import { assertChatUnlocked, log, requireClient, resolveMyMid } from "../runtime.js";
-import {
-  e2eeChatCacheKey,
-  ensureE2EEIdentityCached,
-  isPeerKeyBlockedError,
-  markNoE2eePeer,
-  noE2eePeers,
-  PlainSendConfirmRequiredError,
-} from "../e2ee.js";
+import type { AllowPlain } from "../e2ee.js";
 import { invalidateBoxCursorCache, invalidateMessageBoxesCache } from "../chatCache.js";
 import { getBlockedContactIdsForSend } from "../groups.js";
-import { SEND_BLOCKED_CHECK_TIMEOUT_MS, rememberSentRaw } from "./shared.js";
+import { SEND_BLOCKED_CHECK_TIMEOUT_MS, rememberSentRaw, sendSealedOrPlain } from "./shared.js";
 import type { SendResult } from "./shared.js";
 
 type CombinationStickerLayoutInfo = {
@@ -62,7 +55,7 @@ export async function sendSticker(
     stickerId?: string;
     isPremium?: boolean;
     /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
-    allowPlain?: boolean;
+    allowPlain?: AllowPlain;
   },
 ): Promise<SendResult> {
   await assertChatUnlocked(accountId, chatMid);
@@ -98,7 +91,7 @@ export async function sendSticker(
           contentMetadata,
         };
       },
-      { ...(opts?.allowPlain ? { allowPlain: true } : {}) },
+      opts?.allowPlain,
     ),
   );
 }
@@ -302,77 +295,47 @@ async function createCombinationStickerCore(
   return { id: String(result?.id ?? "") };
 }
 
+/** `build` は、暗号化か平文かが決まってから 1 回だけ呼ぶ。 */
 async function sendStickerMessage(
   accountId: string,
   chatMid: string,
-  build: (
-    client: ReturnType<typeof requireClient>,
-    myMid: string,
-  ) => Promise<{
-    contentMetadata: Record<string, string>;
-  }>,
-  opts?: { allowPlain?: boolean },
+  build: () => Promise<{ contentMetadata: Record<string, string> }>,
+  allowPlain: AllowPlain | undefined,
 ): Promise<SendResult> {
   const client = requireClient(accountId);
-  const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
   const myMid = await resolveMyMid(client, accountId);
-  const built = await build(client, myMid);
+  let built: Awaited<ReturnType<typeof build>> | undefined;
 
-  const sendPlain = async () =>
-    client.base.talk.sendMessage({
-      to: chatMid,
-      contentType: "STICKER",
-      contentMetadata: built.contentMetadata,
-      e2ee: false,
-    });
-
-  let sent: unknown;
-  let e2ee: boolean;
-  if (noE2eePeers.has(e2eeKey)) {
-    // fail-closed: 明示の allowPlain なしに平文では送らない。
-    if (!opts?.allowPlain) {
-      throw new PlainSendConfirmRequiredError("peer-no-e2ee");
-    }
-    sent = await sendPlain();
-    e2ee = false;
-  } else {
-    try {
-      await ensureE2EEIdentityCached(client, accountId);
-      const envelope = await encryptLetterSealingMessage(client, {
+  const { sent, e2ee } = await sendSealedOrPlain({
+    client,
+    accountId,
+    chatMid,
+    allowPlain,
+    encrypt: () =>
+      encryptLetterSealingMessage(client, {
         to: chatMid,
         from: myMid,
         contentType: 7, // STICKER
         payload: {},
-      });
-      sent = await client.base.talk.sendMessage({
+      }),
+    send: async (envelope) => {
+      built ??= await build();
+      return client.base.talk.sendMessage({
         to: chatMid,
         contentType: "STICKER",
-        contentMetadata: { ...built.contentMetadata, ...envelope.contentMetadata },
-        chunks: envelope.chunks,
-        e2ee: true,
+        contentMetadata: { ...built.contentMetadata, ...envelope?.contentMetadata },
+        ...(envelope ? { chunks: envelope.chunks } : {}),
+        e2ee: envelope !== null,
       });
-      e2ee = true;
-    } catch (err) {
-      // TOFU ピンと違うか不正な相手公開鍵では送信を止める。平文フォールバックへは落とさない。
-      if (isPeerKeyBlockedError(err)) throw err;
-      const errMsg = err instanceof Error ? err.message : String(err);
-      markNoE2eePeer(accountId, chatMid, err);
-      // fail-closed: 明示の allowPlain なしに平文では送らない。
-      if (!opts?.allowPlain) {
-        throw new PlainSendConfirmRequiredError("encrypt-failed");
-      }
-      log.warn({ accountId, chatMid, errMsg }, "e2ee sticker send failed, trying plain");
-      sent = await sendPlain();
-      e2ee = false;
-    }
-  }
+    },
+  });
 
   invalidateMessageBoxesCache(accountId);
   invalidateBoxCursorCache(accountId, chatMid);
   if (sent && typeof sent === "object") {
     const raw = sent as Record<string, unknown>;
     const meta = (raw.contentMetadata ?? {}) as Record<string, string>;
-    raw.contentMetadata = { ...built.contentMetadata, ...meta };
+    raw.contentMetadata = { ...built?.contentMetadata, ...meta };
     raw.contentType = raw.contentType ?? "STICKER";
   }
   const remembered = await rememberSentRaw(accountId, chatMid, myMid, sent);
@@ -386,7 +349,7 @@ export async function sendCombinationSticker(
   opts?: {
     idOfPreviousVersionOfCombinationSticker?: string;
     /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
-    allowPlain?: boolean;
+    allowPlain?: AllowPlain;
   },
 ): Promise<SendResult> {
   await assertChatUnlocked(accountId, chatMid);
@@ -403,21 +366,22 @@ export async function sendCombinationSticker(
     throw new Error("at least one sticker is required");
   }
   return runSendRpc(accountId, async () => {
-    const created = await createCombinationStickerCore(accountId, items, opts);
+    let createdId = "";
     const { message: remembered, e2ee } = await sendStickerMessage(
       accountId,
       chatMid,
-      async () => ({
-        contentMetadata: { CSSTKID: created.id },
-      }),
-      { ...(opts?.allowPlain ? { allowPlain: true } : {}) },
+      async () => {
+        createdId = (await createCombinationStickerCore(accountId, items, opts)).id;
+        return { contentMetadata: { CSSTKID: createdId } };
+      },
+      opts?.allowPlain,
     );
     const sentMeta = (remembered?.contentMetadata ?? null) as Record<string, unknown> | null;
     log.info(
       {
         accountId,
         chatMid,
-        combinationStickerId: created.id,
+        combinationStickerId: createdId,
         count: items.length,
         sentMetaKeys: sentMeta ? Object.keys(sentMeta) : null,
         sentMetaHasCsstk: typeof sentMeta?.CSSTKID === "string" && sentMeta.CSSTKID.length > 0,

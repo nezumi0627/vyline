@@ -12,9 +12,10 @@ import {
 } from "../messageUtils.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile" | "sendAudio"> {
-  const { set, get, plainConfirmReason, notifyPlainSent } = ctx;
+  const { set, get, notifyPlainSent } = ctx;
   return {
     sendImageFile: async (chatId, file) => {
       const { accountId, demoMode, blockedMids } = get();
@@ -85,21 +86,15 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
           !isVideo && mime === "image/jpeg" && blob !== file
             ? `${(file.name || "image").replace(/\.[^.]+$/, "")}.jpg`
             : file.name || (isVideo ? "video.mp4" : "image.jpg");
-        const doSend = (allowPlain: boolean) =>
+        const doSend = (allowPlain: AllowPlain) =>
           api.line.sendMedia(accountId!, chatId, dataBase64, {
             mimeType: mime,
             filename,
             mediaType: isVideo ? "video" : "image",
-            ...(allowPlain ? { allowPlain: true } : {}),
+            allowPlain,
           });
-        let res = await doSend(false);
+        const res = await sendWithPlainFallback(get, accountId, doSend);
         if (get().accountId !== accountId) return;
-        // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-        const confirmReason = plainConfirmReason(res);
-        if (!res.ok && confirmReason !== undefined) {
-          res = await doSend(true);
-          if (get().accountId !== accountId) return;
-        }
         if (res.ok) {
           notifyPlainSent(res.e2ee);
           scheduleMessageRefresh(
@@ -170,21 +165,15 @@ export function createMediaActions(ctx: SendContext): Pick<State, "sendImageFile
           const mime = blob.type || "audio/webm";
           const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
           requestStarted = true;
-          const doSend = (allowPlain: boolean) =>
+          const doSend = (allowPlain: AllowPlain) =>
             api.line.sendMedia(accountId!, chatId, dataBase64, {
               mimeType: mime,
               filename: `voice-${seconds}s.${ext}`,
               mediaType: "audio",
-              ...(allowPlain ? { allowPlain: true } : {}),
+              allowPlain,
             });
-          let res = await doSend(false);
+          const res = await sendWithPlainFallback(get, accountId, doSend);
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-          const confirmReason = plainConfirmReason(res);
-          if (!res.ok && confirmReason !== undefined) {
-            res = await doSend(true);
-            if (get().accountId !== accountId) return;
-          }
           if (!res.ok) {
             window.alert(
               sendFailureStatus(res) === "uncertain"

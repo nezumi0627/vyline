@@ -42,7 +42,7 @@ export const lineSend = {
     accountId: string,
     chatMid: string,
     items: Json<(typeof line)["send-media-batch"]["$post"]>["items"],
-    opts?: { allowPlain?: boolean },
+    opts?: Options<(typeof line)["send-media-batch"]["$post"], "chatMid" | "items">,
   ) =>
     rpcJson(
       line["send-media-batch"].$post({
@@ -103,7 +103,7 @@ export const lineSend = {
     accountId: string,
     chatMid: string,
     items: Json<(typeof line)["send-combination-sticker"]["$post"]>["items"],
-    opts?: { idOfPreviousVersionOfCombinationSticker?: string; allowPlain?: boolean },
+    opts?: Options<(typeof line)["send-combination-sticker"]["$post"], "chatMid" | "items">,
   ) =>
     rpcJson(
       line["send-combination-sticker"].$post({
@@ -117,7 +117,7 @@ export const lineSend = {
                   opts.idOfPreviousVersionOfCombinationSticker,
               }
             : {}),
-          ...(opts?.allowPlain ? { allowPlain: true } : {}),
+          ...(opts?.allowPlain ? { allowPlain: opts.allowPlain } : {}),
         },
       }),
     ),

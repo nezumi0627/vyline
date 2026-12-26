@@ -17,6 +17,7 @@ import {
 import { type DeliveryCriteria, snapshotKnownMessageIds } from "../deliveryMatch.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createStickerActions(
   ctx: SendContext,
@@ -25,7 +26,6 @@ export function createStickerActions(
     set,
     get,
     handlePeerKeyChanged,
-    plainConfirmReason,
     notifyPlainSent,
     confirmDeliveryByHistory,
   } = ctx;
@@ -92,22 +92,16 @@ export function createStickerActions(
       });
 
       void (async () => {
-        const doSend = (allowPlain: boolean) =>
+        const doSend = (allowPlain: AllowPlain) =>
           api.line.sendSticker(accountId!, chatId, {
             packageId,
             stickerId,
             ...(isPremium ? { isPremium: true } : {}),
-            ...(allowPlain ? { allowPlain: true } : {}),
+            allowPlain,
           });
         try {
-          let res = await doSend(false);
+          const res = await sendWithPlainFallback(get, accountId!, doSend);
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-          const confirmReason = plainConfirmReason(res);
-          if (!res.ok && confirmReason !== undefined) {
-            res = await doSend(true);
-            if (get().accountId !== accountId) return;
-          }
           if (!res.ok) {
             if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             const status = sendFailureStatus(res);
@@ -250,22 +244,11 @@ export function createStickerActions(
       set((st) => ({ messages: [...st.messages, optimistic] }));
 
       void (async () => {
-        const doSend = (allowPlain: boolean) =>
-          api.line.sendCombinationSticker(
-            accountId!,
-            chatId,
-            items,
-            allowPlain ? { allowPlain: true } : undefined,
-          );
+        const doSend = (allowPlain: AllowPlain) =>
+          api.line.sendCombinationSticker(accountId!, chatId, items, { allowPlain });
         try {
-          let res = await doSend(false);
+          const res = await sendWithPlainFallback(get, accountId!, doSend);
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-          const confirmReason = plainConfirmReason(res);
-          if (!res.ok && confirmReason !== undefined) {
-            res = await doSend(true);
-            if (get().accountId !== accountId) return;
-          }
           if (!res.ok) {
             if (handlePeerKeyChanged(accountId!, chatId, tempId, res)) return;
             set((st) => ({

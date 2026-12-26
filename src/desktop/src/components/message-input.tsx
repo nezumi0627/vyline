@@ -13,6 +13,7 @@ import {
 } from "@/components/icons";
 import { tr as uiText } from "@/i18n";
 import { accountDraftKey, useStore } from "@/lib/store";
+import { sendWithPlainFallback } from "@/lib/store/send/plainSend";
 import { cn } from "@/lib/utils";
 import { compressImageFile } from "@/utils/compressImage";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -426,11 +427,15 @@ export function MessageInput({ chatId }: { chatId: string }) {
           };
         }),
       );
-      const res = await api.line.sendMediaBatch(accountId, chatId, items);
+      const res = await sendWithPlainFallback(useStore.getState, accountId, (allowPlain) =>
+        api.line.sendMediaBatch(accountId, chatId, items, { allowPlain }),
+      );
+      if (useStore.getState().accountId !== accountId) return;
       if (!res.ok) {
         setMediaBatchError(res.error ?? uiText("まとめて送信に失敗しました"));
         return;
       }
+      if (res.e2ee === false) useStore.getState().showNotice("暗号化なし（平文）で送信しました");
       clearPendingMedia();
       await useStore.getState().refreshMessages(chatId, { force: true });
     } catch (err) {

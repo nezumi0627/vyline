@@ -184,6 +184,15 @@ export function handleError(
       400,
     );
   }
+  const details = extractLineErrorDetails(err);
+  // LINE が送りすぎ・規約違反として止めた。フロントは再送ボタンを出さない。
+  if (/ABUSE_BLOCK|EXCESSIVE_ACCESS/.test(`${details.code} ${message}`)) {
+    log.warn({ err: message }, "line api restricted");
+    return c.json(
+      { ok: false, error: "LINE側で操作が制限されています。", deliveryStatus: "restricted" },
+      403,
+    );
+  }
   const isTimeout =
     message.includes("timed out") ||
     message.includes("Timeout") ||
@@ -205,7 +214,6 @@ export function handleError(
       502,
     );
   }
-  const details = extractLineErrorDetails(err);
   log.error(
     {
       err,

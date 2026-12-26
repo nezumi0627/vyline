@@ -36,6 +36,14 @@ test("handleError — 不正な相手公開鍵は、平文の確認を出さな�
   });
 });
 
+test("handleError — 送信制限は restricted として返す", () => {
+  for (const code of ["ABUSE_BLOCK", "EXCESSIVE_ACCESS"]) {
+    const { c, get } = fakeContext();
+    handleError(new Error(`Request internal failed, sendMessage(/S4): ${code}`), c);
+    expect(get()).toMatchObject({ status: 403, body: { deliveryStatus: "restricted" } });
+  }
+});
+
 describe("handleError — PeerKeyChangedError", () => {
   test("409 + E2EE_PEER_KEY_CHANGED + 新旧フィンガープリントを返す", () => {
     const err = new PeerKeyChangedError({

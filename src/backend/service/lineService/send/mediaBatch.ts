@@ -23,9 +23,12 @@ import {
   isMissingGroupKeyError,
   isPeerKeyBlockedError,
   isSenderKeyError,
+  markNoE2eePeer,
   noE2eePeers,
-  PlainSendConfirmRequiredError,
+  type AllowPlain,
+  assertPlainAllowed,
   type PlainSendReason,
+  probeNoE2eePeer,
 } from "../e2ee.js";
 import { fetchMessagesInner } from "../messages.js";
 import { getBlockedContactIdsForSend } from "../groups.js";
@@ -39,9 +42,9 @@ export async function sendMediaBatch(
   items: MediaBatchItem[],
   opts?: {
     /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
-    allowPlain?: boolean;
+    allowPlain?: AllowPlain;
   },
-): Promise<{ count: number; e2ee: boolean }> {
+): Promise<{ count: number; e2ee: boolean; messageIds?: string[] }> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -82,17 +85,17 @@ export async function sendMediaBatch(
       });
       const groupedImageBatch =
         items.length > 1 && batchMediaTypes.every((type) => type === "image" || type === "gif");
-      let plainReason: PlainSendReason | undefined;
-      let plainMode =
-        noE2eePeers.has(e2eeKey) ||
-        (await determinePlainMediaFlow(client, accountId, chatMid, batchMediaTypes));
-      if (noE2eePeers.has(e2eeKey)) {
-        plainReason = "peer-no-e2ee";
-      } else if (plainMode) {
+      let plainReason: PlainSendReason | undefined = noE2eePeers.get(e2eeKey);
+      if (
+        !plainReason &&
+        (await determinePlainMediaFlow(client, accountId, chatMid, batchMediaTypes))
+      ) {
         // flow=1 はサーバー指示の平文経路
         plainReason = "server-disabled";
       }
-      if ((chatMid.startsWith("c") || chatMid.startsWith("r")) && !plainMode) {
+      // 複数画像は暗号化を試さないので、相手が非対応かをここで確かめる。
+      plainReason ??= await probeNoE2eePeer(client, accountId, chatMid);
+      if ((chatMid.startsWith("c") || chatMid.startsWith("r")) && !plainReason) {
         try {
           await ensureGroupE2EEKey(client, accountId, chatMid);
           if (groupKeyWarmFailed.has(e2eeKey)) {
@@ -104,24 +107,18 @@ export async function sendMediaBatch(
           if (isPeerKeyBlockedError(err)) throw err;
           log.warn(
             { accountId, chatMid, err: err instanceof Error ? err.message : String(err) },
-            "group E2EE key setup failed — sending media batch as plain",
+            "group E2EE key setup failed",
           );
-          plainMode = true;
-          plainReason ??= "encrypt-failed";
+          plainReason = "encrypt-failed";
         }
-        plainMode = plainMode || noE2eePeers.has(e2eeKey);
-      }
-      if (plainMode && noE2eePeers.has(e2eeKey)) plainReason ??= "peer-no-e2ee";
-
-      // fail-closed: 明示の allowPlain なしに平文では送らない。
-      // 複数画像は E2EE が使えても OBS reqseq の平文経路になるため multi-image。
-      if ((plainMode || groupedImageBatch) && !opts?.allowPlain) {
-        throw new PlainSendConfirmRequiredError(
-          plainMode ? (plainReason ?? "encrypt-failed") : "multi-image",
-        );
+        plainReason = noE2eePeers.get(e2eeKey) ?? plainReason;
       }
 
-      if (plainMode || groupedImageBatch) {
+      // 複数画像は E2EE が使えても OBS reqseq の平文経路になる。
+      if (groupedImageBatch) plainReason ??= "multi-image";
+
+      if (plainReason) {
+        assertPlainAllowed(plainReason, opts?.allowPlain);
         // Desktop/iOS 準拠: 複数画像は OBS /r/talk/m/reqseq へ順次アップロードし、
         // 1 枚目の応答で発行された GID を X-Talk-Meta で 2 枚目以降へ引き継ぐ。
         // 画像以外の plain media batch は従来どおり連番 reqseq のみで送る。
@@ -227,13 +224,13 @@ export async function sendMediaBatch(
             count,
             total: items.length,
             batch: true,
-            plain: plainMode,
+            plainReason,
             reqseq: true,
             grouped: groupedImageBatch,
           },
           "media batch sent via OBS reqseq",
         );
-        return { count, e2ee: false };
+        return { count, e2ee: false, messageIds: [...confirmedIds] };
       }
 
       let count = 0;
@@ -342,6 +339,7 @@ export async function sendMediaBatch(
             }
           }
 
+          markNoE2eePeer(accountId, chatMid, err);
           // 部分成功をエラーメッセージに含める（リトライ時の二重送信防止のヒント）
           throw new Error(`media send failed after ${count} items: ${errMsg}`);
         }

@@ -22,7 +22,6 @@ export interface SendContext {
     tempId: string,
     res: { ok?: boolean; code?: string; peerKeyChange?: PeerKeyChangeInfo },
   ) => boolean;
-  plainConfirmReason: (res: unknown) => string | undefined;
   notifyPlainSent: (e2ee: boolean | undefined) => void;
   applyConfirmedMessage: (tempId: string, mapped: Message) => void;
   confirmDeliveryByHistory: (args: {
@@ -73,19 +72,6 @@ export function createSendContext(set: StoreSet, get: StoreGet): SendContext {
       ),
     }));
     return true;
-  };
-
-  /**
-   * 409 平文フォールバック要求なら reason を返す（それ以外は undefined）。
-   * backend は E2EE が使えないとき fail-closed で 409 を返す。
-   * 呼び出し側は reason が返ってきたら、確認なしで allowPlain: true で
-   * 自動的に再送する（平文フォールバック）。
-   */
-  const plainConfirmReason = (res: unknown): string | undefined => {
-    if (!res || typeof res !== "object") return undefined;
-    const r = res as { plainSendRequiresConfirmation?: unknown; reason?: unknown };
-    if (r.plainSendRequiresConfirmation !== true) return undefined;
-    return typeof r.reason === "string" ? r.reason : "encrypt-failed";
   };
 
   /** 平文で送信された場合の通知（e2ee: false の応答時） */
@@ -198,7 +184,6 @@ export function createSendContext(set: StoreSet, get: StoreGet): SendContext {
     get,
     sleep,
     handlePeerKeyChanged,
-    plainConfirmReason,
     notifyPlainSent,
     applyConfirmedMessage,
     confirmDeliveryByHistory,

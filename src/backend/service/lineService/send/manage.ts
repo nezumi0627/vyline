@@ -14,17 +14,11 @@ import {
   findStoredMessageById,
 } from "../../../storage/chatStore.js";
 import { assertChatUnlocked, log, requireClient, resolveMyMid, withTimeout } from "../runtime.js";
-import {
-  e2eeChatCacheKey,
-  ensureE2EEIdentityCached,
-  isPeerKeyBlockedError,
-  noE2eePeers,
-  PlainSendConfirmRequiredError,
-} from "../e2ee.js";
+import type { AllowPlain } from "../e2ee.js";
 import { fetchPremiumStatus } from "../contacts.js";
 import { logMessageAsync, mapDecodedRawToMessage } from "../messages.js";
 import { getBlockedContactIdsForSend } from "../groups.js";
-import { SEND_BLOCKED_CHECK_TIMEOUT_MS } from "./shared.js";
+import { SEND_BLOCKED_CHECK_TIMEOUT_MS, sendSealedOrPlain } from "./shared.js";
 
 export async function sendLineEmoji(
   accountId: string,
@@ -33,9 +27,9 @@ export async function sendLineEmoji(
     packageId: string;
     sticonId: string;
     /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
-    allowPlain?: boolean;
+    allowPlain?: AllowPlain;
   },
-): Promise<{ e2ee: boolean }> {
+): Promise<{ e2ee: boolean; messageId?: string }> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -69,52 +63,33 @@ export async function sendLineEmoji(
       STICON_OWNERSHIP: JSON.stringify([opts.packageId]),
     };
 
-    const e2eeKey = e2eeChatCacheKey(accountId, chatMid);
-    // 既知の非 E2EE 相手は暗号化を試みず確認要求へ（fail-closed）。
-    if (noE2eePeers.has(e2eeKey) && !opts.allowPlain) {
-      throw new PlainSendConfirmRequiredError("peer-no-e2ee");
-    }
-
-    let e2ee: boolean;
-    try {
-      await ensureE2EEIdentityCached(client, accountId);
-      const envelope = await encryptLetterSealingMessage(client, {
-        to: chatMid,
-        from: myMid,
-        contentType: LETTER_SEALING_CONTENT_TYPE.TEXT,
-        payload: { text },
-      });
-      await client.base.talk.sendMessage({
-        to: chatMid,
-        contentType: "NONE",
-        text,
-        contentMetadata: { ...contentMetadata, ...envelope.contentMetadata },
-        chunks: envelope.chunks,
-        e2ee: true,
-      });
-      e2ee = true;
-    } catch (err) {
-      // TOFU ピンと違うか不正な相手公開鍵では送信を止める。平文フォールバックへは落とさない。
-      if (isPeerKeyBlockedError(err)) throw err;
-      const errMsg = err instanceof Error ? err.message : String(err);
-      // fail-closed: 明示の allowPlain なしに平文では送らない。
-      if (!opts.allowPlain) {
-        throw new PlainSendConfirmRequiredError("encrypt-failed");
-      }
-      log.warn({ accountId, chatMid, errMsg }, "e2ee emoji send failed, trying plain");
-      await client.base.talk.sendMessage({
-        to: chatMid,
-        text,
-        contentMetadata,
-        e2ee: false,
-      });
-      e2ee = false;
-    }
+    const { sent, e2ee } = await sendSealedOrPlain({
+      client,
+      accountId,
+      chatMid,
+      allowPlain: opts.allowPlain,
+      encrypt: () =>
+        encryptLetterSealingMessage(client, {
+          to: chatMid,
+          from: myMid,
+          contentType: LETTER_SEALING_CONTENT_TYPE.TEXT,
+          payload: { text },
+        }),
+      send: (envelope) =>
+        client.base.talk.sendMessage({
+          to: chatMid,
+          text,
+          contentMetadata: { ...contentMetadata, ...envelope?.contentMetadata },
+          contentType: "NONE",
+          ...(envelope ? { chunks: envelope.chunks } : {}),
+          e2ee: envelope !== null,
+        }),
+    });
     log.info(
       { accountId, chatMid, packageId: opts.packageId, sticonId: opts.sticonId },
       "line emoji sent",
     );
-    return { e2ee };
+    return { e2ee, ...(sent?.id ? { messageId: String(sent.id) } : {}) };
   });
 }
 

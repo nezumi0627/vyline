@@ -12,13 +12,13 @@ import {
 import { type DeliveryCriteria, snapshotKnownMessageIds } from "../deliveryMatch.js";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji"> {
   const {
     set,
     get,
     handlePeerKeyChanged,
-    plainConfirmReason,
     notifyPlainSent,
     confirmDeliveryByHistory,
   } = ctx;
@@ -85,21 +85,15 @@ export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji
       };
 
       void (async () => {
-        const doSend = (allowPlain: boolean) =>
+        const doSend = (allowPlain: AllowPlain) =>
           api.line.sendEmoji(accountId!, chatId, {
             packageId,
             sticonId,
-            ...(allowPlain ? { allowPlain: true } : {}),
+            allowPlain,
           });
         try {
-          let res = await doSend(false);
+          const res = await sendWithPlainFallback(get, accountId!, doSend);
           if (get().accountId !== accountId) return;
-          // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-          const confirmReason = plainConfirmReason(res);
-          if (!res.ok && confirmReason !== undefined) {
-            res = await doSend(true);
-            if (get().accountId !== accountId) return;
-          }
           if (res.ok) {
             notifyPlainSent(res.e2ee);
             set((st) => ({

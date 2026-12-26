@@ -13,18 +13,15 @@ import {
   sendFailureStatus,
   snapshotFromMessage,
 } from "../messageUtils.js";
-import {
-  type Message as LineMessage,
-  type PeerKeyChangeInfo,
-  canUnsendMessage,
-} from "@vyline/types";
+import { canUnsendMessage } from "@vyline/types";
 import type { State } from "../state.js";
 import type { SendContext } from "./context.js";
+import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createManageActions(
   ctx: SendContext,
 ): Pick<State, "revokeMessage" | "editMessage" | "toggleShowOriginal" | "retryMessage"> {
-  const { set, get, handlePeerKeyChanged, plainConfirmReason, notifyPlainSent } = ctx;
+  const { set, get, handlePeerKeyChanged, notifyPlainSent } = ctx;
   return {
     revokeMessage: async (id) => {
       const { accountId, activeChatId, demoMode } = get();
@@ -193,88 +190,43 @@ export function createManageActions(
         }));
       };
       try {
-        // 意図に応じた送信を 1 回行い、結果をまとめて返す。
-        const doSend = async (allowPlain: boolean) => {
-          let ok = false;
-          let failureStatus: Message["status"] = "failed";
-          let confirmed: LineMessage | null = null;
-          let peerKeyChange: PeerKeyChangeInfo | undefined;
-          let plainE2ee: boolean | undefined;
-          let confirmReason: string | undefined;
-          const capturePeerKeyChange = (res: {
-            ok: boolean;
-            code?: string;
-            peerKeyChange?: PeerKeyChangeInfo;
-          }) => {
-            if (res.code === "E2EE_PEER_KEY_CHANGED" && res.peerKeyChange) {
-              peerKeyChange = res.peerKeyChange;
-            }
-          };
-          const noteResult = (res: { ok: boolean; e2ee?: boolean }) => {
-            if (res.ok) {
-              plainE2ee = res.e2ee;
-            } else {
-              const r = plainConfirmReason(res);
-              if (r !== undefined) confirmReason = r;
-            }
-          };
-          if (intent.kind === "text") {
-            const res = await api.line.sendMessage(accountId, chatId, intent.text, {
-              relatedMessageId: intent.relatedMessageId,
-              contentMetadata: intent.contentMetadata,
-              ...(allowPlain ? { allowPlain: true } : {}),
-            });
-            ok = res.ok;
-            if (!res.ok) failureStatus = sendFailureStatus(res);
-            capturePeerKeyChange(res);
-            confirmed = res.ok ? (res.message ?? null) : null;
-            noteResult(res);
-          } else if (intent.kind === "sticker") {
-            const res = await api.line.sendSticker(accountId, chatId, {
-              packageId: intent.packageId,
-              stickerId: intent.stickerId,
-              isPremium: intent.isPremium,
-              ...(allowPlain ? { allowPlain: true } : {}),
-            });
-            ok = res.ok;
-            if (!res.ok) failureStatus = sendFailureStatus(res);
-            capturePeerKeyChange(res);
-            confirmed = res.ok ? (res.message ?? null) : null;
-            noteResult(res);
-          } else if (intent.kind === "emoji") {
-            const res = await api.line.sendEmoji(accountId, chatId, {
-              packageId: intent.packageId,
-              sticonId: intent.sticonId,
-              ...(allowPlain ? { allowPlain: true } : {}),
-            });
-            ok = res.ok;
-            if (!res.ok) failureStatus = sendFailureStatus(res);
-            capturePeerKeyChange(res);
-            noteResult(res);
-          } else if (intent.kind === "combinationSticker") {
-            const res = await api.line.sendCombinationSticker(
-              accountId,
-              chatId,
-              intent.items,
-              allowPlain ? { allowPlain: true } : undefined,
-            );
-            ok = res.ok;
-            if (!res.ok) failureStatus = sendFailureStatus(res);
-            capturePeerKeyChange(res);
-            confirmed = res.ok ? (res.message ?? null) : null;
-            noteResult(res);
+        // 意図に応じた送信を 1 回行う。
+        const doSend = async (allowPlain: AllowPlain) => {
+          switch (intent.kind) {
+            case "text":
+              return await api.line.sendMessage(accountId, chatId, intent.text, {
+                relatedMessageId: intent.relatedMessageId,
+                contentMetadata: intent.contentMetadata,
+                allowPlain,
+              });
+            case "sticker":
+              return await api.line.sendSticker(accountId, chatId, {
+                packageId: intent.packageId,
+                stickerId: intent.stickerId,
+                isPremium: intent.isPremium,
+                allowPlain,
+              });
+            case "emoji":
+              return await api.line.sendEmoji(accountId, chatId, {
+                packageId: intent.packageId,
+                sticonId: intent.sticonId,
+                allowPlain,
+              });
+            case "combinationSticker":
+              return await api.line.sendCombinationSticker(accountId, chatId, intent.items, {
+                allowPlain,
+              });
           }
-          return { ok, failureStatus, confirmed, peerKeyChange, plainE2ee, confirmReason };
         };
-        // fail-closed 409: 確認なしで暗号化なし（平文）に自動フォールバックする。
-        let result = await doSend(false);
+        const res = await sendWithPlainFallback(get, accountId, doSend);
         if (get().accountId !== accountId) return;
-        if (!result.ok && result.confirmReason !== undefined) {
-          result = await doSend(true);
-          if (get().accountId !== accountId) return;
+        if (!res.ok) {
+          if (handlePeerKeyChanged(accountId, chatId, id, res)) return;
+          markFailed(sendFailureStatus(res));
+          return;
         }
-        const { ok, failureStatus, confirmed, peerKeyChange, plainE2ee } = result;
-        if (ok && confirmed && intent.kind === "combinationSticker") {
+        const confirmed = "message" in res ? (res.message ?? null) : null;
+        if (confirmed && intent.kind === "combinationSticker") {
           // 再送でも送信時と同じくローカルプレビューを保存（mapMessage が CSSTKID/メッセージIDで引ける）
           await persistCombinationStickerPreview(
             accountId,
@@ -283,20 +235,7 @@ export function createManageActions(
           );
           if (get().accountId !== accountId) return;
         }
-        if (!ok) {
-          if (
-            peerKeyChange &&
-            handlePeerKeyChanged(accountId, chatId, id, {
-              code: "E2EE_PEER_KEY_CHANGED",
-              peerKeyChange,
-            })
-          ) {
-            return;
-          }
-          markFailed(failureStatus);
-          return;
-        }
-        notifyPlainSent(plainE2ee);
+        notifyPlainSent(res.e2ee);
         if (confirmed) {
           const contactCache = buildContactCache(get().chats);
           const mapped = mapMessage(
@@ -309,7 +248,7 @@ export function createManageActions(
           // 重い refreshMessages(force) は同期を止め得るため、確認済みメッセージで直接反映
           set((st) => ({
             messages: st.messages.map((m) =>
-              m.id === id ? { ...m, ...mapped, id: mapped.id, e2ee: plainE2ee } : m,
+              m.id === id ? { ...m, ...mapped, id: mapped.id, e2ee: res.e2ee } : m,
             ),
             chats: st.chats.map((c) =>
               c.id === chatId
@@ -324,7 +263,7 @@ export function createManageActions(
         } else {
           set((st) => ({
             messages: st.messages.map((m) =>
-              m.id === id ? { ...m, status: "sent", e2ee: plainE2ee } : m,
+              m.id === id ? { ...m, status: "sent", e2ee: res.e2ee } : m,
             ),
           }));
         }

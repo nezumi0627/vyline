@@ -23,8 +23,11 @@ import {
   isMissingGroupKeyError,
   isPeerKeyBlockedError,
   isSenderKeyError,
+  isNotSupportE2EEError,
+  markNoE2eePeer,
   noE2eePeers,
-  PlainSendConfirmRequiredError,
+  type AllowPlain,
+  assertPlainAllowed,
   type PlainSendReason,
 } from "../e2ee.js";
 import { getBlockedContactIdsForSend } from "../groups.js";
@@ -41,9 +44,9 @@ export async function sendMedia(
     filename?: string;
     mediaType?: MediaSendType;
     /** 平文フォールバックの明示許可。なしの場合は確認要求エラーを投げる (fail-closed)。 */
-    allowPlain?: boolean;
+    allowPlain?: AllowPlain;
   },
-): Promise<{ e2ee: boolean }> {
+): Promise<{ e2ee: boolean; messageId?: string }> {
   await assertChatUnlocked(accountId, chatMid);
   if (chatMid.startsWith("u")) {
     const blocked = await getBlockedContactIdsForSend(accountId, {
@@ -90,13 +93,8 @@ export async function sendMedia(
 
       // Desktop 準拠: REFRESH_MEDIA_FLOW を待たず、送信前にメディア flow を確認する。
       // flow=1 は OBS /r/talk/m/reqseq でサーバー側に message を作らせる。
-      let plainReason: PlainSendReason | undefined;
-      let plainMode =
-        noE2eePeers.has(e2eeKey) ||
-        (await determinePlainMediaFlow(client, accountId, chatMid, [mediaType]));
-      if (noE2eePeers.has(e2eeKey)) {
-        plainReason = "peer-no-e2ee";
-      } else if (plainMode) {
+      let plainReason: PlainSendReason | undefined = noE2eePeers.get(e2eeKey);
+      if (!plainReason && (await determinePlainMediaFlow(client, accountId, chatMid, [mediaType]))) {
         // flow=1 はサーバー指示の平文経路
         plainReason = "server-disabled";
       }
@@ -104,7 +102,7 @@ export async function sendMedia(
       // グループは既存の共有鍵があれば E2EE、無ければ plain（uploadObjTalk）で送る。
       // 鍵が無いのに勝手に新規登録すると本家クライアントと不整合になり画像が見えなくなるため、
       // 新規 register はしない（テキストは plain フォールバックで問題ない）
-      if ((chatMid.startsWith("c") || chatMid.startsWith("r")) && !plainMode) {
+      if ((chatMid.startsWith("c") || chatMid.startsWith("r")) && !plainReason) {
         try {
           await ensureGroupE2EEKey(client, accountId, chatMid);
           if (groupKeyWarmFailed.has(e2eeKey)) {
@@ -116,19 +114,43 @@ export async function sendMedia(
           if (isPeerKeyBlockedError(err)) throw err;
           log.warn(
             { accountId, chatMid, err: err instanceof Error ? err.message : String(err) },
-            "group E2EE key setup failed — sending media as plain",
+            "group E2EE key setup failed",
           );
-          plainMode = true;
-          plainReason ??= "encrypt-failed";
+          plainReason = "encrypt-failed";
         }
-        plainMode = plainMode || noE2eePeers.has(e2eeKey);
+        plainReason = noE2eePeers.get(e2eeKey) ?? plainReason;
       }
-      if (plainMode && noE2eePeers.has(e2eeKey)) plainReason ??= "peer-no-e2ee";
 
-      // fail-closed: 明示の allowPlain なしに平文では送らない。
-      if (plainMode && !opts?.allowPlain) {
-        throw new PlainSendConfirmRequiredError(plainReason ?? "encrypt-failed");
-      }
+      const sendPlain = async (reason: PlainSendReason) => {
+        assertPlainAllowed(reason, opts?.allowPlain);
+        // 平文チャットは E2EE メディアメッセージではなく raw OBS upload で送る。
+        // uploadObjTalk が talk 側のメッセージ作成まで面倒を見るため、sendMessage は呼ばない。
+        const { objId, objHash } = await client.base.obs.uploadObjTalk(
+          chatMid,
+          mediaType,
+          blob,
+          undefined,
+          filename,
+        );
+        // uploadObjTalk の成功後に、送信元バイト列を永続保存する。
+        // OBS の保持期限や 404 に依存せず、自分が送ったメディアを再表示できるようにする。
+        await writeMediaStorage(accountId, chatMid, objId, binary, mime);
+        log.info(
+          {
+            accountId,
+            chatMid,
+            mediaType,
+            size: binary.byteLength,
+            plain: true,
+            objId,
+            objHash,
+          },
+          "media sent",
+        );
+        // x-obs-oid は生成されたメッセージの ID と一致する。
+        return { e2ee: false, messageId: objId };
+      };
+      if (plainReason) return await sendPlain(plainReason);
 
       const tryUpload = async () => {
         await client.base.obs.uploadMediaByE2EE({
@@ -140,37 +162,15 @@ export async function sendMedia(
       };
 
       try {
-        if (plainMode) {
-          // 平文チャットは E2EE メディアメッセージではなく raw OBS upload で送る。
-          // uploadObjTalk が talk 側のメッセージ作成まで面倒を見るため、sendMessage は呼ばない。
-          const { objId, objHash } = await client.base.obs.uploadObjTalk(
-            chatMid,
-            mediaType,
-            blob,
-            undefined,
-            filename,
-          );
-          // uploadObjTalk の成功後に、送信元バイト列を永続保存する。
-          // OBS の保持期限や 404 に依存せず、自分が送ったメディアを再表示できるようにする。
-          await writeMediaStorage(accountId, chatMid, objId, binary, mime);
-          log.info(
-            {
-              accountId,
-              chatMid,
-              mediaType,
-              size: binary.byteLength,
-              plain: true,
-              objId,
-              objHash,
-            },
-            "media sent",
-          );
-          return { e2ee: false };
-        }
         await tryUpload();
         log.info({ accountId, chatMid, mediaType, size: binary.byteLength }, "media sent");
         return { e2ee: true };
       } catch (err) {
+        // 暗号化の前後で「平文でしか送れない」と分かった。メッセージはまだ作られていない。
+        const unsupported = markNoE2eePeer(accountId, chatMid, err);
+        if (unsupported || isNotSupportE2EEError(err)) {
+          return await sendPlain(unsupported ?? "encrypt-failed");
+        }
         let errMsg = err instanceof Error ? err.message : String(err);
 
         if (isSenderKeyError(err)) {

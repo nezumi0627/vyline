@@ -3,6 +3,8 @@
  *
  * E2EE が使えないとき、明示の allowPlain なしに黙って平文で送らないこと。
  * - 暗号化失敗時: PlainSendConfirmRequiredError を投げ、平文送信 RPC は呼ばれない
+ * - allowPlain: "unsupported": 相手が非対応か、サーバー側で無効なときだけ平文送信される
+ * - 送信 RPC の接続エラーと送信制限は、平文で送り直さない
  * - allowPlain: true: 平文送信され `{ e2ee: false }` が返る
  * - noE2eePeers は TTL 付き: 期限切れでマークが消える（再プローブされる）
  * - グループ鍵再作成・欠落エラーの throw ポリシーは維持（平文に落とさない）
@@ -19,6 +21,12 @@ let encryptError: Error | null = null;
 let encryptCalls = 0;
 let recreateError: Error | null = null;
 let groupKeyError: Error | null = null;
+/** 暗号化した送信の RPC が返すエラー */
+let sendError: Error | null = null;
+let mediaError: Error | null = null;
+let peerSpecVersion = 2;
+let comboCreates = 0;
+let plainUploads = 0;
 const sentPlain: Array<Record<string, unknown>> = [];
 const sentE2ee: Array<Record<string, unknown>> = [];
 
@@ -34,6 +42,7 @@ const client = {
     talk: {
       sendMessage: async (args: Record<string, unknown>) => {
         (args.e2ee ? sentE2ee : sentPlain).push(args);
+        if (args.e2ee && sendError) throw sendError;
         return {
           id: "m1",
           text: typeof args.text === "string" ? args.text : "",
@@ -44,6 +53,7 @@ const client = {
         };
       },
       getE2EEPublicKeys: async () => [],
+      negotiateE2EEPublicKey: async () => ({ specVersion: peerSpecVersion }),
       getLastE2EEGroupSharedKey: async () => {
         if (groupKeyError) throw groupKeyError;
         return { groupKeyId: 55 };
@@ -51,9 +61,24 @@ const client = {
       determineMediaMessageFlow: async () => ({ flowMap: {}, cacheTtlMillis: 0 }),
     },
     obs: {
-      uploadMediaByE2EE: async () => ({ id: "m2" }),
-      uploadObjTalk: async () => ({ objId: "o1", objHash: "h1" }),
-      uploadObjTalkBatch: async () => [{ objId: "o1" }],
+      uploadMediaByE2EE: async () => {
+        if (mediaError) throw mediaError;
+        return { id: "m2" };
+      },
+      uploadObjTalk: async () => {
+        plainUploads += 1;
+        return { objId: "o1", objHash: "h1" };
+      },
+      uploadObjTalkBatch: async () => {
+        plainUploads += 1;
+        return [{ objId: "o1" }, { objId: "o2" }];
+      },
+    },
+    shop: {
+      createCombinationSticker: async () => {
+        comboCreates += 1;
+        return { id: `combo${comboCreates}` };
+      },
     },
     e2ee: {
       decryptE2EEMessage: async () => {
@@ -115,7 +140,7 @@ mock.module("./groups.js", () => ({
   getBlockedContactIdsForSend: async () => [],
 }));
 mock.module("./messages.js", () => ({
-  fetchMessagesInner: async () => [],
+  fetchMessagesInner: async () => [{ id: "o1" }, { id: "o2" }],
   logMessageAsync: () => {},
   mapDecodedRawToMessage: (raw: Record<string, unknown>) => ({
     id: String(raw?.id ?? "m1"),
@@ -125,8 +150,14 @@ mock.module("./messages.js", () => ({
   }),
 }));
 
-const { sendLineEmoji, sendMedia, sendMediaBatch, sendMessage, sendSticker } =
-  await import("./send.js");
+const {
+  sendCombinationSticker,
+  sendLineEmoji,
+  sendMedia,
+  sendMediaBatch,
+  sendMessage,
+  sendSticker,
+} = await import("./send.js");
 const { e2eeChatCacheKey, markNoE2eePeer, noE2eePeers, PlainSendConfirmRequiredError } =
   await import("./e2ee.js");
 
@@ -139,6 +170,11 @@ function resetScenario(): void {
   encryptCalls = 0;
   recreateError = null;
   groupKeyError = null;
+  sendError = null;
+  mediaError = null;
+  peerSpecVersion = 2;
+  comboCreates = 0;
+  plainUploads = 0;
   sentPlain.length = 0;
   sentE2ee.length = 0;
 }
@@ -155,7 +191,7 @@ describe("sendMessage — fail-closed plaintext fallback", () => {
       expect(err).toBeInstanceOf(PlainSendConfirmRequiredError);
       const plainErr = err as InstanceType<typeof PlainSendConfirmRequiredError>;
       expect(plainErr.code).toBe("E2EE_PLAIN_CONFIRM_REQUIRED");
-      expect(plainErr.reason).toBe("encrypt-failed");
+      expect(plainErr.reason).toBe("peer-no-e2ee");
     }
     expect(sentPlain).toHaveLength(0);
     expect(sentE2ee).toHaveLength(0);
@@ -199,7 +235,7 @@ describe("sendMessage — fail-closed plaintext fallback", () => {
     resetScenario();
     const chatMid = `u${"4".repeat(32)}`;
     const key = e2eeChatCacheKey("acct-fc4", chatMid);
-    markNoE2eePeer("acct-fc4", chatMid, new Error("NoE2EEKey"));
+    markNoE2eePeer("acct-fc4", chatMid, new Error("Not support E2EE"));
     expect(noE2eePeers.has(key)).toBe(true);
     // 既定 TTL 30 分を過ぎた時刻では消えている
     expect(noE2eePeers.has(key, Date.now() + 31 * 60_000)).toBe(false);
@@ -295,5 +331,182 @@ describe("sendSticker — fail-closed plaintext fallback", () => {
     const result = await sendSticker("acct-fc8", chatMid, { allowPlain: true });
     expect(result.e2ee).toBe(false);
     expect(sentPlain).toHaveLength(1);
+  });
+});
+
+type SendOpts = { allowPlain?: boolean | "unsupported" };
+const COMBO = [{ packageId: "1", stickerId: "2" }];
+const senders = {
+  テキスト: (acct: string, mid: string, opts: SendOpts) => sendMessage(acct, mid, "hello", opts),
+  スタンプ: (acct: string, mid: string, opts: SendOpts) => sendSticker(acct, mid, opts),
+  絵文字: (acct: string, mid: string, opts: SendOpts) =>
+    sendLineEmoji(acct, mid, { packageId: "1", sticonId: "1", ...opts }),
+  組み合わせスタンプ: (acct: string, mid: string, opts: SendOpts) =>
+    sendCombinationSticker(acct, mid, COMBO, opts),
+};
+const UNSUPPORTED = { allowPlain: "unsupported" } as const;
+
+for (const [index, [name, send]] of Object.entries(senders).entries()) {
+  const acct = `acct-reason-${index}`;
+  const peer = (n: number) => `u${String(n).repeat(32)}`;
+
+  describe(`${name} — 理由ごとの平文フォールバック`, () => {
+    test("非対応の相手には、最初の送信から 1 回の要求で平文で送る", async () => {
+      resetScenario();
+      encryptError = new Error("Not support E2EE: peer");
+      expect((await send(acct, peer(1), UNSUPPORTED)).e2ee).toBe(false);
+      expect(sentE2ee).toHaveLength(0);
+      expect(sentPlain).toHaveLength(1);
+    });
+
+    test("許可が無ければ、最初の送信でも peer-no-e2ee を返す", async () => {
+      resetScenario();
+      encryptError = new Error("Not support E2EE: peer");
+      await expect(send(acct, peer(2), {})).rejects.toMatchObject({ reason: "peer-no-e2ee" });
+      expect(sentPlain).toHaveLength(0);
+    });
+
+    test("サーバーが平文を指示したら server-disabled として平文で送る", async () => {
+      resetScenario();
+      sendError = new Error("E2EE_RETRY_PLAIN: member settings off");
+      expect((await send(acct, peer(3), UNSUPPORTED)).e2ee).toBe(false);
+      expect(sentPlain).toHaveLength(1);
+      expect(noE2eePeers.get(e2eeChatCacheKey(acct, peer(3)))).toBe("server-disabled");
+    });
+
+    test("自分の鍵が無いだけなら相手を非対応とせず、確認なしの平文にもしない", async () => {
+      resetScenario();
+      encryptError = new Error("NoE2EEKey: local self key not found for me");
+      for (let i = 0; i < 2; i++) {
+        await expect(send(acct, peer(4), UNSUPPORTED)).rejects.toMatchObject({
+          reason: "encrypt-failed",
+        });
+      }
+      expect(noE2eePeers.has(e2eeChatCacheKey(acct, peer(4)))).toBe(false);
+      expect(sentPlain).toHaveLength(0);
+      // 確認した後だけ平文で送る
+      expect((await send(acct, peer(4), { allowPlain: true })).e2ee).toBe(false);
+      expect(sentPlain).toHaveLength(1);
+      // 確認は次の送信に引き継がない
+      await expect(send(acct, peer(4), UNSUPPORTED)).rejects.toMatchObject({
+        reason: "encrypt-failed",
+      });
+    });
+
+    for (const [label, error] of [
+      ["接続エラー", new Error("read ECONNRESET")],
+      ["タイムアウト", new DOMException("The operation timed out.", "TimeoutError")],
+      ["送信制限", new Error("Request internal failed, sendMessage(/S4): ABUSE_BLOCK")],
+    ] as const) {
+      test(`送信 RPC の${label}は、平文を許可していても送り直さない`, async () => {
+        for (const allowPlain of [undefined, "unsupported", true] as const) {
+          resetScenario();
+          sendError = error;
+          await expect(send(acct, peer(5), allowPlain ? { allowPlain } : {})).rejects.toBe(error);
+          expect(sentE2ee).toHaveLength(1);
+          expect(sentPlain).toHaveLength(0);
+        }
+      });
+    }
+  });
+}
+
+describe("グループのメンバー 1 人の鍵が無いとき", () => {
+  test("グループ全体を非対応とはみなさない", async () => {
+    resetScenario();
+    const chatMid = `c${"a".repeat(32)}`;
+    encryptError = new Error("Not support E2EE: member");
+    await expect(sendMessage("acct-g1", chatMid, "hello", UNSUPPORTED)).rejects.toMatchObject({
+      reason: "encrypt-failed",
+    });
+    expect(noE2eePeers.has(e2eeChatCacheKey("acct-g1", chatMid))).toBe(false);
+    expect(sentPlain).toHaveLength(0);
+  });
+});
+
+describe("組み合わせスタンプの作成", () => {
+  test("平文の可否が決まるまで作らず、送るときに 1 回だけ作る", async () => {
+    resetScenario();
+    const chatMid = `u${"b".repeat(32)}`;
+    encryptError = new Error("NoE2EEKey: local self key not found for me");
+    await expect(
+      sendCombinationSticker("acct-combo", chatMid, COMBO, UNSUPPORTED),
+    ).rejects.toMatchObject({ reason: "encrypt-failed" });
+    expect(comboCreates).toBe(0);
+    await sendCombinationSticker("acct-combo", chatMid, COMBO, { allowPlain: true });
+    expect(comboCreates).toBe(1);
+    expect(sentPlain[0]?.contentMetadata).toEqual({ CSSTKID: "combo1" });
+  });
+
+  test("送信 RPC が平文を指示しても、作るのは 1 回", async () => {
+    resetScenario();
+    sendError = new Error("E2EE_RETRY_PLAIN");
+    await sendCombinationSticker("acct-combo", `u${"c".repeat(32)}`, COMBO, UNSUPPORTED);
+    expect(sentPlain).toHaveLength(1);
+    expect(comboCreates).toBe(1);
+  });
+});
+
+describe("送信者鍵の作り直し", () => {
+  test("直らなければ、確認後の再送ではもう一度作り直さない", async () => {
+    resetScenario();
+    const chatMid = `u${"d".repeat(32)}`;
+    encryptError = new Error("E2EE_UPDATE_SENDER_KEY: invalid sender key");
+    await expect(sendMessage("acct-rot", chatMid, "hello", UNSUPPORTED)).rejects.toMatchObject({
+      reason: "encrypt-failed",
+    });
+    expect(encryptCalls).toBe(2);
+    const result = await sendMessage("acct-rot", chatMid, "hello", { allowPlain: true });
+    expect(result.e2ee).toBe(false);
+    expect(encryptCalls).toBe(3);
+  });
+});
+
+describe("メディアの平文フォールバック", () => {
+  const stackError = () => Object.assign(new Error("peer"), { name: "Not support E2EE" });
+  const image = { dataBase64: "AA==", mediaType: "image" as const };
+
+  test("非対応の相手には最初から平文で送り、メッセージの ID を返す", async () => {
+    resetScenario();
+    mediaError = stackError();
+    const mid = `u${"e".repeat(32)}`;
+    expect(await sendMedia("acct-media", mid, "AA==", UNSUPPORTED)).toEqual({
+      e2ee: false,
+      messageId: "o1",
+    });
+    expect(plainUploads).toBe(1);
+  });
+
+  test("許可が無ければ peer-no-e2ee を返して送らない", async () => {
+    resetScenario();
+    mediaError = stackError();
+    const sent = sendMedia("acct-media", `u${"f".repeat(32)}`, "AA==", {});
+    await expect(sent).rejects.toMatchObject({ reason: "peer-no-e2ee" });
+    expect(plainUploads).toBe(0);
+  });
+
+  test("アップロードの接続エラーは平文で送り直さない", async () => {
+    resetScenario();
+    mediaError = new Error("read ECONNRESET");
+    const sent = sendMedia("acct-media", `u${"1".repeat(32)}`, "AA==", { allowPlain: true });
+    await expect(sent).rejects.toBe(mediaError);
+    expect(plainUploads).toBe(0);
+  });
+
+  test("複数画像は、対応している相手なら確認を求め、非対応の相手ならそのまま送る", async () => {
+    resetScenario();
+    const items = [image, image];
+    const supported = sendMediaBatch("acct-batch", `u${"2".repeat(32)}`, items, UNSUPPORTED);
+    await expect(supported).rejects.toMatchObject({ reason: "multi-image" });
+    expect(plainUploads).toBe(0);
+
+    peerSpecVersion = -1;
+    const mid = `u${"3".repeat(32)}`;
+    expect(await sendMediaBatch("acct-batch", mid, items, UNSUPPORTED)).toEqual({
+      count: 2,
+      e2ee: false,
+      messageIds: ["o1", "o2"],
+    });
+    expect(plainUploads).toBe(1);
   });
 });

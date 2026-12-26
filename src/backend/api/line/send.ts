@@ -27,6 +27,7 @@ import {
   restoreRevokedMessage,
   getMessageHistory,
 } from "../../service/lineService.js";
+import type { AllowPlain } from "../../service/lineService/e2ee.js";
 import { handleError } from "./shared.js";
 import {
   Account,
@@ -59,6 +60,12 @@ const CombinationStickerItem = object({
   y: optional(z.number()),
   size: optional(z.number()),
 });
+const allowPlain = optional(
+  z.union([z.boolean(), z.literal("unsupported")]).openapi({
+    description:
+      "平文での送信の許可。true は理由を問わず、unsupported は相手が暗号化に非対応かサーバー側で無効なときだけ。許可が無ければ 409 を返す",
+  }),
+);
 const mediaItem = {
   dataBase64: required().openapi({
     maxLength: MAX_MEDIA_BASE64_CHARS,
@@ -87,7 +94,7 @@ export const sendRouter = createRouter()
           relatedMessageId: optional(z.string()),
           contentMetadata: optional(z.record(z.string(), z.string())),
           mute: optional(z.boolean()),
-          allowPlain: optional(z.boolean()),
+          allowPlain,
         }),
       },
       responses: {
@@ -104,12 +111,12 @@ export const sendRouter = createRouter()
           relatedMessageId?: string;
           contentMetadata?: Record<string, string>;
           mute?: boolean;
-          allowPlain?: boolean;
+          allowPlain?: AllowPlain;
         } = {};
         if (body.relatedMessageId) opts.relatedMessageId = body.relatedMessageId;
         if (body.contentMetadata) opts.contentMetadata = body.contentMetadata;
         if (body.mute) opts.mute = true;
-        if (body.allowPlain) opts.allowPlain = true;
+        if (body.allowPlain) opts.allowPlain = body.allowPlain;
         const { message, e2ee } = await sendMessage(accountId, body.chatMid, body.text, opts);
         return success(c, { message: message ?? undefined, e2ee });
       } catch (err) {
@@ -134,7 +141,7 @@ export const sendRouter = createRouter()
           packageId: optional(z.string()),
           stickerId: optional(z.string()),
           isPremium: optional(z.boolean()),
-          allowPlain: optional(z.boolean()),
+          allowPlain,
         }),
       },
       responses: { 200: ok("結果", { message: Message.optional(), e2ee: z.boolean() }), ...errors },
@@ -148,12 +155,12 @@ export const sendRouter = createRouter()
           packageId?: string;
           stickerId?: string;
           isPremium?: boolean;
-          allowPlain?: boolean;
+          allowPlain?: AllowPlain;
         } = {};
         if (body.packageId) opts.packageId = body.packageId;
         if (body.stickerId) opts.stickerId = body.stickerId;
         if (body.isPremium) opts.isPremium = true;
-        if (body.allowPlain) opts.allowPlain = true;
+        if (body.allowPlain) opts.allowPlain = body.allowPlain;
         const { message, e2ee } = await sendSticker(accountId, body.chatMid, opts);
         return success(c, { message: message ?? undefined, e2ee });
       } catch (err) {
@@ -285,7 +292,7 @@ export const sendRouter = createRouter()
           chatMid: required(),
           items: array(CombinationStickerItem),
           idOfPreviousVersionOfCombinationSticker: optional(z.string()),
-          allowPlain: optional(z.boolean()),
+          allowPlain,
         }),
       },
       responses: { 200: ok("結果", { message: Message.optional(), e2ee: z.boolean() }), ...errors },
@@ -305,7 +312,7 @@ export const sendRouter = createRouter()
                     body.idOfPreviousVersionOfCombinationSticker,
                 }
               : {}),
-            ...(body.allowPlain ? { allowPlain: true } : {}),
+            ...(body.allowPlain ? { allowPlain: body.allowPlain } : {}),
           },
         );
         return success(c, { message: message ?? undefined, e2ee });
@@ -330,21 +337,24 @@ export const sendRouter = createRouter()
           chatMid: required(),
           packageId: required(),
           sticonId: required(),
-          allowPlain: optional(z.boolean()),
+          allowPlain,
         }),
       },
-      responses: { 200: ok("結果", { e2ee: z.boolean() }), ...errors },
+      responses: {
+        200: ok("結果", { e2ee: z.boolean(), messageId: z.string().optional() }),
+        ...errors,
+      },
     }),
     async (c) => {
       const accountId = c.req.param("accountId");
       const body = c.req.valid("json");
       try {
-        const { e2ee } = await sendLineEmoji(accountId, body.chatMid, {
+        const result = await sendLineEmoji(accountId, body.chatMid, {
           packageId: body.packageId,
           sticonId: body.sticonId,
-          ...(body.allowPlain ? { allowPlain: true } : {}),
+          ...(body.allowPlain ? { allowPlain: body.allowPlain } : {}),
         });
-        return success(c, { e2ee });
+        return success(c, result);
       } catch (err) {
         return handleError(err, c);
       }
@@ -362,9 +372,12 @@ export const sendRouter = createRouter()
       tags: ["media"],
       request: {
         params: Account,
-        body: jsonBody({ chatMid: required(), ...mediaItem, allowPlain: optional(z.boolean()) }),
+        body: jsonBody({ chatMid: required(), ...mediaItem, allowPlain }),
       },
-      responses: { 200: ok("結果", { e2ee: z.boolean() }), ...errors },
+      responses: {
+        200: ok("結果", { e2ee: z.boolean(), messageId: z.string().optional() }),
+        ...errors,
+      },
     }),
     async (c) => {
       const accountId = c.req.param("accountId");
@@ -379,14 +392,14 @@ export const sendRouter = createRouter()
           mimeType?: string;
           filename?: string;
           mediaType?: "image" | "video" | "audio" | "file" | "gif";
-          allowPlain?: boolean;
+          allowPlain?: AllowPlain;
         } = {};
         if (body.mimeType) opts.mimeType = body.mimeType;
         if (body.filename) opts.filename = body.filename;
         if (body.mediaType) opts.mediaType = body.mediaType;
-        if (body.allowPlain) opts.allowPlain = true;
-        const { e2ee } = await sendMedia(accountId, body.chatMid, body.dataBase64, opts);
-        return success(c, { e2ee });
+        if (body.allowPlain) opts.allowPlain = body.allowPlain;
+        const result = await sendMedia(accountId, body.chatMid, body.dataBase64, opts);
+        return success(c, result);
       } catch (err) {
         return handleError(err, c);
       }
@@ -408,13 +421,17 @@ export const sendRouter = createRouter()
         body: jsonBody({
           chatMid: required(),
           items: array(object(mediaItem)).openapi({ maxItems: MAX_MEDIA_BATCH_ITEMS }),
-          allowPlain: optional(z.boolean()),
+          allowPlain,
         }),
       },
       responses: {
         200: ok("送信完了", {
           count: z.number().openapi({ description: "送信できたアイテム数" }),
           e2ee: z.boolean(),
+          messageIds: z
+            .array(z.string())
+            .optional()
+            .openapi({ description: "平文で送信したメッセージの ID" }),
         }),
         400: failure("chatMid/items 不備"),
         413: failure("ファイル超過"),
@@ -453,13 +470,13 @@ export const sendRouter = createRouter()
           }
         }
 
-        const { count, e2ee } = await sendMediaBatch(
+        const result = await sendMediaBatch(
           accountId,
           body.chatMid,
           items,
-          body.allowPlain ? { allowPlain: true } : undefined,
+          body.allowPlain ? { allowPlain: body.allowPlain } : undefined,
         );
-        return success(c, { count, e2ee });
+        return success(c, result);
       } catch (err) {
         return handleError(err, c);
       }
