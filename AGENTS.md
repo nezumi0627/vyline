@@ -48,19 +48,20 @@ README はユーザー向け入口。実装判断の正本にしない。
 
 ### 検索ツール: RPC_DICTIONARY
 
-**`packages/protocol/src/dictionary/rpcMap.ts`** — LINE.js 名 → Desktop 証拠 → Vyline 実装の対応表。
+**`packages/protocol/src/dictionary/rpcMap.ts`** — 正規メソッド名 → Desktop 証拠 → Vyline 実装の対応表。
 
 ```ts
 // 機能の実装場所を調べる:
-// 1. rpcMap.ts で linejsName を検索
+// 1. rpcMap.ts で canonicalName を検索
 // 2. desktopEvidence で Desktop 内の実体を確認
 // 3. stackApi → domainApi → backendApi の順に追跡
 ```
 
 ### 参考: @evex/linejs
 
-`@evex/linejs` のメソッド名・構造パターンを参考にしていますが、依存はしていません。
-RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示します。
+`@evex/linejs` のメソッド名・構造パターンを参考にしていますが、依存はしていません。通話（PLANET）の暗号モジュール（`packages/protocol/stack/client/features/call/planet/crypto.ts`）は linejs の同名ファイル由来で、冒頭のコメントも同一です。
+
+linejs 自体は [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）の TypeScript への移植で、[CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2)（Python）も同じ系譜の先行ライブラリです。なお、PLANET のコードは CHRLINE / CHRLINE-PatchV2 には存在しません。
 
 ### Desktop 解析ツール (vyline-search)
 

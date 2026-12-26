@@ -88,6 +88,12 @@ VylineはLINEの公式アプリではありません。外部サーバー利用�
 
 Vylineのロゴ・アイコンを制作してくださった [@yuz-mc](https://github.com/yuz-mc) さんに感謝します。[PR #294](https://github.com/vyline-dev/vyline/pull/294) のロゴ素材はCC BY 4.0で提供されています。アプリ用の各サイズ画像・Windows ICO・macOS ICNSは元のロゴから生成した派生形式です。著作権・ライセンス表記は [`logo/LICENCE`](logo/LICENCE) をご確認ください。
 
+Vyline は先人の活動の上にできています。LINE クライアントライブラリの先行する取り組みに感謝します。
+
+- [linejs](https://github.com/evex-dev/linejs)（TypeScript、MIT）— プロトコルのメソッド名・構造パターンの参考元。通話（PLANET）の暗号モジュール（`packages/protocol/stack/client/features/call/planet/crypto.ts`）は linejs の同名ファイル由来です。linejs 自体は CHRLINE の TypeScript への移植です。
+- [CHRLINE](https://github.com/DeachSword/CHRLINE)（Python）— 先行する LINE クライアントライブラリ。
+- [CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2)（Python）— 先行する LINE クライアントライブラリ。
+
 ## ライセンス
 
 ソフトウェア本体はMIT（[LICENSE](LICENSE)）、ロゴ・アイコン素材は別途CC BY 4.0（[`logo/LICENCE`](logo/LICENCE)）です。

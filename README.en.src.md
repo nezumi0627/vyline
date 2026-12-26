@@ -86,6 +86,12 @@ Bug reports, feature proposals, and help with code, research, or translation are
 
 Thank you to [@yuz-mc](https://github.com/yuz-mc) for creating Vyline's logo and app icon ([PR #294](https://github.com/vyline-dev/vyline/pull/294)). The logo assets are licensed under CC BY 4.0. App-size PNGs, the Windows ICO, and macOS ICNS are derived formats generated from the original logo. See [`logo/LICENCE`](logo/LICENCE) for the attribution and license terms.
 
+Vyline is built on the work of those who came before us. We are grateful to the earlier LINE client libraries.
+
+- [linejs](https://github.com/evex-dev/linejs) (TypeScript, MIT) — the reference for the protocol's method names and structure patterns. The PLANET call crypto module (`packages/protocol/stack/client/features/call/planet/crypto.ts`) comes from linejs's file of the same name. linejs itself is a TypeScript port of CHRLINE.
+- [CHRLINE](https://github.com/DeachSword/CHRLINE) (Python) — an earlier LINE client library.
+- [CHRLINE-PatchV2](https://github.com/k4zum4-sk/CHRLINE-PatchV2) (Python) — an earlier LINE client library.
+
 ## License
 
 The software is MIT licensed ([LICENSE](LICENSE)); logo and icon assets are separately licensed under CC BY 4.0 ([`logo/LICENCE`](logo/LICENCE)).
