@@ -9,13 +9,15 @@ import { strToU8, zipSync } from "fflate";
 // 保存先は読み込み時の作業フォルダーで決まるので、その間だけ一時フォルダーへ移る。
 const root = mkdtempSync(join(tmpdir(), "vyline-plugins-"));
 const cwd = process.cwd();
-let platform: typeof import("./pluginPlatform.js");
-process.chdir(root);
-try {
-  platform = await import(`./pluginPlatform.ts?test=${crypto.randomUUID()}`);
-} finally {
-  process.chdir(cwd);
+async function loadPlatform(): Promise<typeof import("./pluginPlatform.js")> {
+  process.chdir(root);
+  try {
+    return await import(`./pluginPlatform.ts?test=${crypto.randomUUID()}`);
+  } finally {
+    process.chdir(cwd);
+  }
 }
+const platform = await loadPlatform();
 
 const received: string[] = [];
 Object.assign(globalThis, { pluginTestReceived: received });
@@ -136,4 +138,29 @@ test("one failing plugin does not stop the others", async () => {
   await start("a-failing", failing);
   await start("b-healthy", RECORD_MESSAGES("healthy"));
   expect(deliver("hi")).toContain("healthy:hi");
+});
+
+test("the installed plugins survive a restart", async () => {
+  await platform.installPluginFromZip(pluginZip("kept", RECORD_MESSAGES("kept")));
+  await platform.setPluginEnabled("kept", false);
+
+  const restarted = await loadPlatform();
+  expect(await restarted.listInstalledPlugins()).toEqual(await platform.listInstalledPlugins());
+  expect(await restarted.getInstalledPlugin("kept")).toMatchObject({ id: "kept", enabled: false });
+
+  await restarted.removeInstalledPlugin("kept");
+  expect(await (await loadPlatform()).getInstalledPlugin("kept")).toBeNull();
+});
+
+test.each([true, false])("an inherited property is not a plugin (enabled: %p)", async (enabled) => {
+  try {
+    for (const id of ["__proto__", "constructor", "toString"]) {
+      await expect(platform.setPluginEnabled(id, enabled)).rejects.toThrow("not installed");
+      expect(await platform.getInstalledPlugin(id)).toBeNull();
+    }
+    expect("enabled" in {}).toBe(false);
+  } finally {
+    // 失敗したときに、ほかのテストまで壊さない
+    Reflect.deleteProperty(Object.prototype, "enabled");
+  }
 });
