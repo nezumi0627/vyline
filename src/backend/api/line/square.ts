@@ -25,6 +25,7 @@ import {
 import { SquareDisabledError } from "../../service/squareFeatureGate.js";
 import { fetchLinkPreview, readLinkPreviewImage } from "../../service/linkPreviewService.js";
 import { getClient } from "../../line/clientManager.js";
+import { jsonBody } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { Hono } from "hono";
 
@@ -451,7 +452,7 @@ export const squareRouter = new Hono()
       return handleError(error, c);
     }
   })
-  .post("/:accountId/link-preview", async (c) => {
+  .post("/:accountId/link-preview", jsonBody<{ url: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ url?: unknown }>().catch((): { url?: unknown } => ({}));
     if (typeof body.url !== "string" || body.url.length > 2048) {

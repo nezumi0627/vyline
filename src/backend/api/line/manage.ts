@@ -28,10 +28,14 @@ import {
   fetchBuddyChatBar,
   requireClient,
 } from "../../service/lineService.js";
+import { jsonBody } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
 const log = childLogger("bff:line");
+
+// 画面から送る値の型
+type Reaction = { reaction: "NICE" | "LOVE" | "FUN" | "AMAZING" | "SAD" | "OMG" | "UNDO" };
 
 export const manageRouter = new Hono()
   // ─── PATCH /line/:accountId/chats/:chatMid ────
@@ -324,7 +328,7 @@ export const manageRouter = new Hono()
       );
     }
   })
-  .post("/:accountId/messages/:messageId/react", async (c) => {
+  .post("/:accountId/messages/:messageId/react", jsonBody<Reaction>(), async (c) => {
     const accountId = c.req.param("accountId");
     const messageId = c.req.param("messageId");
     const body = await c.req.json<{

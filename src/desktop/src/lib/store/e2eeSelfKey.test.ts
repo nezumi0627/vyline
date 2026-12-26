@@ -54,6 +54,7 @@ describe("pollIncoming — e2ee self key events", () => {
       ok: true,
       cursor: 1,
       seq: 1,
+      reset: false,
       events: [
         {
           kind: "e2ee:keyMismatch",
@@ -92,6 +93,7 @@ describe("pollIncoming — e2ee self key events", () => {
         ok: true,
         cursor: 1,
         seq: 1,
+        reset: false,
         events: [{ kind: "e2ee:keyMismatch", seq: 1, keyId: 7, reason: "mismatch" }],
       })) as typeof api.line.fetchOperations;
 
@@ -110,6 +112,7 @@ describe("pollIncoming — e2ee self key events", () => {
         ok: true,
         cursor: 1,
         seq: 1,
+        reset: false,
         events: [
           {
             kind: "e2ee:keyUnverified",

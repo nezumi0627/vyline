@@ -28,11 +28,62 @@ import {
   restoreRevokedMessage,
   getMessageHistory,
 } from "../../service/lineService.js";
+import { jsonBody, queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
+
+// 画面から送る値の型
+type MediaItem = {
+  dataBase64: string;
+  mimeType?: string | undefined;
+  filename?: string | undefined;
+  mediaType?: "image" | "video" | "audio" | "file" | "gif" | undefined;
+};
+type CombinationStickerItem = {
+  packageId: string;
+  stickerId: string;
+  x?: number;
+  y?: number;
+  size?: number;
+};
+type SendMessage = {
+  chatMid: string;
+  text: string;
+  relatedMessageId?: string | undefined;
+  contentMetadata?: Record<string, string> | undefined;
+  mute?: boolean;
+  allowPlain?: boolean | undefined;
+};
+type SendSticker = {
+  chatMid: string;
+  packageId: string;
+  stickerId: string;
+  isPremium?: boolean | undefined;
+  allowPlain?: boolean | undefined;
+};
+type StickerPackage = { packageId: string };
+type CreateCombinationSticker = {
+  items: CombinationStickerItem[];
+  idOfPreviousVersionOfCombinationSticker?: string;
+};
+type SendCombinationSticker = {
+  chatMid: string;
+  items: CombinationStickerItem[];
+  idOfPreviousVersionOfCombinationSticker?: string;
+  allowPlain?: boolean;
+};
+type SendEmoji = {
+  chatMid: string;
+  packageId: string;
+  sticonId: string;
+  allowPlain?: boolean | undefined;
+};
+type SendMedia = { chatMid: string; allowPlain?: boolean | undefined } & MediaItem;
+type SendMediaBatch = { chatMid: string; items: MediaItem[]; allowPlain?: boolean | undefined };
+type EditMessage = { chatMid: string; messageId: string; text: string };
 
 export const sendRouter = new Hono()
   // ─── POST /line/:accountId/send ───────────────
-  .post("/:accountId/sendMessage", async (c) => {
+  .post("/:accountId/sendMessage", jsonBody<SendMessage>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       chatMid?: string;
@@ -66,7 +117,7 @@ export const sendRouter = new Hono()
   })
   // ─── POST /line/:accountId/send-sticker ───────
   // { chatMid, packageId?, stickerId? }
-  .post("/:accountId/send-sticker", async (c) => {
+  .post("/:accountId/send-sticker", jsonBody<SendSticker>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       chatMid?: string;
@@ -110,37 +161,45 @@ export const sendRouter = new Hono()
   })
   // ─── POST /line/:accountId/combination-stickers/can-create ───────
   // { packageIds: string[] }
-  .post("/:accountId/canCreateCombinationSticker", async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ packageIds?: string[] }>();
-    if (!body.packageIds?.length) {
-      return c.json({ ok: false, error: "packageIds required" }, 400);
-    }
-    try {
-      const result = await canCreateCombinationSticker(accountId, body.packageIds);
-      return c.json({ ok: true, ...result });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+  .post(
+    "/:accountId/canCreateCombinationSticker",
+    jsonBody<{ packageIds: string[] }>(),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = await c.req.json<{ packageIds?: string[] }>();
+      if (!body.packageIds?.length) {
+        return c.json({ ok: false, error: "packageIds required" }, 400);
+      }
+      try {
+        const result = await canCreateCombinationSticker(accountId, body.packageIds);
+        return c.json({ ok: true, ...result });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/combination-stickers/available ───────
   // { packageId: string }
-  .post("/:accountId/isStickerAvailableForCombinationSticker", async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ packageId?: string }>();
-    if (!body.packageId) {
-      return c.json({ ok: false, error: "packageId required" }, 400);
-    }
-    try {
-      const result = await isStickerAvailableForCombinationSticker(accountId, body.packageId);
-      return c.json({ ok: true, ...result });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+  .post(
+    "/:accountId/isStickerAvailableForCombinationSticker",
+    jsonBody<StickerPackage>(),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = await c.req.json<{ packageId?: string }>();
+      if (!body.packageId) {
+        return c.json({ ok: false, error: "packageId required" }, 400);
+      }
+      try {
+        const result = await isStickerAvailableForCombinationSticker(accountId, body.packageId);
+        return c.json({ ok: true, ...result });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   // ─── POST /line/:accountId/combination-stickers ───────
   // { items: [{ packageId, stickerId }], idOfPreviousVersionOfCombinationSticker? }
-  .post("/:accountId/createCombinationSticker", async (c) => {
+  .post("/:accountId/createCombinationSticker", jsonBody<CreateCombinationSticker>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       items?: Array<{
@@ -169,7 +228,7 @@ export const sendRouter = new Hono()
   })
   // ─── POST /line/:accountId/send-combination-sticker ───────
   // { chatMid, items: [{ packageId, stickerId }], idOfPreviousVersionOfCombinationSticker? }
-  .post("/:accountId/send-combination-sticker", async (c) => {
+  .post("/:accountId/send-combination-sticker", jsonBody<SendCombinationSticker>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       chatMid?: string;
@@ -205,7 +264,7 @@ export const sendRouter = new Hono()
   })
   // ─── POST /line/:accountId/send-emoji ─────────
   // { chatMid, packageId, sticonId }
-  .post("/:accountId/send-emoji", async (c) => {
+  .post("/:accountId/send-emoji", jsonBody<SendEmoji>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       chatMid?: string;
@@ -229,7 +288,7 @@ export const sendRouter = new Hono()
   })
   // ─── POST /line/:accountId/send-media ─────────
   // { chatMid, dataBase64, mimeType?, filename?, mediaType? }
-  .post("/:accountId/send-media", async (c) => {
+  .post("/:accountId/send-media", jsonBody<SendMedia>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       chatMid?: string;
@@ -266,7 +325,7 @@ export const sendRouter = new Hono()
   })
   // ─── POST /line/:accountId/send-media-batch ───────
   // { chatMid, items: [{ dataBase64, mimeType?, filename?, mediaType? }] }
-  .post("/:accountId/send-media-batch", async (c) => {
+  .post("/:accountId/send-media-batch", jsonBody<SendMediaBatch>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{
       chatMid?: string;
@@ -334,7 +393,7 @@ export const sendRouter = new Hono()
     }
   })
   // ─── POST /line/:accountId/unsend ─────────────
-  .post("/:accountId/unsendMessage", async (c) => {
+  .post("/:accountId/unsendMessage", jsonBody<{ messageId: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ messageId?: string }>();
 
@@ -350,25 +409,30 @@ export const sendRouter = new Hono()
     }
   })
   // ─── POST /line/:accountId/restore ─────────────
-  .post("/:accountId/restore", async (c) => {
-    const accountId = c.req.param("accountId");
-    const body = await c.req.json<{ messageId?: string }>();
+  .post(
+    "/:accountId/restore",
+    jsonBody<{ messageId: string }>(),
+    queryOf<{ chatMid: string }>(),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const body = await c.req.json<{ messageId?: string }>();
 
-    if (!body.messageId) {
-      return c.json({ ok: false, error: "messageId required" }, 400);
-    }
-
-    try {
-      const chatMid = c.req.query("chatMid") ?? "";
-      const restored = await restoreRevokedMessage(accountId, chatMid, body.messageId);
-      if (!restored) {
-        return c.json({ ok: false, error: "no history to restore" }, 400);
+      if (!body.messageId) {
+        return c.json({ ok: false, error: "messageId required" }, 400);
       }
-      return c.json({ ok: true, text: restored.text, contentType: restored.contentType });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
+
+      try {
+        const chatMid = c.req.query("chatMid") ?? "";
+        const restored = await restoreRevokedMessage(accountId, chatMid, body.messageId);
+        if (!restored) {
+          return c.json({ ok: false, error: "no history to restore" }, 400);
+        }
+        return c.json({ ok: true, text: restored.text, contentType: restored.contentType });
+      } catch (err) {
+        return handleError(err, c);
+      }
+    },
+  )
   .delete("/:accountId/messages/:chatMid/:messageId", async (c) => {
     const { accountId, chatMid, messageId } = c.req.param();
     try {
@@ -397,7 +461,7 @@ export const sendRouter = new Hono()
     }
   })
   // ─── POST /line/:accountId/edit ───────────────
-  .post("/:accountId/edit", async (c) => {
+  .post("/:accountId/edit", jsonBody<EditMessage>(), async (c) => {
     const accountId = c.req.param("accountId");
     const body = await c.req.json<{ chatMid?: string; messageId?: string; text?: string }>();
 

@@ -38,6 +38,7 @@ import {
   loadLockedChats,
   setChatLocked,
 } from "../../service/lineService.js";
+import { queryOf } from "../jsonBody.js";
 import { handleError } from "./shared.js";
 import { childLogger } from "../../logger.js";
 
@@ -50,6 +51,18 @@ const log = childLogger("bff:line");
 // 途中のプロキシに無通信で切られないよう、heartbeat を 20s 間隔で送る。
 
 const EVENTS_STREAM_HEARTBEAT_MS = 20_000;
+
+// 画面から送る値の型
+type ChatsQuery = { light?: "1" | undefined; refresh?: "1" | undefined; force?: "1" | undefined };
+type HistoryQuery = {
+  limit: string;
+  beforeMessageId?: string | undefined;
+  beforeDeliveredTime?: string | undefined;
+  force?: "1" | undefined;
+  local?: "1" | undefined;
+};
+type SearchQuery = { q: string; regex?: "1" | undefined };
+type DeltaQuery = { after: string; limit: string };
 
 export const bootstrapRouter = new Hono()
   // ─── Chat safety locks ─────────────────────────
@@ -96,7 +109,7 @@ export const bootstrapRouter = new Hono()
     }
   })
   // ─── GET /line/:accountId/chats ───────────────
-  .get("/:accountId/getMessageBoxes", async (c) => {
+  .get("/:accountId/getMessageBoxes", queryOf<ChatsQuery>(), async (c) => {
     const accountId = c.req.param("accountId");
     const light = c.req.query("light") === "1";
     const force = c.req.query("force") === "1";
@@ -113,54 +126,60 @@ export const bootstrapRouter = new Hono()
     }
   })
   // ─── GET /line/:accountId/messages/:chatMid ───
-  .get("/:accountId/getPreviousMessagesV2WithRequest/:chatMid", async (c) => {
-    const accountId = c.req.param("accountId");
-    const chatMid = c.req.param("chatMid");
-    const limitParam = Number(c.req.query("limit") ?? "30");
-    const localOnly = c.req.query("local") === "1";
-    // ネットワーク RPC は従来通り最大100件。ローカル chatdb の再入室復元だけは、
-    // 前回ユーザーが見た深度を1回で戻せるよう上限を広げる。
-    const limitMax = localOnly ? 10_000 : 100;
-    const limit = Math.min(Math.max(1, limitParam), limitMax);
-    const beforeMessageId = c.req.query("beforeMessageId") || undefined;
-    const beforeDeliveredTimeRaw = c.req.query("beforeDeliveredTime");
-    const beforeDeliveredTime = beforeDeliveredTimeRaw ? Number(beforeDeliveredTimeRaw) : undefined;
-    const force = c.req.query("force") === "1";
+  .get(
+    "/:accountId/getPreviousMessagesV2WithRequest/:chatMid",
+    queryOf<HistoryQuery>(),
+    async (c) => {
+      const accountId = c.req.param("accountId");
+      const chatMid = c.req.param("chatMid");
+      const limitParam = Number(c.req.query("limit") ?? "30");
+      const localOnly = c.req.query("local") === "1";
+      // ネットワーク RPC は従来通り最大100件。ローカル chatdb の再入室復元だけは、
+      // 前回ユーザーが見た深度を1回で戻せるよう上限を広げる。
+      const limitMax = localOnly ? 10_000 : 100;
+      const limit = Math.min(Math.max(1, limitParam), limitMax);
+      const beforeMessageId = c.req.query("beforeMessageId") || undefined;
+      const beforeDeliveredTimeRaw = c.req.query("beforeDeliveredTime");
+      const beforeDeliveredTime = beforeDeliveredTimeRaw
+        ? Number(beforeDeliveredTimeRaw)
+        : undefined;
+      const force = c.req.query("force") === "1";
 
-    try {
-      const fetchOpts: {
-        beforeMessageId?: string;
-        beforeDeliveredTime?: number;
-        force?: boolean;
-        localOnly?: boolean;
-      } = {};
-      if (beforeMessageId) fetchOpts.beforeMessageId = beforeMessageId;
-      if (beforeDeliveredTime != null && Number.isFinite(beforeDeliveredTime)) {
-        fetchOpts.beforeDeliveredTime = beforeDeliveredTime;
+      try {
+        const fetchOpts: {
+          beforeMessageId?: string;
+          beforeDeliveredTime?: number;
+          force?: boolean;
+          localOnly?: boolean;
+        } = {};
+        if (beforeMessageId) fetchOpts.beforeMessageId = beforeMessageId;
+        if (beforeDeliveredTime != null && Number.isFinite(beforeDeliveredTime)) {
+          fetchOpts.beforeDeliveredTime = beforeDeliveredTime;
+        }
+        if (force) fetchOpts.force = true;
+        if (localOnly) fetchOpts.localOnly = true;
+        const fetchLimit = localOnly ? limit + 1 : limit;
+        const fetched = await fetchMessages(accountId, chatMid, fetchLimit, fetchOpts);
+        const hasMore = localOnly ? fetched.length > limit : fetched.length >= limit;
+        const messages = localOnly && fetched.length > limit ? fetched.slice(0, limit) : fetched;
+        return c.json({
+          ok: true,
+          messages,
+          hasMore,
+          fromCache: localOnly || (!force && !beforeMessageId),
+        });
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          (err.message.includes("timed out") || err.name === "TimeoutError")
+        ) {
+          return c.json({ ok: true, messages: [], hasMore: false, timedOut: true });
+        }
+        return handleError(err, c);
       }
-      if (force) fetchOpts.force = true;
-      if (localOnly) fetchOpts.localOnly = true;
-      const fetchLimit = localOnly ? limit + 1 : limit;
-      const fetched = await fetchMessages(accountId, chatMid, fetchLimit, fetchOpts);
-      const hasMore = localOnly ? fetched.length > limit : fetched.length >= limit;
-      const messages = localOnly && fetched.length > limit ? fetched.slice(0, limit) : fetched;
-      return c.json({
-        ok: true,
-        messages,
-        hasMore,
-        fromCache: localOnly || (!force && !beforeMessageId),
-      });
-    } catch (err) {
-      if (
-        err instanceof Error &&
-        (err.message.includes("timed out") || err.name === "TimeoutError")
-      ) {
-        return c.json({ ok: true, messages: [], hasMore: false, timedOut: true });
-      }
-      return handleError(err, c);
-    }
-  })
-  .get("/:accountId/messages/:chatMid/search", async (c) => {
+    },
+  )
+  .get("/:accountId/messages/:chatMid/search", queryOf<SearchQuery>(), async (c) => {
     const { accountId, chatMid } = c.req.param();
     const query = c.req.query("q") ?? "";
     const regex = c.req.query("regex") === "1";
@@ -183,7 +202,7 @@ export const bootstrapRouter = new Hono()
   })
   // ─── GET /line/:accountId/events/poll ─────────
   // Talk Push バッファから新着メッセージを取得（フロント定期 poll 用）
-  .get("/:accountId/fetchOperations", async (c) => {
+  .get("/:accountId/fetchOperations", queryOf<{ cursor: string }>(), async (c) => {
     const accountId = c.req.param("accountId");
     const cursor = Number(c.req.query("cursor") ?? "0");
     try {
@@ -240,7 +259,7 @@ export const bootstrapRouter = new Hono()
   })
   // ─── GET /line/:accountId/messages/:chatMid/delta ───
   // after より新しいメッセージのみ（Push 取りこぼし fallback）
-  .get("/:accountId/getMessageDelta/:chatMid", async (c) => {
+  .get("/:accountId/getMessageDelta/:chatMid", queryOf<DeltaQuery>(), async (c) => {
     const accountId = c.req.param("accountId");
     const chatMid = c.req.param("chatMid");
     const after = c.req.query("after") ?? "";
