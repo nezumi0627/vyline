@@ -34,6 +34,7 @@
     "check:deps": "bun test src/backend/layers.test.ts",
     "test:tooling": "bun test packages/cli/src/snapshotSecurity.test.ts src/backend/iosBackup",
     "db:generate": "drizzle-kit generate",
+    "postdb:generate": "bun fmt src/backend/storage/migrations",
     "vyline:delta": "bun packages/protocol/src/tools/reportDesktopDelta.ts",
     "vyline:extract-e2ee": "bun packages/protocol/src/tools/extractDesktopE2EEKeys.ts",
     "vyline:decrypt-edb": "bun packages/protocol/src/tools/decryptDesktopEdb.ts",
