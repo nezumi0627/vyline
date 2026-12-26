@@ -5,8 +5,8 @@
  * ビジネスロジックは service/lineService.ts に委譲する。
  *
  * ルート本体は機能別に api/line/*.ts へ分割されている。
- * 各モジュールは共有の lineRouter (./line/router.ts) へルートを登録し、
- * ここでは import 順＝登録順で読み込むだけ。挙動は分割前と同一。
+ * 各モジュールは自分のルーターを export し、ここで 1 つにまとめる。
+ * 先に登録したルートが優先されるため、.route() の並び順を変えないこと。
  *
  * - bootstrap.ts: 初期データ・メッセージ読取・イベント・メディア取得・
  *   エクスポート・連絡先照会
@@ -41,23 +41,39 @@
  * POST  /line/:accountId/call        { to?, chatMid?, callType, kind }
  */
 
+import { Hono } from "hono";
 import { recordingRouter } from "./recordings.js";
-import { lineRouter } from "./line/router.js";
-import "./line/square.js";
-import "./line/notes.js";
-import "./line/albums.js";
-import "./line/bootstrap.js";
-import "./line/send.js";
-import "./line/e2ee.js";
-import "./line/read.js";
-import "./line/profile.js";
-import "./line/manage.js";
-import "./line/restore.js";
-import "./line/call.js";
-import "./line/liff.js";
-import "./line/announcements.js";
-import "./line/backup.js";
+import { squareRouter } from "./line/square.js";
+import { notesRouter } from "./line/notes.js";
+import { albumsRouter } from "./line/albums.js";
+import { bootstrapRouter } from "./line/bootstrap.js";
+import { sendRouter } from "./line/send.js";
+import { e2eeRouter } from "./line/e2ee.js";
+import { readRouter } from "./line/read.js";
+import { profileRouter } from "./line/profile.js";
+import { manageRouter } from "./line/manage.js";
+import { restoreRouter } from "./line/restore.js";
+import { callRouter } from "./line/call.js";
+import { liffRouter } from "./line/liff.js";
+import { announcementsRouter } from "./line/announcements.js";
+import { backupRouter } from "./line/backup.js";
 
-export { lineRouter };
-
-lineRouter.route("/:accountId/recordings", recordingRouter);
+// 画面が使う型は、ファイルごとのルーターから読む。
+// 全部をつないだ型にすると型チェックが遅くなるので、ここでは型に載せない。
+export const lineRouter = new Hono();
+lineRouter
+  .route("/", squareRouter)
+  .route("/", notesRouter)
+  .route("/", albumsRouter)
+  .route("/", bootstrapRouter)
+  .route("/", sendRouter)
+  .route("/", e2eeRouter)
+  .route("/", readRouter)
+  .route("/", profileRouter)
+  .route("/", manageRouter)
+  .route("/", restoreRouter)
+  .route("/", callRouter)
+  .route("/", liffRouter)
+  .route("/", announcementsRouter)
+  .route("/", backupRouter)
+  .route("/:accountId/recordings", recordingRouter);
