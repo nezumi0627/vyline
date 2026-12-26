@@ -131,7 +131,7 @@ Snapshot commands support custom directories:
 bun run vyl snapshot create auto --data-dir ./data --snapshots ./snapshots
 ```
 
-Without `--data-dir`, snapshots use `VYLINE_DATA_DIR`, or the Backend's default `data/` directory. Restore stages and validates the replacement before switching directories; with `--force`, the previous data is retained in a `.before-restore-*` directory and restored if the switch fails. The archive contains sensitive local account/session data; store and share it accordingly.
+Without `--data-dir`, snapshots use `VYLINE_DATA_DIR`, or the Backend's default `data/` directory. Restore stages and validates the replacement before switching directories; with `--force`, the previous data is retained in a `.before-restore-*` directory and restored if the switch fails. The archive contains sensitive local account/session data; store and share it accordingly. On macOS and Linux, new archives are readable only by you. Archives created by older versions may be readable by other users on the same computer; run `chmod 600 snapshots/*.tar.gz` once.
 
 The schedule command stores `.vyline/snapshot-schedule.json`.
 

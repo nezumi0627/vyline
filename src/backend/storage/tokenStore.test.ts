@@ -580,7 +580,7 @@ describe.skipIf(process.platform !== "linux")("authToken in a shared OS keyring"
     root = await mkdtemp(join(tmpdir(), "vyline-token-keyring-"));
     await mkdir(join(root, "keyring"));
     await mkdir(join(root, "bin"));
-    for (const command of ["which", "cat"])
+    for (const command of ["which", "cat", "rm"])
       await symlink(Bun.which(command) as string, join(root, "bin", command));
     await writeFile(
       join(root, "bin", "secret-tool"),
@@ -588,6 +588,18 @@ describe.skipIf(process.platform !== "linux")("authToken in a shared OS keyring"
 case $1 in
   store) cat > "$FAKE_KEYRING/$7" ;;
   lookup) cat "$FAKE_KEYRING/$5" ;;
+  clear) [ -z "$FAKE_LOCKED" ] && rm "$FAKE_KEYRING/$5" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    await writeFile(
+      join(root, "bin", "security"),
+      `#!/bin/sh
+case $1 in
+  add-generic-password) printf %s "$7" > "$FAKE_KEYRING/$3" ;;
+  find-generic-password) cat "$FAKE_KEYRING/$3" ;;
+  delete-generic-password) [ -z "$FAKE_LOCKED" ] && rm "$FAKE_KEYRING/$3" ;;
 esac
 `,
       { mode: 0o755 },
@@ -595,8 +607,13 @@ esac
   });
   afterEach(() => rm(root, { recursive: true, force: true }));
 
-  async function run(dir: string, expression: string): Promise<string> {
+  async function run(
+    dir: string,
+    expression: string,
+    { platform = "linux", locked = false } = {},
+  ): Promise<string> {
     const script = `
+      Object.defineProperty(process, "platform", { value: ${JSON.stringify(platform)} });
       const store = await import(${JSON.stringify(join(import.meta.dir, "tokenStore.ts"))});
       const result = await (${expression});
       await Bun.write(process.env.RESULT, String(result));
@@ -607,6 +624,7 @@ esac
         ...process.env,
         PATH: join(root, "bin"),
         FAKE_KEYRING: join(root, "keyring"),
+        FAKE_LOCKED: locked ? "1" : "",
         VYLINE_DATA_DIR: join(root, dir),
         RESULT: result,
       },
@@ -634,6 +652,22 @@ esac
     await run("data-1", `store.deleteToken("main")`);
     expect(await load("data-1")).toBe("undefined");
     expect(await load("data-2")).toBe("token-2");
+  });
+
+  test.each(["linux", "darwin"])("deleting an account removes its item on %s", async (platform) => {
+    const items = () => readdir(join(root, "keyring"));
+    const credentials = join(root, "data-1", "accounts", "main", "credentials.json");
+    await run("data-1", `store.saveToken("main", "token-1")`, { platform });
+    expect(await items()).toHaveLength(1);
+    await run("data-1", `store.deleteToken("main")`, { platform });
+    expect(await items()).toEqual([]);
+
+    // The keyring may refuse; the saved session must go away regardless.
+    await run("data-1", `store.saveToken("main", "token-2")`, { platform });
+    expect(await readFile(credentials, "utf8")).toContain("keychain:");
+    await run("data-1", `store.deleteToken("main")`, { platform, locked: true });
+    expect(await items()).toHaveLength(1);
+    expect(existsSync(credentials)).toBe(false);
   });
 
   test("an item saved under the accountId alone stays readable", async () => {

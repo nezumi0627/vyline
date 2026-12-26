@@ -325,6 +325,8 @@ function pathContains(directory: string) {
 }
 
 async function snapshot(snapshotArgs: string[]) {
+  // トークンや履歴が入るので、作るファイルとフォルダを本人だけが読めるようにする。tar にも引き継がれる。
+  if (platform() !== "win32") process.umask(0o077);
   const action = snapshotArgs[0] ?? "help";
   const root = (await findRepoRoot()) ?? process.cwd();
   const snapshotDir = option(snapshotArgs, "--snapshots") ?? join(root, "snapshots");
@@ -368,11 +370,14 @@ async function createSnapshot(dataDir: string, snapshotDir: string, name = "manu
   const archive = join(snapshotDir, `vyline-snapshot-${timestamp}-${safeName}.tar.gz`);
   const stage = join(tmpdir(), `vyline-snapshot-${randomUUID()}`);
 
-  await mkdir(join(stage, "payload"), { recursive: true });
-  await cp(dataDir, join(stage, "payload"), { recursive: true, force: true });
-  await writeFile(join(stage, "manifest.json"), snapshotManifest(safeName, dataDir));
-  runChecked("tar", ["-czf", archive, "-C", stage, "."]);
-  await rm(stage, { recursive: true, force: true });
+  try {
+    await mkdir(join(stage, "payload"), { recursive: true });
+    await cp(dataDir, join(stage, "payload"), { recursive: true, force: true });
+    await writeFile(join(stage, "manifest.json"), snapshotManifest(safeName, dataDir));
+    runChecked("tar", ["-czf", archive, "-C", stage, "."]);
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
 
   console.log(`Created snapshot: ${archive}`);
   console.log(`sha256: ${await sha256(archive)}`);

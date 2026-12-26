@@ -219,3 +219,21 @@ export async function unprotectSecret(
     throw new Error("OS secure storage is only available on Windows for DPAPI blobs");
   return unprotectWithDpapi(value);
 }
+
+/**
+ * Remove the keyring item behind a `keychain:<service>:<account>` handle.
+ * A DPAPI blob has no item outside its file, so there is nothing to remove.
+ * Throws when the item could not be removed.
+ */
+export async function deleteSecret(value: string): Promise<void> {
+  const handle = parseKeyringHandle(value);
+  if (!handle || process.platform === "win32") return;
+  const service = serviceOf(handle);
+  const account = accountOf(handle);
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["security", ["delete-generic-password", "-a", account, "-s", service]]
+      : ["secret-tool", ["clear", "service", service, "account", account]];
+  // A locked keyring may wait for a prompt; do not block the deletion on it.
+  await execFileAsync(command, args, { timeout: 10_000 });
+}
