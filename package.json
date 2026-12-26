@@ -34,7 +34,7 @@
     "check:unused": "bunx knip@5.88.1",
     "check:deps": "bun test src/backend/layers.test.ts",
     "test:tooling": "bun test packages/cli/src/snapshotSecurity.test.ts src/backend/iosBackup",
-    "db:generate": "drizzle-kit generate && bun fmt src/backend/storage/migrations",
+    "db:generate": "drizzle-kit generate",
     "vyline:delta": "bun packages/protocol/src/tools/reportDesktopDelta.ts",
     "vyline:extract-e2ee": "bun packages/protocol/src/tools/extractDesktopE2EEKeys.ts",
     "vyline:decrypt-edb": "bun packages/protocol/src/tools/decryptDesktopEdb.ts",
