@@ -40,9 +40,6 @@ bun run test:e2e                         # 偽の LINE につないだ画面の�
 bunx playwright install chromium         # test:e2e の初回だけ
 bun run db:generate --name <名前>        # vyline.sqlite の表を変えたとき (下の「データベースの表を変えるとき」)
 
-# protocol stack 型定義
-cd packages/protocol && bun run stack:types
-
 # Desktop 調査
 bun run vyline:delta
 

@@ -43,7 +43,7 @@
 | Client mgr      | `src/backend/line/`        | セッション・トークン                                                   |
 | Domain          | `protocol/src/domain/`     | プロフィール / チャット / 連絡先 / トーク facade                       |
 | Dictionary      | `protocol/src/dictionary/` | LINE.js 名 ↔ Desktop 証拠                                              |
-| Stack           | `protocol/stack/`          | Thrift RPC（Talk `/S4` 等）／型は `_dist/`、実装は段階的ネイティブ化中 |
+| Stack           | `protocol/stack/`          | Thrift RPC（Talk `/S4` 等）／実装は段階的ネイティブ化中                |
 | Protocol        | `protocol/src/protocol/`   | stack 非依存の薄い RPC ラッパ（domain から利用）                       |
 | Desktop patches | `protocol/src/login/`      | ヘッダー・login RPC の Desktop 追従                                    |
 

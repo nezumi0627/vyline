@@ -271,7 +271,6 @@ bun test
 # Vyline 特化
 cd packages/protocol
 bun run delta          # Desktop 差分調査
-bun run stack:types    # Thrift 型ビルド
 ```
 
 ## バージョン管理（重要）
