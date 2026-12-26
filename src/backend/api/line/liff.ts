@@ -244,6 +244,21 @@ export const liffRouter = new Hono()
       return handleError(err, c);
     }
   })
+  // 次の :questionId/:chatMid より先に登録する。後だと list が questionId になる。
+  .get("/:accountId/poll/list/:chatMid", async (c) => {
+    const accountId = c.req.param("accountId");
+    const chatMid = c.req.param("chatMid");
+    try {
+      const pollRes = await pollList(accountId, chatMid);
+      const liffErr = isLiffError(pollRes);
+      if (liffErr) {
+        return c.json({ ok: false, error: liffErr.statusMessage }, 502);
+      }
+      return c.json({ ok: true, data: pollRes });
+    } catch (err) {
+      return handleError(err, c);
+    }
+  })
   .get("/:accountId/poll/:questionId/:chatMid", async (c) => {
     const accountId = c.req.param("accountId");
     const questionId = c.req.param("questionId");
@@ -310,20 +325,6 @@ export const liffRouter = new Hono()
     const body = await c.req.json<{ chatMid: string }>();
     try {
       const pollRes = await pollRemind(accountId, body.chatMid, questionId);
-      const liffErr = isLiffError(pollRes);
-      if (liffErr) {
-        return c.json({ ok: false, error: liffErr.statusMessage }, 502);
-      }
-      return c.json({ ok: true, data: pollRes });
-    } catch (err) {
-      return handleError(err, c);
-    }
-  })
-  .get("/:accountId/poll/list/:chatMid", async (c) => {
-    const accountId = c.req.param("accountId");
-    const chatMid = c.req.param("chatMid");
-    try {
-      const pollRes = await pollList(accountId, chatMid);
       const liffErr = isLiffError(pollRes);
       if (liffErr) {
         return c.json({ ok: false, error: liffErr.statusMessage }, 502);

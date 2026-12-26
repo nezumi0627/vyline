@@ -15,3 +15,8 @@ for (const action of ["close", "remove"]) {
     ).toEqual(["post"]);
   });
 }
+
+test("アンケートの一覧は、1 件の取得と取り違えない", () => {
+  const [matched] = liffRouter.router.match("GET", "/account/poll/list/c1");
+  expect(matched[0]?.[0][1].path).toBe("/:accountId/poll/list/:chatMid");
+});
