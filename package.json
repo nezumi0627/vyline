@@ -61,6 +61,7 @@
     "postinstall": "git config core.hooksPath .githooks"
   },
   "dependencies": {
+    "@hono/zod-openapi": "^1.7.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "@vyline-dev/plugin-sdk": "workspace:*",
     "@vyline-dev/protocol": "workspace:*",
