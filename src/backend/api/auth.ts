@@ -466,7 +466,7 @@ export const authRouter = router
           status: "failed" as const,
           qrUrl: null,
           pincode: null,
-          error: "QRログインに失敗しました。もう一度お試しください。",
+          error,
         });
       }
 

@@ -48,7 +48,11 @@ import {
   clearE2EEKeyEvents,
   type E2EEKeyEventEmitter,
 } from "./e2eeKeyEvents.js";
-import { extractLineErrorDetails, isLineSessionInvalidError } from "./sessionErrors.js";
+import {
+  extractLineAlertMessage,
+  extractLineErrorDetails,
+  isLineSessionInvalidError,
+} from "./sessionErrors.js";
 
 const log = childLogger("clientManager");
 const TOKEN_REFRESH_CHECK_INTERVAL_MS = 60 * 1000;
@@ -874,7 +878,9 @@ export async function loginWithQRCode(
       managed.pincode = null;
       throw err;
     }
-    managed.qrError = "QR login failed";
+    // 画面に出る文。LINE が利用者向けに返した文だけを使い、内部のエラー文は出さない。
+    managed.qrError =
+      extractLineAlertMessage(err) ?? "QRログインに失敗しました。もう一度お試しください。";
     managed.qrUrl = null;
     managed.pincode = null;
     throw err;
