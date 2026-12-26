@@ -300,7 +300,7 @@ function renderMarkdown(markdown: string, sourcePath: string) {
   html = html.replace(/(href|src)="([^"]*)"/g, (_, attribute, href) => {
     let linked = sourceLink(sourcePath, decode(href));
     if (attribute === "src" && linked.startsWith(github))
-      linked = linked.replace(github, "https://raw.githubusercontent.com/nezumi0627/vyline/main/");
+      linked = linked.replace(github, "https://raw.githubusercontent.com/vyline-dev/vyline/main/");
     return `${attribute}="${escapeHtml(linked)}"`;
   });
   html = html.replace(

@@ -93,13 +93,13 @@ describe("isTrustedInstallerUrl", () => {
   test("accepts the actual v-prefixed GitHub release URL", () => {
     expect(
       isTrustedInstallerUrl(
-        "https://github.com/nezumi0627/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
+        "https://github.com/vyline-dev/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
         "0.6.0",
       ),
     ).toBe(false);
     expect(
       isTrustedInstallerUrl(
-        "https://github.com/nezumi0627/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
+        "https://github.com/vyline-dev/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
         "1.0.1",
       ),
     ).toBe(true);
@@ -108,7 +108,7 @@ describe("isTrustedInstallerUrl", () => {
     );
     expect(
       isTrustedInstallerUrl(
-        "https://github.com/nezumi0627/Vyline/releases/download/0.6.0/other.exe",
+        "https://github.com/vyline-dev/vyline/releases/download/0.6.0/other.exe",
         "0.6.0",
       ),
     ).toBe(false);
@@ -120,13 +120,13 @@ describe("selectReleaseAsset", () => {
     {
       name: "VylineSetup-1.0.1.exe",
       browser_download_url:
-        "https://github.com/nezumi0627/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
+        "https://github.com/vyline-dev/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
       digest: `sha256:${"a".repeat(64)}`,
     },
     {
       name: "Vyline-linux-x64-1.0.1.tar.gz",
       browser_download_url:
-        "https://github.com/nezumi0627/vyline/releases/download/v1.0.1/Vyline-linux-x64-1.0.1.tar.gz",
+        "https://github.com/vyline-dev/vyline/releases/download/v1.0.1/Vyline-linux-x64-1.0.1.tar.gz",
       digest: `sha256:${"b".repeat(64)}`,
     },
   ];
@@ -142,12 +142,12 @@ describe("selectReleaseAsset", () => {
       {
         name: "Vyline-macos-arm64-1.0.1.zip",
         browser_download_url:
-          "https://github.com/nezumi0627/Vyline/releases/download/v1.0.1/Vyline-macos-arm64-1.0.1.zip",
+          "https://github.com/vyline-dev/vyline/releases/download/v1.0.1/Vyline-macos-arm64-1.0.1.zip",
       },
       {
         name: "Vyline-macos-x64-1.0.1.zip",
         browser_download_url:
-          "https://github.com/nezumi0627/Vyline/releases/download/v1.0.1/Vyline-macos-x64-1.0.1.zip",
+          "https://github.com/vyline-dev/vyline/releases/download/v1.0.1/Vyline-macos-x64-1.0.1.zip",
       },
     ];
     expect(selectReleaseAsset("macos", "1.0.1", macAssets, "arm64")?.name).toBe(
@@ -165,7 +165,7 @@ describe("selectReleaseAsset", () => {
         {
           name: "VylineSetup-1.0.1.exe",
           browser_download_url:
-            "https://github.com.evil.invalid/nezumi0627/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
+            "https://github.com.evil.invalid/vyline-dev/vyline/releases/download/v1.0.1/VylineSetup-1.0.1.exe",
         },
       ]),
     ).toBeNull();
@@ -232,13 +232,13 @@ describe("release URLs", () => {
   test("accepts only the exact trusted release page for the displayed version", () => {
     expect(
       isTrustedReleasePageUrl(
-        "https://github.com/nezumi0627/Vyline/releases/tag/v1.2.0-beta.2",
+        "https://github.com/vyline-dev/vyline/releases/tag/v1.2.0-beta.2",
         "1.2.0-beta.2",
       ),
     ).toBe(true);
     expect(
       isTrustedReleasePageUrl(
-        "https://github.com.evil.invalid/nezumi0627/Vyline/releases/tag/v1.2.0",
+        "https://github.com.evil.invalid/vyline-dev/vyline/releases/tag/v1.2.0",
         "1.2.0",
       ),
     ).toBe(false);
@@ -249,11 +249,11 @@ describe("release URLs", () => {
     globalThis.fetch = (async () =>
       Response.json({
         tag_name: "v9.9.9",
-        html_url: "https://github.com/nezumi0627/Vyline/releases/tag/v9.9.9",
+        html_url: "https://github.com/vyline-dev/vyline/releases/tag/v9.9.9",
       })) as unknown as typeof fetch;
     try {
       expect(await getVersionReleaseUrl("1.2.0")).toBe(
-        "https://github.com/nezumi0627/Vyline/blob/main/CHANGELOG.md",
+        "https://github.com/vyline-dev/Vyline/blob/main/CHANGELOG.md",
       );
     } finally {
       globalThis.fetch = originalFetch;
@@ -265,11 +265,11 @@ describe("release URLs", () => {
     globalThis.fetch = (async () =>
       Response.json({
         tag_name: "v1.2.0-rc.1",
-        html_url: "https://github.com/nezumi0627/Vyline/releases/tag/v1.2.0-rc.1",
+        html_url: "https://github.com/vyline-dev/vyline/releases/tag/v1.2.0-rc.1",
       })) as unknown as typeof fetch;
     try {
       expect(await getVersionReleaseUrl("1.2.0-rc.1")).toBe(
-        "https://github.com/nezumi0627/Vyline/releases/tag/v1.2.0-rc.1",
+        "https://github.com/vyline-dev/vyline/releases/tag/v1.2.0-rc.1",
       );
     } finally {
       globalThis.fetch = originalFetch;
@@ -281,7 +281,7 @@ describe("release URLs", () => {
     globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
     try {
       expect(await getVersionReleaseUrl("1.2.0-beta.2")).toBe(
-        "https://github.com/nezumi0627/Vyline/blob/main/CHANGELOG.md",
+        "https://github.com/vyline-dev/Vyline/blob/main/CHANGELOG.md",
       );
     } finally {
       globalThis.fetch = originalFetch;
@@ -352,7 +352,7 @@ test("Beta update checks use only the prerelease feed and keep their cache separ
       return Response.json({
         tag_name: `v${newerStableVersion}`,
         prerelease: false,
-        html_url: `https://github.com/nezumi0627/Vyline/releases/tag/v${newerStableVersion}`,
+        html_url: `https://github.com/vyline-dev/vyline/releases/tag/v${newerStableVersion}`,
         assets: [],
       });
     }
@@ -361,7 +361,7 @@ test("Beta update checks use only the prerelease feed and keep their cache separ
       {
         tag_name: `v${newerBetaVersion}`,
         prerelease: true,
-        html_url: `https://github.com/nezumi0627/Vyline/releases/tag/v${newerBetaVersion}`,
+        html_url: `https://github.com/vyline-dev/vyline/releases/tag/v${newerBetaVersion}`,
         assets: [],
       },
       { tag_name: "v9.9.9-beta.1", prerelease: true, draft: true },
@@ -376,8 +376,8 @@ test("Beta update checks use only the prerelease feed and keep their cache separ
     expect(stable.channel).toBe("stable");
     expect(stable.latestVersion).toBe(newerStableVersion);
     expect(urls).toEqual([
-      "https://api.github.com/repos/nezumi0627/Vyline/releases?per_page=100",
-      "https://api.github.com/repos/nezumi0627/Vyline/releases/latest",
+      "https://api.github.com/repos/vyline-dev/Vyline/releases?per_page=100",
+      "https://api.github.com/repos/vyline-dev/Vyline/releases/latest",
     ]);
   } finally {
     globalThis.fetch = originalFetch;
@@ -423,7 +423,7 @@ test("a newer stable release is advertised with its validated release page", asy
       tag_name: `v${newerStableVersion}`,
       prerelease: false,
       draft: false,
-      html_url: `https://github.com/nezumi0627/Vyline/releases/tag/v${newerStableVersion}`,
+      html_url: `https://github.com/vyline-dev/vyline/releases/tag/v${newerStableVersion}`,
       assets: [],
     })) as unknown as typeof fetch;
   try {
@@ -431,7 +431,7 @@ test("a newer stable release is advertised with its validated release page", asy
     expect(info.hasUpdate).toBe(true);
     expect(info.latestVersion).toBe(newerStableVersion);
     expect(info.url).toBe(
-      `https://github.com/nezumi0627/Vyline/releases/tag/v${newerStableVersion}`,
+      `https://github.com/vyline-dev/vyline/releases/tag/v${newerStableVersion}`,
     );
     expect(info.downloadUrl).toBeNull();
   } finally {

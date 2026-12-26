@@ -322,7 +322,7 @@ function renderMarkdown(report: DesktopDeltaReport): string {
   lines.push(`5. CDN: ${report.cdnUpdateInfoUrl}`);
   lines.push("");
   lines.push(
-    "詳細: [docs/tools/desktop-delta.md](https://github.com/nezumi0627/vyline/blob/main/docs/tools/desktop-delta.md)",
+    "詳細: [docs/tools/desktop-delta.md](https://github.com/vyline-dev/vyline/blob/main/docs/tools/desktop-delta.md)",
   );
   lines.push("");
   return lines.join("\n");

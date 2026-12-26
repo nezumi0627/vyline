@@ -10,7 +10,7 @@
 # Bun 1.5 以上 (推奨環境・engines で強制はしない)
 # https://bun.sh
 
-git clone https://github.com/nezumi0627/vyline.git
+git clone https://github.com/vyline-dev/vyline.git
 cd vyline
 bun install
 bun run typecheck

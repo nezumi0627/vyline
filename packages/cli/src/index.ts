@@ -25,7 +25,7 @@ import {
   validateSnapshotArchiveEntries,
 } from "./snapshotSecurity.js";
 
-const repoUrl = "https://github.com/nezumi0627/vyline";
+const repoUrl = "https://github.com/vyline-dev/vyline";
 /** フォルダを組み替える前 (`Vyline/` の下に本体がある) の checkout か。 */
 const isOldLayout = (root: string) => existsSync(join(root, "Vyline/backend/src/index.ts"));
 const cliDirectoryOf = (root: string) =>

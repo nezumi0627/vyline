@@ -8,7 +8,7 @@ import { findSubdeviceByInstallationHash } from "../storage/subdeviceStore.js";
 import { getVapidKeys, listSubscriptions, removeSubscription } from "./pushStore.js";
 import { sendWebPush } from "./webPush.js";
 
-const VAPID_SUBJECT = "https://github.com/nezumi0627/vyline";
+const VAPID_SUBJECT = "https://github.com/vyline-dev/vyline";
 
 export type PushNotificationInput = {
   chatMid: string;

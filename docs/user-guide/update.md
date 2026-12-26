@@ -2,7 +2,7 @@
 
 最終更新: 2026-12-22
 
-**安定版: 1.2.4** — [リリース一覧と各 OS の配布物](https://github.com/nezumi0627/vyline/releases/tag/v1.2.4)
+**安定版: 1.2.4** — [リリース一覧と各 OS の配布物](https://github.com/vyline-dev/vyline/releases/tag/v1.2.4)
 
 ## ソースから実行している場合
 

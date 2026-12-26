@@ -26,7 +26,7 @@ bun --cwd Vyline/packages/protocol run src/tools/dumpDesktopHistory.ts --seconds
 
 ## メモリ内 baseKey 方式（2026-11-03）
 
-GitHub Issue [#355](https://github.com/nezumi0627/vyline/issues/355) の調査報告を受け、
+GitHub Issue [#355](https://github.com/vyline-dev/vyline/issues/355) の調査報告を受け、
 `decryptDesktopEdb.ts` に Windows の LINE Desktop プロセスから `_Codec` の候補を読み取り、
 EDB の先頭ページで検証してから復号する経路を追加した。候補の構造条件は Issue の報告に基づくもので、
 2026-11-03 に起動中のローカル LINE Desktop とローカル EDB/WAL で読み取り検証した。

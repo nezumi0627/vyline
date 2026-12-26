@@ -6,8 +6,8 @@
 
 ## アプリをダウンロードする
 
-- [Apple Silicon（arm64）](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-macos-arm64-1.2.4.zip)
-- [Intel（x64）](https://github.com/nezumi0627/vyline/releases/download/v1.2.4/Vyline-macos-x64-1.2.4.zip)
+- [Apple Silicon（arm64）](https://github.com/vyline-dev/vyline/releases/download/v1.2.4/Vyline-macos-arm64-1.2.4.zip)
+- [Intel（x64）](https://github.com/vyline-dev/vyline/releases/download/v1.2.4/Vyline-macos-x64-1.2.4.zip)
 
 ZIPを展開し、`Vyline.app` を「アプリケーション」へ移動して起動します。配布版はad-hoc署名されていますが、Developer ID署名・公証は行っていないため、初回起動時にGatekeeperの確認が出る場合があります。配布元とSHA-256を確認してから画面の案内に従ってください。
 
@@ -16,7 +16,7 @@ ZIPを展開し、`Vyline.app` を「アプリケーション」へ移動して�
 開発する場合はGitと **Bun 1.5.0以降** を準備してください。
 
 ```bash
-git clone --recurse-submodules --branch v1.2.4 https://github.com/nezumi0627/vyline.git
+git clone --recurse-submodules --branch v1.2.4 https://github.com/vyline-dev/vyline.git
 cd vyline
 bun install
 bun run vyl register

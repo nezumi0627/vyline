@@ -50,7 +50,7 @@ export function profileJsonPath(dataDir: string): string {
 export function loadFallbackProfile(): DesktopProfile {
   if (!existsSync(FALLBACK_PATH)) {
     throw new Error(
-      `[Vyline] fallback profile が見つかりません: ${FALLBACK_PATH}\n  リポジトリに \`data/desktop-profile.fallback.json\` が含まれているか確認してください。\n  復旧手順:\n    1. git の変更を最新化する (git pull) — このファイルは追跡対象です\n    2. Windows + LINE Desktop がインストール済みなら createVylineUpdater().refresh() を実行し自動検出させる\n    3. 手動生成が必要な場合は vyline モノレポの解析ツールを利用する (docs/tools/find-native-symbol.md)\n  詳細: https://github.com/nezumi0627/vyline/issues/6`,
+      `[Vyline] fallback profile が見つかりません: ${FALLBACK_PATH}\n  リポジトリに \`data/desktop-profile.fallback.json\` が含まれているか確認してください。\n  復旧手順:\n    1. git の変更を最新化する (git pull) — このファイルは追跡対象です\n    2. Windows + LINE Desktop がインストール済みなら createVylineUpdater().refresh() を実行し自動検出させる\n    3. 手動生成が必要な場合は vyline モノレポの解析ツールを利用する (docs/tools/find-native-symbol.md)\n  詳細: https://github.com/vyline-dev/vyline/issues/6`,
     );
   }
   return JSON.parse(readFileSync(FALLBACK_PATH, "utf8")) as DesktopProfile;

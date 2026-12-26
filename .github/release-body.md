@@ -20,10 +20,10 @@ To download from the command line without typing the version number:
 
 ```bash
 # GitHub CLI
-gh release download --repo nezumi0627/vyline --pattern 'VylineSetup-*.exe'
+gh release download --repo vyline-dev/vyline --pattern 'VylineSetup-*.exe'
 
 # curl（GitHub API で最新リリースのダウンロード URL を解決します）
-curl -s https://api.github.com/repos/nezumi0627/vyline/releases/latest \
+curl -s https://api.github.com/repos/vyline-dev/vyline/releases/latest \
   | grep -o '"browser_download_url": *"[^"]*VylineSetup-[^"]*\.exe"' \
   | cut -d'"' -f4 | xargs curl -LO
 ```

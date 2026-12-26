@@ -5,7 +5,7 @@ Vyline の LINE プロトコルパッケージ。identity / E2EE を追従しつ
 - **既定**: `IOSIPAD`（公式 `DESKTOPWIN` と同時ログイン可）
 - **オプトイン**: `VYLINE_DEVICE=DESKTOPWIN` で Desktop 関数レベル完全エミュ（公式を蹴る）
 
-同時ログイン調査: [docs/analysis/dual-login-desktop.md](https://github.com/nezumi0627/vyline/blob/main/docs/analysis/dual-login-desktop.md)
+同時ログイン調査: [docs/analysis/dual-login-desktop.md](https://github.com/vyline-dev/vyline/blob/main/docs/analysis/dual-login-desktop.md)
 
 ---
 
@@ -51,7 +51,7 @@ VylineClient (@vyline-dev/protocol/stack + Desktop patches)
 | RPC 辞書               | `src/dictionary/rpcMap.ts`                        |
 | Desktop 差分 CLI       | `src/tools/reportDesktopDelta.ts`                 |
 
-ドキュメント: [docs/protocol/dictionary.md](https://github.com/nezumi0627/vyline/blob/main/docs/protocol/dictionary.md) / [docs/CONTRIBUTING.md](https://github.com/nezumi0627/vyline/blob/main/docs/CONTRIBUTING.md)
+ドキュメント: [docs/protocol/dictionary.md](https://github.com/vyline-dev/vyline/blob/main/docs/protocol/dictionary.md) / [docs/CONTRIBUTING.md](https://github.com/vyline-dev/vyline/blob/main/docs/CONTRIBUTING.md)
 
 Backend (アプリ本体) は、`src/backend/vyline/profileBridge.ts` 経由で `VylineUpdater` を起動時に初期化する。
 
@@ -73,7 +73,7 @@ Backend (アプリ本体) は、`src/backend/vyline/profileBridge.ts` 経由で 
 1. `getRSAKeyInfo` → **必ず** `/api/v3/TalkService.do` (v4 は x-lc:400)
 2. `loginV2` / `confirmE2EELogin` → `/api/v3p/rs` (Desktop は v3p。v4p は Android 系)
 3. `/LF1` で keychain 取得 → `decodeE2EEKeyV1` パッチが keychain 内の**全鍵**を保存
-4. 詳細フローは [docs/login-flow.md](https://github.com/nezumi0627/vyline/blob/main/docs/login-flow.md)
+4. 詳細フローは [docs/login-flow.md](https://github.com/vyline-dev/vyline/blob/main/docs/login-flow.md)
 
 ### Token
 
@@ -139,7 +139,7 @@ Host: legy-jp.line-apps.com
    ```
 
    レポートの suggested modules を優先度順に確認する。  
-   手順: [docs/tools/desktop-delta.md](https://github.com/nezumi0627/vyline/blob/main/docs/tools/desktop-delta.md)
+   手順: [docs/tools/desktop-delta.md](https://github.com/vyline-dev/vyline/blob/main/docs/tools/desktop-delta.md)
 
 3. **ヘッダーだけ追従したい**
    - `VylineUpdater.refresh()` または backend `POST /debug/vyline/refresh`

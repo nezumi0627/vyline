@@ -20,7 +20,7 @@ Vyline は、作者・メンテナー・コントリビューターの協力に�
 
 以下は [tqmane/vyline](https://github.com/tqmane/vyline)（tqmane のフォーク）で tqmane が実装し、Vyline へ移植した変更です。移植時の PR は squash merge のため、Git 履歴だけでは出所を追えません。この節を出所の記録とします。
 
-- **Android 版 LINE のデータベースインポート対応** — PR [#142](https://github.com/nezumi0627/vyline/pull/142) を [#145](https://github.com/nezumi0627/vyline/pull/145) として取り込み。`androidBackupService.ts` など。Git 履歴には #142 の元コミット（`44e8ecb`〜`f991693`）が元の著者のまま残っており、tqmane が著者として記録されています。
+- **Android 版 LINE のデータベースインポート対応** — PR [#142](https://github.com/vyline-dev/vyline/pull/142) を [#145](https://github.com/vyline-dev/vyline/pull/145) として取り込み。`androidBackupService.ts` など。Git 履歴には #142 の元コミット（`44e8ecb`〜`f991693`）が元の著者のまま残っており、tqmane が著者として記録されています。
 - **フォークからの同期（2026-09-19、PR #173〜#228）** — 以下の領域の実装をフォークから移植しました。原実装の著者は tqmane（Nomura Yusuke 名義のコミットを含む）です。
   - 認証・資格情報: tokenStore の並行更新・削除競合防止（#187・#207）、アカウント資格情報の隔離（#185）、ペアリングトークンの原子的消費（#184）、LIFF 資格情報の分離（#182）
   - アカウント・設定: アカウント設定書込の直列化（#209・#211）、引継ぎアーカイブの堅牢化（#195、混合：上流 #118 由来の検査とフォーク由来の検査が混ざる）、アカウントディレクトリ所有者の分離（#199、混合：`safeId` の名前と旧実装は上流 #53、フォーク由来は新実装と `registryWrite`）
