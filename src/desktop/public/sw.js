@@ -86,9 +86,10 @@ self.addEventListener("push", (event) => {
         data = {};
       }
       const title = typeof data.title === "string" && data.title ? data.title : "Vyline";
+      const icon = typeof data.icon === "string" && data.icon ? data.icon : "/icon-192.png";
       await self.registration.showNotification(title, {
         body: typeof data.body === "string" ? data.body : "",
-        icon: "/icon-192.png",
+        icon,
         badge: "/icon-192.png",
         tag: typeof data.chatMid === "string" ? `vyline-chat-${data.chatMid}` : undefined,
         data: { chatMid: typeof data.chatMid === "string" ? data.chatMid : null },
