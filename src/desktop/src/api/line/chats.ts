@@ -14,6 +14,37 @@ import type {
 } from "@vyline/types";
 import { downloadBlob } from "../../utils/clipboard.js";
 
+/** 公式アカウントのチャットバー（リッチメニュー）取得の返り値。 */
+export interface ChatBarWebItem {
+  label: string;
+  url: string;
+}
+export interface ChatBarRichItem {
+  label: string;
+  body: string;
+  selected: boolean;
+}
+export interface ChatBarWidgetItem {
+  label: string;
+  widgets: Array<{ label?: string; [key: string]: unknown }>;
+  selected: boolean;
+}
+/** チャットバーの 1 項目。rich・web・widgetList のいずれか 1 つだけ入る。 */
+export interface ChatBarItem {
+  rich?: ChatBarRichItem;
+  web?: ChatBarWebItem;
+  widgetList?: ChatBarWidgetItem;
+}
+export interface ChatBar {
+  barItems: ChatBarItem[];
+}
+export interface ChatBarResponse {
+  ok: boolean;
+  showRichMenu: boolean;
+  richMenuId: string | null;
+  chatBar: ChatBar | null;
+}
+
 export const lineChats = {
   getProfile: (accountId: string) =>
     request<ProfileResponse>("GET", `/line/${accountId}/getProfile`),
@@ -32,6 +63,13 @@ export const lineChats = {
     const qs = q.toString();
     return request<ChatsResponse>("GET", `/line/${accountId}/getMessageBoxes${qs ? `?${qs}` : ""}`);
   },
+
+  /** 公式アカウントのチャットバー（リッチメニュー）を取得する。 */
+  getChatBar: (accountId: string, chatMid: string) =>
+    request<ChatBarResponse>(
+      "GET",
+      `/line/${encodeURIComponent(accountId)}/chats/${encodeURIComponent(chatMid)}/chatbar`,
+    ),
 
   getPreviousMessagesV2WithRequest: (
     accountId: string,
