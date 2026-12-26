@@ -1,6 +1,6 @@
-const aliases = { tour: "start", explore: "experience", library: "docs", main: "home" };
-export function routeFromHash(hash) {
-  const name = hash.replace(/^#\/?/, "").split(/[?\/]/)[0];
+const aliases: Record<string, string> = { tour: "start", explore: "experience", library: "docs", main: "home" };
+export function routeFromHash(hash: string) {
+  const name = hash.replace(/^#\/?/, "").split(/[?\/]/)[0]!;
   const route = aliases[name] ?? name;
   return ["start", "experience", "docs"].includes(route) ? route : "home";
 }

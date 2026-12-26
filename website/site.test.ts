@@ -9,7 +9,7 @@ import { parseBlogPost } from "./blog-meta.ts";
 const root = resolve(import.meta.dir, "..");
 
 test("theme follows the OS until overridden and remains usable with blocked storage", async () => {
-  const script = await Bun.file(join(import.meta.dir, "theme.js")).text();
+  const script = await Bun.file(join(output, "assets/theme.js")).text();
   function boot(initial: string | null, dark: boolean, blocked = false) {
     let saved = initial;
     const events = new Map<string, (event?: unknown) => void>();

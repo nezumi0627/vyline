@@ -1,12 +1,13 @@
-export const normalize = (text) => text.normalize("NFKC").toLocaleLowerCase();
+export const normalize = (text: string) => text.normalize("NFKC").toLocaleLowerCase();
+type Range = { start: number; end: number };
 const graphemes = new Intl.Segmenter("ja", { granularity: "grapheme" });
 
 // NFKC can expand characters (e.g. ㍿) or combine half-width kana. Keep
 // offsets into the original text so excerpts and highlights stay aligned.
-export function findMatch(text, query) {
+export function findMatch(text: string, query: string): Range | null {
   const needle = normalize(query);
   if (!needle) return null;
-  const offsets = [];
+  const offsets: Range[] = [];
   let searchable = "";
   for (const { segment, index } of graphemes.segment(text)) {
     const normalized = normalize(segment);
@@ -18,10 +19,10 @@ export function findMatch(text, query) {
   const start = searchable.indexOf(needle);
   return start < 0
     ? null
-    : { start: offsets[start].start, end: offsets[start + needle.length - 1].end };
+    : { start: offsets[start]!.start, end: offsets[start + needle.length - 1]!.end };
 }
 
-export function matchRanges(text, query) {
+export function matchRanges(text: string, query: string): Range[] {
   const matches = query
     .trim()
     .split(/\s+/)
@@ -30,7 +31,7 @@ export function matchRanges(text, query) {
       return match ? [match] : [];
     })
     .sort((a, b) => a.start - b.start);
-  const merged = [];
+  const merged: Range[] = [];
   for (const match of matches) {
     const previous = merged.at(-1);
     if (previous && match.start <= previous.end) previous.end = Math.max(previous.end, match.end);

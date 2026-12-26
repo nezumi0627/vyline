@@ -1,19 +1,35 @@
 import { matchRanges, normalize } from "./search-text.js";
 
 document.documentElement.classList.add("js");
-const $ = (selector, parent = document) => parent.querySelector(selector);
-const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
+const $ = <T extends Element = HTMLElement>(selector: string, parent: ParentNode = document) =>
+  parent.querySelector<T>(selector)!;
+const $$ = <T extends Element = HTMLElement>(selector: string, parent: ParentNode = document) => [
+  ...parent.querySelectorAll<T>(selector),
+];
 const base = new URL("../", import.meta.url);
-const dialog = $(".search-dialog");
-const input = $("#global-search");
+const dialog = $<HTMLDialogElement>(".search-dialog");
+const input = $<HTMLInputElement>("#global-search");
 const results = $(".search-results");
 const count = $(".search-count");
-let indexPromise;
+type Entry = {
+  title: string;
+  category: string;
+  summary: string;
+  content: string;
+  section: string;
+  url: string;
+  terms: string;
+};
+let indexPromise: Promise<Entry[]> | null = null;
 let scope = "all";
 let activeIndex = -1;
 let searchRevision = 0;
-let opener;
-const names = { install: "導入・インストール", docs: "ガイド", wiki: "技術 Wiki" };
+let opener: Element | null = null;
+const names: Record<string, string> = {
+  install: "導入・インストール",
+  docs: "ガイド",
+  wiki: "技術 Wiki",
+};
 function getIndex() {
   if (!indexPromise)
     indexPromise = fetch(new URL("search.json", base))
@@ -21,7 +37,7 @@ function getIndex() {
         if (!response.ok) throw new Error("Search index unavailable");
         return response.json();
       })
-      .then((items) =>
+      .then((items: Omit<Entry, "terms">[]) =>
         items.map((item) => ({
           ...item,
           terms: normalize(`${item.title} ${item.category} ${item.summary} ${item.content}`),
@@ -33,7 +49,7 @@ function getIndex() {
       });
   return indexPromise;
 }
-function highlighted(text, query) {
+function highlighted(text: string, query: string) {
   const fragment = document.createDocumentFragment();
   let cursor = 0;
   for (const { start, end } of matchRanges(text, query)) {
@@ -46,7 +62,7 @@ function highlighted(text, query) {
   fragment.append(text.slice(cursor));
   return fragment;
 }
-function empty(title, detail) {
+function empty(title: string, detail: string) {
   const box = document.createElement("div");
   box.className = "search-empty";
   const strong = document.createElement("strong");
@@ -70,7 +86,7 @@ async function search() {
           tokens.every((term) => item.terms.includes(term)),
       )
       .sort((a, b) => {
-        const rank = (item) =>
+        const rank = (item: Entry) =>
           tokens.reduce(
             (score, token) =>
               score +
@@ -130,7 +146,7 @@ function openSearch() {
 }
 $("[data-open-search]")?.addEventListener("click", openSearch);
 input?.addEventListener("input", search);
-dialog?.addEventListener("close", () => opener?.focus());
+dialog?.addEventListener("close", () => (opener as HTMLElement | null)?.focus());
 dialog?.addEventListener("click", (event) => {
   if (event.target !== dialog) return;
   const bounds = dialog.getBoundingClientRect();
@@ -144,7 +160,7 @@ dialog?.addEventListener("click", (event) => {
 });
 $$("[data-scope]").forEach((button) =>
   button.addEventListener("click", () => {
-    scope = button.dataset.scope;
+    scope = button.dataset.scope!;
     $$("[data-scope]").forEach((other) =>
       other.setAttribute("aria-pressed", String(other === button)),
     );
@@ -183,8 +199,8 @@ document.addEventListener("keydown", (event) => {
           : links.length - 1
         : (activeIndex + (event.key === "ArrowDown" ? 1 : -1) + links.length) % links.length;
     links.forEach((link, index) => link.classList.toggle("is-active", index === activeIndex));
-    links[activeIndex].focus();
-    links[activeIndex].scrollIntoView({ block: "nearest" });
+    links[activeIndex]!.focus();
+    links[activeIndex]!.scrollIntoView({ block: "nearest" });
   }
   if (event.key === "Enter" && event.target === input) {
     event.preventDefault();
@@ -199,12 +215,12 @@ function selectPlatform() {
   const selected =
     platformTabs.find((tab) => tab.dataset.platform === id) ??
     platformTabs.find((tab) => tab.hasAttribute("aria-current")) ??
-    platformTabs[0];
+    platformTabs[0]!;
   platformTabs.forEach((tab) => {
     const active = tab === selected;
     if (active) tab.setAttribute("aria-current", "true");
     else tab.removeAttribute("aria-current");
-    const panel = document.getElementById(tab.dataset.platform);
+    const panel = document.getElementById(tab.dataset.platform!)!;
     panel.hidden = !active;
   });
 }
@@ -218,8 +234,8 @@ platformTabs.forEach((tab) =>
 window.addEventListener("hashchange", selectPlatform);
 selectPlatform();
 
-let toastTimer;
-function notify(message) {
+let toastTimer: ReturnType<typeof setTimeout>;
+function notify(message: string) {
   const toast = $(".toast");
   toast.textContent = message;
   toast.classList.add("visible");
@@ -228,7 +244,7 @@ function notify(message) {
 }
 $$(".copy-code").forEach((button) =>
   button.addEventListener("click", async () => {
-    const text = $("code", button.closest(".code-block")).textContent;
+    const text = $("code", button.closest(".code-block")!).textContent!;
     try {
       await navigator.clipboard.writeText(text);
       button.textContent = "コピー済み";
@@ -241,7 +257,7 @@ $$(".copy-code").forEach((button) =>
     }
   }),
 );
-const toc = $$(".toc a[href^='#']");
+const toc = $$<HTMLAnchorElement>(".toc a[href^='#']");
 if (toc.length && "IntersectionObserver" in window) {
   const observer = new IntersectionObserver(
     (entries) => {
@@ -268,10 +284,10 @@ if (query) {
 }
 const legacyRoute = location.hash.match(/^#\/?(start|tour|explore|library|docs)(?:$|[/?])/);
 if (location.pathname === base.pathname && legacyRoute) {
-  const installing = /^(?:start|tour)$/.test(legacyRoute[1]);
+  const installing = /^(?:start|tour)$/.test(legacyRoute[1]!);
   const destination = new URL(installing ? "install/" : "docs/", base);
   const os = new URLSearchParams(location.search).get("os");
-  if (installing && ["bun", "windows", "linux", "macos", "docker"].includes(os))
+  if (installing && os && ["bun", "windows", "linux", "macos", "docker"].includes(os))
     destination.hash = os;
   location.replace(destination);
 }

@@ -1,7 +1,7 @@
 export const version = "1.2.4";
 export const repository = "https://github.com/nezumi0627/vyline";
 export const release = `${repository}/releases/tag/v${version}`;
-export const download = (name) => `${repository}/releases/download/v${version}/${name}`;
+export const download = (name: string) => `${repository}/releases/download/v${version}/${name}`;
 
 export const documents = [
   ["docs/start-here.md", "はじめに", "Vylineを使い始める", "導入から最初の設定まで"],
