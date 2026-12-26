@@ -20,26 +20,43 @@ import {
 } from "../vyline/profileBridge.js";
 
 const log = childLogger("api:debug");
-export const debugRouter = new Hono();
 
-debugRouter.get("/health", (c) => {
-  const memory = process.memoryUsage();
-  const cpu = process.cpuUsage();
-  return c.json({
-    ok: true,
-    uptime: process.uptime(),
-    memory: {
-      rssBytes: memory.rss,
-      heapUsedBytes: memory.heapUsed,
-      externalBytes: memory.external,
-      arrayBuffersBytes: memory.arrayBuffers,
-    },
-    cpu: {
-      userSeconds: cpu.user / 1_000_000,
-      systemSeconds: cpu.system / 1_000_000,
-    },
+// 画面が使うルートだけをつなげて、型を画面と共有する。ほかのルートの型は protocol まで広がる。
+export const debugRouter = new Hono()
+  .get("/health", (c) => {
+    const memory = process.memoryUsage();
+    const cpu = process.cpuUsage();
+    return c.json({
+      ok: true,
+      uptime: process.uptime(),
+      memory: {
+        rssBytes: memory.rss,
+        heapUsedBytes: memory.heapUsed,
+        externalBytes: memory.external,
+        arrayBuffersBytes: memory.arrayBuffers,
+      },
+      cpu: {
+        userSeconds: cpu.user / 1_000_000,
+        systemSeconds: cpu.system / 1_000_000,
+      },
+    });
+  })
+  .get("/tokens", async (c) => {
+    const tokens = await loadTokens();
+    // トークンの一部や保存先パスも、ログ・ブラウザ履歴・遠隔デバッグ経由で
+    // 漏れると攻撃材料になるため返さない。診断に必要な存在フラグだけ残す。
+    const safe = Object.fromEntries(
+      Object.entries(tokens).map(([id, entry]) => [
+        id,
+        {
+          hasAuthToken: Boolean(entry.authToken),
+          savedAt: entry.savedAt,
+        },
+      ]),
+    );
+    log.debug("debug/tokens requested");
+    return c.json({ ok: true, tokens: safe });
   });
-});
 
 /**
  * POST /debug/e2ee/repair/:accountId
@@ -125,23 +142,6 @@ debugRouter.get("/e2ee/status/:accountId", async (c) => {
     log.error({ accountId, err }, "E2EE status failed");
     return c.json({ ok: false, error: "internal server error" }, 500);
   }
-});
-
-debugRouter.get("/tokens", async (c) => {
-  const tokens = await loadTokens();
-  // トークンの一部や保存先パスも、ログ・ブラウザ履歴・遠隔デバッグ経由で
-  // 漏れると攻撃材料になるため返さない。診断に必要な存在フラグだけ残す。
-  const safe = Object.fromEntries(
-    Object.entries(tokens).map(([id, entry]) => [
-      id,
-      {
-        hasAuthToken: Boolean(entry.authToken),
-        savedAt: entry.savedAt,
-      },
-    ]),
-  );
-  log.debug("debug/tokens requested");
-  return c.json({ ok: true, tokens: safe });
 });
 
 debugRouter.get("/accounts", (c) => {

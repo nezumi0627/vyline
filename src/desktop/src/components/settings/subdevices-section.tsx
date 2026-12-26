@@ -10,7 +10,7 @@ export function SubdevicesSection() {
   const demoMode = useStore((s) => s.demoMode);
   const [pairingUrl, setPairingUrl] = useState<string | null>(null);
   const [devices, setDevices] = useState<
-    Awaited<ReturnType<typeof api.subdevices.list>>["devices"]
+    Extract<Awaited<ReturnType<typeof api.subdevices.list>>, { ok: true }>["devices"]
   >(() =>
     demoMode
       ? [
@@ -27,10 +27,13 @@ export function SubdevicesSection() {
       : [],
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [changeError, setChangeError] = useState<string | null>(null);
 
   const load = async () => {
-    const res = await api.subdevices.list();
-    if (res.ok) setDevices(res.devices ?? []);
+    const res = await api.subdevices.list().catch(() => null);
+    if (res?.ok) setDevices(res.devices);
+    setListError(res?.ok ? null : "サブデバイスの一覧を取得できませんでした");
   };
   useEffect(() => {
     if (demoMode) return;
@@ -39,23 +42,9 @@ export function SubdevicesSection() {
 
   useEffect(() => {
     if (!pairingUrl || demoMode) return;
-    const timer = window.setInterval(() => {
-      void api.subdevices.list().then((res) => {
-        if (res.ok) setDevices(res.devices ?? []);
-      });
-    }, 1500);
+    const timer = window.setInterval(() => void load(), 1500);
     return () => window.clearInterval(timer);
   }, [pairingUrl, demoMode]);
-
-  useEffect(() => {
-    if (!pairingUrl) return;
-    const timer = window.setInterval(() => {
-      void api.subdevices.list().then((res) => {
-        if (res.ok) setDevices(res.devices ?? []);
-      });
-    }, 1500);
-    return () => window.clearInterval(timer);
-  }, [pairingUrl]);
 
   const startPairing = async () => {
     if (demoMode) {
@@ -64,8 +53,10 @@ export function SubdevicesSection() {
       return;
     }
     if (!accountId) return setMessage("LINEログインが必要です");
-    const res = await api.subdevices.createPairing(accountId, window.location.origin);
-    if (!res.ok || !res.token) return setMessage(res.error ?? "QRコードを作成できませんでした");
+    const res = await api.subdevices
+      .createPairing(accountId, window.location.origin)
+      .catch(() => null);
+    if (!res?.ok) return setMessage(res?.error ?? "QRコードを作成できませんでした");
     if (!res.pairingUrl) {
       setPairingUrl(null);
       setMessage(
@@ -90,8 +81,8 @@ export function SubdevicesSection() {
     if (demoMode) {
       setDevices((current) =>
         kind === "remove"
-          ? (current ?? []).filter((device) => device.id !== id)
-          : (current ?? []).map((device) =>
+          ? current.filter((device) => device.id !== id)
+          : current.map((device) =>
               device.id === id ? { ...device, blocked: kind === "block" } : device,
             ),
       );
@@ -104,9 +95,9 @@ export function SubdevicesSection() {
       );
       return;
     }
-    if (kind === "remove") await api.subdevices.remove(id);
-    if (kind === "block") await api.subdevices.block(id);
-    if (kind === "unblock") await api.subdevices.unblock(id);
+    const res = await api.subdevices[kind](id).catch(() => null);
+    if (!res?.ok) return setChangeError("サブデバイスを変更できませんでした");
+    setChangeError(null);
     await load();
   };
 
@@ -153,13 +144,18 @@ export function SubdevicesSection() {
           </div>
         )}
         {message && !pairingUrl && <p className="text-xs text-[var(--vy-text-dim)]">{message}</p>}
+        {(changeError || listError) && (
+          <p role="alert" className="text-xs text-[var(--vy-danger)]">
+            {changeError ?? listError}
+          </p>
+        )}
         <Card>
-          {(devices ?? []).length === 0 && (
+          {devices.length === 0 && (
             <p className="py-4 text-sm text-[var(--vy-text-dim)]">
               {uiText("接続中のサブデバイスはありません。")}{" "}
             </p>
           )}
-          {(devices ?? []).map((device) => (
+          {devices.map((device) => (
             <div key={device.id} className="flex items-center justify-between gap-3 py-3.5">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">

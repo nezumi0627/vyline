@@ -56,6 +56,16 @@ test("rpc は個別のヘッダを足し、パスの引数をエンコードす�
   expect(sent[0]!.headers.get("x-vyline-platform")).toBe("desktop");
 });
 
+test("rpc は呼び出しごとの認証ヘッダを優先し、本文なしで送る", async () => {
+  respond(() => Response.json({ ok: false, error: "unauthorized" }, { status: 401 }));
+  expect(await api.subdevices.heartbeat("saved-token")).toEqual({
+    ok: false,
+    error: "unauthorized",
+  });
+  expect(sent[0]!.headers.get("authorization")).toBe("Bearer saved-token");
+  expect(await sent[0]!.text()).toBe("");
+});
+
 test("rpc の通信エラーと壊れた応答は request と同じ文にする", async () => {
   respond(() => {
     throw new TypeError("fetch failed");

@@ -64,7 +64,7 @@ export function UpdaterPage() {
     void api.updater
       .capability()
       .then((capability) => {
-        if (alive) setCanLaunchInstaller(capability.canLaunchInstaller);
+        if (alive && capability.ok) setCanLaunchInstaller(capability.canLaunchInstaller);
       })
       .catch(() => undefined);
     void checkForUpdates({ channel })

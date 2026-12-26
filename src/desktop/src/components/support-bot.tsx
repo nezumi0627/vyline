@@ -67,13 +67,13 @@ export function SupportBot() {
     setError("");
     try {
       const response = await api.agentI.chat(accountId, text, turns, authMode);
-      if (!response.ok || !response.text)
-        throw new Error(response.error ?? "回答を受け取れませんでした");
+      if (!response.ok) throw new Error(response.error);
+      if (!response.text) throw new Error("回答を受け取れませんでした");
       if (generation !== accountGeneration.current) return;
       setTurns((items) => [
         ...items,
         { role: "user", text: question.trim() },
-        { role: "assistant", text: response.text! },
+        { role: "assistant", text: response.text },
       ]);
       setQuestion("");
     } catch (cause) {
@@ -107,8 +107,10 @@ export function SupportBot() {
     if (!accountId) return;
     const generation = accountGeneration.current;
     setBusy(true);
+    setError("");
     try {
-      await api.agentI.clearYahooCookie(accountId);
+      const result = await api.agentI.clearYahooCookie(accountId);
+      if (!result.ok) throw new Error("Cookieを削除できませんでした");
       if (generation !== accountGeneration.current) return;
       setCookieConfigured(false);
       setAuthMode("anonymous");

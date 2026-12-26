@@ -31,7 +31,7 @@ export function SubdevicePage() {
         }
         if (savedToken) {
           const res = await api.subdevices.heartbeat(savedToken);
-          if (res.ok && res.device) {
+          if (res.ok) {
             setAccountId(res.device.accountId);
             navigate("/", { replace: true });
             return;
@@ -52,8 +52,8 @@ export function SubdevicePage() {
     if (!pairingToken) return;
     try {
       const res = await api.subdevices.complete(pairingToken, name, platform);
-      if (!res.ok || !res.sessionToken || !res.device) {
-        setMessage(res.error ?? "登録に失敗しました");
+      if (!res.ok) {
+        setMessage(res.error);
         return;
       }
       localStorage.setItem(STORAGE_KEY, res.sessionToken);

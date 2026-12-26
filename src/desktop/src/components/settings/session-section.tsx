@@ -58,14 +58,22 @@ export function SessionSection() {
   useEffect(() => {
     if (!accountId) return;
     let cancelled = false;
-    void api.auth.sessions().then(async (res) => {
-      if (cancelled || !res.ok) return;
+    const load = async () => {
+      const res = await api.auth.sessions();
+      if (cancelled) return;
+      if (!res.ok) throw new Error();
       const current = res.sessions.find((item) => item.accountId === accountId) ?? null;
       setSession(current);
       const mid = current?.mid ?? selfMid;
       if (!mid) return;
       const settingsRes = await api.settings.account(mid);
-      if (!cancelled && settingsRes.ok) setAccountSettings(settingsRes.settings);
+      if (cancelled) return;
+      if (!settingsRes.ok) throw new Error();
+      setAccountSettings(settingsRes.settings);
+      setMessage(null);
+    };
+    load().catch(() => {
+      if (!cancelled) setMessage("設定を読み込めませんでした");
     });
     return () => {
       cancelled = true;
