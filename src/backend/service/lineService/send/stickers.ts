@@ -333,7 +333,7 @@ async function sendStickerMessage(
   invalidateMessageBoxesCache(accountId);
   invalidateBoxCursorCache(accountId, chatMid);
   if (sent && typeof sent === "object") {
-    const raw = sent as Record<string, unknown>;
+    const raw = sent as unknown as Record<string, unknown>;
     const meta = (raw.contentMetadata ?? {}) as Record<string, string>;
     raw.contentMetadata = { ...built?.contentMetadata, ...meta };
     raw.contentType = raw.contentType ?? "STICKER";

@@ -22,13 +22,7 @@ import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 export function createStickerActions(
   ctx: SendContext,
 ): Pick<State, "sendSticker" | "sendCombinationSticker"> {
-  const {
-    set,
-    get,
-    handlePeerKeyChanged,
-    notifyPlainSent,
-    confirmDeliveryByHistory,
-  } = ctx;
+  const { set, get, handlePeerKeyChanged, notifyPlainSent, confirmDeliveryByHistory } = ctx;
   return {
     sendSticker: async (chatId, packageId, stickerId, isPremium?: boolean) => {
       const { accountId, demoMode, blockedMids } = get();

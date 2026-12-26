@@ -20,13 +20,7 @@ import type { SendContext } from "./context.js";
 import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createTextActions(ctx: SendContext): Pick<State, "sendMessage"> {
-  const {
-    set,
-    get,
-    handlePeerKeyChanged,
-    notifyPlainSent,
-    confirmDeliveryByHistory,
-  } = ctx;
+  const { set, get, handlePeerKeyChanged, notifyPlainSent, confirmDeliveryByHistory } = ctx;
   return {
     sendMessage: async (chatId, text, opts) => {
       const { accountId, demoMode, replyToId, blockedMids } = get();

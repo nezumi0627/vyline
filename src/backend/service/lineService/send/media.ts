@@ -94,7 +94,10 @@ export async function sendMedia(
       // Desktop 準拠: REFRESH_MEDIA_FLOW を待たず、送信前にメディア flow を確認する。
       // flow=1 は OBS /r/talk/m/reqseq でサーバー側に message を作らせる。
       let plainReason: PlainSendReason | undefined = noE2eePeers.get(e2eeKey);
-      if (!plainReason && (await determinePlainMediaFlow(client, accountId, chatMid, [mediaType]))) {
+      if (
+        !plainReason &&
+        (await determinePlainMediaFlow(client, accountId, chatMid, [mediaType]))
+      ) {
         // flow=1 はサーバー指示の平文経路
         plainReason = "server-disabled";
       }

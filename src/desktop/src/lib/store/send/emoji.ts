@@ -15,13 +15,7 @@ import type { SendContext } from "./context.js";
 import { type AllowPlain, sendWithPlainFallback } from "./plainSend.js";
 
 export function createEmojiActions(ctx: SendContext): Pick<State, "sendLineEmoji"> {
-  const {
-    set,
-    get,
-    handlePeerKeyChanged,
-    notifyPlainSent,
-    confirmDeliveryByHistory,
-  } = ctx;
+  const { set, get, handlePeerKeyChanged, notifyPlainSent, confirmDeliveryByHistory } = ctx;
   return {
     sendLineEmoji: async (chatId, packageId, sticonId) => {
       const { accountId, demoMode, blockedMids } = get();
