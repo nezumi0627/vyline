@@ -187,8 +187,18 @@ export class SquareStore {
     return rows.map((row) => JSON.parse(row.payload) as T);
   }
 
+  /** payload が LINE の応答のままの行は id が無く、1.2.4 の行は parent_id も無い。 */
   listRooms(): SquareRoomRecord[] {
-    return this.listEntities<SquareRoomRecord>("room");
+    const rows = this.db
+      .query(
+        "SELECT entity_id, parent_id, payload FROM square_entities WHERE kind='room' ORDER BY rowid",
+      )
+      .all() as Array<{ entity_id: string; parent_id: string | null; payload: string }>;
+    return rows.map((row) => {
+      const payload = JSON.parse(row.payload) as SquareRoomRecord & { squareMid?: string };
+      const parentSquareId = row.parent_id ?? payload.squareMid ?? null;
+      return { ...payload, id: row.entity_id, parentSquareId };
+    });
   }
 
   deleteEntity(kind: SquareEntityKind, id: string): void {

@@ -282,12 +282,7 @@ export async function loadSquareOverview(accountId: string, client: VylineClient
       for (const [id, status] of Object.entries(response.statuses ?? {})) {
         const chat = (response.chats ?? []).find((room) => room.squareChatMid === id);
         if (chat) {
-          store.upsertEntity(
-            "room",
-            id,
-            { ...chat, ...toRoomRecord(chat), status },
-            chat.squareMid,
-          );
+          store.upsertEntity("room", id, { ...chat, status }, chat.squareMid);
         }
       }
       roomCursor = response.continuationToken || undefined;
