@@ -305,7 +305,7 @@ test("既読を送る端末から先に更新しても、切っていた端末�
 test("前の版に戻して既読を切り、また更新したら、切ったままにする", async () => {
   await leaveOldStore({ readReceipts: true, bubbleTail: true });
   await connect();
-  const { partialize } = useStore.persist.getOptions();
+  const partialize = useStore.persist?.partialize;
   records.set("vyline:store", { state: partialize!(useStore.getState()), version: 0 });
   const before = records.get("vyline:preferences-before-server");
   await legacy.keepLegacyPreferences(); // この版が書いた中身は写さない

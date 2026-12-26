@@ -147,7 +147,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | LINE Backend      | **@vyline-dev/protocol** (stack + Desktop patches) | 自前プロトコル・外部 linejs 依存なし       |
 | Frontend          | **React** (Bun でビルド)                       | 高速な HMR・追加のビルドツール不要         |
 | 言語              | **TypeScript**                                 | AI 生成との相性最高                        |
-| State 管理        | **Zustand**                                    | 軽量・高速                                 |
+| State 管理        | **`lib/createStore.ts`**                       | `useSyncExternalStore` の小さな部品        |
 | UI                | **Tailwind + shadcn/ui**                       | 高速 UI 構築                               |
 | Mobile            | **Capacitor** (後で追加)                       | iOS / iPad 対応                            |
 | Plugin            | **ES Modules**                                 | 動的ロード可能                             |
@@ -169,7 +169,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 ```text
 ┌─ Frontend (React) ────────────────────────────────────┐
 │  src/desktop/src/                                       │
-│  ├── lib/store.ts        Zustand persist ストア (正本)   │
+│  ├── lib/store.ts        ストア (正本、ブラウザに保存)   │
 │  ├── lib/mappers.ts      LINE API型 → UI型              │
 │  ├── api/client.ts       backend BFF HTTP client        │
 │  ├── hooks/useVylineSync.ts  同期・ポーリング            │
@@ -203,7 +203,7 @@ RPC_DICTIONARY の `linejsName` フィールドが linejs との対応を示し�
 | ファイル                                     | 役割                                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------------------- |
 | `src/backend/service/lineService.ts`         | ビジネスロジックの公開窓口 (facade)。実装は `service/lineService/` のドメイン別モジュール (chats, messages, send, contacts, e2ee, media, stickers, groups, calls, sync, readReceipts, chatCache, runtime) |
-| `src/desktop/src/lib/store.ts`              | Zustand ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`       |
+| `src/desktop/src/lib/store.ts`              | ストア。`hydrateLineData`, `pollIncoming`, `pollMessagesDelta`               |
 | `src/desktop/src/lib/mappers.ts`            | `mapChat`, `mapMessage`, `mapMember`, `looksLikeMid`                         |
 | `src/desktop/src/api/client.ts`             | backend HTTP client                                                          |
 | `packages/protocol/src/dictionary/rpcMap.ts` | RPC_DICTIONARY (検索ツール)                                                  |

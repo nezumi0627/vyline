@@ -4,9 +4,7 @@
  * CSS 変数をランタイムで差し替え、チャット背景・半径なども変更可能。
  */
 
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import { indexedDbPersistStorage } from "../lib/indexedDbStorage.js";
+import { createStore } from "../lib/createStore.js";
 
 export type VyThemeId = "telegram-night" | "line-dark" | "soft-day" | "custom";
 
@@ -120,35 +118,30 @@ type ThemeState = {
   activeTokens: () => VyThemeTokens;
 };
 
-export const useThemeStore = create<ThemeState>()(
-  persist(
-    (set, get) => ({
-      themeId: "telegram-night",
-      custom: { ...PRESETS["telegram-night"] },
-      setThemeId: (id) => {
-        set({ themeId: id });
-        get().applyActive();
-      },
-      setCustom: (partial) => {
-        set((s) => ({ custom: { ...s.custom, ...partial }, themeId: "custom" }));
-        get().applyActive();
-      },
-      activeTokens: () => {
-        const s = get();
-        if (s.themeId === "custom") return s.custom;
-        return PRESETS[s.themeId];
-      },
-      applyActive: () => {
-        applyTokens(get().activeTokens());
-      },
-    }),
-    {
-      name: "vyline:theme",
-      storage: indexedDbPersistStorage,
-      skipHydration: true,
-      onRehydrateStorage: () => (state) => {
-        state?.applyActive();
-      },
+export const useThemeStore = createStore<ThemeState>(
+  (set, get) => ({
+    themeId: "telegram-night",
+    custom: { ...PRESETS["telegram-night"] },
+    setThemeId: (id) => {
+      set({ themeId: id });
+      get().applyActive();
     },
-  ),
+    setCustom: (partial) => {
+      set((s) => ({ custom: { ...s.custom, ...partial }, themeId: "custom" }));
+      get().applyActive();
+    },
+    activeTokens: () => {
+      const s = get();
+      if (s.themeId === "custom") return s.custom;
+      return PRESETS[s.themeId];
+    },
+    applyActive: () => {
+      applyTokens(get().activeTokens());
+    },
+  }),
+  {
+    name: "vyline:theme",
+    partialize: ({ themeId, custom }) => ({ themeId, custom }),
+    onRehydrate: (state) => state.applyActive(),
+  },
 );

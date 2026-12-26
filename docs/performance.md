@@ -131,7 +131,7 @@ profiler 自体にオーバーヘッドがあるため通常開発では有効�
 | マーク | 意味 |
 | --- | --- |
 | `vyline:boot` | main.tsx の評価開始 |
-| `vyline:stores-rehydrated` | zustand persist の rehydrate 完了 |
+| `vyline:stores-rehydrated` | ブラウザに保存した状態の読み込み完了 |
 | `vyline:i18n-ready` | i18n 初期化完了 |
 | `vyline:hydrated` | 同意・非表示チャット等の hydration 完了 |
 | `vyline:first-frame` | 初回描画の直後フレーム |

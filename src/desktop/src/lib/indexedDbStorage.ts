@@ -1,6 +1,7 @@
-import type { PersistStorage, StateStorage, StorageValue } from "zustand/middleware";
+import type { StoreStorage } from "./createStore.js";
 
 const DB_NAME = "vyline-browser-state";
+/** 前の版で保存した中身を読むため、名前は変えない。 */
 const STORE_NAME = "zustand";
 let database: Promise<IDBDatabase> | undefined;
 
@@ -45,7 +46,7 @@ function localRemove(key: string): void {
   }
 }
 
-async function readIndexed(key: string): Promise<unknown | null> {
+async function readIndexed(key: string): Promise<unknown> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, "readonly");
@@ -55,7 +56,7 @@ async function readIndexed(key: string): Promise<unknown | null> {
   });
 }
 
-async function writeIndexed(key: string, value: unknown | null): Promise<void> {
+async function writeIndexed(key: string, value: unknown): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, "readwrite");
@@ -141,73 +142,8 @@ export async function setPersistedValue<T>(key: string, value: T): Promise<boole
   }
 }
 
-/** Async Zustand storage; localStorage is read only for one-time legacy import.
- * @public
- */
-export const indexedDbStateStorage: StateStorage = {
-  async getItem(key) {
-    return getPersistedRaw(key);
-  },
-  async setItem(key, value) {
-    await setPersistedRaw(key, value);
-  },
-  async removeItem(key) {
-    try {
-      await writeIndexed(key, null);
-    } catch {
-      // The local fallback is removed even when the database is unavailable.
-    } finally {
-      localRemove(key);
-    }
-  },
-};
-
-/** Persist Zustand snapshots as IndexedDB structured-clone objects, avoiding JSON work on updates. */
-export const indexedDbPersistStorage: PersistStorage<any> = {
-  async getItem(name) {
-    try {
-      const stored = await readIndexed(name);
-      if (stored && typeof stored === "object") {
-        localRemove(name);
-        return stored as StorageValue<any>;
-      }
-      if (typeof stored === "string") {
-        const value = JSON.parse(stored) as StorageValue<any>;
-        localRemove(name);
-        return value;
-      }
-    } catch {
-      // Read the pre-migration value below.
-    }
-    const legacy = localGet(name);
-    if (legacy === null) return null;
-    try {
-      const value = JSON.parse(legacy) as StorageValue<any>;
-      try {
-        await writeIndexed(name, value);
-        localRemove(name);
-      } catch {
-        /* preserve and use legacy data */
-      }
-      return value;
-    } catch {
-      return null;
-    }
-  },
-  async setItem(name, value) {
-    try {
-      await writeIndexed(name, value);
-      localRemove(name);
-    } catch {
-      /* Keep the in-memory store usable. */
-    }
-  },
-  async removeItem(name) {
-    try {
-      await writeIndexed(name, null);
-    } catch {
-      /* remove local fallback below */
-    }
-    localRemove(name);
-  },
+/** createStore の保存先。structured clone で書くので、更新のたびに JSON にしない。 */
+export const indexedDbStorage: StoreStorage = {
+  getItem: (name) => getPersistedValue(name),
+  setItem: setPersistedValue,
 };

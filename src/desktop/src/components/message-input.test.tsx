@@ -9,7 +9,7 @@ const originalState = useStore.getState();
 
 afterEach(() => {
   Object.assign(useStore.getInitialState(), initialState);
-  useStore.setState(originalState, true);
+  useStore.setState(originalState);
 });
 
 function renderInput(chatId = "shared-chat") {

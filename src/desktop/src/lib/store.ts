@@ -1,5 +1,5 @@
 /**
- * store.ts — Zustand ストアのコンポジションルート。
+ * store.ts — ストアのコンポジションルート。
  *
  * 実装は lib/store/ 以下のモジュールに分割されている:
  * - state.ts        State 型とスライス用 set/get 型
@@ -14,10 +14,8 @@
  * UPDATE_NOTES は scripts/bump-version.ts / check-version-consistency.ts が
  * このファイルの本文を正規表現で読むため、ここにインラインで残す。
  */
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createStore } from "./createStore.js";
 import { tr as uiText } from "../i18n/index.js";
-import { indexedDbPersistStorage } from "./indexedDbStorage.js";
 import { THEME_PRESETS } from "@vyline-dev/themes";
 import { looksLikeMid } from "./mappers.js";
 import type { Chat } from "./store-types.js";
@@ -52,101 +50,96 @@ export const UPDATE_NOTES = {
   ],
 };
 
-export const useStore = create<State>()(
-  persist(
-    (set, get) => ({
-      ...createInitialState(),
-      ...createAccountSlice(set, get),
-      ...createE2EESelfKeySlice(set, get),
-      ...createChatActivationSlice(set, get),
-      ...createPreferencesSlice(set, get),
-      ...createPrefsSlice(set, get),
-      ...createHydrateSlice(set, get),
-      ...createSendSlice(set, get),
-      ...createReadReceiptsSlice(set, get),
-      ...createRefreshSlice(set, get),
-      ...createIncomingSlice(set, get),
-      ...createPollingSlice(set, get),
+export const useStore = createStore<State>(
+  (set, get) => ({
+    ...createInitialState(),
+    ...createAccountSlice(set, get),
+    ...createE2EESelfKeySlice(set, get),
+    ...createChatActivationSlice(set, get),
+    ...createPreferencesSlice(set, get),
+    ...createPrefsSlice(set, get),
+    ...createHydrateSlice(set, get),
+    ...createSendSlice(set, get),
+    ...createReadReceiptsSlice(set, get),
+    ...createRefreshSlice(set, get),
+    ...createIncomingSlice(set, get),
+    ...createPollingSlice(set, get),
+  }),
+  {
+    name: "vyline:store",
+    partialize: (s) => ({
+      serverPreferences: true, // lib/preferences.ts が、前の版の中身と見分ける
+      showManualWhatsNew: s.showManualWhatsNew,
+      theme: s.theme,
+      settings: s.settings,
+      sidebarWidth: s.sidebarWidth,
+      customOrder: s.customOrder,
+      drafts: s.drafts,
+      draftSticons: s.draftSticons,
+      draftMentions: s.draftMentions,
+      seenUpdateVersion: s.seenUpdateVersion,
+      readDisabledMids: s.readDisabledMids,
+      blockedMids: s.blockedMids,
+      lockedChatMids: s.lockedChatMids,
+      readWatermarks: s.readWatermarks,
+      chats: s.chats.map((c) => ({
+        id: c.id,
+        pinned: c.pinned,
+        muted: c.muted,
+        hidden: c.hidden,
+        localName: c.localName,
+        name: c.name && !looksLikeMid(c.name) ? c.name : undefined,
+        avatarUrl: c.avatarUrl,
+      })),
     }),
-    {
-      name: "vyline:store",
-      storage: indexedDbPersistStorage,
-      skipHydration: true,
-      partialize: (s) => ({
-        serverPreferences: true, // lib/preferences.ts が、前の版の中身と見分ける
-        showManualWhatsNew: s.showManualWhatsNew,
-        theme: s.theme,
-        settings: s.settings,
-        sidebarWidth: s.sidebarWidth,
-        customOrder: s.customOrder,
-        drafts: s.drafts,
-        draftSticons: s.draftSticons,
-        draftMentions: s.draftMentions,
-        seenUpdateVersion: s.seenUpdateVersion,
-        readDisabledMids: s.readDisabledMids,
-        blockedMids: s.blockedMids,
-        lockedChatMids: s.lockedChatMids,
-        readWatermarks: s.readWatermarks,
-        chats: s.chats.map((c) => ({
-          id: c.id,
-          pinned: c.pinned,
-          muted: c.muted,
-          hidden: c.hidden,
-          localName: c.localName,
-          name: c.name && !looksLikeMid(c.name) ? c.name : undefined,
-          avatarUrl: c.avatarUrl,
-        })),
-      }),
-      onRehydrateStorage: () => (state) => {
-        if (!state) return;
-        if (state.showManualWhatsNew) state.screen = "settings";
-        state.settings.receiveBetaUpdates ??= false;
-        state.settings.updateNotificationsEnabled ??= true;
-        // Keep chat selection transient: restarting the browser restores the roster,
-        // but must not reopen a conversation or fetch its message history.
-        state.activeChatId = null;
-        state.messages = [];
-        state.initialChatScrollMessageId = null;
-        state.initialChatScrollUnreadCount = 0;
-        state.initialChatScrollPending = false;
-        state.initialChatScrollMode = null;
-        state.settings.animationMode ??= "vyline";
-        if (
-          ![
-            "system",
-            "ja",
-            "en",
-            "zh-TW",
-            "zh-CN",
-            "id",
-            "ko",
-            "es",
-            "fr",
-            "de",
-            "pt-BR",
-            "vi",
-            "th",
-          ].includes(state.settings.uiLanguage)
-        ) {
-          state.settings.uiLanguage = "system";
-        }
-        const unseen = state.seenUpdateVersion !== UPDATE_NOTES.version;
-        state.showUpdateNote = unseen;
-        if (state.theme) {
-          const match =
-            THEME_PRESETS.find((p) => p.id === state.theme.id) ??
-            THEME_PRESETS.find(
-              (p) =>
-                p.accent === state.theme.accent &&
-                p.bg === state.theme.bg &&
-                p.msgOut === state.theme.msgOut,
-            );
-          if (match) state.theme = { ...match, ...state.theme, id: match.id, name: match.name };
-        }
-        state.screen = "hub";
-      },
+    onRehydrate: (state) => {
+      if (state.showManualWhatsNew) state.screen = "settings";
+      state.settings.receiveBetaUpdates ??= false;
+      state.settings.updateNotificationsEnabled ??= true;
+      // Keep chat selection transient: restarting the browser restores the roster,
+      // but must not reopen a conversation or fetch its message history.
+      state.activeChatId = null;
+      state.messages = [];
+      state.initialChatScrollMessageId = null;
+      state.initialChatScrollUnreadCount = 0;
+      state.initialChatScrollPending = false;
+      state.initialChatScrollMode = null;
+      state.settings.animationMode ??= "vyline";
+      if (
+        ![
+          "system",
+          "ja",
+          "en",
+          "zh-TW",
+          "zh-CN",
+          "id",
+          "ko",
+          "es",
+          "fr",
+          "de",
+          "pt-BR",
+          "vi",
+          "th",
+        ].includes(state.settings.uiLanguage)
+      ) {
+        state.settings.uiLanguage = "system";
+      }
+      const unseen = state.seenUpdateVersion !== UPDATE_NOTES.version;
+      state.showUpdateNote = unseen;
+      if (state.theme) {
+        const match =
+          THEME_PRESETS.find((p) => p.id === state.theme.id) ??
+          THEME_PRESETS.find(
+            (p) =>
+              p.accent === state.theme.accent &&
+              p.bg === state.theme.bg &&
+              p.msgOut === state.theme.msgOut,
+          );
+        if (match) state.theme = { ...match, ...state.theme, id: match.id, name: match.name };
+      }
+      state.screen = "hub";
     },
-  ),
+  },
 );
 
 // ブラウザの戻る/進むでチャット履歴をたどる
